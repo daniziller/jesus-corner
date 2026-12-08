@@ -80,6 +80,9 @@ export default async function handler(req, res) {
     .from('subscriptions')
     .update({ status, cancel_at_period_end: cancelAtPeriodEnd, current_period_end: currentPeriodEnd, updated_at: new Date().toISOString() })
     .eq('apple_original_transaction_id', originalTransactionId)
+    // Vitalício (ex: convite resgatado) não depende mais da loja: um evento
+    // atrasado — ou a pessoa cancelando lá — não pode desligar o acesso.
+    .neq('access_type', 'lifetime')
 
   if (updateErr) {
     console.error('Failed to update subscription from Apple notification:', updateErr.message)

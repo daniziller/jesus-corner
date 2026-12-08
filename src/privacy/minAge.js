@@ -7,13 +7,18 @@
 // Safety, etc.). O cadastro pede a idade e a tela de criação de conta,
 // além do servidor (ver src/auth/authStore.js), barram quem declara menos
 // de 18.
+import { parseLocalDateKey } from '../utils/dateKey.js'
 export const MIN_AGE = 18
 
 // Idade em anos completos na data de hoje. Retorna null se a data for vazia
 // ou inválida — quem chama decide o que fazer com isso.
 export function ageFromBirthdate(birthdate) {
   if (!birthdate) return null
-  const born = new Date(birthdate)
+  // 'YYYY-MM-DD' puro é lido como meia-noite UTC por new Date() — no
+  // Brasil isso vira o dia anterior e a idade subia um dia antes.
+  const born = /^\d{4}-\d{2}-\d{2}/.test(String(birthdate))
+    ? parseLocalDateKey(String(birthdate).slice(0, 10))
+    : new Date(birthdate)
   if (Number.isNaN(born.getTime())) return null
 
   const today = new Date()

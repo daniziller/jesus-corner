@@ -47,9 +47,6 @@ check('dia não cumprido: falta um passo agendado', isStepDayFulfilled({ prayer:
 
 // computeStepWeekGoal — mesma conta que precisa bater em 3 lugares (grade
 // 35a, pílula 35c, cartão "Esta semana").
-const dailyRoutine = {
-  '2026-09-07': { prayer: true, reading: true, reflection: true }, // segunda... espera, 2026-09-07 é segunda? ver abaixo
-}
 // Usa datas fixas conhecidas: 2026-09-07 é segunda-feira (mesma referência
 // de mondayOf/routineStreak.js já usada no resto do app).
 const monday = new Date(2026, 8, 7) // 7 de setembro de 2026, segunda

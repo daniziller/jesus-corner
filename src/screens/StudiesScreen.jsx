@@ -188,7 +188,7 @@ export default function StudiesScreen({ session, authUser, onNavigate, onContinu
               isActiveStudy={activeStudyId === study.id}
               onOpen={() => setOpenStudyId(study.id)}
               onDelete={aiStudies.some(s => s.id === study.id) ? () => handleDeleteStudy(study) : null}
-              onSetActive={() => onSelectActiveStudy?.(activeStudyId === study.id ? null : study.id, study.sessions?.length ?? 0)}
+              onSetActive={() => onSelectActiveStudy?.(activeStudyId === study.id ? null : study.id)}
             />
           ))}
         </div>

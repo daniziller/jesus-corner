@@ -8,7 +8,7 @@
 // É também o segmentado das telas de tipo da Biblioteca (Marcações: Por
 // livro · Por data · Com nota) — `label` diz do que são as abas.
 import { useRef, useEffect } from 'react'
-import { t, currentLanguage } from '../../i18n'
+import { t } from '../../i18n'
 
 const FONT = 'var(--font-bento)'
 

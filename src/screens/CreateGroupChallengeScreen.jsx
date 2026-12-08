@@ -13,12 +13,13 @@ const FONT = 'var(--font-bento)'
 
 // Pílulas fixas (rótulo do HANDOFF); o TEXTO que cada uma insere no campo
 // é minha escrita — o quadro só diz "preenchem o campo", não qual frase.
+// O texto vem das traduções (antes era fixo em português, mesmo em inglês).
 const STARTERS = [
-  { key: 'john7', label: 'starterJohn7', text: 'Quero uma semana de leitura passando pelo Evangelho de João.' },
-  { key: 'proverbs31', label: 'starterProverbs31', text: 'Quero um mês inteiro lendo um capítulo de Provérbios por dia.' },
-  { key: 'hardWeek', label: 'starterHardWeek', text: 'O grupo está passando por uma semana difícil — queria uma leitura de Salmos que conforte.' },
-  { key: 'advent', label: 'starterAdvent', text: 'Queria uma leitura especial de Advento, sobre a espera e a chegada de Jesus.' },
-  { key: 'wedding', label: 'starterWedding', text: 'Tem um casal do grupo se casando — queria uma leitura sobre amor e aliança no casamento.' },
+  { key: 'john7', label: 'starterJohn7', textKey: 'starterJohn7Text' },
+  { key: 'proverbs31', label: 'starterProverbs31', textKey: 'starterProverbs31Text' },
+  { key: 'hardWeek', label: 'starterHardWeek', textKey: 'starterHardWeekText' },
+  { key: 'advent', label: 'starterAdvent', textKey: 'starterAdventText' },
+  { key: 'wedding', label: 'starterWedding', textKey: 'starterWeddingText' },
 ]
 
 // dateKey (data local), não toISOString (UTC) — depois das 21h no Brasil
@@ -52,7 +53,7 @@ export default function CreateGroupChallengeScreen({ session, groupId, onBack, o
       const challenge = await generateGroupChallenge(groupId, text.trim(), lang)
       onProposalReady({ challenge, startsAt, pauseGroupPlan })
     } catch (err) {
-      setError(err.message === 'ai_budget_reached' ? t('aiChat.budgetReached') : err.message === 'subscription_required' ? L('subscriptionRequiredError') : L('genericError'))
+      setError(err.message === 'ai_budget_reached' ? t('aiChat.budgetReached', undefined, lang) : err.message === 'subscription_required' ? L('subscriptionRequiredError') : L('genericError'))
     } finally {
       setGenerating(false)
     }
@@ -75,7 +76,7 @@ export default function CreateGroupChallengeScreen({ session, groupId, onBack, o
         <p style={s.dividerLabel}>{L('orStartFrom')}</p>
         <div style={s.starterRow}>
           {STARTERS.map(st => (
-            <button key={st.key} type="button" style={s.starterPill} onClick={() => setText(st.text)}>
+            <button key={st.key} type="button" style={s.starterPill} onClick={() => setText(L(st.textKey))}>
               {L(st.label)}
             </button>
           ))}

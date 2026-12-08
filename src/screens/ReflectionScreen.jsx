@@ -56,7 +56,11 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   const L = (k, vars) => t(`reflection.${k}`, vars, lang)
   const P = (k, vars) => t(`passosTx.${k}`, vars, lang)
   const email = authUser?.email
-  const method = useMemo(getReflectionMethod, [])
+  // Relido cada vez que a tela vem para a frente (ou sai): ela fica montada
+  // escondida, e o método pode ter mudado em Ajustar/Configurações de IA
+  // desde a última visita.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const method = useMemo(getReflectionMethod, [active])
   const effectiveMethod = method === 'questions' && session.hasAI ? 'questions' : 'free'
   const withQuestions = effectiveMethod === 'questions'
   const totalMinutes = stepMinutes?.reflection ?? session.plan.reflectionMinutes
@@ -245,12 +249,19 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   // ── Livre (37b) ─────────────────────────────────────────────────────
   const [freeText, setFreeText] = useState('')
   const [saveState, setSaveState] = useState('idle') // 'idle' | 'saving' | 'saved'
+  // Se a pessoa começou a digitar antes da nota do dia chegar (rede lenta),
+  // não troca o que ela escreveu: junta a nota já salva na frente — senão
+  // "Terminar o dia" gravaria só o texto novo por cima da nota anterior.
+  const freeTouchedRef = useRef(false)
   useEffect(() => {
     if (!email || effectiveMethod !== 'free') return
-    getNotes(email).then(map => setFreeText(noteTextOf(map[noteKey]))).catch(() => {})
+    getNotes(email).then(map => {
+      const saved = noteTextOf(map[noteKey])
+      setFreeText(cur => (!freeTouchedRef.current ? saved : (saved && !cur.includes(saved) ? `${saved}\n${cur}` : cur)))
+    }).catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [email, effectiveMethod])
-  function handleFreeChange(text) { setFreeText(text) }
+  function handleFreeChange(text) { freeTouchedRef.current = true; setFreeText(text) }
   // Botão "Salvar" explícito da folha livre.
   async function persistAnswers() {
     setSaveState('saving')
@@ -262,15 +273,22 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   // finishingRef: o save é assíncrono e os botões continuavam ativos —
   // dois toques gravavam os segundos 2x e fechavam o passo 2x
   // (varredura 2026-10-25).
+  // doneRef também barra: no plano guiado a tela fica na frente ~2,6 s
+  // depois de concluir (a passagem de passo) e finishingRef já voltou a
+  // false — cada toque extra gravava os segundos de novo.
   const finishingRef = useRef(false)
   async function finishDay() {
-    if (finishingRef.current) return
+    if (finishingRef.current || doneRef.current) return
     finishingRef.current = true
     doneRef.current = true
     pause()
     try {
       await saveNoteText({ keepExisting: true })
-      logSessionSeconds('reflection', elapsed).catch(err => console.error('Failed to log reflection session seconds', err))
+      const logged = logSessionSeconds('reflection', elapsed).catch(err => console.error('Failed to log reflection session seconds', err))
+      // Fora do plano guiado, "Dia concluído" abre na hora e lê as sessões
+      // do dia uma vez só — espera a gravação (no máximo 2 s, offline) para
+      // os minutos da Reflexão não faltarem lá.
+      if (!guided) await Promise.race([logged, new Promise(r => setTimeout(r, 2000))])
       onReflectionCompleted?.()
     } catch (err) {
       doneRef.current = false
@@ -287,7 +305,7 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   // vazio: a frase anterior permanece.
   const checkingPinRef = useRef(false)
   async function finishQuestions() {
-    if (checkingPinRef.current || finishingRef.current) return
+    if (checkingPinRef.current || finishingRef.current || doneRef.current) return
     if (q3Text.trim() && q3TouchedRef.current) {
       checkingPinRef.current = true
       try {

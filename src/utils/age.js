@@ -1,9 +1,15 @@
 // Calcula idade a partir da data de nascimento (string 'YYYY-MM-DD', formato
 // nativo do <input type="date">) — usado pra liberar recursos com restrição
 // de idade (ex: aba Grupos, 18+).
+import { parseLocalDateKey } from './dateKey.js'
+
 export function calculateAge(birthdate) {
   if (!birthdate) return null
-  const birth = new Date(birthdate)
+  // 'YYYY-MM-DD' puro é lido como meia-noite UTC por new Date() — no
+  // Brasil isso vira o dia anterior e a idade subia um dia antes.
+  const birth = /^\d{4}-\d{2}-\d{2}/.test(String(birthdate))
+    ? parseLocalDateKey(String(birthdate).slice(0, 10))
+    : new Date(birthdate)
   if (Number.isNaN(birth.getTime())) return null
   const today = new Date()
   let age = today.getFullYear() - birth.getFullYear()

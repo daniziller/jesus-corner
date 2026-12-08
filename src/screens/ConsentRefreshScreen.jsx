@@ -20,8 +20,7 @@
 // sem passar pelo cadastro) e recusa: a conta é apagada, não só desfeita a
 // sessão — não fica conta guardada sem consentimento.
 import { useState, useEffect } from 'react'
-import { t } from '../i18n'
-import { getAppLanguage } from '../i18n/appLanguageStore'
+import { t, currentLanguage } from '../i18n'
 import { logout } from '../auth/authStore'
 import { recordConsents, getMyConsents, PURPOSES } from '../privacy/consent'
 import { deleteMyAccount } from '../privacy/privacyStore'
@@ -35,7 +34,11 @@ export default function ConsentRefreshScreen({ onAccepted, onDeclined, embedded 
   const [declining, setDeclining] = useState(false)
   const [error, setError] = useState('')
   const [isNewAccount, setIsNewAccount] = useState(false)
-  const lang = getAppLanguage() ?? 'pt'
+  // Só aparece com sessão: vale o idioma da conta (como no resto do app),
+  // não o do aparelho — senão quem usa a conta em inglês num aparelho em
+  // português via estas caixas, e os links de termos/privacidade, na língua
+  // errada.
+  const lang = currentLanguage()
 
   // Já consentiu alguma vez? Se não, é conta nova (Google/Apple). Na dúvida
   // (erro de leitura), trata como conta antiga — recusar só sai.
@@ -49,7 +52,6 @@ export default function ConsentRefreshScreen({ onAccepted, onDeclined, embedded 
     setError('')
     try {
       await recordConsents(consentRecords(consent), { silent: false })
-      onAccepted()
     } catch (err) {
       console.error('Falha ao registrar consentimento', err)
       // App desatualizado (bundle velho em cache, o servidor já está numa
@@ -62,6 +64,17 @@ export default function ConsentRefreshScreen({ onAccepted, onDeclined, embedded 
         if (!tried) { window.location.reload(); return }
       }
       setError(t('auth.consentRefreshError', undefined, lang))
+      setLoading(false)
+      return
+    }
+    // Consentimento gravado; o que falta é o app carregar a conta (depois do
+    // login, onAccepted espera esse carregamento). Falha aqui não é falha do
+    // consentimento — aviso próprio, botão de volta.
+    try {
+      await onAccepted()
+    } catch (err) {
+      console.error('Falha ao carregar a conta depois do consentimento', err)
+      setError(t('account.errLoadAfterLogin', undefined, lang))
       setLoading(false)
     }
   }

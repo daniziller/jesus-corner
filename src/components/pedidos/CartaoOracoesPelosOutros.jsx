@@ -4,7 +4,7 @@
 // "Oração pelos outros" e a barra entre o degrau atual e o próximo. Leva
 // à família em Minhas conquistas. `card` vem de othersCard
 // (pedidos/pedidosMath.js).
-import { t, currentLanguage } from '../../i18n'
+import { t } from '../../i18n'
 const FONT = 'var(--font-bento)'
 
 export default function CartaoOracoesPelosOutros({ card, onOpen }) {

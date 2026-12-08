@@ -1,136 +1,105 @@
-# Jesus' Corner — Web PWA
+# Jesus' Corner
 
-App bíblico progressivo (PWA) construído com **React + Vite**.
+App de leitura bíblica, oração e reflexão. É um PWA (React + Vite) que também
+roda dentro de um shell iOS (Capacitor) e de um TWA no Android.
 
 ## Stack
 
-| Camada       | Tecnologia              |
-|--------------|-------------------------|
-| UI           | React 18                |
-| Build        | Vite 5                  |
-| PWA          | vite-plugin-pwa         |
-| Tipografia   | Montserrat (Google Fonts)|
-| Estilo       | CSS Variables custom    |
-| Estado       | useState / useEffect    |
+| Camada          | Tecnologia                                              |
+|-----------------|---------------------------------------------------------|
+| UI              | React 18, sem biblioteca de rotas (a navegação é estado em `src/App.jsx`) |
+| Build           | Vite 5 + `vite-plugin-pwa` (service worker em `src/sw.js`) |
+| Estilo          | CSS variables em `src/index.css` + estilos inline; fonte Manrope auto-hospedada em `public/fonts` |
+| Backend         | Supabase (Postgres + Auth + RLS) — `supabase/migrations/` |
+| Funções         | Vercel Functions em `api/` (IA, cobrança, e-mails, crons, painel admin) |
+| Cobrança        | Stripe (web), StoreKit (iOS), Google Play Billing (TWA)  |
+| Idiomas         | pt e en — `src/i18n/translations.js`, via `t('namespace.chave')` |
 
----
-
-## Setup rápido
+## Rodar localmente
 
 ```bash
-# 1. Instalar dependências
 npm install
+```
 
-# 2. Rodar em desenvolvimento
+```bash
 npm run dev
+```
 
-# 3. Build para produção
+O app abre em `http://localhost:5173`. Antes, copie `.env.example` para `.env`
+e preencha pelo menos `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` — sem
+elas o app não inicia. As demais variáveis só são necessárias para os fluxos
+que as usam (cobrança, e-mail, IA, push, crons); cada uma está comentada no
+próprio `.env.example`.
+
+Outros comandos:
+
+```bash
+npm test
+```
+
+```bash
 npm run build
+```
 
-# 4. Testar build de produção (com PWA)
+```bash
 npm run preview
 ```
 
-Abrir `http://localhost:5173` no navegador.
+`npm test` roda todos os `scripts/test-*.mjs` (regras puras, sem navegador nem
+banco). `npm run preview` serve o build de produção, com o service worker.
 
-Para instalar como PWA no celular:
-1. Abrir no Chrome ou Safari
-2. Menu → "Adicionar à tela inicial"
-
----
-
-## Estrutura do projeto
+## Estrutura
 
 ```
 src/
-├── App.jsx                     # Raiz: estado global e navegação entre abas
-├── main.jsx                    # Entry point React
-├── index.css                   # Design system completo (variáveis CSS)
-│
-├── components/
-│   ├── BottomNav.jsx           # Barra de navegação inferior
-│   ├── acts/
-│   │   └── ActsCard.jsx        # Card expansível ACTS (acordeão)
-│   └── prayer/
-│       └── PrayerRequests.jsx  # Sistema de pedidos de oração
-│
-├── screens/
-│   ├── HomeScreen.jsx          # Início: anel %, sessão do dia, stats
-│   ├── PrayerScreen.jsx        # Oração: timer + ACTS + pedidos
-│   ├── JourneyScreen.jsx       # Jornada: mapa dos 8 blocos + cronograma
-│   ├── ReadingScreen.jsx       # Leitura: lista de sessões
-│   ├── ProgressScreen.jsx      # Progresso: anel grande + barras por bloco
-│   └── ProfileScreen.jsx       # Perfil: dados + configurações
-│
-└── data/
-    └── bibleBlocks.js          # Dados dos 8 blocos + sessões + planos
+├── App.jsx            estado global, navegação e ligação entre as telas
+├── main.jsx           ponto de entrada
+├── sw.js              service worker (precache, cache do texto bíblico, push)
+├── index.css          variáveis de cor/tipografia e classes globais
+├── screens/           uma tela por arquivo
+├── components/        componentes por área (hoje, passos, biblia, comunidade…)
+├── i18n/              t(), idioma atual e o dicionário pt/en
+├── data/              blocos e livros da Bíblia, estudos, conquistas
+├── backend/           linha `user_data` do usuário e modo convidado
+└── <área>/            regras e acesso a dados de cada área
+                       (hoje, meuPlano, routine, timer, pedidos, biblia,
+                        biblioteca, anotar, busca, groups, friends,
+                        gamification, billing, privacy, auth…)
+
+api/                   funções da Vercel; `api/_lib` é código compartilhado,
+                       `api/admin` é o painel do Master
+supabase/migrations/   esquema, políticas de RLS e RPCs, em ordem numérica
+scripts/               testes (`test-*.mjs`) e geradores (texto bíblico,
+                       índice de busca, fontes, capturas do site)
+public/bible-text/     texto bíblico por versão e o índice de busca
+ios/, android-twa/     shells nativos
+fastlane/              ficha e capturas das lojas
+brand/                 geometria da marca e gerador dos ícones
+docs/                  LGPD, plano de incidente, plano do agente de IA
 ```
 
----
+As regras de cada área ficam em arquivos `*Math.js` puros (sem React e sem
+sessão), que é o que os testes exercitam; os arquivos `*Store.js` falam com o
+Supabase.
 
-## Backend — Supabase
+## Banco de dados
 
-O app já usa Supabase (Postgres + Auth) para autenticação e sincronização de
-progresso entre dispositivos — não é mais localStorage-only. Para rodar
-localmente:
+As migrações em `supabase/migrations/` são aplicadas em ordem numérica no
+projeto Supabase. Toda tabela tem RLS; o cliente fala direto com o Postgres
+usando a chave anon mais o JWT do usuário, então as políticas e as funções
+`security definer` são o controle de acesso de verdade. Os endpoints em `api/`
+usam a service role e conferem a identidade pelo JWT recebido.
 
-1. Crie um projeto gratuito em [supabase.com](https://supabase.com).
-2. Em **Project Settings → API**, copie a Project URL e a chave anon.
-3. Copie `.env.example` para `.env` e preencha `VITE_SUPABASE_URL` /
-   `VITE_SUPABASE_ANON_KEY`.
-4. No **SQL Editor** do projeto, rode a migração em
-   `supabase/migrations/0001_user_data.sql`.
-5. Em **Authentication → Email Templates**, configure o template de
-   recuperação de senha no formato OTP numérico (o app usa um código de 6
-   dígitos, não um link mágico).
+## Texto bíblico
 
-## Próximos passos para produção
+O texto (NVT em português, NLT em inglês) é gerado por
+`scripts/build-bible-text.mjs` a partir da API.Bible (precisa de
+`API_BIBLE_KEY`) e versionado em `public/bible-text/`. Depois de regenerar,
+rode `scripts/build-bible-search-index.mjs` e `scripts/build-verse-counts.mjs`,
+que só reprocessam o que já está no disco.
 
-### 1. Texto bíblico NVI
-- API licenciada: `https://scripture.api.bible`
-- Ou banco de dados próprio (requer licença da Biblica)
+## Deploy
 
-### 2. Deploy
-```bash
-# Vercel (mais simples)
-npm install -g vercel
-vercel
-
-# Ou Netlify
-npm install -g netlify-cli
-netlify deploy --prod --dir=dist
-```
-
-### 6. Ícones do app
-Adicionar em `public/icons/`:
-- `icon-192.png` (192×192px)
-- `icon-512.png` (512×512px)
-
-Usar o logo do Jesus' Corner como base.
-
----
-
-## Variáveis CSS do Design System
-
-```css
---or: #9D4300      /* Marrom-queimado principal (cor da logo) */
---olt: #F5E9DE     /* Tom claro (backgrounds) */
---bk: #121212      /* Preto principal */
---g1 a --g6        /* Escala de cinzas */
---gr: #16A34A      /* Verde (pedidos atendidos) */
---re: #DC2626      /* Vermelho (pedidos negados) */
-```
-
----
-
-## Algoritmo de sessões por palavras (NVI)
-
-A divisão das sessões segue a regra:
-1. Sempre começa no início de um capítulo
-2. Nunca interrompe um capítulo no meio
-3. Soma capítulos consecutivos até atingir a meta
-4. Se ultrapassar, conclui o capítulo inteiro
-5. Próxima sessão começa no capítulo seguinte
-
-Implementar em `src/utils/sessionAlgorithm.js` com base na contagem de
-palavras por capítulo da NVI (requer licença da Biblica).
+A Vercel faz o build (`npm run build`) e publica `dist/` junto com as funções
+de `api/`. Os crons e os limites de duração das funções estão em `vercel.json`;
+os crons exigem `CRON_SECRET`. Para as lojas, veja `fastlane/README.md`.

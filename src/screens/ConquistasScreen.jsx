@@ -15,7 +15,7 @@ import Medalha from '../components/gamificacao/Medalha'
 import { FAMILIES, TOTAL_ACHIEVEMENTS, familyAchievementId, blockAchievementId, ALL_ACHIEVEMENT_IDS, familyName, degrauName, blockLabel } from '../data/achievements'
 import { GAMIFICATION_BLOCKS, blockColorVar } from '../data/gamificationBlocks'
 import { loadGamificationStats } from '../gamification/evaluate'
-import { pickClosest, unseenIds } from '../gamification/achievementsMath'
+import { pickClosest, unseenIds, alignFamiliesWithStore } from '../gamification/achievementsMath'
 import { nextBlockToLight } from '../gamification/bibleProgressMath'
 import { closestPhrase, nextBlockFooter } from '../gamification/celebrationText'
 import { formatInt, deOf, monthName } from '../gamification/format'
@@ -48,7 +48,10 @@ export default function ConquistasScreen({ session, completedSet, gamification, 
   }, [gamification])
 
   const earnedCount = useMemo(() => ALL_ACHIEVEMENT_IDS.filter(id => store[id]).length, [store])
-  const closest = data ? pickClosest(data.states.families) : null
+  // O "próximo" de cada família parte do que já está ganho no store (o
+  // valor de agora pode ter caído — capítulo desmarcado).
+  const families = useMemo(() => (data ? alignFamiliesWithStore(data.states.families, store) : null), [data, store])
+  const closest = families ? pickClosest(families) : null
   const sinceMonth = data?.firstActivityIso ? monthName(new Date(data.firstActivityIso), lang) : null
   const blocksEarned = GAMIFICATION_BLOCKS.filter(b => store[blockAchievementId(b.id)]).length
   const nextBlock = data ? nextBlockToLight(data.progress) : null
@@ -89,7 +92,7 @@ export default function ConquistasScreen({ session, completedSet, gamification, 
         </div>
 
         {FAMILIES.map(fam => {
-          const st = data?.states.families.find(f => f.id === fam.id)
+          const st = families?.find(f => f.id === fam.id)
           const earnedN = fam.degraus.filter(d => store[familyAchievementId(fam.id, d.degrau)]).length
           const complete = earnedN === fam.degraus.length
           return (

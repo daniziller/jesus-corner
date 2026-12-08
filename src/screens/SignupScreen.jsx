@@ -2,8 +2,7 @@
 //
 // Aparece logo depois do onboarding (App.jsx, finishOnboarding) e também
 // pelo "Criar conta" da tela de entrar (13b). O cartão areia mostra o que
-// vai para a conta (plano montado, e capítulos já lidos quando existirem —
-// ver `chaptersRead`). Consentimento e idade mínima ficam aqui.
+// vai para a conta (o plano montado). Consentimento e idade mínima ficam aqui.
 //
 // Decisão de produto de 2026-09-07: ninguém usa o app sem criar conta —
 // saiu o "Continuar sem conta" que existia aqui (e o convite a cadastrar
@@ -14,6 +13,7 @@
 // vence", ver userDataStore.js), só não tem mais como "continuar sem".
 import { useState, useEffect, useRef } from 'react'
 import { signup, resendConfirmationEmail, isValidPassword } from '../auth/authStore'
+import { authErrorMessage } from '../auth/authErrors'
 import { markHasAuthenticated } from '../auth/hasAuthKey'
 import { t } from '../i18n'
 import { getAppLanguage } from '../i18n/appLanguageStore'
@@ -31,7 +31,7 @@ import { AccountShell, AccountField, AccountPasswordField, AccountPrimaryButton,
 
 const RESEND_COOLDOWN = 60
 
-export default function SignupScreen({ chaptersRead = 0, planId, onAuthenticated, onBack, onGoLogin }) {
+export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogin }) {
   const lang = getAppLanguage() ?? 'pt'
   const L = (k, vars) => t(`account.${k}`, vars, lang)
   const plan = PLANS.find(p => p.id === planId) ?? PLANS.find(p => p.id === 'standard')
@@ -58,6 +58,7 @@ export default function SignupScreen({ chaptersRead = 0, planId, onAuthenticated
     if (!isValidPassword(password)) { setError(L('passwordRule')); return }
     if (!requiredChecked(consent)) { setError(t('auth.mustAgreeToTerms', undefined, lang)); return }
     setLoading(true)
+    let createdUser
     try {
       // O quadro não tem o toggle de perfil público: a conta nasce privada
       // (dá pra abrir depois em Perfil). A idade (18+) vem da caixa própria
@@ -65,6 +66,18 @@ export default function SignupScreen({ chaptersRead = 0, planId, onAuthenticated
       const hadGuestRow = hasGuestRow()
       const user = await signup({ name: name.trim(), email, password, language: lang, isPublic: false, ageConfirmed: true })
       setError('')
+
+      // E-mail que já tem conta confirmada (ver alreadyRegistered em
+      // authStore.signup): mostra a mesma tela de "confirme seu e-mail" de um
+      // cadastro novo — dizer "essa conta já existe" revelaria quem tem conta
+      // — mas não guarda nada neste aparelho. Consentimento e plano/ordem/
+      // minutos pendentes seriam aplicados por cima da conta existente no
+      // próximo login aqui.
+      if (user.alreadyRegistered) {
+        setConfirmationEmail(user.email)
+        setLoading(false)
+        return
+      }
 
       // Migra o progresso feito sem conta neste aparelho (leitura/plano já
       // guardados em localStorage). Sem linha de convidado não faz nada.
@@ -92,6 +105,11 @@ export default function SignupScreen({ chaptersRead = 0, planId, onAuthenticated
 
       if (user.needsEmailConfirmation) {
         if (!hadGuestRow) savePendingOnboardingChoices({ planId: plan.id, readingOrder: 'ot_first', stepMinutes })
+        // Funil do admin: com a confirmação de e-mail ligada (o padrão), este
+        // é o único ponto em que a conta nasce — o trackOnboardingEvent lá de
+        // baixo nunca rodava. Sem userId: ainda não há sessão, o servidor
+        // guardaria como anônimo de qualquer jeito.
+        trackOnboardingEvent('signup_completed')
         setConfirmationEmail(user.email)
         setLoading(false)
         return
@@ -106,9 +124,20 @@ export default function SignupScreen({ chaptersRead = 0, planId, onAuthenticated
         setStepMinutes(stepMinutes).catch(() => {})
       }
       trackOnboardingEvent('signup_completed', { userId: user.id })
-      onAuthenticated(user)
+      createdUser = user
     } catch (err) {
-      setError(err.message === 'rate_limited' ? t('auth.signupRateLimited', undefined, lang) : err.message)
+      setError(authErrorMessage(err, lang))
+      setLoading(false)
+      return
+    }
+    // A conta já existe neste ponto: se o carregamento falhar, o aviso não
+    // pode sugerir que o cadastro deu errado (tentar de novo daria "e-mail já
+    // cadastrado"). O botão volta a ficar disponível em vez de travar.
+    try {
+      await onAuthenticated(createdUser)
+    } catch (err) {
+      console.error('Falha ao carregar a conta depois do cadastro', err)
+      setError(L('errLoadAfterSignup'))
       setLoading(false)
     }
   }
@@ -126,14 +155,6 @@ export default function SignupScreen({ chaptersRead = 0, planId, onAuthenticated
 
       <div style={styles.sandCard}>
         <p style={styles.sandLabel}>{L('goesToAccount')}</p>
-        {/* Quem chega pelo "Criar conta" do login sem ter lido nada não tem
-            capítulo pra mostrar — a linha some, o plano fica. */}
-        {chaptersRead > 0 && (
-          <div style={{ ...styles.sandRow, margin: '0 0 9px' }}>
-            <span style={styles.sandDot} />
-            <p style={styles.sandText}>{chaptersRead === 1 ? L('chapterThisWeek') : L('chaptersThisWeek', { n: chaptersRead })}</p>
-          </div>
-        )}
         <div style={styles.sandRow}>
           <span style={styles.sandDot} />
           <p style={styles.sandText}>{plan.minutesPerDay ? L('planBuilt', { min: plan.minutesPerDay }) : L('planBuiltFree')}</p>

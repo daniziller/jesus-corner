@@ -11,16 +11,8 @@ import { ExpirationPlugin } from 'workbox-expiration'
 
 precacheAndRoute(self.__WB_MANIFEST)
 
-// Mesmas duas rotas de runtime caching que existiam na config generateSW
-// (vite.config.js antigo) — portadas pra cá pra não perder cache offline.
-registerRoute(
-  ({ url }) => url.origin === 'https://fonts.googleapis.com',
-  new CacheFirst({
-    cacheName: 'google-fonts-cache',
-    plugins: [new ExpirationPlugin({ maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 })],
-  })
-)
-
+// Cache offline do texto bíblico (a fonte Manrope é auto-hospedada e já
+// vem no precache — a antiga rota do Google Fonts não servia mais nada).
 registerRoute(
   ({ url }) => /\/bible-text\/.*\.json$/.test(url.pathname),
   new CacheFirst({
@@ -30,7 +22,10 @@ registerRoute(
 )
 
 self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
+// Apaga o cache da antiga rota do Google Fonts nas instalações antigas.
+self.addEventListener('activate', event => event.waitUntil(
+  caches.delete('google-fonts-cache').catch(() => {}).then(() => self.clients.claim())
+))
 
 // Lembrete diário de leitura (api/send-reading-reminders.js) chega aqui.
 self.addEventListener('push', event => {

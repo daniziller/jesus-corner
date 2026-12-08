@@ -6,8 +6,8 @@
 import { readFileSync } from 'node:fs'
 import {
   longDate, savedTitle, savedHeaderLine, summaryLabel, summaryNote, wordsFingerprint, summaryPlan, storedSummary, summaryParts,
-  savedPoints, savedNumbers, pointsLabel, passagesLabel, markLabel, savedPassages, passagesToMark, markState, readLine, savedBlocks,
-  groupPostOfNote, groupsToShare, sharedLine, shareTextOfNote,
+  savedPoints, savedNumbers, pointsLabel, passagesLabel, markLabel, savedPassages, passagesToMark, markState, readLine,
+  groupPostOfNote, groupsToShare, postsToRemove, nextGroupPosts, sharedLine, shareTextOfNote,
 } from '../src/anotar/guardadaMath.js'
 import { openNote, notePayload } from '../src/anotar/anotarMath.js'
 
@@ -43,7 +43,7 @@ check('título; sem título, "Sem título"', [savedTitle(nota), savedTitle({ tit
 check('três números: minutos anotando, pontos (tópicos com texto) e passagens', savedNumbers(nota).map(n => `${n.value} ${n.label}`), ['24 min anotando', '3 pontos', '3 passagens'])
 check('singular: "1 ponto", "1 passagem"; menos de um minuto conta 1', savedNumbers({ durationSeconds: 20, body: [{ type: 'topic', text: 'Um' }], passages: [{ book: 'Salmos', chapter: 23, verseStart: 1 }] }).map(n => `${n.value} ${n.label}`), ['1 min anotando', '1 ponto', '1 passagem'])
 check('número zero: a coluna não aparece', savedNumbers({ ...nota, durationSeconds: 0, body: [{ type: 'text', text: 'só texto' }] }).map(n => n.key), ['passages'])
-check('os três zerados: o cartão não aparece', [savedNumbers({ text: 'uma anotação antiga, só texto' }), savedBlocks({ text: 'uma anotação antiga, só texto' }).numbers], [[], false])
+check('os três zerados: o cartão não aparece', savedNumbers({ text: 'uma anotação antiga, só texto' }), [])
 check('milhar com ponto', savedNumbers({ durationSeconds: 72000 * 60 / 60 })[0].value, '1.200 min')
 check('os pontos, numerados em ordem (tópico vazio não conta)', savedPoints(nota).map(p => `${p.n}. ${p.text}`), ['1. A fome que obriga a voltar', '2. O irmão que precisa ser entregue', '3. A garantia que alguém oferece com o próprio nome'])
 check('as passagens, por extenso', savedPassages(nota).map(p => [p.label, p.book, p.chapter, p.verse]), [['Gênesis 43:3', 'Gênesis', 43, 3], ['Gênesis 41:51', 'Gênesis', 41, 51], ['Tiago 1:3-4', 'Tiago', 1, 3]])
@@ -55,10 +55,10 @@ check('"{n} palavras · # etiqueta · # etiqueta" — só as palavras da pessoa 
 check('uma palavra; sem etiquetas', [readLine({ text: 'Amém' }), readLine({ text: 'Graça e paz' })], ['1 palavra', '3 palavras'])
 
 // ── o que aparece e o que some ────────────────────────────────────────
-check('anotação completa: síntese, números, pontos e passagens', savedBlocks(nota), { summary: true, numbers: true, points: true, passages: true })
-check('menos de ~40 palavras: o bloco da síntese não aparece', savedBlocks({ ...nota, body: [{ type: 'text', text: 'Curta demais para ter síntese.' }, ...nota.body.slice(1)] }).summary, false)
-check('40 palavras é o limite: 39 não, 40 sim', [39, 40].map(n => savedBlocks({ text: Array.from({ length: n }, () => 'palavra').join(' ') }).summary), [false, true])
-check('sem tópicos, o cartão dos pontos não aparece; sem passagens, o das passagens também não', savedBlocks({ ...nota, passages: [], body: [nota.body[0]] }), { summary: true, numbers: true, points: false, passages: false })
+// (a tela decide pelos próprios savedNumbers/savedPoints/savedPassages e
+// pelo summaryPlan; aqui fica o corte de ~40 palavras da síntese)
+check('menos de ~40 palavras: o bloco da síntese não aparece', summaryPlan({ ...nota, body: [{ type: 'text', text: 'Curta demais para ter síntese.' }, ...nota.body.slice(1)] }).action, 'none')
+check('40 palavras é o limite: 39 não, 40 sim', [39, 40].map(n => summaryPlan({ text: Array.from({ length: n }, () => 'palavra').join(' ') }).action), ['none', 'request'])
 
 // ── a síntese guardada ────────────────────────────────────────────────
 const sintese = { before: 'Você voltou duas vezes ao mesmo ponto', highlight: 'a mudança de um homem ao longo de vinte anos de espera', after: '' }
@@ -94,6 +94,9 @@ check('um rascunho com grupo escolhido não vai a lugar nenhum enquanto é rascu
 check('ao finalizar, vai aos grupos escolhidos', groupsToShare({ chosen: ['g1', 'g2'], finalizedNow: true }), ['g1', 'g2'])
 check('finalizar de novo uma anotação já compartilhada não publica de novo', groupsToShare({ chosen: ['g1'], wasFinalized: true, finalizedNow: true, sharedBefore: ['g1'] }), [])
 check('numa anotação já finalizada, só o grupo escolhido depois recebe', groupsToShare({ chosen: ['g1', 'g2'], wasFinalized: true, sharedBefore: ['g1'] }), ['g2'])
+check('tirar um grupo de "Quem vê" numa anotação finalizada tira a publicação daquele grupo', postsToRemove({ chosen: ['g2'], wasFinalized: true, sharedBefore: ['g1', 'g2'], groupPosts: { g1: 'p1', g2: 'p2' } }), [{ groupId: 'g1', postId: 'p1' }])
+check('rascunho, ou grupo sem id guardado (levada antes do campo existir): nada a tirar', [postsToRemove({ chosen: [], wasFinalized: false, sharedBefore: ['g1'], groupPosts: { g1: 'p1' } }), postsToRemove({ chosen: [], wasFinalized: true, sharedBefore: ['g1'], groupPosts: {} })], [[], []])
+check('o mapa de onde a anotação está: entra quem recebeu, sai quem foi tirado', [nextGroupPosts({ g1: 'p1' }, { added: [{ groupId: 'g2', postId: 'p2' }], removed: ['g1'] }), nextGroupPosts(undefined, { added: [{ groupId: 'g3', postId: null }] })], [{ g2: 'p2' }, {}])
 const grupos = [{ groupId: 'g1', name: 'Grupo Semente' }, { groupId: 'g2', name: 'Manhã com a Palavra' }, { groupId: 'g3', name: 'Família' }]
 check('a linha de confirmação', [sharedLine(grupos, ['g1']), sharedLine(grupos, ['g1', 'g2']), sharedLine(grupos, ['g1', 'g2', 'g3']), sharedLine(grupos, []), sharedLine(grupos, ['saiu'])], ['Compartilhada com Grupo Semente.', 'Compartilhada com Grupo Semente e Manhã com a Palavra.', 'Compartilhada com Grupo Semente, Manhã com a Palavra e Família.', null, null])
 

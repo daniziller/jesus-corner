@@ -56,7 +56,11 @@ export default function StudyOrganizeScreen({ session, onEndStudy, onNavigate, o
       setSource(active ? (ai.some(s => s.id === active.id) ? 'ai' : inductive.some(s => s.id === active.id) ? 'inductive' : 'jesusCorner') : null)
       if (active) {
         const total = active.sessions?.length ?? 0
-        const done = (active.sessions ?? []).filter(s => isStudySessionDone(doneSet, active.id, s.id)).length
+        // Formato novo (dia com `book`): feito = `completedAt`
+        // (studyDayStore.js); studies_completed só vale pro modelo antigo.
+        const done = active.sessions?.[0]?.book
+          ? active.sessions.filter(s => s.completedAt).length
+          : (active.sessions ?? []).filter(s => isStudySessionDone(doneSet, active.id, s.id)).length
         setProgress({ done, total })
       }
       const queued = ai.find(s => s.id !== activeStudyId)
@@ -128,7 +132,7 @@ export default function StudyOrganizeScreen({ session, onEndStudy, onNavigate, o
                 <div style={styles.daysList}>
                   {(study.sessions ?? []).map((s, i) => (
                     <div key={s.id ?? i} style={styles.daysListRow}>
-                      <span style={{ ...styles.daysListIdx, ...(isStudySessionDone(completedStudySet, study.id, s.id) ? styles.daysListIdxDone : {}) }}>{i + 1}</span>
+                      <span style={{ ...styles.daysListIdx, ...((s.completedAt || isStudySessionDone(completedStudySet, study.id, s.id)) ? styles.daysListIdxDone : {}) }}>{i + 1}</span>
                       <span style={styles.daysListTitle}>{lang === 'en' ? (s.titleEn ?? s.title) : s.title}</span>
                     </div>
                   ))}

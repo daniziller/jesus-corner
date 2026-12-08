@@ -146,12 +146,14 @@ export function withMethod(plan, key, method) {
   if (key === 'prayer') return { ...plan, prayerMethod: method === 'free' ? 'free' : 'acts' }
   return { ...plan, reflectionMethod: method === 'free' ? 'free' : 'questions' }
 }
-// Desmarcar o último dia desliga o passo (HANDOFF §12.3).
+// Desmarcar o último dia desliga o passo (HANDOFF §12.3) — e equivale ao
+// switch: o dia fica guardado, para o passo religado voltar "com os dias
+// que tinha" (§12.4) em vez de ligado sem dia nenhum.
 export function withDayToggled(plan, key, dayIdx) {
   const days = [...plan.stepDays[key]]
   days[dayIdx] = !days[dayIdx]
   const next = { ...plan, stepDays: { ...plan.stepDays, [key]: days } }
-  if (!days.some(Boolean)) return { plan: withEnabled(next, key, false), disabled: true }
+  if (!days.some(Boolean)) return { plan: withEnabled(plan, key, false), disabled: true }
   return { plan: next, disabled: false }
 }
 export function withClock(plan, key, on) {

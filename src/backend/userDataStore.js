@@ -18,9 +18,40 @@ import { computeGuestMergePatch } from './guestMergeMath'
 // Exportada (Bloco 2 do redesign) pra que as tabelas novas fora de
 // user_data (session_seconds, chapters_read — ver src/backend/
 // guestTableStore.js) saibam se há sessão real sem duplicar a chamada.
+//
+// Lê a sessão guardada (getSession), sem ir à rede. Antes usava getUser(),
+// que vai à rede a cada chamada e, numa falha qualquer (sem sinal, 5xx,
+// 429), devolvia `user: null` sem lançar — e "sem usuário" aqui quer dizer
+// "convidado": fetchRow devolvia a linha local de convidado (vazia) e o
+// read-modify-write das stores regravava o progresso real a partir dela,
+// ou a escrita caía no localStorage e sumia. Agora:
+// - sessão guardada → o id dela;
+// - erro ao obter a sessão (ex: renovação do token sem rede) → lança;
+// - sem sessão nenhuma → null (convidado), A MENOS que esta aba já tenha
+//   visto uma conta: aí a sessão caiu sozinha (saiu em outro aparelho/aba,
+//   token revogado) e lança em vez de gravar como convidado. O App zera
+//   esse estado (resetSessionGuard) ao sair e ao perceber a saída.
+let lastUserId = null
+
+export function resetSessionGuard() {
+  lastUserId = null
+}
+
 export async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+  let result
+  try {
+    result = await supabase.auth.getSession()
+  } catch {
+    throw new Error('session_unavailable')
+  }
+  if (result.error) throw new Error('session_unavailable')
+  const id = result.data?.session?.user?.id ?? null
+  if (id) {
+    lastUserId = id
+    return id
+  }
+  if (lastUserId) throw new Error('session_lost')
+  return null
 }
 
 // Convidado (redesign 1g/etapa 7) — "deixar a pessoa ler antes de

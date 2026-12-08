@@ -17,6 +17,7 @@ import { createClient } from '@supabase/supabase-js'
 import webpush from 'web-push'
 import { requireAdmin } from '../_lib/adminAuth.js'
 import { fetchAllPaged } from '../_lib/paged.js'
+import { escapeHtml } from '../_lib/escapeHtml.js'
 import { sendEmail } from '../_lib/resend.js'
 import { listAllUsers } from '../_lib/adminUsers.js'
 import { emailFooterLinksHtml } from '../_lib/emailFooter.js'
@@ -25,6 +26,7 @@ import { EMAIL_PURPOSES, consentMap, unsubscribeUrl, unsubscribeHeaders } from '
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 const NOTIFICATION_TYPE = 'admin_broadcast'
 const NOTIFICATION_BATCH_SIZE = 500
+const PUSH_ID_CHUNK = 200
 const EMAIL_CONCURRENCY = 15
 const APP_URL = 'https://app.jesuscorner.app'
 
@@ -92,11 +94,17 @@ async function resolveRecipientIds({ recipientMode, recipientUserId, segment }, 
   }
 
   if (segment?.accessType || segment?.plan || segment?.currency) {
-    let query = supabaseAdmin.from('subscriptions').select('user_id')
-    if (segment.accessType) query = query.eq('access_type', segment.accessType)
-    if (segment.plan) query = query.eq('plan', segment.plan)
-    if (segment.currency) query = query.eq('currency', segment.currency)
-    const { data, error } = await query
+    // Paginado: um segmento grande (ex.: todos os trials) passaria das
+    // 1.000 linhas e encolheria em silêncio.
+    const { data, error } = await fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id', {
+      apply: q => {
+        if (segment.accessType) q = q.eq('access_type', segment.accessType)
+        if (segment.plan) q = q.eq('plan', segment.plan)
+        if (segment.currency) q = q.eq('currency', segment.currency)
+        return q
+      },
+      order: ['user_id'],
+    })
     if (error) throw error
     allowed = intersect(allowed, new Set((data ?? []).map(r => r.user_id)))
   }
@@ -117,8 +125,6 @@ async function resolveRecipientIds({ recipientMode, recipientUserId, segment }, 
 
   return allowed
 }
-
-const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
 function buildBroadcastHtml(title, body, unsubscribe) {
   title = escapeHtml(title)
@@ -273,30 +279,44 @@ export default async function handler(req, res) {
 
   let pushSent = 0
   let pushFailed = 0
+  let pushError = false
   if (shouldSendPush) {
+    // Em blocos de ids (como o consentMap): o .in() com todos os
+    // destinatários vai na URL e, com algumas centenas de pessoas, estoura o
+    // limite de tamanho — o push sumia inteiro e o painel mostrava 0 enviados
+    // como se estivesse tudo certo. Cada bloco é paginado (uma pessoa pode
+    // ter vários aparelhos). Falha de leitura vira pushError na resposta.
     const recipientIds = recipients.map(r => r.id)
-    const { data: subs, error: subsErr } = await supabaseAdmin
-      .from('push_subscriptions').select('user_id, endpoint, p256dh, auth').in('user_id', recipientIds)
-    if (subsErr) {
-      console.error('Failed to load push subscriptions for broadcast:', subsErr.message)
-    } else {
-      const contentByUser = new Map(recipients.map(r => [r.id, r]))
-      for (const sub of subs ?? []) {
-        const content = contentByUser.get(sub.user_id)
-        if (!content) continue
-        try {
-          await webpush.sendNotification(
-            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-            JSON.stringify({ title: content.title, body: content.body, url: '/' })
-          )
-          pushSent++
-        } catch (err) {
-          pushFailed++
-          if (err.statusCode === 404 || err.statusCode === 410) {
-            await supabaseAdmin.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
-          } else {
-            console.error('Failed to send broadcast push:', err.message)
-          }
+    const subs = []
+    for (let i = 0; i < recipientIds.length; i += PUSH_ID_CHUNK) {
+      const ids = recipientIds.slice(i, i + PUSH_ID_CHUNK)
+      const { data, error: subsErr } = await fetchAllPaged(supabaseAdmin, 'push_subscriptions', 'id, user_id, endpoint, p256dh, auth', {
+        apply: q => q.in('user_id', ids),
+        order: ['id'],
+      })
+      if (subsErr) {
+        console.error('Failed to load push subscriptions for broadcast:', subsErr.message)
+        pushError = true
+        continue
+      }
+      subs.push(...(data ?? []))
+    }
+    const contentByUser = new Map(recipients.map(r => [r.id, r]))
+    for (const sub of subs) {
+      const content = contentByUser.get(sub.user_id)
+      if (!content) continue
+      try {
+        await webpush.sendNotification(
+          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          JSON.stringify({ title: content.title, body: content.body, url: '/' })
+        )
+        pushSent++
+      } catch (err) {
+        pushFailed++
+        if (err.statusCode === 404 || err.statusCode === 410) {
+          await supabaseAdmin.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
+        } else {
+          console.error('Failed to send broadcast push:', err.message)
         }
       }
     }
@@ -314,5 +334,5 @@ export default async function handler(req, res) {
   })
   if (logErr) console.error('Failed to log broadcast:', logErr.message)
 
-  return res.status(200).json({ ok: true, recipients: recipients.length, emailsSent, emailsFailed, pushSent, pushFailed })
+  return res.status(200).json({ ok: true, recipients: recipients.length, emailsSent, emailsFailed, pushSent, pushFailed, pushError })
 }

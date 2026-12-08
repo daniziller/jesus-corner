@@ -46,6 +46,11 @@ export default async function handler(req, res) {
     try {
       await grantFreeAccessFromInvite(invite, caller.id)
     } catch (err) {
+      // Assinatura ativa no Play/App Store: o convite continua pendente e a
+      // tela pede pra cancelar lá primeiro (o servidor não consegue).
+      if (err.message === 'store_subscription_active') {
+        return res.status(409).json({ error: 'store_subscription_active' })
+      }
       console.error('Failed to grant free access from code:', err.message)
       return res.status(500).json({ error: 'grant_failed' })
     }

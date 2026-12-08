@@ -51,6 +51,9 @@ const APP_URL = 'https://app.jesuscorner.app'
 // 31a (Bloco 13 escolheu construir o histórico completo, não só o mais
 // recente).
 const KEEP_LAST_SUMMARIES = 16
+// Folga de ~30s antes do maxDuration de 300s (vercel.json) pra fechar a
+// resposta com o parcial.
+const TIME_BUDGET_MS = 270 * 1000
 
 const COPY = {
   pt: {
@@ -157,13 +160,18 @@ function collectWeekNotes(notes, weekStartKey, weekEndKey) {
 
 // Paginado (500 por página) — select() sem range() no PostgREST/Supabase
 // devolve no máximo 1000 linhas por padrão, o que silenciosamente ignoraria
-// o resto da base assim que ela crescesse além disso.
-async function fetchAllPaged(table, columns, apply) {
+// o resto da base assim que ela crescesse além disso. `order` (colunas que
+// identificam a linha) é obrigatório: sem ordem estável, uma escrita no meio
+// da paginação move linhas entre páginas — gente pulada e gente processada
+// duas vezes (duas notificações, dois e-mails).
+async function fetchAllPaged(table, columns, order, apply) {
   const PAGE = 500
   const rows = []
   for (let from = 0; ; from += PAGE) {
-    let q = supabaseAdmin.from(table).select(columns).range(from, from + PAGE - 1)
+    let q = supabaseAdmin.from(table).select(columns)
     if (apply) q = apply(q)
+    for (const col of order) q = q.order(col)
+    q = q.range(from, from + PAGE - 1)
     const { data, error } = await q
     if (error) throw error
     rows.push(...(data ?? []))
@@ -229,6 +237,7 @@ export default async function handler(req, res) {
   // Atividade depois das 20h de domingo (raro, mas existe) fica de fora
   // desta semana — mesma aproximação intencional do horário do próprio job.
   const now = new Date()
+  const startedAt = now.getTime()
   const monday = mondayOf(now)
   const { weekKey, startKey, endKey } = weekRangeFor(monday)
   // Bordas do intervalo em timestamptz (created_at) — endKey + 1 dia,
@@ -239,19 +248,19 @@ export default async function handler(req, res) {
   let userDataRows, sessionRows, chapterRows, intentionRows, memberRows, commentRows, pushSubs, aiChatRows, subscriptionRows
   try {
     [userDataRows, sessionRows, chapterRows, intentionRows, memberRows, commentRows, pushSubs, aiChatRows, subscriptionRows] = await Promise.all([
-      fetchAllPaged('user_data', 'user_id, plan_id, reading_order, notes, daily_routine, weekly_goal_days, weekly_summaries'),
-      fetchAllPaged('session_seconds', 'user_id, data, passo, segundos, created_at', q => q.gte('data', startKey).lte('data', endKey)),
-      fetchAllPaged('chapters_read', 'user_id, livro, capitulo, created_at', q => q.gte('created_at', startIso).lt('created_at', endExclusiveIso)),
-      fetchAllPaged('group_prayer_intentions', 'user_id, prayer_request_id, created_at, prayer_request:group_prayer_requests!group_prayer_intentions_prayer_request_id_fkey(user_id)', q => q.gte('created_at', startIso).lt('created_at', endExclusiveIso)),
-      fetchAllPaged('reading_group_members', 'user_id, group_id, reading_groups(name)', q => q.eq('status', 'joined')),
-      fetchAllPaged('group_comments', 'group_id, created_at', q => q.gte('created_at', startIso).lt('created_at', endExclusiveIso)),
-      fetchAllPaged('push_subscriptions', 'user_id, endpoint, p256dh, auth'),
+      fetchAllPaged('user_data', 'user_id, plan_id, reading_order, notes, daily_routine, weekly_goal_days, weekly_summaries', ['user_id']),
+      fetchAllPaged('session_seconds', 'user_id, data, passo, segundos, created_at', ['id'], q => q.gte('data', startKey).lte('data', endKey)),
+      fetchAllPaged('chapters_read', 'user_id, livro, capitulo, created_at', ['id'], q => q.gte('created_at', startIso).lt('created_at', endExclusiveIso)),
+      fetchAllPaged('group_prayer_intentions', 'user_id, prayer_request_id, created_at, prayer_request:group_prayer_requests!group_prayer_intentions_prayer_request_id_fkey(user_id)', ['prayer_request_id', 'user_id'], q => q.gte('created_at', startIso).lt('created_at', endExclusiveIso)),
+      fetchAllPaged('reading_group_members', 'user_id, group_id, reading_groups(name)', ['group_id', 'user_id'], q => q.eq('status', 'joined')),
+      fetchAllPaged('group_comments', 'group_id, created_at', ['id'], q => q.gte('created_at', startIso).lt('created_at', endExclusiveIso)),
+      fetchAllPaged('push_subscriptions', 'user_id, endpoint, p256dh, auth', ['id']),
       // "Perguntas à IA" (31a) — só as mensagens que a PRÓPRIA pessoa
       // mandou (role='user'), não a resposta da IA junto.
-      fetchAllPaged('text_ai_chats', 'user_id, created_at', q => q.eq('role', 'user').gte('created_at', startIso).lt('created_at', endExclusiveIso)),
+      fetchAllPaged('text_ai_chats', 'user_id, created_at', ['id'], q => q.eq('role', 'user').gte('created_at', startIso).lt('created_at', endExclusiveIso)),
       // Quem assina: só o Premium recebe o texto escrito do resumo (pedido
       // dela, 2026-11-18 — a conta grátis não usa IA nenhuma).
-      fetchAllPaged('subscriptions', 'user_id, status, access_type, cancel_at_period_end, current_period_end'),
+      fetchAllPaged('subscriptions', 'user_id, status, access_type, cancel_at_period_end, current_period_end', ['user_id']),
     ])
   } catch (err) {
     console.error('Failed to load weekly digest source data:', err.message)
@@ -301,8 +310,16 @@ export default async function handler(req, res) {
   }
 
   let sent = 0, skippedBlank = 0, skippedAlreadyDone = 0, skippedNoEmail = 0, failed = 0
+  let timedOut = false
 
   for (const row of userDataRows) {
+    // Para antes do limite da function (maxDuration 300 no vercel.json) e
+    // devolve o parcial (timedOut: true), em vez de ser morta no meio de
+    // uma pessoa. Hoje só há um agendamento por domingo no vercel.json:
+    // quem ficou pra trás fica sem o resumo da semana, a menos que a
+    // função rode de novo no mesmo domingo (o weekKey já gravado faz pular
+    // quem já recebeu).
+    if (Date.now() - startedAt > TIME_BUDGET_MS) { timedOut = true; break }
     try {
       const summaries = row.weekly_summaries ?? []
       if (summaries.some(s => s.weekKey === weekKey)) { skippedAlreadyDone++; continue }
@@ -342,8 +359,10 @@ export default async function handler(req, res) {
         try {
           summaryText = await meterAi(row.user_id, 'resumo-da-semana', () => generateWeeklySummaryText({ lang, notesText, applicationLine }))
         } catch (err) {
+          // Sem o texto, a pessoa ainda recebe o resumo com os números (como
+          // quem não assina) — antes o `continue` jogava fora a semana inteira.
           console.error('Failed to generate weekly summary text for', row.user_id, err.message)
-          continue
+          summaryText = null
         }
       }
 
@@ -415,5 +434,5 @@ export default async function handler(req, res) {
     }
   }
 
-  return res.status(200).json({ ok: true, checked: userDataRows.length, sent, skippedBlank, skippedAlreadyDone, skippedNoEmail, failed })
+  return res.status(200).json({ ok: true, checked: userDataRows.length, sent, skippedBlank, skippedAlreadyDone, skippedNoEmail, failed, timedOut })
 }

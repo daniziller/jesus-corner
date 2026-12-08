@@ -25,7 +25,7 @@ import { getAllSessions } from '../metrics/sessionDurationStore'
 import { totalsByStep, averageSessionSeconds } from '../metrics/sessionDurationMath'
 import { getAllChapterReadRows } from '../bible/chapterReadLog'
 import { getDailyRoutine } from '../routine/dailyRoutineStore'
-import { getWeeklyDays } from '../routine/weeklyDaysStore'
+import { getStepDays } from '../routine/stepDaysStore'
 import { periodRange, mostCommonHour, hourRangeLabel, chaptersReadInPeriod, reflectionDaysInPeriod, splitHoursMinutes } from '../metrics/metricsSummary'
 import { countChaptersRead, totalBibleChapters, computeProjection, formatYearsMonths } from '../plan/readingProjection'
 import { computeCompletedBooks } from '../utils/progress'
@@ -49,13 +49,16 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
 
   useEffect(() => {
     let alive = true
-    Promise.all([getAllSessions(), getAllChapterReadRows(), getDailyRoutine(), getWeeklyDays()])
+    Promise.all([getAllSessions(), getAllChapterReadRows(), getDailyRoutine(), getStepDays()])
       .then(([sessions, chapters, routine, days]) => {
         if (!alive) return
         setSessionRows(sessions)
         setChapterRows(chapters)
         setDailyRoutine(routine)
-        setWeeklyDays(days)
+        // Os dias da LEITURA (step_days, os que Ajustar grava) — não o
+        // weekly_days antigo, que Ajustar não muda: a projeção ficava presa
+        // aos dias de antes e discordava do Meu Plano.
+        setWeeklyDays(days.reading)
       })
       .catch(err => console.error('Failed to load metrics data', err))
     return () => { alive = false }

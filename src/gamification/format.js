@@ -15,10 +15,6 @@ export function formatPct(value, lang = 'pt') {
   return `${formatPercent(value, lang)}%`
 }
 
-export function plural(n, singular, pluralForm) {
-  return n === 1 ? singular : pluralForm
-}
-
 // "faltam 9 capítulos" / "falta 1 capítulo" · "9 chapters to go"
 export function faltamPhrase(n, singular, pluralForm, lang = 'pt') {
   if (lang === 'en') return `${formatInt(n, lang)} ${n === 1 ? singular : pluralForm} to go`

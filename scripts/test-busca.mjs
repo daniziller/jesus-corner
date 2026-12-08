@@ -87,7 +87,7 @@ check('texto do cartão: o versículo; num intervalo, os dois primeiros e "…";
 check('intervalo de dois versículos: sem "…"', referencePreview(interpretReference('gl 5 22-23').readings[0]), { chapter: 5, verses: [22, 23], ellipsis: false })
 check('o que era (buscas recentes)', [referenceKind(jo316), referenceKind(rm8), referenceKind(jo3), referenceKind(mt57)], ['Versículo', 'Trecho', 'Capítulo', 'Capítulos'])
 check('"O capítulo inteiro": só quando há versículo', [wholeChapterRow(jo316), wholeChapterRow(jo3), wholeChapterRow(mt57)], [{ title: 'João 3', sub: '36 versículos' }, null, null])
-check('nome do livro no idioma da conta', [bookDisplayName('João', 'en'), bookDisplayName('João'), formatReference(jo316, 'en'), openReferenceLabel(jo316, 'en')], ['John', 'João', 'John 3:16', 'Abrir John 3 no versículo 16'])
+check('nome do livro no idioma da conta', [bookDisplayName('João', 'en'), bookDisplayName('João'), formatReference(jo316, 'en'), openReferenceLabel(jo316, 'en'), referenceKind(rm8, 'en'), wholeChapterRow(jo316, 'en')], ['John', 'João', 'John 3:16', 'Open John 3 at verse 16', 'Passage', { title: 'John 3', sub: '36 verses' }])
 
 // ── Textos fixos ────────────────────────────────────────────────────────
 check('texto de apoio do campo', [STRINGS.pt.bibliaTx.searchHint, STRINGS.en.bibliaTx.searchHint], ['Livro, referência, palavra ou tema', 'Book, reference, word or theme'])

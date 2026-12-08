@@ -4,7 +4,7 @@
 // interrompido; tudo feito; dia de descanso; todos os passos desligados;
 // dia de estudo; leitura + estudo no mesmo dia; um passo só; virada de
 // dia; rótulo do botão; texto da direita da barra; plurais.
-import { computeMeuPlano, stepsCountText, barRightText, buttonLabel, nowCardLabel, nowCardMinutes, nowCardAria, doneLine, stepDescription, stepsSentence, tomorrowCard, seuPlanoLine, studiesLine, doneTitle, isStudyOnlyDay, formatHour, resolveMinutes, weekCountSentence, studyReturnDate } from '../src/meuPlano/meuPlanoMath.js'
+import { computeMeuPlano, stepsCountText, barRightText, buttonLabel, nowCardLabel, nowCardMinutes, nowCardAria, doneLine, stepDescription, stepsSentence, tomorrowCard, seuPlanoLine, studiesLine, doneTitle, isStudyOnlyDay, formatHour, resolveMinutes, weekCountSentence, studyReturnDate, readingPlanName } from '../src/meuPlano/meuPlanoMath.js'
 import { dateKey } from '../src/utils/dateKey.js'
 
 let failures = 0
@@ -108,6 +108,9 @@ check('minutos com fallback do plano', resolveMinutes({ prayer: null, reading: 2
   check('inglês: descrições, frase de passos e linhas', [stepDescription('prayer', 'upcoming', { prayerMethod: 'acts' }, 'en'), stepDescription('reading', 'now', { readingPassage: 'Genesis 41' }, 'en'), stepsSentence(['prayer', 'study', 'reflection'], 'en'), seuPlanoLine(1, 'March 2029', 'en'), studiesLine(1, 2, 'en'), doneTitle(3, 'en'), weekCountSentence(1, 2, 6, 'en')], ['ACTS · four guided stages', 'Genesis 41 — where you left off', 'Prayer, study and reflection', '1 reading a week · ends in March 2029', '1 saved · 2 completed', 'You did all three steps.', 'Tuesday counts toward your week: 2 of 6 days.'])
   check('português continua o padrão', [buttonLabel(st), stepsCountText(1, 3)], ['Começar a leitura', '1 de 3 passos'])
 }
+
+// Nome do plano ao lado do "termina em": minha ordem, Bíblia inteira ou nenhum.
+check('nome do plano de leitura', [readingPlanName({ planBooks: ['Gênesis', 'Êxodo'] }), readingPlanName({ planBooks: null }), readingPlanName({ planBooks: ['Gênesis'], hasNoPlan: true }), readingPlanName({ planBooks: ['Gênesis'] }, 'en'), readingPlanName({}, 'en')], ['Minha ordem', 'Bíblia inteira', null, 'My order', 'Whole Bible'])
 
 if (failures > 0) { console.error(`\n${failures} verificação(ões) falharam.`); process.exit(1) }
 console.log('\nTodos os testes do Meu Plano (parte pura) passaram.')

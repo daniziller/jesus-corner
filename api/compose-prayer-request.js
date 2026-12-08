@@ -72,11 +72,15 @@ export default async function handler(req, res) {
     return res.status(502).json({ error: 'ai_generation_failed' })
   }
 
+  // Log só pra limite diário (conta as linhas role='user'), como em
+  // generate-reflection-question-pair.js — grava marcadores, nunca o
+  // desabafo nem o pedido: é dado sensível (fé, saúde, família) e ninguém
+  // lê essas linhas depois. O texto de verdade só volta pra pessoa.
   const { error: insertErr } = await supabase
     .from('text_ai_chats')
     .insert([
-      { user_id: caller.id, passage_key: 'prayer_request', role: 'user', content: cleanText },
-      { user_id: caller.id, passage_key: 'prayer_request', role: 'assistant', content: result.request },
+      { user_id: caller.id, passage_key: 'prayer_request', role: 'user', content: '[pedido de oração]' },
+      { user_id: caller.id, passage_key: 'prayer_request', role: 'assistant', content: '[rascunho]' },
     ])
   if (insertErr) console.error('[compose-prayer-request] failed to log usage (non-fatal):', insertErr.message)
 

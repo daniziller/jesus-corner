@@ -6,7 +6,10 @@
 // "Finalizar" finaliza. Uma anotação sem nada escrito não é gravada (e, se
 // já tinha sido, sai ao fechar).
 //
-// O tempo anotando soma só enquanto a página está aberta.
+// O tempo anotando soma só enquanto a página está aberta e à vista: com o
+// app escondido (outra aba, tela bloqueada) o relógio para — antes era o
+// tempo de parede desde que a página abriu, e uma anotação esquecida
+// aberta virava "300 min anotando".
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { anotarApi } from './anotarApi'
 import { recoverLocalDraft } from './recuperarRascunho'
@@ -40,6 +43,7 @@ export function useAnotacao({ api = anotarApi, target = {}, countTime = true } =
   const mountedRef = useRef(true)
   const startRef = useRef(Date.now())
   const baseSecondsRef = useRef(0)
+  const pausedRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -63,7 +67,7 @@ export function useAnotacao({ api = anotarApi, target = {}, countTime = true } =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const seconds = useCallback(() => baseSecondsRef.current + (countTime ? Math.floor((Date.now() - startRef.current) / 1000) : 0), [countTime])
+  const seconds = useCallback(() => baseSecondsRef.current + (countTime && !pausedRef.current ? Math.floor((Date.now() - startRef.current) / 1000) : 0), [countTime])
 
   // O registro de agora, como vai ser gravado.
   const payloadOf = useCallback((current, finalize = false) => {
@@ -122,7 +126,17 @@ export function useAnotacao({ api = anotarApi, target = {}, countTime = true } =
   // da página, grava na hora — sem esperar a pausa.
   useEffect(() => {
     const flush = () => { if (!closedRef.current && dirtyRef.current) persist() }
-    const onVisibility = () => { if (document.hidden) flush() }
+    // Escondeu: guarda o tempo até aqui e para o relógio. Voltou: o
+    // relógio recomeça de agora, sem somar o tempo fora.
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (!pausedRef.current) { baseSecondsRef.current = seconds(); pausedRef.current = true }
+        flush()
+      } else if (pausedRef.current) {
+        startRef.current = Date.now()
+        pausedRef.current = false
+      }
+    }
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('pagehide', flush)
     return () => {
@@ -130,7 +144,7 @@ export function useAnotacao({ api = anotarApi, target = {}, countTime = true } =
       window.removeEventListener('pagehide', flush)
       flush()
     }
-  }, [persist])
+  }, [persist, seconds])
 
   // Fechar a página: o rascunho fica guardado; vazio, não deixa rastro.
   const leave = useCallback(async () => {

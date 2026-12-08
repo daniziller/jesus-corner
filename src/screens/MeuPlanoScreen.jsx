@@ -27,7 +27,7 @@ import { dayMonthLong } from '../gamification/format'
 import BarraDoDia from '../components/passos/BarraDoDia'
 import {
   computeMeuPlano, resolveMinutes, stepsCountText, barRightText, buttonLabel, nowCardLabel, nowCardMinutes, nowCardAria,
-  doneLine, stepDescription, tomorrowCard, seuPlanoLine, studiesLine, stepName, minLabel, isStudyOnlyDay, doneTitle, weekCountSentence, STEP_ORDER, studyReturnDate,
+  doneLine, stepDescription, tomorrowCard, seuPlanoLine, studiesLine, stepName, minLabel, isStudyOnlyDay, doneTitle, weekCountSentence, STEP_ORDER, studyReturnDate, readingPlanName,
 } from '../meuPlano/meuPlanoMath'
 import { useConfirmacao } from '../components/FolhaDeConfirmacao'
 import { bookNameFor } from '../utils/progress'
@@ -83,9 +83,10 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
     study: activeStudy, studyToday: isStudyOnlyDay(state),
   }
   const tomorrow = tomorrowCard({ routineModules, stepDays, minutes, todayIdx, lang })
-  const proj = stepDays ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks }) : null
+  // Sem plano de leitura não há Bíblia a terminar (igual a Seu plano).
+  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks }) : null
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
-  const planName = t('routine.bibleWholeLabel', undefined, lang)
+  const planName = readingPlanName({ planBooks: session.planBooks, hasNoPlan }, lang)
   // P3: "{Dia} já conta para a sua semana: {feitos} de {meta} dias" — a
   // mesma conta de meta semanal que o app já usa (dias com algo marcado).
   const weekGoal = stepDays ? computeStepWeekGoal(dailyRoutine, stepDays, STEP_ORDER.filter(k => (routineModules ?? []).includes(k)), today) : null
@@ -244,7 +245,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
                 <button type="button" style={s.planRow} onClick={() => onOpenSeuPlano?.()}>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={s.planLabel}>{P('yourPlan')}</span>
-                    <span style={s.planTitle}>{planName}{readingPassage ? ` · ${P('passageOf', { passage: readingPassage, n: currentBlock.bookChapters })}` : ''}</span>
+                    <span style={s.planTitle}>{[planName, readingPassage ? P('passageOf', { passage: readingPassage, n: currentBlock.bookChapters }) : ''].filter(Boolean).join(' · ')}</span>
                     <span style={s.planLine}>{seuPlanoLine(readingDays, proj?.finishDateLabel ?? null, lang)}</span>
                   </span>
                   <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />

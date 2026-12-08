@@ -39,8 +39,8 @@ export default defineConfig({
           { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
-      // globPatterns do precache de instalação — o runtime caching (fontes do
-      // Google, texto bíblico) agora mora dentro de src/sw.js, já que
+      // globPatterns do precache de instalação — o runtime caching (texto
+      // bíblico) agora mora dentro de src/sw.js, já que
       // injectManifest não lê a chave `workbox.runtimeCaching` (isso é só
       // pro modo generateSW).
       injectManifest: {

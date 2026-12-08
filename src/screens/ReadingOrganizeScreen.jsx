@@ -44,7 +44,7 @@ const ORDER_OPTIONS = [
   { key: 'free', title: 'orderFreeTitle', sub: 'orderFreeSub' },
 ]
 
-export default function ReadingOrganizeScreen({ session, completedSet, blocks, bookChapterCounts, stepMinutes, bibleOrderMode: orderMode, customBookOrder, planPosition, readingOrder, onSaveBibleOrderMode, onSaveCustomBookOrder, onSetStartPosition, onNavigate, onBack }) {
+export default function ReadingOrganizeScreen({ session, completedSet, blocks, bookChapterCounts, stepMinutes, bibleOrderMode: orderMode, customBookOrder, planPosition, readingOrder, onSaveBibleOrderMode, onSaveCustomBookOrder, onSetStartPosition, onBack }) {
   const { lang, plan } = session
   const readingMinutes = stepMinutes?.reading ?? plan.readingMinutes ?? 15
   const L = (k, vars) => t(`readingOrganize.${k}`, vars, lang)

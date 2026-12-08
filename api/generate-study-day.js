@@ -39,12 +39,15 @@ async function fetchBookChapters(folder, bookName) {
   return res.ok ? res.json() : null
 }
 
-function chapterFullText(chapterData) {
+// Texto do capítulo com cada versículo marcado como [cap:vers] — sem os
+// números, a IA escolhia o versículo-âncora de memória (e num dia de vários
+// capítulos não tinha como dizer de qual capítulo era).
+function chapterMarkedText(chapterNum, chapterData) {
   if (!chapterData?.verses) return null
   return Object.keys(chapterData.verses)
     .map(Number)
     .sort((a, b) => a - b)
-    .map(v => chapterData.verses[String(v)])
+    .map(v => `[${chapterNum}:${v}] ${chapterData.verses[String(v)]}`)
     .join(' ')
 }
 
@@ -80,7 +83,7 @@ export default async function handler(req, res) {
 
   const chapters = await fetchBookChapters(folder, bookNameForFolder)
   if (!chapters) return res.status(400).json({ error: 'invalid_passage' })
-  const chapterText = Array.from({ length: endNum - startNum + 1 }, (_, i) => chapterFullText(chapters[String(startNum + i)]))
+  const chapterText = Array.from({ length: endNum - startNum + 1 }, (_, i) => chapterMarkedText(startNum + i, chapters[String(startNum + i)]))
     .filter(Boolean).join(' ')
   if (!chapterText) return res.status(400).json({ error: 'invalid_passage' })
 
@@ -93,14 +96,14 @@ export default async function handler(req, res) {
   }
 
   // Regra de ouro: o versículo-âncora só entra se existir de verdade no
-  // texto real — se a IA apontar um número fora da faixa ou sem texto no
-  // JSON, a resposta INTEIRA é descartada (nunca sai meio-verificada).
-  let anchorText = null
-  let anchorChapterFound = null
-  for (let ch = startNum; ch <= endNum; ch++) {
-    const v = chapters[String(ch)]?.verses?.[String(raw.anchorVerse)]
-    if (v) { anchorText = v; anchorChapterFound = ch; break }
-  }
+  // texto real — se a IA apontar um capítulo fora da faixa do dia, ou um
+  // versículo sem texto no JSON, a resposta INTEIRA é descartada (nunca sai
+  // meio-verificada). O capítulo vem da IA (não é mais "o primeiro capítulo
+  // que tiver esse número de versículo").
+  const anchorChapter = Number(raw.anchorChapter)
+  const anchorText = Number.isInteger(anchorChapter) && anchorChapter >= startNum && anchorChapter <= endNum
+    ? chapters[String(anchorChapter)]?.verses?.[String(raw.anchorVerse)] ?? null
+    : null
   if (!anchorText) {
     console.error('[generate-study-day] anchor verse failed verification, discarding response')
     return res.status(502).json({ error: 'ai_generation_failed' })
@@ -108,7 +111,7 @@ export default async function handler(req, res) {
 
   const dayContent = {
     teaching: { body: [raw.teachingParagraph1, raw.teachingParagraph2].filter(Boolean).join('\n\n') },
-    anchorVerse: { chapter: anchorChapterFound, verse: raw.anchorVerse, text: anchorText },
+    anchorVerse: { chapter: anchorChapter, verse: raw.anchorVerse, text: anchorText },
     question: raw.question,
   }
 

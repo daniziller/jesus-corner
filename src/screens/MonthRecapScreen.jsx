@@ -119,7 +119,11 @@ export default function MonthRecapScreen({ recap, lang, nextBook, bookLabel, onC
       </div>
 
       <div style={s.footer}>
-        <button type="button" style={s.saveBtn} disabled={saved} onClick={async () => { await onSave?.(); setSaved(true) }}>
+        <button type="button" style={s.saveBtn} disabled={saved} onClick={async () => {
+          // Falha ao salvar (rede): fica "Salvar" para tentar de novo, sem
+          // rejeição solta.
+          try { await onSave?.(); setSaved(true) } catch (err) { console.error('[recap] salvar', err) }
+        }}>
           {saved ? L('saved') : L('save')}
         </button>
         <button type="button" style={s.shareBtn} onClick={() => onShare?.({ verseText, title })}>

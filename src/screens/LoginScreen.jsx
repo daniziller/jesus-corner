@@ -7,6 +7,7 @@
 // "Não tem conta? Criar conta" leva ao 13c.
 import { useState } from 'react'
 import { login, loginWithProvider, enabledOAuthProviders } from '../auth/authStore'
+import { authErrorMessage } from '../auth/authErrors'
 import { savePendingConsents } from '../privacy/consent'
 import ConsentChoices, { EMPTY_CHOICES, requiredChecked, consentRecords } from '../privacy/ConsentChoices'
 import { t } from '../i18n'
@@ -36,12 +37,24 @@ export default function LoginScreen({ onAuthenticated, onBack, onGoSignup, onGoF
     e.preventDefault()
     if (loading) return
     setLoading(true)
+    let user
     try {
-      const user = await login({ email, password })
+      user = await login({ email, password })
       setError('')
-      onAuthenticated(user)
     } catch (err) {
-      setError(err.message)
+      setError(authErrorMessage(err, lang))
+      setLoading(false)
+      return
+    }
+    // O botão fica em "Aguarde…" até o app terminar de carregar a conta
+    // (onAuthenticated espera tudo): antes ele voltava assim que a senha
+    // conferia, dava pra tocar de novo e rodar tudo duas vezes — e, se o
+    // carregamento falhasse, a tela ficava parada sem dizer nada.
+    try {
+      await onAuthenticated(user)
+    } catch (err) {
+      console.error('Falha ao carregar a conta depois de entrar', err)
+      setError(L('errLoadAfterLogin'))
     } finally {
       setLoading(false)
     }
@@ -54,9 +67,7 @@ export default function LoginScreen({ onAuthenticated, onBack, onGoSignup, onGoF
     try {
       await loginWithProvider(provider)
     } catch (err) {
-      setError(err.message === 'provider_unavailable'
-        ? L('providerUnavailable', { provider: provider === 'google' ? 'Google' : 'Apple' })
-        : err.message)
+      setError(authErrorMessage(err, lang, { provider: provider === 'google' ? 'Google' : 'Apple' }))
     }
   }
 

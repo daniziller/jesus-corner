@@ -1,9 +1,8 @@
 // ThemePlanScreen.jsx
 // Lista de planos por tema/livro salvos + o leitor de um plano ativo.
-// Criar um plano novo mora em AddStudyScreen.jsx (26e, entrada real desde
-// o Bloco 12) → CreateStudyScreen.jsx (22a) → StudyProposalScreen.jsx
-// (22b/26f) — esta tela só lista o que já existe (`onCreateStudy` abre
-// 26e) e lê um plano já salvo.
+// Criar um estudo novo mora na tela Estudos (AddStudyScreen.jsx) — esta
+// tela só lista o que já existe (`onCreateStudy` abre a tela Estudos) e lê
+// um plano já salvo.
 //
 // A lista de planos salvos (`plans`) vem de fora (App.jsx) em vez de ser
 // buscada aqui — App.jsx precisa dela pra saber as sessões do plano por
@@ -39,28 +38,30 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import ReadingBlockView from './ReadingBlockView'
 import { useConfirmacao } from '../components/FolhaDeConfirmacao'
+import { studyQuota } from '../studies/estudosStore'
 
 const FONT = 'var(--font-bento)'
 
-// Mesmo limite e mesma janela (30 dias corridos, não mês-calendário) do
-// servidor (ver MAX_PLANS_PER_MONTH/THIRTY_DAYS_MS em
-// api/generate-theme-plan.js) — checado aqui também só pra dar feedback
-// na hora, sem esperar a chamada falhar; o servidor reconfere de qualquer
-// jeito antes de gastar uma chamada de IA.
-const MAX_PLANS_PER_MONTH = 4
-const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
-
-export default function ThemePlanScreen({ session, authUser, completedSet, plans, isAdmin, onPlansChanged, autoOpenPlanId, autoOpenKeys, onToggleSession, onToggleChapter, onNavigate, onCreateStudy, onGoToReflectionFrom, onBack }) {
+// Cota de criação: a MESMA do servidor (api/generate-theme-plan.js) — 4
+// estudos CRIADOS por mês-calendário, somando theme_plans + ai_studies.
+// O jeito certo é App.jsx passar `quota` (studyQuota com as duas listas);
+// sem ela, cai em studyQuota só dos planos desta tela (mesmo mês e mesma
+// regra de origin, só sem os ai_studies). Antes contava 30 dias corridos
+// e todo plano, de qualquer origem — o contador discordava do servidor.
+export default function ThemePlanScreen({ session, authUser, completedSet, plans, quota, isAdmin, onPlansChanged, autoOpenPlanId, autoOpenKeys, onToggleSession, onToggleChapter, onNavigate, onCreateStudy, onGoToReflectionFrom, onBack }) {
   const { lang } = session
   const L = (k, vars) => t(`themePlan.${k}`, vars, lang)
   const [perguntar, folha] = useConfirmacao(lang)
   const [activePlanId, setActivePlanId] = useState(autoOpenPlanId ?? null)
+  // Apagar que falhou — antes só ia pro console e o plano ficava ali
+  // como se a pessoa não tivesse pedido nada.
+  const [deleteFailed, setDeleteFailed] = useState(false)
 
-  const recentPlansCount = plans.filter(p => p.createdAt && Date.now() - new Date(p.createdAt).getTime() < THIRTY_DAYS_MS).length
+  const planQuota = quota ?? studyQuota(plans)
   // Conta admin (mesma allowlist de api/_lib/adminAuth.js, ver isAdmin em
   // App.jsx) fica de fora do limite — o servidor já pula a checagem pra ela
   // (ver api/generate-theme-plan.js), então a trava daqui só atrapalharia.
-  const atPlanLimit = !isAdmin && recentPlansCount >= MAX_PLANS_PER_MONTH
+  const atPlanLimit = !isAdmin && planQuota.exhausted
 
   // Re-sincroniza sempre que App.jsx pedir pra abrir um plano específico
   // (ex: "Continuar sessão" clicado de novo com essa aba já montada) —
@@ -72,11 +73,13 @@ export default function ThemePlanScreen({ session, authUser, completedSet, plans
 
   async function handleDelete(plan) {
     if (!(await perguntar({ title: t('confirmations.deleteThemePlanTitle', undefined, lang), text: t('confirmations.cantUndo', undefined, lang), confirmLabel: t('confirmations.deleteBtn', undefined, lang) }))) return
+    setDeleteFailed(false)
     try {
       const updated = await deleteThemePlan(authUser.email, plan.id)
       onPlansChanged?.(updated)
     } catch (err) {
       console.error('Failed to delete theme plan', err)
+      setDeleteFailed(true)
     }
   }
 
@@ -147,7 +150,7 @@ export default function ThemePlanScreen({ session, authUser, completedSet, plans
             pra quem tem limite de verdade (conta admin nunca bate nele,
             ver isAdmin). */}
         {!isAdmin && !atPlanLimit && (
-          <p style={s.plansRemainingNote}>{L('plansRemaining', { remaining: MAX_PLANS_PER_MONTH - recentPlansCount, total: MAX_PLANS_PER_MONTH })}</p>
+          <p style={s.plansRemainingNote}>{L('plansRemaining', { remaining: planQuota.remaining, total: planQuota.max })}</p>
         )}
 
         {atPlanLimit ? (
@@ -158,6 +161,8 @@ export default function ThemePlanScreen({ session, authUser, completedSet, plans
             {L('newPlanBtn')}
           </button>
         )}
+
+        {deleteFailed && <p role="alert" style={s.errorText}>{L('deleteFailed')}</p>}
 
         {plans.length === 0 ? (
           <p style={s.emptyHint}>{L('empty')}</p>
@@ -201,6 +206,7 @@ const s = {
 
   body: { flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '0 20px 20px', display: 'flex', flexDirection: 'column', gap: 10 },
   plansRemainingNote: { fontFamily: FONT, fontSize: 11, fontWeight: 600, color: 'var(--bento-accent)', lineHeight: 1.4, margin: '0 2px' },
+  errorText: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'var(--bento-accent)', textAlign: 'center', margin: 0 },
   emptyHint: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, color: 'var(--bento-t3)', textAlign: 'center', padding: '24px 12px' },
   sandCard: { fontFamily: FONT, fontSize: 12, fontWeight: 600, color: 'var(--bento-sand-ink)', textAlign: 'center', background: 'var(--bento-sand)', borderRadius: 18, padding: 14, margin: 0 },
 

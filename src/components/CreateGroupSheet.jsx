@@ -35,7 +35,9 @@ export default function CreateGroupSheet({ lang, onClose, onCreate }) {
     try {
       await onCreate(clean, readingMode)
     } catch (err) {
-      setError(err.message)
+      // O texto do servidor é técnico e só em português — vai pro console.
+      console.error('[grupo] criar', err)
+      setError(L('createError'))
       setLoading(false)
     }
   }

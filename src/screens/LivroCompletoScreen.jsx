@@ -8,7 +8,6 @@ import { useEffect, useState } from 'react'
 import { blockColorVar } from '../data/gamificationBlocks'
 import { summarizeSeal, representsPhrase, terminadoEm } from '../gamification/sealDetails'
 import { formatInt } from '../gamification/format'
-import { blockAchievementId } from '../data/achievements'
 import { blockLabel } from '../data/achievements'
 import { t, currentLanguage } from '../i18n'
 

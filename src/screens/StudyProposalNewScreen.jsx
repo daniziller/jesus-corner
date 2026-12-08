@@ -75,8 +75,14 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
   async function handleSaveForLater() {
     if (savingForLater) return
     setSavingForLater(true)
+    setActionError('')
+    // Sem catch, uma falha ao salvar virava rejeição solta e a tela
+    // voltava ao normal sem dizer nada (trocar/refazer já avisavam).
     try {
       await onSaveForLater?.()
+    } catch (err) {
+      console.error('Failed to save study proposal for later', err)
+      setActionError(L('actionError'))
     } finally {
       setSavingForLater(false)
     }
@@ -85,8 +91,12 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
   async function handleStart() {
     if (starting) return
     setStarting(true)
+    setActionError('')
     try {
       await onStart?.(startedToday)
+    } catch (err) {
+      console.error('Failed to start study proposal', err)
+      setActionError(L('actionError'))
     } finally {
       setStarting(false)
     }

@@ -5,11 +5,11 @@
 // amigos aceitos cujo perfil está público — ver 0005_friend_activity.sql);
 // esse arquivo não filtra nada além disso.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 import { resolveAvatarUrl } from '../profile/profileStore'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 // Registra um marco (fire-and-forget, chamado no exato momento em que o

@@ -22,11 +22,11 @@ import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
-import { slugify } from '../src/utils/slugify.js'
+// Texto bíblico dos assets estáticos do app, com cache que não guarda falha.
+import { fetchBookChapters } from './_lib/bibleText.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
-const APP_URL = 'https://app.jesuscorner.app'
 
 // Nome canônico (pt, chave de BOOK_INFO/BOOK_INFO_EN) -> nome em inglês, e
 // o mapa inverso — o modelo pode citar em qualquer um dos dois (não
@@ -60,23 +60,6 @@ async function countTodayMessages(supabase, userId) {
     .gte('created_at', startOfTodayIso())
   if (error) throw error
   return count ?? 0
-}
-
-// Mesma técnica de api/generate-theme-plan.js (fetchBookChapters) — busca o
-// JSON de capítulos direto dos assets estáticos do próprio app publicado,
-// em vez de duplicar o texto bíblico no bundle da function.
-const bookTextCache = new Map()
-function fetchBookChapters(folder, bookName) {
-  const key = `${folder}:${bookName}`
-  if (bookTextCache.has(key)) return bookTextCache.get(key)
-  const promise = fetch(`${APP_URL}/bible-text/${folder}/${slugify(bookName)}.json`)
-    .then(res => (res.ok ? res.json() : null))
-    .catch(err => {
-      console.error('[ask-about-passage] failed to fetch book text:', bookName, err.message)
-      return null
-    })
-  bookTextCache.set(key, promise)
-  return promise
 }
 
 function normalizeForCompare(text) {
@@ -140,7 +123,7 @@ export default async function handler(req, res) {
   // Limite mensal de IA por pessoa (api/_lib/aiBudget.js).
   if (!(await ensureAiBudget(res, caller.id))) return
 
-  const { book, bookEn, chapter, verseStart, verseEnd, question, lang, tone } = req.body ?? {}
+  const { book, chapter, verseStart, verseEnd, question, lang, tone } = req.body ?? {}
   const cleanTone = ['direct', 'explained', 'study'].includes(tone) ? tone : 'explained'
   const cleanQuestion = (question ?? '').trim()
   const cleanLang = lang === 'en' ? 'en' : 'pt'
@@ -148,9 +131,15 @@ export default async function handler(req, res) {
   // pra achar o bookInfo (também sempre chaveado em pt, ver BOOK_INFO_EN) —
   // mas os arquivos de texto bíblico em public/bible-text/en-nlt/ são
   // nomeados pelo título EM INGLÊS (mesmo padrão de fetchBookChapters em
-  // api/generate-theme-plan.js), por isso bookNameForFolder abaixo.
-  const bookNameForFolder = cleanLang === 'en' ? (bookEn || book) : book
-  if (!book || !Number.isInteger(chapter) || !Number.isInteger(verseStart) || !Number.isInteger(verseEnd) || verseStart > verseEnd) {
+  // api/generate-theme-plan.js), por isso bookNameForFolder abaixo. O
+  // nome em inglês sai do nosso mapa, nunca do bookEn do client: antes um
+  // bookEn válido deixava passar um `book` qualquer (até enorme) direto pro
+  // prompt.
+  if (!book || !Object.hasOwn(BOOK_EN_BY_PT, book)) {
+    return res.status(400).json({ error: 'invalid_passage' })
+  }
+  const bookNameForFolder = cleanLang === 'en' ? BOOK_EN_BY_PT[book] : book
+  if (!Number.isInteger(chapter) || !Number.isInteger(verseStart) || !Number.isInteger(verseEnd) || verseStart > verseEnd) {
     return res.status(400).json({ error: 'invalid_passage' })
   }
   if (!cleanQuestion || cleanQuestion.length > MAX_QUESTION_LENGTH) {

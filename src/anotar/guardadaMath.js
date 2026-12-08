@@ -142,16 +142,6 @@ export function readLine(note, lang = 'pt') {
   return [txN(lang, 'words', words), ...(note?.tags ?? []).filter(Boolean).map(tag => `# ${tag}`)].join(' · ')
 }
 
-// O que aparece e o que some em N5.
-export function savedBlocks(note) {
-  return {
-    summary: sermonOwnWordCount(note) >= SUMMARY_MIN_WORDS,
-    numbers: savedNumbers(note).length > 0,
-    points: savedPoints(note).length > 0,
-    passages: (note?.passages ?? []).length > 0,
-  }
-}
-
 // ── Levar ao grupo ──────────────────────────────────────────────────────
 
 // O que vai ao grupo, como hoje: o título e as palavras da pessoa, na
@@ -170,6 +160,26 @@ export function groupPostOfNote(note) {
 export function groupsToShare({ chosen = [], wasFinalized = false, finalizedNow = false, sharedBefore = [] } = {}) {
   if (wasFinalized) return chosen.filter(id => !sharedBefore.includes(id))
   return finalizedNow ? [...chosen] : []
+}
+
+// Onde a anotação está em cada grupo: `groupPosts` ({ [groupId]: postId }),
+// guardado na própria anotação. Sem isso, tirar um grupo de "Quem vê"
+// numa anotação já finalizada só mudava o rótulo — a publicação ficava na
+// sala, e escolher o grupo de novo publicava uma segunda vez. Quais posts
+// saem agora: os dos grupos que estavam e não estão mais. Anotações
+// levadas antes deste campo existir não têm o id — o post antigo fica na
+// sala (não há como achá-lo com segurança só pelo texto).
+export function postsToRemove({ chosen = [], wasFinalized = false, sharedBefore = [], groupPosts = {} } = {}) {
+  if (!wasFinalized) return []
+  return sharedBefore.filter(id => !chosen.includes(id) && groupPosts?.[id]).map(id => ({ groupId: id, postId: groupPosts[id] }))
+}
+
+// O mapa novo: entra o post de quem recebeu agora, sai o de quem foi tirado.
+export function nextGroupPosts(groupPosts = {}, { added = [], removed = [] } = {}) {
+  const next = { ...(groupPosts ?? {}) }
+  for (const groupId of removed) delete next[groupId]
+  for (const { groupId, postId } of added) if (postId) next[groupId] = postId
+  return next
 }
 
 // A linha de confirmação: "Compartilhada com {grupo}." (com dois ou mais,

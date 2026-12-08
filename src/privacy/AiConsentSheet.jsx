@@ -4,8 +4,7 @@
 // escolha no registro de consentimento. "Agora não" não grava nada: a
 // função só continua indisponível.
 import { useEffect, useState } from 'react'
-import { t } from '../i18n'
-import { getAppLanguage } from '../i18n/appLanguageStore'
+import { t, currentLanguage } from '../i18n'
 import { setConsent, PURPOSES } from './consent'
 import { onAiConsentRequired } from './aiConsentGate'
 
@@ -14,7 +13,9 @@ const FONT = 'var(--font-bento)'
 export default function AiConsentSheet() {
   const [open, setOpen] = useState(false)
   const [state, setState] = useState('ask') // ask | saving | done | error
-  const lang = getAppLanguage() ?? 'pt'
+  // Só abre com sessão: idioma da conta, não o do aparelho (ver
+  // currentLanguage em i18n/index.js).
+  const lang = currentLanguage()
   const L = k => t(`aiConsent.${k}`, undefined, lang)
 
   useEffect(() => onAiConsentRequired(() => { setState('ask'); setOpen(true) }), [])

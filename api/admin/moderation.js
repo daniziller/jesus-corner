@@ -110,7 +110,9 @@ async function getCase(res, kind, id) {
       // pessoa.
       supabaseAdmin.from('group_message_reports').select('reason').eq('message_id', r.message_id),
       supabaseAdmin.from('subscriptions').select('created_at').eq('user_id', r.reported_user_id).maybeSingle(),
-      supabaseAdmin.from('reading_group_members').select('id', { count: 'exact', head: true }).eq('user_id', r.reported_user_id).eq('status', 'joined'),
+      // reading_group_members não tem coluna id (PK é group_id+user_id): com
+      // select('id') a contagem dava erro e "grupos" saía sempre 0.
+      supabaseAdmin.from('reading_group_members').select('user_id', { count: 'exact', head: true }).eq('user_id', r.reported_user_id).eq('status', 'joined'),
       // "2ª denúncia em 30 dias" (histórico) — contra a PESSOA, em
       // qualquer grupo, últimos 30 dias, incluindo esta.
       supabaseAdmin.from('group_message_reports').select('id', { count: 'exact', head: true }).eq('reported_user_id', r.reported_user_id).gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString()),
@@ -223,15 +225,22 @@ async function decideCase(req, res, callerId) {
   // saem da fila junto — antes cada uma pedia uma decisão e mandava um
   // aviso novo.
   const decidedAt = new Date().toISOString()
+  // O alerta da Master que apontava pra este caso também fecha — e, numa
+  // denúncia de mensagem, os das denúncias irmãs que saíram da fila junto
+  // (o detector cria um alerta por denúncia escalada; antes só o deste id
+  // fechava e os outros ficavam abertos apontando pra caso já resolvido).
   if (kind === 'message_report') {
-    await supabaseAdmin.from(table)
+    const { data: siblings } = await supabaseAdmin.from(table)
       .update({ status: 'resolved', decision, decision_reason: reason || null, decided_by: callerId, decided_at: decidedAt })
       .eq('message_id', caseRow.message_id).neq('status', 'resolved')
+      .select('id')
+    const resolvedIds = [...new Set([id, ...(siblings ?? []).map(s => s.id)])]
+    await supabaseAdmin.from('master_alerts').update({ status: 'resolved', updated_at: decidedAt })
+      .eq('kind', 'denuncia').eq('source', 'group_message_reports').in('source_id', resolvedIds)
   } else {
     await supabaseAdmin.from(table).update({ status: 'resolved' }).eq('id', id)
+    await supabaseAdmin.from('master_alerts').update({ status: 'resolved', updated_at: decidedAt }).eq('source_id', id)
   }
-  // O alerta da Master que apontava pra este caso também fecha.
-  await supabaseAdmin.from('master_alerts').update({ status: 'resolved', updated_at: decidedAt }).eq('source_id', id)
 
   if (targetUserId) {
     await supabaseAdmin.from('moderation_actions').insert({

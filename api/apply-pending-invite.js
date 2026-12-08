@@ -42,6 +42,11 @@ export default async function handler(req, res) {
   try {
     await grantFreeAccessFromInvite(invite, caller.id)
   } catch (err) {
+    // store_subscription_active não é falha: o convite fica pendente e entra
+    // num login depois que a assinatura da loja acabar.
+    if (err.message === 'store_subscription_active') {
+      return res.status(200).json({ applied: false, reason: 'store_subscription_active' })
+    }
     console.error('Failed to auto-apply pending invite:', err.message)
     return res.status(200).json({ applied: false })
   }

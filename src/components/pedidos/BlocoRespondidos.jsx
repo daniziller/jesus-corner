@@ -5,7 +5,7 @@
 // por {tempo}", o pedido e, se houver, "o que eu vi" em itálico. `rows`
 // vem de answeredRow (pedidos/pedidosMath.js); tocar numa linha abre o
 // pedido.
-import { t, currentLanguage } from '../../i18n'
+import { t } from '../../i18n'
 const FONT = 'var(--font-bento)'
 
 export default function BlocoRespondidos({ rows, more, onMore, onOpen, style }) {

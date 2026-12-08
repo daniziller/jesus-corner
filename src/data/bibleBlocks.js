@@ -2920,13 +2920,3 @@ export const PLANS = [
   }
 ]
 
-export const GRADIENT_MAP = {
-  gold: "linear-gradient(135deg,#FEF3C7,#FCD34D)",
-  blue: "linear-gradient(135deg,#DBEAFE,#93C5FD)",
-  purple: "linear-gradient(135deg,#EDE9FE,#C4B5FD)",
-  red: "linear-gradient(135deg,#FEE2E2,#FCA5A5)",
-  green: "linear-gradient(135deg,#D1FAE5,#6EE7B7)",
-  teal: "linear-gradient(135deg,#CCFBF1,#5EEAD4)",
-  orange: "linear-gradient(135deg,#FFF0E6,#FDBA74)",
-  gray: "linear-gradient(135deg,#F3F4F6,#9CA3AF)"
-}

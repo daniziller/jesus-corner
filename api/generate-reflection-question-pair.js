@@ -14,11 +14,11 @@ import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
-import { slugify } from '../src/utils/slugify.js'
+// Texto bíblico dos assets estáticos do app, com cache que não guarda falha.
+import { fetchBookChapters } from './_lib/bibleText.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
-const APP_URL = 'https://app.jesuscorner.app'
 
 const BOOK_EN_BY_PT = Object.fromEntries(
   BIBLE_BLOCKS.flatMap(b => b.books.map((name, i) => [name, b.booksEn[i]]))
@@ -26,6 +26,9 @@ const BOOK_EN_BY_PT = Object.fromEntries(
 const VALID_BOOKS = new Set(BIBLE_BLOCKS.flatMap(b => b.books))
 const MAX_CHAPTER_SPAN = 10 // mesma trava de generate-reading-summary.js
 const MAX_AVOID_QUESTIONS = 12 // limite frouxo — só evita um prompt gigante se "Trocar" for tocado muitas vezes seguidas
+// Teto por pergunta: sem ele, as 12 "perguntas a evitar" podiam ter
+// qualquer tamanho e o limite acima não segurava o prompt de verdade.
+const MAX_AVOID_QUESTION_LENGTH = 300
 const MAX_MESSAGES_PER_DAY = 40 // mesmo teto/mesma tabela de ask-about-passage.js/chat-about-text.js
 
 function startOfTodayIso() {
@@ -43,20 +46,6 @@ async function countTodayMessages(supabase, userId) {
     .gte('created_at', startOfTodayIso())
   if (error) throw error
   return count ?? 0
-}
-
-const bookTextCache = new Map()
-function fetchBookChapters(folder, bookName) {
-  const key = `${folder}:${bookName}`
-  if (bookTextCache.has(key)) return bookTextCache.get(key)
-  const promise = fetch(`${APP_URL}/bible-text/${folder}/${slugify(bookName)}.json`)
-    .then(res => (res.ok ? res.json() : null))
-    .catch(err => {
-      console.error('[generate-reflection-question-pair] failed to fetch book text:', bookName, err.message)
-      return null
-    })
-  bookTextCache.set(key, promise)
-  return promise
 }
 
 function chapterFullText(chapterData) {
@@ -83,14 +72,14 @@ export default async function handler(req, res) {
   // Limite mensal de IA por pessoa (api/_lib/aiBudget.js).
   if (!(await ensureAiBudget(res, caller.id))) return
 
-  const { book, bookEn, chStart, chEnd, lang, avoidQuestions } = req.body ?? {}
+  const { book, chStart, chEnd, lang, avoidQuestions } = req.body ?? {}
   const cleanLang = lang === 'en' ? 'en' : 'pt'
   const startNum = Number(chStart)
   const endNum = Number(chEnd ?? chStart)
   if (!book || !VALID_BOOKS.has(book) || !Number.isInteger(startNum) || !Number.isInteger(endNum) || startNum < 1 || endNum < startNum || endNum - startNum >= MAX_CHAPTER_SPAN) {
     return res.status(400).json({ error: 'invalid_passage' })
   }
-  const cleanAvoid = Array.isArray(avoidQuestions) ? avoidQuestions.filter(q => typeof q === 'string').slice(0, MAX_AVOID_QUESTIONS) : []
+  const cleanAvoid = Array.isArray(avoidQuestions) ? avoidQuestions.filter(q => typeof q === 'string').slice(0, MAX_AVOID_QUESTIONS).map(q => q.slice(0, MAX_AVOID_QUESTION_LENGTH)) : []
 
   let todayCount
   try {
@@ -103,7 +92,9 @@ export default async function handler(req, res) {
     return res.status(429).json({ error: 'daily_limit_reached', used: todayCount, remaining: 0, max: MAX_MESSAGES_PER_DAY })
   }
 
-  const bookNameForFolder = cleanLang === 'en' ? (bookEn || BOOK_EN_BY_PT[book] || book) : book
+  // Pasta em inglês sai do nosso mapa (book já validado), não do bookEn do
+  // client — mesma regra de ask-about-passage.js.
+  const bookNameForFolder = cleanLang === 'en' ? BOOK_EN_BY_PT[book] : book
   const versions = BIBLE_VERSIONS[cleanLang] ?? BIBLE_VERSIONS.pt
   const folder = versions[0].folder
 

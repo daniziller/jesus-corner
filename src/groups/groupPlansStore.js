@@ -6,11 +6,11 @@
 // daí pra frente funciona como qualquer outro plano alternativo (mesmo
 // mecanismo de src/plan/resolveActivePlan.js).
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 import { authHeaders } from '../lib/authHeaders'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 // Convites de plano de grupo ainda pendentes pra mim, em qualquer grupo do
@@ -68,14 +68,13 @@ export async function getMyAcceptedGroupPlans() {
       authorName: row.group_reading_plans.author?.name ?? '',
     }))
   if (!plans.length) return plans
-  const { data: memberRows, error: memberError } = await supabase
-    .from('group_reading_plan_members')
-    .select('plan_id')
-    .eq('status', 'accepted')
-    .in('plan_id', plans.map(p => p.id))
-  if (memberError) { console.error('[groupPlansStore] getMyAcceptedGroupPlans member count failed:', memberError.message); return plans }
+  // Pela RPC (migração 0089): a leitura direta da tabela só enxerga a
+  // própria linha (RLS), e o "N aceitaram" saía sempre 1.
+  const { data: countRows, error: countError } = await supabase
+    .rpc('get_group_plan_accepted_counts', { p_plan_ids: plans.map(p => p.id) })
+  if (countError) { console.error('[groupPlansStore] getMyAcceptedGroupPlans member count failed:', countError.message); return plans }
   const counts = {}
-  for (const m of memberRows ?? []) counts[m.plan_id] = (counts[m.plan_id] ?? 0) + 1
+  for (const row of countRows ?? []) counts[row.plan_id] = row.accepted_count
   return plans.map(p => ({ ...p, acceptedCount: counts[p.id] ?? 1 }))
 }
 

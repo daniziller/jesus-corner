@@ -201,6 +201,15 @@ export function tomorrowCard({ routineModules, stepDays, minutes, todayIdx, lang
 }
 
 // "3 leituras por semana · termina em março de 2029"
+// Nome do plano de leitura ao lado da data de término: "Minha ordem" quando
+// a pessoa escolheu os livros (planBooks — a projeção também usa só eles),
+// "Bíblia inteira" no plano canônico, e nenhum (null) para quem está sem
+// plano de leitura — mostrar "Bíblia inteira" ali era afirmar o que não é.
+export function readingPlanName({ planBooks, hasNoPlan }, lang = 'pt') {
+  if (hasNoPlan) return null
+  return tr(lang, Array.isArray(planBooks) ? 'readingOrganize.orderCustomTitle' : 'routine.bibleWholeLabel')
+}
+
 export function seuPlanoLine(readingDaysCount, finishLabel, lang = 'pt') {
   const left = txN(lang, 'readings', readingDaysCount)
   return finishLabel ? `${left} · ${tx(lang, 'endsIn', { date: finishLabel })}` : left

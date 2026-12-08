@@ -7,6 +7,7 @@ import { getFriendsCount } from '../friends/friendsStore'
 import { termsUrl, privacyUrl } from '../utils/legalLinks'
 import { getManageSubscriptionUrl, isCancelScheduled } from '../billing/subscriptionStore'
 import { formatAmount } from '../billing/formatAmount'
+import { canManageSubscription } from './profileSubscription'
 import { exportMyData, deleteMyAccount } from '../privacy/privacyStore'
 import { getOptionalConsentState, setConsent, PURPOSES } from '../privacy/consent'
 import { isUnderMinAge } from '../privacy/minAge'
@@ -208,7 +209,9 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
   const [restartOpen, setRestartOpen] = useState(false)
 
   async function handleSubscriptionClick() {
-    if (subscription?.access_type !== 'recurring') {
+    // Sem assinatura recorrente pra gerenciar (inclusive a que já acabou):
+    // tela de assinar. Ver canManageSubscription.
+    if (!canManageSubscription(subscription)) {
       onNavigate('upgrade')
       return
     }
@@ -525,7 +528,10 @@ function Switch({ value, onChange, disabled }) {
 // art. 18 IX — revogar tão fácil quanto dar). As obrigatórias (termos e
 // dados sobre a fé) não têm botão aqui: sem elas o app não funciona, e o
 // caminho para retirá-las é excluir a conta — a linha de baixo diz isso.
-function PrivacyChoices({ lang }) {
+// Exportado: a folha do celular (ProfileSheet.jsx) mostra o mesmo bloco —
+// esta tela só aparece no desktop, e sem ele no celular não havia onde
+// revogar a escrita assistida nem religar os e-mails.
+export function PrivacyChoices({ lang }) {
   const L = (k, vars) => t(`profile.${k}`, vars, lang)
   const [state, setState] = useState(null)
   const [busy, setBusy] = useState('')

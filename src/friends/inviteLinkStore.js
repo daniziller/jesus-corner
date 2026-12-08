@@ -10,15 +10,15 @@
 // /d/:username de verdade exige que o link aponte pra onde essa rota
 // realmente existe.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 import { resolveAvatarUrl } from '../profile/profileStore'
 import { sendFriendRequestByUserId } from './friendsStore'
 
 const APP_URL = 'https://app.jesuscorner.app'
 const PENDING_USERNAME_KEY = 'jc_pending_friend_username'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 // Só letras minúsculas/dígitos, sem acento nem espaço — mesmo alfabeto da
@@ -83,19 +83,19 @@ export async function sendFriendRequestByUsername(username) {
 }
 
 // Guarda o username do link pra sobreviver ao cadastro/confirmação de
-// e-mail — mesmo motivo e mesmo padrão de savePendingInviteCode em
-// src/invites/inviteStore.js: quem abre /d/:username sem conta ainda
-// precisa criar uma (ou entrar) antes do pedido poder ser enviado, e esse
-// caminho passa por um redirect de página inteira que apaga o estado do
-// React.
+// e-mail: quem abre /d/:username sem conta ainda precisa criar uma (ou
+// entrar) antes do pedido poder ser enviado, e esse caminho passa por um
+// redirect de página inteira que apaga o estado do React. (O convite de
+// acesso, diferente, não passa mais pelo aparelho — o servidor o aplica a
+// cada login, ver applyPendingInvite em src/invites/inviteStore.js.)
 export function savePendingFriendUsername(username) {
   const trimmed = (username ?? '').trim()
   if (trimmed) localStorage.setItem(PENDING_USERNAME_KEY, trimmed)
 }
 
-// Chamado no bootstrap (ver App.jsx), junto de redeemPendingInviteCode() —
-// tenta mandar o pedido salvo assim que existe sessão de verdade, e sempre
-// limpa a chave depois, sucesso ou não.
+// Chamado no bootstrap (ver App.jsx), logo depois do Promise.all que roda
+// applyPendingInvite() — tenta mandar o pedido salvo assim que existe
+// sessão de verdade, e sempre limpa a chave depois, sucesso ou não.
 export async function redeemPendingFriendUsername() {
   const username = localStorage.getItem(PENDING_USERNAME_KEY)
   if (!username) return false

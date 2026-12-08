@@ -2,10 +2,10 @@
 // migration 0045. Uma sala por (grupo, livro, capítulo): pergunta da semana
 // do moderador, respostas de quem já leu, reação única "Amém".
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 // "7 de 12 concluíram" — só números, pra quem ainda não leu ver sem spoiler.

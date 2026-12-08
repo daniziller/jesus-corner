@@ -29,7 +29,7 @@ import {
 import { getLatestGroupPlan } from '../groups/groupPlansStore'
 import { getActiveGroupChallenge } from '../groups/groupChallengesStore'
 import { getPendingGroupReports } from '../groups/reportsStore'
-import { getGroupReadingActivity } from '../groups/readingActivityStore'
+import { getGroupReadingActivity, withPlanContext, stoppedMembers } from '../groups/readingActivityStore'
 import { parseLocalDateKey } from '../utils/dateKey'
 
 const FONT = 'var(--font-bento)'
@@ -59,7 +59,7 @@ function hoursAgoLabel(iso, lang) {
 // `myGroup`: o grupo administrado agora; `moderatedGroups`: todos os que a
 // pessoa modera — com mais de um, o painel mostra a troca de grupo (antes
 // só o primeiro da lista era administrável).
-export default function GroupAdminScreen({ session, authUser, myGroup, moderatedGroups = [], onSwitchGroup, onBack, onNavigate, onOpenGroupRoom, onOpenMembers, onOpenReadingActivity, onOpenReportedMessages }) {
+export default function GroupAdminScreen({ session, authUser, myGroup, moderatedGroups = [], onSwitchGroup, onBack, onNavigate, onOpenGroupRoom, onOpenMembers, onOpenReadingActivity, onOpenReportedMessages, onOpenGroupPlan }) {
   const lang = session.lang
   const L = (k, vars) => t(`groupAdmin.${k}`, vars, lang)
   const groupId = myGroup?.groupId
@@ -196,7 +196,9 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
   const todaySession = session.todaySession
   const canOpenWeeklyQuestion = todaySession && !todaySession.needsThemePick
 
-  const stoppedCount = activity.filter(a => a.status === 'stopped').length
+  // Só com plano no grupo existe "parou de ler" (ver withPlanContext) — sem
+  // ele, todo mundo (o moderador junto) virava "parou esta semana".
+  const stoppedCount = groupPlan ? stoppedMembers(withPlanContext(activity, groupPlan)).length : 0
   const readingTodayCount = activity.filter(a => a.daysActiveLast7[a.daysActiveLast7.length - 1]).length
   const totalCells = activity.length * 7
   const filledCells = activity.reduce((sum, a) => sum + a.daysActiveLast7.filter(Boolean).length, 0)
@@ -339,7 +341,7 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
 
           <button
             type="button" style={{ ...styles.actionRow, borderBottom: '1px solid var(--bento-line)' }}
-            onClick={() => onNavigate?.(groupPlan ? 'groupPlanReader' : 'createStudy')}
+            onClick={() => (groupPlan ? onOpenGroupPlan?.(groupPlan) : onNavigate?.('createStudy'))}
           >
             <span style={styles.actionIconWrap}><AppIcon name="StickyNote" size={17} color="var(--bento-t2)" /></span>
             <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>

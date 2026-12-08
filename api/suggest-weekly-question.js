@@ -11,28 +11,13 @@ import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
-import { slugify } from '../src/utils/slugify.js'
+import { fetchBookChapters } from './_lib/bibleText.js'
 
-const APP_URL = 'https://app.jesuscorner.app'
 const BOOK_EN_BY_PT = Object.fromEntries(
   BIBLE_BLOCKS.flatMap(b => b.books.map((name, i) => [name, b.booksEn[i]]))
 )
 const VALID_BOOKS = new Set(BIBLE_BLOCKS.flatMap(b => b.books))
 const MAX_CHAPTER_SPAN = 10 // mesma trava de generate-reflection-questions.js — só contra abuso
-
-const bookTextCache = new Map()
-function fetchBookChapters(folder, bookName) {
-  const key = `${folder}:${bookName}`
-  if (bookTextCache.has(key)) return bookTextCache.get(key)
-  const promise = fetch(`${APP_URL}/bible-text/${folder}/${slugify(bookName)}.json`)
-    .then(res => (res.ok ? res.json() : null))
-    .catch(err => {
-      console.error('[suggest-weekly-question] failed to fetch book text:', bookName, err.message)
-      return null
-    })
-  bookTextCache.set(key, promise)
-  return promise
-}
 
 function chapterFullText(chapterData) {
   if (!chapterData?.verses) return null

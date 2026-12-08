@@ -11,8 +11,8 @@ import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../src/data/bibleBlocks.js'
 import { computeBookChapterCounts } from '../src/utils/progress.js'
 import { computeBibleProgress, closestSeal, nextUnreadChapter, nextBlockToLight } from '../src/gamification/bibleProgressMath.js'
 import { goalForWeek, appendGoalHistory, computeMetWeeks, computeWeeksInGoal, computeWeekCapsules, computeWeekDayStates, computeCurrentWeekGoal } from '../src/gamification/weeksMath.js'
-import { computeFamilyStates, thresholdDate, tempoStats, oracaoStats, dayKeyToIso, familyRatePerMonth, monthsToNext, bookPosition } from '../src/gamification/familiesMath.js'
-import { computeEarnedAchievements, mergeAchievementStore, mergeBookSeals, markSeen, unseenIds, countEarned, pickClosest, pickCelebration, startReread, recordRereadChapter } from '../src/gamification/achievementsMath.js'
+import { computeFamilyStates, thresholdDate, tempoStats, oracaoStats, dayKeyToIso, familyRatePerMonth, monthsToNext } from '../src/gamification/familiesMath.js'
+import { computeEarnedAchievements, mergeAchievementStore, mergeBookSeals, markSeen, unseenIds, pickClosest, alignFamiliesWithStore, pickCelebration, startReread, recordRereadChapter } from '../src/gamification/achievementsMath.js'
 import { readingRatePerDay, projectPercentInOneYear, estimateBibleCompletion, projectBookReads, firstActivityIso } from '../src/gamification/projectionMath.js'
 import { computeSlices, fillPath, markerAngle, USABLE_DEGREES, START_DEGREES, GAP_BLOCK, sectorPath } from '../src/gamification/wheelGeometry.js'
 import { formatInt, formatPct, faltamPhrase, deOf, monthYearShort, dayMonthLong, formatDuration, monthYearLong } from '../src/gamification/format.js'
@@ -43,7 +43,7 @@ check('38 conquistas, ids únicos', [ALL_ACHIEVEMENT_IDS.length, new Set(ALL_ACH
 check('5 famílias × 6 degraus crescentes', FAMILIES.every(f => f.degraus.length === 6 && f.degraus.every((d, i) => i === 0 || d.limiar > f.degraus[i - 1].limiar)), true)
 check('parseAchievementId', [parseAchievementId('tempo:2'), parseAchievementId('bloco:lei')], [{ familyId: 'tempo', degrau: 2 }, { blocoId: 'lei' }])
 check('material dos 6 degraus', Object.keys(DEGRAU_MATERIAL).length, 6)
-check('bookInfo(Jonas) bloco e posição', [bookInfo('Jonas').blocoId, bookInfo('Jonas').posicao, bookPosition('Jonas')], ['profetas-menores', 32, 32])
+check('bookInfo(Jonas) bloco e posição', [bookInfo('Jonas').blocoId, bookInfo('Jonas').posicao], ['profetas-menores', 32])
 
 // ── Progresso: conta nova ──────────────────────────────────────────────
 const empty = computeBibleProgress(new Set())
@@ -172,7 +172,7 @@ check('rodar de novo não duplica nem altera', [m2.newIds, m2.store], [[], m1.st
 check('data desconhecida → data da migração, dateKnown=false', mergeAchievementStore({}, [{ id: 'leitura:1', earnedAt: null }], { now, seen: true }).store['leitura:1'], { earnedAt: now, seen: true, dateKnown: false })
 const earnedUnmarked = computeEarnedAchievements(computeFamilyStates(statsFor(unmarked)))
 const m3 = mergeAchievementStore(m1.store, earnedUnmarked, { now, seen: false })
-check('capítulo desmarcado: conquista já ganha fica', [countEarned(m3.store), m3.store['bloco:profetas-menores'].seen], [6, true])
+check('capítulo desmarcado: conquista já ganha fica', [Object.keys(m3.store).length, m3.store['bloco:profetas-menores'].seen], [6, true])
 const m4 = mergeAchievementStore(m1.store, computeEarnedAchievements(computeFamilyStates(statsFor(new Set([...blockKeys, ...Array.from({ length: 150 }, (_, i) => `Salmos:${i + 1}`)])))), { now, seen: false })
 check('conquista nova de verdade: não vista até abrir G5', [m4.newIds, unseenIds(m4.store)], [['leitura:3'], ['leitura:3']])
 check('markSeen', unseenIds(markSeen(m4.store, ['leitura:3'])), [])
@@ -183,6 +183,22 @@ check('parabéns: prioridade livro > bloco > maior degrau', [pickCelebration(['J
 const closest = pickClosest(computeFamilyStates(statsFor(eleven, { sessionRows: sessions })).families)
 check('a mais perto: tempo 1/10 (10%) < leitura 11/50 (22%)', [closest.familyId, closest.nome, closest.remaining], ['leitura', 'Cinquenta capítulos', 39])
 check('a mais perto leva o progresso entre o degrau atual e o próximo (11 entre 10 e 50)', closest.progress, 1 / 40)
+// Desmarcar capítulos depois de ganhar: a próxima é a primeira ainda não
+// gravada, nunca uma medalha já ganha.
+{
+  const fsEleven = computeFamilyStates(statsFor(eleven, { sessionRows: sessions }))
+  const store45 = { 'leitura:1': {}, 'leitura:2': {} }
+  const aligned = alignFamiliesWithStore(fsEleven.families, store45)
+  const leit = aligned.find(f => f.id === 'leitura')
+  check('desmarcou depois de ganhar leitura:2: próxima = degrau 3 (150), barra 0% (11 abaixo de 50)', [leit.degrau, leit.next.degrau, leit.next.limiar, leit.remaining, leit.progress, leit.ratio], [2, 3, 150, 139, 0, 11 / 150])
+  check('a mais perto não devolve medalha já ganha', pickClosest(aligned).familyId === 'leitura' ? pickClosest(aligned).degrau : 'outra', 'outra')
+  check('sem nada a mais no store, nada muda', alignFamiliesWithStore(fsEleven.families, { 'leitura:1': {} }), fsEleven.families)
+  check('sem store, devolve como veio', alignFamiliesWithStore(fsEleven.families, null), fsEleven.families)
+  const fakeFam = { id: 'leitura', value: 45, degrau: 1, next: FAMILIES[1].degraus[1], degraus: FAMILIES[1].degraus }
+  const all = Object.fromEntries(FAMILIES[1].degraus.map(d => [`leitura:${d.degrau}`, {}]))
+  check('tudo gravado: sem próxima, barra cheia', (([f]) => [f.next, f.progress, f.ratio, f.remaining])(alignFamiliesWithStore([fakeFam], all)), [null, 1, 1, 0])
+  check('valor entre degraus gravados: barra entre o último gravado e o próximo', alignFamiliesWithStore([fakeFam], { 'leitura:1': {}, 'leitura:2': {} })[0].progress, 0)
+}
 check('a mais perto: null com tudo completo', pickClosest(FAMILIES.map(f => ({ id: f.id, next: null, ratio: 1 }))), null)
 // Releitura
 let seals = startReread(seals1.seals, 'Jonas', { now })
@@ -196,7 +212,7 @@ check('releitura não muda a roda', computeBibleProgress(blockKeys).capitulosLid
 // ── Ritmo, estimativas, projeção ───────────────────────────────────────
 const recentRows = Array.from({ length: 30 }, (_, i) => ({ livro: 'Gênesis', capitulo: i + 1, created_at: new Date(2026, 10, 10 - i).toISOString() }))
 const stRate = statsFor(new Set(recentRows.map(r => `Gênesis:${r.capitulo}`)), { chapterRows: recentRows })
-check('ritmo 8 semanas: 30 capítulos em 56 dias ≈ 16,1/mês', Math.round(familyRatePerMonth('leitura', stRate, computeFamilyStates(stRate)) * 10) / 10, 16.1)
+check('ritmo 8 semanas: 30 capítulos em 56 dias ≈ 16,1/mês', Math.round(familyRatePerMonth('leitura', stRate, computeFamilyStates(stRate), new Date(2026, 10, 10)) * 10) / 10, 16.1)
 check('monthsToNext: 20 que faltam a 16/mês = 1,25 meses; ritmo 0 → null; > 36 meses → null', [monthsToNext(20, 16), monthsToNext(20, 0), monthsToNext(1000, 10)], [1.25, null, null])
 check('readingRatePerDay: menos de 14 dias de uso → null', readingRatePerDay(recentRows, new Date(2026, 10, 1).toISOString(), today), null)
 const rate = readingRatePerDay(recentRows, new Date(2026, 8, 1).toISOString(), today)

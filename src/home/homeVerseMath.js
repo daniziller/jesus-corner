@@ -36,11 +36,3 @@ export function verseOfTheDayRef(date = new Date(), list = MOST_READ_VERSES) {
 export function flattenVerseText(text) {
   return String(text ?? '').replace(/\s*\n\s*/g, ' ').trim()
 }
-
-// Mantido para quem ainda gira dentro de um capítulo (dia do ano).
-export function dailyVerseIndex(verseCount, date = new Date()) {
-  if (!verseCount || verseCount < 1) return 0
-  const start = new Date(date.getFullYear(), 0, 0)
-  const dayOfYear = Math.floor((date - start) / 86400000)
-  return dayOfYear % verseCount
-}

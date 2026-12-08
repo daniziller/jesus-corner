@@ -13,7 +13,7 @@ import { e, Esqueleto } from '../components/comunidade/estilos'
 import { FriendProfilePanel } from '../components/FriendProfilePanel'
 import { avatarInitialsOf } from '../utils/avatarInitials'
 import { deriveProgress, pickActiveBlock, computeOverallStats } from '../utils/progress'
-import { getFriends, getPendingRequests, sendFriendRequest, sendFriendRequestByUserId, respondToFriendRequest, removeFriend } from '../friends/friendsStore'
+import { getFriends, getPendingRequests, getSentPendingRequests, sendFriendRequest, sendFriendRequestByUserId, respondToFriendRequest, removeFriend } from '../friends/friendsStore'
 import { getMyGroups, getGroupDetail } from '../groups/groupsStore'
 import { getOrCreateMyUsername, inviteLinkFor, sendFriendRequestByUsername } from '../friends/inviteLinkStore'
 import { getFriendProgressSummary } from '../profile/profileStore'
@@ -24,6 +24,7 @@ const TONES = ['var(--bento-accent)', 'var(--bento-sand)', 'var(--bento-mark)', 
 const realApi = {
   friends: getFriends,
   pending: getPendingRequests,
+  sent: getSentPendingRequests,
   // Os grupos da pessoa com os membros de cada um (pras sugestões).
   groups: async () => {
     const groups = await getMyGroups()
@@ -54,6 +55,7 @@ export default function AddFriendsScreen({ session, authUser, onBack, onChange, 
   const say = piece => t(piece.key, piece.vars, lang)
   const [friends, setFriends] = useState(null)
   const [pending, setPending] = useState([])
+  const [sentPending, setSentPending] = useState([])
   const [groups, setGroups] = useState([])
   const [summaries, setSummaries] = useState({})
   const [query, setQuery] = useState('')
@@ -67,6 +69,8 @@ export default function AddFriendsScreen({ session, authUser, onBack, onChange, 
   function reload() {
     api.friends().then(setFriends).catch(err => { console.error('[amigos] lista', err); setFriends(list => list ?? []) })
     api.pending().then(setPending).catch(err => console.error('[amigos] pedidos', err))
+    // `sent` é opcional (a pré-visualização pode não ter).
+    api.sent?.().then(setSentPending).catch(err => console.error('[amigos] pedidos enviados', err))
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { reload(); api.groups().then(setGroups).catch(err => console.error('[amigos] grupos', err)) }, [])
@@ -91,7 +95,9 @@ export default function AddFriendsScreen({ session, authUser, onBack, onChange, 
   }, [friends])
 
   const friendIds = useMemo(() => new Set((friends ?? []).map(f => f.userId)), [friends])
-  const suggestions = friendSuggestions(groups, authUser?.id, friends, pending)
+  // Pula também quem já recebeu pedido meu — os recebidos (`pending`) e os
+  // enviados contam igual como "pedido pendente".
+  const suggestions = friendSuggestions(groups, authUser?.id, friends, [...pending, ...sentPending])
 
   async function act(id, action) {
     setBusy(id)
@@ -106,7 +112,17 @@ export default function AddFriendsScreen({ session, authUser, onBack, onChange, 
     }
   }
   const respond = (req, accept) => act(req.friendshipId, async () => { await api.respond(req.friendshipId, accept); reload(); onChange?.() })
-  const add = sug => act(sug.userId, async () => { await api.requestByUserId(sug.userId); setSentIds(list => [...list, sug.userId]); onChange?.() })
+  // Pedido que já existia (already_exists) é o mesmo que enviado — não é
+  // falha pra mostrar "veja a conexão".
+  const add = sug => act(sug.userId, async () => {
+    try {
+      await api.requestByUserId(sug.userId)
+    } catch (err) {
+      if (err?.code !== 'already_exists') throw err
+    }
+    setSentIds(list => [...list, sug.userId])
+    onChange?.()
+  })
   const unfriend = f => act(f.friendshipId, async () => { await api.remove(f.friendshipId); setOpenFriendId(null); reload(); onChange?.() })
 
   async function submitSearch(ev) {
@@ -121,6 +137,12 @@ export default function AddFriendsScreen({ session, authUser, onBack, onChange, 
       onChange?.()
       reload()
     } catch (err) {
+      // Pedido que já existia (pelo @usuário): para a pessoa, é "enviado".
+      if (err?.code === 'already_exists') {
+        setQuery('')
+        setSearch({ state: 'sent', message: L('requestSent') })
+        return
+      }
       setSearch({ state: 'error', message: err.message === 'username_not_found' ? L('usernameNotFound') : err.message === 'rate_limited' ? L('requestRateLimited') : L('requestFailed') })
     }
   }

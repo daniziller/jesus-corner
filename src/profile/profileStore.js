@@ -4,10 +4,10 @@
 // moram na tabela profiles (pensada pra ser visível a amigos desde o
 // início — ver supabase/migrations/0004_profile_editing.sql).
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 export async function getMyProfile() {

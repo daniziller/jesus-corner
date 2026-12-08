@@ -12,6 +12,7 @@
 // `Authorization: Bearer $CRON_SECRET` quando essa env var está configurada
 // no projeto (ver https://vercel.com/docs/cron-jobs/manage-cron-jobs).
 import { createClient } from '@supabase/supabase-js'
+import { fetchAllPaged } from './_lib/paged.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
@@ -42,12 +43,15 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'unauthorized' })
   }
 
-  const { data: subs, error: subsErr } = await supabaseAdmin
-    .from('subscriptions')
-    .select('user_id, plan, amount_cents')
-    .eq('access_type', 'recurring')
-    .in('status', ['active', 'trialing'])
-    .not('amount_cents', 'is', null)
+  // Paginado: passando de 1.000 assinantes recorrentes, o resto ficava sem
+  // lembrete em silêncio.
+  const { data: subs, error: subsErr } = await fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id, plan, amount_cents', {
+    apply: q => q
+      .eq('access_type', 'recurring')
+      .in('status', ['active', 'trialing'])
+      .not('amount_cents', 'is', null),
+    order: ['user_id'],
+  })
 
   if (subsErr) {
     console.error('Failed to load subscriptions for reminders:', subsErr.message)

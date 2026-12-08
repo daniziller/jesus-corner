@@ -31,11 +31,9 @@ function keyFor(text, lang) {
 // expirava em ~1h e todo pedido seguinte dava 401 → a voz premium caía
 // em silêncio pra voz do aparelho até recarregar; e sobrevivia a trocar
 // de conta. getSession() já é local e renova sozinho.
-let _authToken = null
 async function authToken() {
   const { data } = await supabase.auth.getSession()
-  _authToken = data?.session?.access_token ?? null
-  return _authToken
+  return data?.session?.access_token ?? null
 }
 
 // Devolve um Blob de áudio pro texto — do cache, ou gerando no servidor.
@@ -163,6 +161,10 @@ export function speakSequence(chunks, { lang = 'pt', onChunk, onDone, deviceOnly
         onChunk?.(batches[b].idx)
         await playBlob(blob)
       } catch {
+        // Já parado (stop() durante o fetch, ou o load() do stop abortando o
+        // play()): não cai pra voz do aparelho — esse laço novo ninguém
+        // conseguiria parar e leria o resto em segundo plano.
+        if (stopped) return
         // Premium falhou daqui em diante — termina com a voz do aparelho.
         fellBack = true
         const rest = list.slice(batches[b].idx)
@@ -224,5 +226,3 @@ export function primeSpeech() {
 
 export const splitIntoChunks = device.splitIntoChunks
 
-// Reseta o token cacheado (ex: logout / troca de conta).
-export function resetPremiumSpeechAuth() { _authToken = null }

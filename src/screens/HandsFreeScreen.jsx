@@ -79,6 +79,17 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
   const accumRef = useRef(0)
   const announcedPhaseRef = useRef(-1)
   const advanceGuardRef = useRef(false)
+  // Rodada atual do fluxo: Sair, desmontar e cada advance() incrementam.
+  // Toda continuação assíncrona (pausa entre etapas, fim do intro, fim da
+  // leitura) guarda o número de quando nasceu e desiste se mudou — sem
+  // isso, Sair durante o intro da leitura (o stop() resolve o `done`)
+  // fazia o capítulo inteiro tocar sem tela e ainda marcava a leitura.
+  const runIdRef = useRef(0)
+  // Pausas entre etapas pendentes (pra limpar ao sair) e a continuação que
+  // caiu durante uma pausa do usuário — roda no "Continuar" em vez de se
+  // perder e deixar a tela "rodando" sem nada acontecer.
+  const timeoutsRef = useRef(new Set())
+  const pendingRef = useRef(null)
 
   runningRef.current = running
   const currentStep = steps[stepIdx]
@@ -101,12 +112,42 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [requestWakeLock])
 
-  // Limpa tudo ao desmontar.
+  const clearPending = useCallback(() => {
+    for (const id of timeoutsRef.current) clearTimeout(id)
+    timeoutsRef.current.clear()
+    pendingRef.current = null
+  }, [])
+
+  // Roda fn agora se o fluxo está tocando; pausado, guarda pro "Continuar".
+  // Rodada velha (saiu/avançou): descarta.
+  const whenRunning = useCallback((runId, fn) => {
+    if (runId !== runIdRef.current) return
+    if (runningRef.current) fn()
+    else pendingRef.current = fn
+  }, [])
+
+  // setTimeout das pausas entre etapas, presa à rodada atual.
+  const schedule = useCallback((fn, ms) => {
+    const runId = runIdRef.current
+    const id = setTimeout(() => {
+      timeoutsRef.current.delete(id)
+      whenRunning(runId, fn)
+    }, ms)
+    timeoutsRef.current.add(id)
+  }, [whenRunning])
+
+  // Limpa tudo ao desmontar (inclusive a fala em curso pelo controlador —
+  // o stopSpeaking global sozinho não parava a sequência da voz do aparelho).
   useEffect(() => () => {
+    runIdRef.current++
+    runningRef.current = false
+    clearPending()
     clearInterval(tickRef.current)
+    speakCtlRef.current?.stop?.()
+    speakCtlRef.current = null
     stopSpeaking()
     releaseWakeLock()
-  }, [releaseWakeLock])
+  }, [releaseWakeLock, clearPending])
 
   const stopSpeakNow = useCallback(() => {
     speakCtlRef.current?.stop?.()
@@ -118,6 +159,8 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
   const advance = useCallback(() => {
     if (advanceGuardRef.current) return
     advanceGuardRef.current = true
+    runIdRef.current++
+    clearPending()
     clearInterval(tickRef.current)
     stopSpeakNow()
     setStepIdx(prev => {
@@ -136,13 +179,10 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
       announcedPhaseRef.current = -1
       const ctl = say(`${L('nextStep').replace('{step}', L(`step_${nextStep}`))}`, { lang })
       speakCtlRef.current = ctl
-      setTimeout(() => {
-        advanceGuardRef.current = false
-        if (runningRef.current) runStep(next)
-      }, TRANSITION_SECONDS * 1000)
+      schedule(() => runStep(next), TRANSITION_SECONDS * 1000)
       return next
     })
-  }, [steps, lang, releaseWakeLock, stopSpeakNow]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [steps, lang, releaseWakeLock, stopSpeakNow, clearPending, schedule]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── roda um passo pelo índice ──
   const runStep = useCallback((idx) => {
@@ -175,8 +215,11 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
     speakCtlRef.current = say(`${intro} ${L('firstPhase').replace('{phase}', firstPhase)}`, { lang })
     setStatusLine(`${L(`step_${kind === 'prayer' ? 'prayer' : 'reflection'}`)} · ${firstPhase}`)
 
+    const runId = runIdRef.current
     clearInterval(tickRef.current)
-    tickRef.current = setInterval(() => {
+    const tickId = setInterval(() => {
+      // Rodada velha (saiu/avançou): este cronômetro não marca mais nada.
+      if (runId !== runIdRef.current) { clearInterval(tickId); return }
       if (!runningRef.current) return
       const now = Math.min(accumRef.current + (Date.now() - startedAtRef.current) / 1000, total)
       setElapsed(now)
@@ -194,13 +237,15 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
         clearInterval(tickRef.current)
         onMarkRoutineStep?.(kind)
         speakCtlRef.current = say(kind === 'prayer' ? L('prayerDone') : L('reflectionDone'), { lang })
-        setTimeout(() => { if (runningRef.current) advance() }, 2600)
+        schedule(advance, 2600)
       }
     }, 500)
+    tickRef.current = tickId
   }
 
   // ── passo de leitura (capítulo lido em voz alta) ──
   async function runReadingStep() {
+    const runId = runIdRef.current
     setStatusLine(L('step_reading'))
     setReadProgress(0)
 
@@ -209,7 +254,7 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
     // reflexão de livro) — anuncia e segue.
     if (!rs || rs.needsThemePick || rs.type === 'reflection' || rs.chStart == null) {
       speakCtlRef.current = say(L('readingSkipped'), { lang })
-      setTimeout(() => { if (runningRef.current) advance() }, 3000)
+      schedule(advance, 3000)
       return
     }
 
@@ -219,6 +264,7 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
       const versionId = getSelectedVersionId(lang)
       const bookKey = lang === 'en' ? rs.bookEn : rs.book
       const chapters = await fetchBookText(versionId, bookKey)
+      if (runId !== runIdRef.current) return
       for (let ch = rs.chStart; ch <= rs.chEnd; ch++) {
         const verses = chapters?.[String(ch)]?.verses ?? {}
         chunks.push(L('chapterLabel').replace('{book}', bookName).replace('{n}', ch))
@@ -227,63 +273,85 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
         }
       }
     } catch {
+      if (runId !== runIdRef.current) return
       speakCtlRef.current = say(L('readingError'), { lang })
-      setTimeout(() => { if (runningRef.current) advance() }, 3000)
+      schedule(advance, 3000)
       return
     }
 
     const total = chunks.length || 1
     speakCtlRef.current = say(L('readingIntro').replace('{title}', lang === 'en' ? (rs.titleEn || bookName) : (rs.title || bookName)), { lang })
 
-    // espera o intro terminar, então lê
+    // espera o intro terminar, então lê (o `done` também resolve num
+    // stop() — Sair/Pular —, por isso confere a rodada)
     await speakCtlRef.current.done
-    if (!runningRef.current) return
-
-    const ctl = speakSequence(chunks, {
-      lang,
-      onChunk: i => setReadProgress((i + 1) / total),
-      onDone: () => {
-        onFinishReading?.()
-        onMarkRoutineStep?.('reading')
-        speakCtlRef.current = say(L('readingDone'), { lang })
-        setTimeout(() => { if (runningRef.current) advance() }, 2600)
-      },
+    whenRunning(runId, () => {
+      const ctl = speakSequence(chunks, {
+        lang,
+        onChunk: i => setReadProgress((i + 1) / total),
+        onDone: () => {
+          if (runId !== runIdRef.current) return
+          onFinishReading?.()
+          onMarkRoutineStep?.('reading')
+          speakCtlRef.current = say(L('readingDone'), { lang })
+          schedule(advance, 2600)
+        },
+      })
+      speakCtlRef.current = ctl
     })
-    speakCtlRef.current = ctl
   }
 
   // ── controles ──
   function handleStart() {
     primeSpeech() // destrava o áudio no iOS (precisa ser dentro do gesto)
+    runIdRef.current++
+    runningRef.current = true
     setScreen('running')
     setRunning(true)
     setStepIdx(0)
     requestWakeLock()
     const first = steps[0]
-    speakCtlRef.current = say(`${L('welcome')} ${L('firstStep').replace('{step}', L(`step_${first}`))}`, { lang })
-    setTimeout(() => { if (runningRef.current) runStep(0) }, 2600)
-  }
-
-  function togglePause() {
-    setRunning(prev => {
-      const next = !prev
-      if (!next) {
-        // pausar
-        accumRef.current = Math.min(accumRef.current + (Date.now() - (startedAtRef.current ?? Date.now())) / 1000, totalSecs || Infinity)
-        startedAtRef.current = null
-        pauseSpeech()
-        releaseWakeLock()
-      } else {
-        // retomar
-        startedAtRef.current = Date.now()
-        resumeSpeech()
-        requestWakeLock()
-      }
-      return next
+    const ctl = say(`${L('welcome')} ${L('firstStep').replace('{step}', L(`step_${first}`))}`, { lang })
+    speakCtlRef.current = ctl
+    // Espera a boas-vindas terminar (antes: 2600 ms fixos, que cortavam a
+    // fala no meio — ainda mais com a voz premium, que primeiro busca o
+    // áudio). Pausado na boas-vindas, o `done` espera junto.
+    const runId = runIdRef.current
+    ctl.done.then(() => {
+      if (runId !== runIdRef.current) return
+      schedule(() => runStep(0), 600)
     })
   }
 
+  function togglePause() {
+    // Lê/escreve o ref direto (não dentro do updater do setRunning) pra
+    // poder rodar a continuação pendente já com o fluxo "tocando".
+    const next = !runningRef.current
+    runningRef.current = next
+    setRunning(next)
+    if (!next) {
+      // pausar
+      accumRef.current = Math.min(accumRef.current + (Date.now() - (startedAtRef.current ?? Date.now())) / 1000, totalSecs || Infinity)
+      startedAtRef.current = null
+      pauseSpeech()
+      releaseWakeLock()
+    } else {
+      // retomar
+      startedAtRef.current = Date.now()
+      resumeSpeech()
+      requestWakeLock()
+      // Uma pausa entre etapas que venceu enquanto estava pausado: segue
+      // daqui (antes ela se perdia e a tela ficava parada pra sempre).
+      const pending = pendingRef.current
+      pendingRef.current = null
+      if (pending) pending()
+    }
+  }
+
   function handleExit() {
+    runIdRef.current++
+    runningRef.current = false
+    clearPending()
     clearInterval(tickRef.current)
     stopSpeakNow()
     releaseWakeLock()

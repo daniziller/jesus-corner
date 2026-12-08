@@ -18,7 +18,7 @@
 // própria no banco, sem misturar com a cópia pessoal (ver App.jsx:
 // startGeneratedStudy/saveStudyForLater). `onStart`/`onSaveForLater`
 // recebem um 3º argumento `shareOptions` (null quando 'only_me').
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { avatarInitialsOf } from '../utils/avatarInitials'
@@ -47,6 +47,9 @@ export default function StudyProposalScreen({ session, plan, onBack, onRefazer, 
   const [addingDay, setAddingDay] = useState(false)
   const [refazing, setRefazing] = useState(false)
   const [actionError, setActionError] = useState('')
+  // Salvar/Começar em andamento — um toque duplo gravava duas vezes (e,
+  // com visibilidade convidados/pública, publicava duas linhas no banco).
+  const [busy, setBusy] = useState(false)
 
   // Compartilhar (26f) — 'only_me' é o padrão de sempre, sem publicar nada.
   const [visibility, setVisibility] = useState('only_me')
@@ -136,6 +139,25 @@ export default function StudyProposalScreen({ session, plan, onBack, onRefazer, 
       setActionError(L('actionError'))
     } finally {
       setRefazing(false)
+    }
+  }
+
+  // Um "Refazer" troca o `plan` vindo de App.jsx, mas o useState acima só
+  // lê o valor inicial — sem isto a tela continuava mostrando a proposta
+  // antiga (e era ela que ia pro Salvar/Começar).
+  useEffect(() => { setCurrentPlan(plan) }, [plan])
+
+  async function runFooterAction(action) {
+    if (busy) return
+    setBusy(true)
+    setActionError('')
+    try {
+      await action()
+    } catch (err) {
+      console.error('Failed to save study proposal', err)
+      setActionError(L('actionError'))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -275,8 +297,8 @@ export default function StudyProposalScreen({ session, plan, onBack, onRefazer, 
       </div>
 
       <div style={s.footer}>
-        <button style={s.saveBtn} onClick={() => onSaveForLater?.(currentPlan, shareOptions)}>{L('saveForLaterBtn')}</button>
-        <button style={s.startBtn} onClick={() => onStart?.(currentPlan, startedToday, shareOptions)}>
+        <button style={{ ...s.saveBtn, opacity: busy ? .6 : 1 }} disabled={busy} onClick={() => runFooterAction(() => onSaveForLater?.(currentPlan, shareOptions))}>{L('saveForLaterBtn')}</button>
+        <button style={{ ...s.startBtn, opacity: busy ? .6 : 1 }} disabled={busy} onClick={() => runFooterAction(() => onStart?.(currentPlan, startedToday, shareOptions))}>
           {startedToday ? L('startTomorrowBtn') : L('startTodayBtn')}
         </button>
       </div>

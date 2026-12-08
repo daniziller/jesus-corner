@@ -15,8 +15,10 @@ const KEY = 'jc_plan_clock'
 function readSaved() {
   try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null }
 }
-function writeSaved(seconds) {
-  try { localStorage.setItem(KEY, JSON.stringify({ date: dateKey(), seconds: Math.round(seconds) })) } catch { /* sem armazenamento: só não guarda */ }
+// `date`: o dia em que o relógio andou (não o da pausa) — um plano que
+// passou da meia-noite não leva o tempo de ontem para o dia novo.
+function writeSaved(seconds, date = dateKey()) {
+  try { localStorage.setItem(KEY, JSON.stringify({ date, seconds: Math.round(seconds) })) } catch { /* sem armazenamento: só não guarda */ }
 }
 function clearSaved() {
   try { localStorage.removeItem(KEY) } catch { /* idem */ }
@@ -40,7 +42,7 @@ export function usePlanClock() {
   const pause = useCallback(() => {
     if (!clockRef.current.startedAt) return
     clockRef.current = { ...pauseClock(clockRef.current), date: clockRef.current.date }
-    writeSaved(clockRef.current.accumulated)
+    writeSaved(clockRef.current.accumulated, clockRef.current.date ?? dateKey())
     setRunning(false)
   }, [])
 

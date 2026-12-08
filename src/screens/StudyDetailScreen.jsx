@@ -19,6 +19,7 @@ import { currentDayOf, nextScheduledDate } from '../studies/estudosStore'
 import { formatWeekdayDate } from '../utils/weekdayDateLabel'
 import { dateKey } from '../utils/dateKey'
 import { naturalDayListSentence, WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
+import { studyBookName } from '../studies/studyBookName'
 
 const FONT = 'var(--font-bento)'
 const INDIVIDUAL_FUTURE_COUNT = 2
@@ -69,6 +70,12 @@ export default function StudyDetailScreen({ session, study, stepDays, onBack, on
     if (i <= (currentIdx ?? -1) + INDIVIDUAL_FUTURE_COUNT || expanded) visibleIndices.push(i)
     else collapsedIndices.push(i)
   })
+  // "Dia 7" · "Dias 6 e 7" · "Dias 5, 6 e 7" — a montagem antiga deixava
+  // "Dias 7, " com um dia só e "Dias 6,  e 7" com dois.
+  const collapsedNums = collapsedIndices.map(i => i + 1)
+  const collapsedRange = collapsedNums.length === 1
+    ? String(collapsedNums[0])
+    : `${collapsedNums.slice(0, -1).join(', ')} ${lang === 'en' ? 'and' : 'e'} ${collapsedNums[collapsedNums.length - 1]}`
 
   return (
     <div style={s.screen}>
@@ -98,7 +105,8 @@ export default function StudyDetailScreen({ session, study, stepDays, onBack, on
 
         {visibleIndices.map(i => {
           const sess = sessions[i]
-          const passageLabel = sess.chStart === sess.chEnd ? `${sess.book} ${sess.chStart}` : `${sess.book} ${sess.chStart}–${sess.chEnd}`
+          const bookName = studyBookName(sess, lang)
+          const passageLabel = sess.chStart === sess.chEnd ? `${bookName} ${sess.chStart}` : `${bookName} ${sess.chStart}–${sess.chEnd}`
           const isDone = !!sess.completedAt
           const isToday = i === currentIdx
           if (isDone) {
@@ -141,7 +149,7 @@ export default function StudyDetailScreen({ session, study, stepDays, onBack, on
 
         {collapsedIndices.length > 0 && (
           <button style={s.collapsedRow} onClick={() => setExpanded(true)}>
-            <p style={s.collapsedText}>{L('collapsedDays', { range: `${collapsedIndices[0] + 1}, ${collapsedIndices.slice(1, -1).map(i => i + 1).join(', ')}${collapsedIndices.length > 1 ? ` ${lang === 'en' ? 'and' : 'e'} ${collapsedIndices[collapsedIndices.length - 1] + 1}` : ''}`, books: collapsedIndices.map(i => lang === 'en' ? (sessions[i].bookEn ?? sessions[i].book) : sessions[i].book).join(lang === 'en' ? ', ' : ', ') })}</p>
+            <p style={s.collapsedText}>{L(collapsedNums.length === 1 ? 'collapsedDay' : 'collapsedDays', { range: collapsedRange, books: collapsedIndices.map(i => studyBookName(sessions[i], lang)).join(', ') })}</p>
             <AppIcon name="ChevronRight" size={16} color="var(--bento-t4)" />
           </button>
         )}

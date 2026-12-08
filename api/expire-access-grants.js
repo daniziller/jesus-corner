@@ -34,24 +34,45 @@ export default async function handler(req, res) {
   }
 
   let reverted = 0
+  let failed = 0
   for (const grant of expired ?? []) {
     // Só reverte se não sobrou outro grant vigente pra mesma pessoa (ex:
     // renovou com um grant novo antes deste vencer) — não derruba acesso
-    // que já foi renovado por engano.
-    const { count } = await supabaseAdmin
+    // que já foi renovado por engano. Contagem que falhou volta como null
+    // (sem lançar): lida como "nenhum outro" derrubava acesso renovado.
+    const { count, error: countErr } = await supabaseAdmin
       .from('access_grants')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', grant.user_id)
       .is('revoked_at', null)
       .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    if (countErr || count == null) {
+      console.error('expire-access-grants: falha ao checar renovação:', countErr?.message ?? 'sem contagem', grant.id)
+      failed += 1
+      continue
+    }
     if (count > 0) continue
 
     // Só desfaz se a linha ainda é a cortesia: quem assinou ou comprou o
-    // vitalício durante a cortesia continua com o acesso que pagou.
-    await supabaseAdmin.from('subscriptions').update({ status: 'none', updated_at: new Date().toISOString() }).eq('user_id', grant.user_id).eq('access_type', 'free')
-    await supabaseAdmin.from('access_grants').update({ revoked_at: new Date().toISOString() }).eq('id', grant.id)
+    // vitalício durante a cortesia continua com o acesso que pagou (zero
+    // linhas atualizadas não é erro — o grant vence igual).
+    const { error: subErr } = await supabaseAdmin.from('subscriptions').update({ status: 'none', updated_at: new Date().toISOString() }).eq('user_id', grant.user_id).eq('access_type', 'free')
+    if (subErr) {
+      // Não marca o grant como revogado: o cron só olha os não revogados,
+      // então marcar aqui deixava a cortesia valendo pra sempre. Amanhã
+      // tenta de novo.
+      console.error('expire-access-grants: falha ao reverter assinatura:', subErr.message, grant.id)
+      failed += 1
+      continue
+    }
+    const { error: grantErr } = await supabaseAdmin.from('access_grants').update({ revoked_at: new Date().toISOString() }).eq('id', grant.id)
+    if (grantErr) {
+      console.error('expire-access-grants: falha ao marcar grant como revogado:', grantErr.message, grant.id)
+      failed += 1
+      continue
+    }
     reverted += 1
   }
 
-  return res.status(200).json({ checked: (expired ?? []).length, reverted })
+  return res.status(200).json({ checked: (expired ?? []).length, reverted, failed })
 }

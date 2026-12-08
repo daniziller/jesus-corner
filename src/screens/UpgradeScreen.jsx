@@ -50,6 +50,30 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   const [storeContext, setStoreContext] = useState('stripe')
   const [storePrices, setStorePrices] = useState({}) // basePlanId/productId -> preço real da loja
 
+  // A assinatura do Stripe só aparece no banco quando o webhook chega, e a
+  // checagem do retorno do checkout (App.jsx) desiste depois de poucos
+  // segundos — webhook atrasado deixava o Premium "sumido" até recarregar a
+  // página. Quem ainda não tem Premium busca de novo ao abrir esta tela e ao
+  // voltar pro app (aba/janela visível de novo), no máximo a cada 10s.
+  const premiumNow = isPremiumActive(subscription)
+  const lastRefreshRef = useRef(0)
+  // O App recria a função a cada render — guardada em ref pra não refazer o
+  // efeito (e a busca) a cada render dele.
+  const refreshFnRef = useRef(onSubscriptionRefreshed)
+  refreshFnRef.current = onSubscriptionRefreshed
+  useEffect(() => {
+    if (premiumNow) return
+    function refresh() {
+      if (!refreshFnRef.current || Date.now() - lastRefreshRef.current < 10000) return
+      lastRefreshRef.current = Date.now()
+      Promise.resolve(refreshFnRef.current()).catch(() => {})
+    }
+    function onVisible() { if (document.visibilityState === 'visible') refresh() }
+    refresh()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [premiumNow])
+
   // Brasil paga em reais; o resto do mundo, em dólar.
   useEffect(() => {
     let cancelled = false
@@ -131,7 +155,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
         await startPlayBillingPurchase({ sku: GOOGLE_PLAY_SUBSCRIPTION_ID, basePlanId: plan.googlePlayBasePlan })
         window.location.href = '/?checkout=success'
       } else if (storeContext === 'apple') {
-        await startIOSPurchase({ productId: plan.appleProductId, mode: interval === 'year' ? 'annual' : 'monthly' })
+        await startIOSPurchase({ productId: plan.appleProductId })
         window.location.href = '/?checkout=success'
       } else {
         const url = await startCheckout({ currency, interval })
@@ -165,8 +189,8 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
       setRedeemResult(applied)
       setRedeemCode('')
       if (applied === 'free') await onSubscriptionRefreshed?.()
-    } catch {
-      setRedeemError(t('billing.redeemCodeError', undefined, lang))
+    } catch (err) {
+      setRedeemError(t(err?.message === 'store_subscription_active' ? 'billing.redeemStoreActiveError' : 'billing.redeemCodeError', undefined, lang))
     } finally {
       setRedeeming(false)
     }

@@ -113,7 +113,7 @@ import { wordsFingerprint } from '../src/anotar/guardadaMath'
 import { keepLocalDraft, readLocalDraft, clearLocalDraft, keepLocalNote, readLocalNote, clearLocalNote } from '../src/anotar/rascunhoLocal'
 import { verseCount } from '../src/data/versiculosPorCapitulo'
 import AddStudyScreen from '../src/screens/AddStudyScreen'
-import { pickLibraryData, libraryItems, withReadings, chaptersByDay, studiesSummary, studyItems, typeMeta } from '../src/biblioteca/bibliotecaMath'
+import { pickLibraryData, libraryItems, withReadings, chaptersByDay, studiesSummary, studyItems } from '../src/biblioteca/bibliotecaMath'
 import { bibliotecaApi } from '../src/biblioteca/bibliotecaApi'
 import ReadingOrganizeScreen from '../src/screens/ReadingOrganizeScreen'
 import ComunidadeRaiz from '../src/components/comunidade/ComunidadeRaiz'
@@ -1180,7 +1180,7 @@ function OrdemPreview() {
           bibleOrderMode={mode} customBookOrder={custom} planPosition={position} readingOrder="ot_first"
           onSaveBibleOrderMode={saveMode} onSaveCustomBookOrder={setCustom}
           onSetStartPosition={(book, chapter) => setPosition(p => (mode === 'free' ? { ...p, free: { book, chapter } } : { ...p, start: { book, chapter } }))}
-          onNavigate={t => alert(`navegar: ${t}`)} onBack={() => alert('voltar')}
+          onBack={() => alert('voltar')}
         />
       </div>
     </div>

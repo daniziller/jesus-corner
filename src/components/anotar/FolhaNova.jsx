@@ -5,7 +5,7 @@
 import FolhaInferior from '../FolhaInferior'
 import { newOptions, newTitle, newSupport } from '../../anotar/notaMath'
 import Icone from './Icone'
-import { t, currentLanguage } from '../../i18n'
+import { currentLanguage } from '../../i18n'
 
 const FONT = 'var(--font-bento)'
 const MARKER = { accent: 'var(--bento-accent)', sand: 'var(--bento-sand-icon)', ink: 'var(--bento-ink)' }

@@ -6,6 +6,7 @@
 // env var precisa ser setada); localmente precisa de AI_GATEWAY_API_KEY no
 // .env (ver .env.example).
 import { generateText as sdkGenerateText, Output } from 'ai'
+import { NoObjectGeneratedError } from 'ai'
 import { z } from 'zod'
 import { recordModelUsage } from './aiBudget.js'
 
@@ -15,7 +16,17 @@ import { recordModelUsage } from './aiBudget.js'
 // pessoa (pedido dela, 2026-11-18). As funções abaixo chamam generateText
 // como sempre; só o import mudou.
 async function generateText(options) {
-  const result = await sdkGenerateText(options)
+  let result
+  try {
+    result = await sdkGenerateText(options)
+  } catch (err) {
+    // JSON fora do schema: o SDK lança NoObjectGeneratedError DEPOIS de o
+    // modelo já ter respondido (tokens cobrados) — sem isto essa tentativa
+    // não entrava na conta da pessoa e os retries saíam de graça pro limite.
+    // Chamadas de um passo só, então err.usage é o total.
+    if (NoObjectGeneratedError.isInstance(err) && err.usage) recordModelUsage(options.model, err.usage)
+    throw err
+  }
   recordModelUsage(options.model, result.totalUsage ?? result.usage)
   return result
 }
@@ -238,7 +249,7 @@ const StudySchema = z.object({
   })).min(3).max(8),
 })
 
-async function generateStudyDraft(theme, canonicalBooks, lang) {
+export async function generateStudy(theme, canonicalBooks, lang) {
   const { output } = await generateText({
     model: MODEL,
     output: Output.object({ schema: StudySchema }),
@@ -257,10 +268,6 @@ Monte entre 3 e 8 sessões, cada uma sobre uma passagem bíblica relevante ao te
 ${buildStudyLangInstruction(lang)}`,
   })
   return output
-}
-
-export async function generateStudy(theme, canonicalBooks, lang) {
-  return generateStudyDraft(theme, canonicalBooks, lang)
 }
 
 // Desafio de leitura por IA do admin de grupo (handoff-admin-42, 42m→42n)
@@ -552,7 +559,11 @@ ${buildFieldsLangInstruction(lang, 'questions')}`,
 const StudyDayContentSchema = z.object({
   teachingParagraph1: z.string().describe('Primeiro parágrafo (no idioma pedido) do ensino do dia — prosa corrida, nunca lista/tópicos, tom pastoral e direto: o que esse trecho diz, ancorado no texto específico (cite um detalhe concreto dele), ligado ao tema do estudo.'),
   teachingParagraph2: z.string().describe('Segundo parágrafo (no idioma pedido), continuando o primeiro — aprofunda ou aplica o que foi dito, ainda ancorado no texto, nunca genérico a ponto de servir pra qualquer trecho.'),
-  anchorVerse: z.number().int().describe('O número de UM versículo dentro da faixa lida — o que melhor resume o trecho pro tema do estudo. Só o número, o texto vem do original depois.'),
+  // Capítulo + versículo (não só o versículo): num dia de vários capítulos,
+  // só o número do versículo era resolvido no PRIMEIRO capítulo que o tinha
+  // — a IA pensava em Gn 39:21 e a pessoa via o texto de 37:21.
+  anchorChapter: z.number().int().describe('O capítulo do versículo-âncora, tirado da marcação [capítulo:versículo] que vem antes dele no texto fornecido.'),
+  anchorVerse: z.number().int().describe('O número de UM versículo dentro da faixa lida — o que melhor resume o trecho pro tema do estudo, tirado da marcação [capítulo:versículo] que vem antes dele no texto. Só o número, o texto vem do original depois.'),
   question: z.string().describe('Uma pergunta pessoal (uma frase, no idioma pedido, respondível em algumas frases, nunca genérica) que ajude a pessoa a aplicar esse trecho especificamente à vida dela, ligada ao tema do estudo — pergunta de diário, não um ensaio.'),
 })
 
@@ -563,10 +574,10 @@ export async function generateStudyDayContent({ book, chStart, chEnd, chapterTex
     output: Output.object({ schema: StudyDayContentSchema }),
     prompt: `Você é um guia de estudo bíblico escrevendo o ensino de um dia dentro de um estudo guiado de vários dias. O tema/pedido original de quem está fazendo o estudo: "${scope}".
 
-Texto de ${book} ${range} — a passagem de hoje dentro desse estudo:
+Texto de ${book} ${range} — a passagem de hoje dentro desse estudo (cada versículo vem precedido da marcação [capítulo:versículo]):
 "${chapterText}"
 
-Escreva o ensino do dia (dois parágrafos) e escolha o versículo-âncora e a pergunta pessoal do dia, todos ligados ao tema do estudo acima, não só ao trecho isoladamente.
+Escreva o ensino do dia (dois parágrafos) e escolha o versículo-âncora e a pergunta pessoal do dia, todos ligados ao tema do estudo acima, não só ao trecho isoladamente. O versículo-âncora (anchorChapter e anchorVerse) tem que ser um dos marcados no texto acima — copie os números da marcação, não cite de memória. Não escreva as marcações no ensino.
 
 ${buildFieldsLangInstruction(lang, 'teachingParagraph1, teachingParagraph2, question')}`,
   })
@@ -732,50 +743,8 @@ ${buildFieldsLangInstruction(lang, 'request')}`,
   return output
 }
 
-// Boletim semanal (aba Notificações + email, ver api/send-weekly-digest.js)
-// — resume a semana de quem usa o app. Métricas (nível, XP, semanas na
-// meta, % da Bíblia) e frases de aplicação NÃO vêm da IA — são dado real,
-// montados por quem chama esta função. Só "summary"/"themes"/"encouragement" pedem
-// geração: o texto livre das anotações da semana (reflexões, notas de
-// leitura) não tem estrutura pra virar métrica, mas dá pra resumir e
-// extrair tema. `notesText` já vem formatado (uma linha por anotação) por
-// quem chama.
-function buildDigestLangInstruction(lang) {
-  return lang === 'en'
-    ? 'Write all text fields (summary, themes, encouragement) in English.'
-    : 'Escreva todos os campos de texto (summary, themes, encouragement) em português.'
-}
-
-const WeeklyDigestSchema = z.object({
-  summary: z.string().describe('Um resumo caloroso e específico (2-4 frases) do que essa pessoa leu e refletiu essa semana, baseado nas anotações fornecidas — mencione livros/passagens reais quando souber. Se as anotações forem poucas ou genéricas, foque na constância (dias de oração/leitura/reflexão) em vez de inventar detalhes de conteúdo que não estão nas anotações.'),
-  themes: z.array(z.string()).max(5).describe('De 1 a 5 temas espirituais recorrentes que aparecem nas anotações da semana (ex: "Confiança em meio à incerteza", "Perdão"), cada um como uma frase curta (2-5 palavras). Só inclua um tema se ele realmente aparecer em mais de uma anotação ou for central a alguma delas — não force temas genéricos pra preencher a lista. Lista vazia se não der pra identificar nenhum tema real com as anotações fornecidas.'),
-  encouragement: z.string().describe('Uma frase curta de encorajamento (1-2 frases) pra motivar a pessoa na próxima semana, coerente com o que ela viveu essa semana (constância, temas, ou retomada caso a semana tenha sido fraca) — tom pastoral, caloroso, nunca genérico ou robótico.'),
-})
-
-// notesText — já formatado por quem chama (uma linha por anotação relevante
-// da semana, com livro/data quando aplicável). activityLine — resumo em
-// texto dos dias de oração/leitura/reflexão/estudo da semana, pra IA usar
-// como contexto mesmo quando não há anotação nenhuma (só constância).
-export async function generateWeeklyDigest({ lang, notesText, activityLine }) {
-  const { output } = await generateText({
-    model: MODEL,
-    output: Output.object({ schema: WeeklyDigestSchema }),
-    prompt: `Você está escrevendo o boletim semanal de um app de leitura devocional da Bíblia, resumindo a semana de uma pessoa específica pra ela mesma. O tom é pastoral e pessoal, nunca corporativo ou genérico — como um mentor espiritual que acompanhou a semana dela de perto.
-
-Constância da semana: ${activityLine}
-
-Anotações que essa pessoa escreveu essa semana (leitura, reflexões diárias, aplicação pessoal):
-${notesText || '(nenhuma anotação escrita essa semana)'}
-
-Com base SÓ no que está acima (não invente conteúdo bíblico específico que não esteja nas anotações), escreva o resumo, os temas recorrentes e a frase de encorajamento.
-${buildDigestLangInstruction(lang)}`,
-  })
-  return output
-}
-
-// Resumo semanal em texto (31b, Bloco 13) — diferente de generateWeeklyDigest
-// acima (que resume pra um EMAIL/notificação, tom mais de boletim): este é
-// o texto que a própria tela 31b mostra, mais pessoal e mais específico —
+// Resumo semanal em texto (31b, Bloco 13) — o texto que a tela 31b mostra
+// (e que api/send-weekly-digest.js também usa), pessoal e específico —
 // abre pelo TEMA que se repetiu (a única "interpretação" que a IA faz, e só
 // com palavras que a pessoa escreveu/marcou), fecha ligando com o que ela
 // cumpriu ou não da aplicação da semana. Mesma regra dura de sempre: nunca

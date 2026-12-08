@@ -153,12 +153,14 @@ export async function getIOSProducts(productIds) {
 // depois que o backend confirmar a verificação (ver StoreKitPlugin.swift) —
 // nunca antes, pra não perder a chance de reentrega se a verificação falhar
 // no meio do caminho.
-export async function startIOSPurchase({ productId, mode }) {
+// O servidor só lê jws + productId (plano e intervalo saem do productId);
+// transactionId fica aqui pro finishTransaction.
+export async function startIOSPurchase({ productId }) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('not_authenticated')
 
   const { transactionId, jws } = await StoreKitPlugin.purchase({ productId, appAccountToken: user.id })
-  const result = await authorizedPost('/api/verify-apple-purchase', { transactionId, jws, productId, mode })
+  const result = await authorizedPost('/api/verify-apple-purchase', { jws, productId })
   await StoreKitPlugin.finishTransaction({ transactionId }).catch(err => {
     console.error('Failed to finish StoreKit transaction after verification', err)
   })

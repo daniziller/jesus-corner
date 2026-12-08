@@ -23,13 +23,17 @@ export default function FolhaComoDeusRespondeu({ request, onClose, onArchive, on
   const [selected, setSelected] = useState(null)
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(false)
   const sheet = answerSheetState(selected, lang)
 
   async function save() {
     if (!sheet.canSave || saving) return
     setSaving(true)
+    setError(false)
     try {
       await onArchive?.(request, selected, note)
+    } catch {
+      setError(true)
     } finally {
       setSaving(false)
     }
@@ -77,6 +81,8 @@ export default function FolhaComoDeusRespondeu({ request, onClose, onArchive, on
         </button>
       )}
 
+      {error && <p style={s.error} role="alert">{t('pedidosTx.archiveError')}</p>}
+
       <button type="button" style={{ ...s.save, ...(sheet.canSave ? null : s.saveOff) }} onClick={save} disabled={!sheet.canSave || saving}>
         {sheet.button}
       </button>
@@ -108,4 +114,5 @@ const s = {
 
   save: { width: '100%', height: 54, border: 'none', borderRadius: 18, background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontSize: 14.5, fontWeight: 800, lineHeight: 1, color: 'var(--bento-ink)', cursor: 'pointer' },
   saveOff: { opacity: 0.45, cursor: 'default' },
+  error: { fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-destructive)', textAlign: 'center', margin: '0 0 10px' },
 }

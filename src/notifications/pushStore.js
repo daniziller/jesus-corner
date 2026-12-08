@@ -3,6 +3,7 @@
 // (notificationsStore.js), que só aparece quando a pessoa já abriu o app.
 // Push chega mesmo com o app fechado, direto do sistema operacional.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 
 export function isPushSupported() {
   return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window
@@ -17,9 +18,8 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...rawData].map(c => c.charCodeAt(0)))
 }
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 export const DEFAULT_REMINDER_HOUR = 7
@@ -83,22 +83,38 @@ export async function subscribeToPush({
     })
   }
 
-  const json = subscription.toJSON()
   // Guardado no momento da inscrição pra o cron (api/send-reading-reminders.js)
   // calcular quando são a hora escolhida pra essa pessoa, sem precisar de um
   // cron por fuso.
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const save = sub => {
+    const json = sub.toJSON()
+    return supabase.from('push_subscriptions').upsert({
+      user_id: userId,
+      endpoint: json.endpoint,
+      p256dh: json.keys.p256dh,
+      auth: json.keys.auth,
+      timezone,
+      reminder_hour: hour,
+      reminder_minute: minute,
+      reminder_days: days,
+    }, { onConflict: 'endpoint' })
+  }
 
-  const { error } = await supabase.from('push_subscriptions').upsert({
-    user_id: userId,
-    endpoint: json.endpoint,
-    p256dh: json.keys.p256dh,
-    auth: json.keys.auth,
-    timezone,
-    reminder_hour: hour,
-    reminder_minute: minute,
-    reminder_days: days,
-  }, { onConflict: 'endpoint' })
+  let { error } = await save(subscription)
+  // 42501 = a RLS barrou: a linha deste endpoint é de OUTRA conta que usou
+  // o aparelho antes e não apagou a inscrição ao sair (sessão expirada,
+  // app fechado). Troca a inscrição do navegador por uma nova (endpoint
+  // novo) e grava de novo; a linha antiga some sozinha no cron quando o
+  // serviço de push responder 404/410.
+  if (error?.code === '42501') {
+    await subscription.unsubscribe().catch(() => {})
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(import.meta.env.VITE_VAPID_PUBLIC_KEY),
+    })
+    ;({ error } = await save(subscription))
+  }
   if (error) throw new Error(error.message)
 }
 

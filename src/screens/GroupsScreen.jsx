@@ -31,7 +31,7 @@ const ALL_BLOCKS_WITH_BOOKS = BIBLE_BLOCKS.map(b => ({ id: b.id, name: b.name, n
 // sempre o mesmo) — usa o plano 'standard' só como fonte dos dados brutos.
 const BOOK_CHAPTER_COUNTS = computeBookChapterCounts(SESSIONS_BY_PLAN.standard)
 
-export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarChange, pendingGroupPlanInvites, onRespondGroupPlanInvite, onSocialChange, onOpenGroupRoom, onOpenBiblePassage, onOpenMessages, onOpenProfile, entryTarget, onEntryTargetConsumed, onDetailOpenChange }) {
+export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarChange, pendingGroupPlanInvites, onRespondGroupPlanInvite, onSocialChange, onOpenGroupRoom, onOpenBiblePassage, onOpenMessages, onOpenProfile, entryTarget, onEntryTargetConsumed }) {
   const { lang, todaySession } = session
   const [myGroups, setMyGroups] = useState([])
   const [memberCounts, setMemberCounts] = useState({})
@@ -70,14 +70,9 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
     getGroupMessages(20).then(setMessages).catch(() => {})
   }, [reloadKey])
 
-  // Avisa o shell (App.jsx) se uma tela interna está aberta (um grupo ou
-  // Amigos) — cada uma tem o seu cabeçalho, como a raiz.
+  // Uma tela interna aberta (um grupo ou Amigos) toma o lugar da lista no
+  // celular — cada uma tem o seu cabeçalho, como a raiz.
   const detailOpen = !!openGroupId || friendsOpen
-  useEffect(() => {
-    onDetailOpenChange?.(detailOpen)
-    return () => onDetailOpenChange?.(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detailOpen])
 
   const openGroup = myGroups.find(g => g.groupId === openGroupId) ?? null
 

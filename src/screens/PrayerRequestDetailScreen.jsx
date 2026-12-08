@@ -28,6 +28,7 @@ import {
   getPrayerRequestComments, addPrayerRequestComment, deletePrayerRequestComment,
 } from '../groups/prayerRequestsStore'
 import { orarPor } from '../pedidos/orei'
+import { originLabel } from '../pedidos/pedidosMath'
 
 const FONT = 'var(--font-bento)'
 
@@ -63,8 +64,16 @@ export default function PrayerRequestDetailScreen({ session, request, onBack }) 
     // prayedEver (vindo de request.prayedEver, carregado antes do clique)
     // guarda isso; orar de novo num dia seguinte não é gente nova, só
     // atualiza prayedToday (pro botão) sem repetir o +1.
-    if (!prayedEver) { setPrayCount(n => n + 1); setPrayedEver(true) }
-    orarPor(request).catch(err => console.error('Failed to mark praying', err))
+    const first = !prayedEver
+    if (first) { setPrayCount(n => n + 1); setPrayedEver(true) }
+    // Falhou (sem rede): desfaz o que foi mostrado antes da hora, como a
+    // lista faz (usePedidos.orar) — senão o botão dizia "orei" sem nada
+    // gravado.
+    orarPor(request).catch(err => {
+      console.error('Failed to mark praying', err)
+      setPrayedToday(false)
+      if (first) { setPrayCount(n => n - 1); setPrayedEver(false) }
+    })
   }
 
   async function submitComment() {
@@ -95,7 +104,7 @@ export default function PrayerRequestDetailScreen({ session, request, onBack }) 
 
   const badgeLabel = request.status === 'closed'
     ? L(`response${capResponse(request.resposta)}`)
-    : request.isMine ? L('mineTag') : (request.groupName || '').toUpperCase()
+    : request.isMine ? L('mineTag') : (request.groupName || originLabel(request, lang).text).toUpperCase()
 
   return (
     <div style={styles.screen}>

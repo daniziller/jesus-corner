@@ -37,7 +37,7 @@ import CartaoPlano from '../components/hoje/CartaoPlano'
 import ProximaConquista from '../components/hoje/ProximaConquista'
 import ParaHoje from '../components/hoje/ParaHoje'
 import FolhaVersiculo from '../components/hoje/FolhaVersiculo'
-import { pickClosest } from '../gamification/achievementsMath'
+import { pickClosest, alignFamiliesWithStore } from '../gamification/achievementsMath'
 import CartaoBiblia from '../components/hoje/CartaoBiblia'
 import QuadradosCaminhada from '../components/hoje/QuadradosCaminhada'
 import { computeBibleProgress } from '../gamification/bibleProgressMath'
@@ -179,14 +179,11 @@ export default function HomeScreen({
   }, [activeStudyId, lang])
 
   // `applicationRefreshKey` (bug real, 2026-09-14, reportado por ela: "salvei
-  // a aplicação do dia, mas não trocou") — Home fica montada o app inteiro
-  // (display:'contents'/'none', nunca desmonta), então este efeito só
-  // rodava de novo se book/capítulo/idioma mudassem. Trocar a frase fixada
-  // em ApplicationPhrasesScreen.jsx ou confirmar o "trocar" em
-  // ReflectionScreen.jsx não mexe em nenhuma dessas dependências — o
-  // cartão ficava preso na frase de quando a Home montou pela primeira
-  // vez na sessão, até um reload da página inteira. App.jsx incrementa
-  // este contador nos dois lugares que podem mudar a frase fixada.
+  // a aplicação do dia, mas não trocou"). Na época a Home ficava montada
+  // o app inteiro; hoje ela é desenhada por screens[activeTab] em App.jsx e
+  // monta de novo a cada visita, o que já relê a frase. O contador (App.jsx
+  // incrementa nos dois lugares que mudam a frase fixada) segue valendo
+  // para quando a frase muda com a Home na frente.
   useEffect(() => {
     let alive = true
     setLoading(true)
@@ -231,6 +228,8 @@ export default function HomeScreen({
       })
     } catch (err) {
       console.error('Failed to save verse of the day as highlight', err)
+      // Nada foi gravado: o botão volta, para dar para tentar de novo.
+      setVerseSaved(false)
     }
   }
 
@@ -310,20 +309,24 @@ export default function HomeScreen({
   // chamada, o mesmo dado gravado. Marca sem navegar.
   async function handleFulfillApplication() {
     if (!pinnedEntry?.key || pinnedEntry.fulfilled) return
+    const entry = pinnedEntry
     setPinnedEntry(prev => prev ? { ...prev, fulfilled: true } : prev)
     try {
-      await markPinnedApplicationFulfilled(email, pinnedEntry)
+      await markPinnedApplicationFulfilled(email, entry)
     } catch (err) {
       console.error('Failed to mark application phrase as fulfilled', err)
+      // Desfaz o "cumprida" mostrado antes da hora — só se ainda é a mesma frase.
+      setPinnedEntry(prev => (prev && prev.key === entry.key ? { ...prev, fulfilled: false } : prev))
     }
   }
 
   // Pedidos de oração no Hoje (pedido dela, 2026-11-18): a linha em "Para
   // hoje" diz quantos pedidos ainda esperam a oração de hoje. Pedidos são
   // da Comunidade (Premium): sem assinatura a linha fica genérica e leva ao
-  // aviso do Premium. A Home fica montada a sessão inteira, então o resumo
-  // recarrega cada vez que a aba volta à frente (`active`) — orar na
-  // Súplica ou na lista muda o número. Falha de leitura: linha genérica.
+  // aviso do Premium. A Home monta de novo a cada visita (screens[activeTab]
+  // em App.jsx), então o resumo é relido ao voltar — orar na Súplica ou na
+  // lista muda o número; `active` só pesa enquanto ela está na frente.
+  // Falha de leitura: linha genérica.
   const [requests, setRequests] = useState(null)
   useEffect(() => {
     if (!active || !session.hasPremium) return
@@ -396,7 +399,10 @@ export default function HomeScreen({
   // Bloco 3 — PRÓXIMA CONQUISTA: "a mais perto", a mesma função de
   // Minhas conquistas, sobre a mesma carga. Null = tudo conquistado (ou a
   // carga falhou): o cartão não aparece.
-  const nextConquista = useMemo(() => (gami?.states ? nextAchievement(pickClosest(gami.states.families), lang) : null), [gami, lang])
+  // Alinhada ao que já foi ganho: desmarcar capítulos não traz de volta
+  // uma medalha já conquistada como "a próxima".
+  const achievementsStore = gamification?.achievements ?? gami?.row?.achievements ?? null
+  const nextConquista = useMemo(() => (gami?.states ? nextAchievement(pickClosest(alignFamiliesWithStore(gami.states.families, achievementsStore)), lang) : null), [gami, achievementsStore, lang])
   const bibleFinishedAt = useMemo(
     () => (bibleProgress.bibliaInteira && gami ? bibleFinishedIso(gami.stats.chapterRows) : null),
     [bibleProgress.bibliaInteira, gami],

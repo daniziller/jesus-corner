@@ -182,7 +182,8 @@ export function searchFields(item, { verseTexts = {}, readByDay = {}, lang = 'pt
   if (item.type === 'pregacao') {
     return [
       { key: 'text', text: item.text, show: true }, { key: 'title', text: item.title }, { key: 'preacher', text: item.preacher }, { key: 'church', text: item.church },
-      { key: 'type', text: sermonTypeLabel(item.noteType) },
+      // No idioma da conta: quem usa em inglês procura "Service", não "Culto".
+      { key: 'type', text: sermonTypeLabel(item.noteType, lang) },
       ...(item.passages ?? []).map(p => ({ key: 'ref', text: itemReference({ book: p.book, chapter: p.chapter, verseStart: p.verseStart, verseEnd: p.verseEnd }, lang) })),
       ...tags,
     ]

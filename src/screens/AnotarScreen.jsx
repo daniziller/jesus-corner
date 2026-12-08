@@ -152,9 +152,15 @@ export default function AnotarScreen({ lang = 'pt', api = anotarApi, target, gro
     if (saved) await onFinalized(saved, opened.current)
     setBusy(false)
   }
+  // O 4º argumento diz a PaginaDeAnotacao qual anotação estava aberta —
+  // abrir a Bíblia desmonta a página e, ao voltar, ela remonta pelo alvo
+  // de App (que, sem isso, ainda era "uma nova" e abria em branco). Só
+  // quando a anotação existe de verdade na conta (gravou agora, ou já
+  // estava guardada e só está sendo lida).
   async function openInBible({ book, chapter, verse }) {
-    if (!readOnly) await persist()
-    onOpenBiblePassage(book, chapter, verse ?? undefined)
+    const saved = readOnly ? null : await persist()
+    const stored = saved || (readOnly && target?.noteId)
+    onOpenBiblePassage(book, chapter, verse ?? undefined, stored ? { noteId: draft.id } : null)
   }
 
   // As ferramentas não tiram o cursor do texto (o teclado não fecha).
@@ -202,6 +208,8 @@ export default function AnotarScreen({ lang = 'pt', api = anotarApi, target, gro
           {!readOnly && <button type="button" className="biblioteca-alvo" style={s.finish} onClick={finish} disabled={busy}>{N('finish')}</button>}
         </div>
         {save.error && <p style={s.saveError} role="status">{N('saveError')}</p>}
+        {/* Ditado que não começou: antes o botão só voltava ao normal, sem dizer por quê. */}
+        {dictation.error && <p style={s.saveError} role="status">{N(dictation.error === 'not-allowed' || dictation.error === 'service-not-allowed' ? 'dictationDenied' : 'dictationFailed')}</p>}
 
         <div style={s.pills}>
           {readOnly ? (

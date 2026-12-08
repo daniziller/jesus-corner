@@ -102,8 +102,13 @@ async function blockAccount(req, res, callerId) {
   const { userId, reason } = req.body ?? {}
   if (!userId) return res.status(400).json({ error: 'missing_user_id' })
   if (!(reason ?? '').trim()) return res.status(400).json({ error: 'reason_required' })
+  // Mesma trava de deleteAccountOnRequest: o Master não se tranca pra fora.
+  if (userId === callerId) return res.status(400).json({ error: 'cannot_block_self' })
 
-  await supabaseAdmin.auth.admin.updateUserById(userId, { ban_duration: '876000h' })
+  // Se o ban do Auth falhar, para aqui — antes o erro era ignorado e a
+  // pessoa recebia "Sua conta foi bloqueada" sem estar bloqueada de fato.
+  const { error: banError } = await supabaseAdmin.auth.admin.updateUserById(userId, { ban_duration: '876000h' })
+  if (banError) return res.status(500).json({ error: 'block_failed' })
   await supabaseAdmin.from('blocked_accounts').upsert({ user_id: userId, blocked_by: callerId, reason: reason.trim(), blocked_at: new Date().toISOString() })
   await supabaseAdmin.from('moderation_actions').insert({
     scope: 'platform', actor_id: callerId, target_user_id: userId,

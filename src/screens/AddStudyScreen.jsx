@@ -41,7 +41,7 @@ import { getCompletedStudySessions, isStudySessionDone } from '../studies/studie
 import { getStepDays } from '../routine/stepDaysStore'
 import { WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
 import { deriveThemeTexts } from '../themePlans/themeTexts'
-import { countCreatedThisMonth } from '../studies/estudosStore'
+import { countCreatedThisMonth, getThemePlans, MAX_STUDIES_PER_MONTH } from '../studies/estudosStore'
 import { STUDIES } from '../data/studies'
 import { meusEstudosApi } from '../studies/meusEstudosApi'
 import { savedStudyEntries, removalOf, progressLine, publishedLine, inviteRow, matchesStudyQuery } from '../studies/meusEstudosMath'
@@ -71,7 +71,6 @@ export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, 
   const [activeStudy, setActiveStudy] = useState(null)
   const [quotaExplainOpen, setQuotaExplainOpen] = useState(false)
   const [quotaUsed, setQuotaUsed] = useState(0)
-  const MAX_STUDIES_PER_MONTH = 4
   const quota = { used: Math.min(quotaUsed, MAX_STUDIES_PER_MONTH), max: MAX_STUDIES_PER_MONTH, exhausted: quotaUsed >= MAX_STUDIES_PER_MONTH }
   const localeName = lang === 'en' ? 'en-US' : 'pt-BR'
   const monthLabel = new Date().toLocaleDateString(localeName, { month: 'long' })
@@ -103,7 +102,7 @@ export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, 
   }, [query])
 
   function loadMine() {
-    return Promise.all([getAiStudies(), getInductiveStudies(), getCompletedStudySessions()]).then(([ai, inductive, doneSet]) => {
+    return Promise.all([getAiStudies(), getInductiveStudies(), getCompletedStudySessions(), getThemePlans()]).then(([ai, inductive, doneSet, themePlans]) => {
       const mine = [...ai, ...inductive]
       // Salvos: os meus (fora o que está em andamento) e, do catálogo
       // pronto, os que já comecei.
@@ -111,7 +110,13 @@ export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, 
       const active = mine.find(s => s.id === activeStudyId)
       if (active) {
         const total = active.sessions?.length ?? 0
-        const done = (active.sessions ?? []).filter(sess => isStudySessionDone(doneSet, active.id, sess.id)).length
+        // Estudo no formato novo (dia com `book`) marca o dia feito em
+        // `completedAt` (studyDayStore.js) — studies_completed é só do
+        // modelo antigo; contar por ele deixava todo estudo novo em
+        // "dia 1 de N" e a trilha vazia. Mesma regra de bibliotecaMath.js.
+        const done = active.sessions?.[0]?.book
+          ? active.sessions.filter(sess => sess.completedAt).length
+          : (active.sessions ?? []).filter(sess => isStudySessionDone(doneSet, active.id, sess.id)).length
         setActiveStudy({ ...active, doneCount: done, totalCount: total })
       } else {
         setActiveStudy(null)
@@ -119,8 +124,10 @@ export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, 
       // Cota mensal (regra 4 §3, HANDOFF-41): 4 CRIADOS por mês-calendário,
       // zerando dia 1º — exata desde o Bloco 2 (origin:'created' gravado
       // em App.jsx na hora de salvar; adotar do banco/grupo/Jesus Corner
-      // grava outro origin e não conta aqui).
-      setQuotaUsed(countCreatedThisMonth(mine))
+      // grava outro origin e não conta aqui). Mesmas listas que o servidor
+      // soma (api/generate-theme-plan.js): ai_studies + theme_plans — os
+      // estudos indutivos não gastam cota.
+      setQuotaUsed(countCreatedThisMonth([...ai, ...themePlans]))
     }).catch(err => console.error('Failed to load my studies', err))
   }
   useEffect(() => { loadMine() }, [activeStudyId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -173,7 +180,9 @@ export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, 
   function openSaved(entry) {
     const { study } = entry
     if (entry.kind === 'catalog') { onOpenCatalogStudy?.(study.id); return }
-    onOpenPreview?.({ title: study.title, overview: study.overview, format: 'thematic', scope: study.scope ?? null, sessions: study.sessions, sourceStudyId: study.id, origin: study.origin ?? 'created', createdAt: study.createdAt })
+    // format do próprio estudo: a prévia regrava o registro com este
+    // objeto, e 'thematic' fixo transformava um estudo de livro em temático.
+    onOpenPreview?.({ title: study.title, overview: study.overview, format: study.format ?? 'thematic', scope: study.scope ?? null, sessions: study.sessions, sourceStudyId: study.id, origin: study.origin ?? 'created', createdAt: study.createdAt })
   }
 
   const q = query.trim().toLowerCase()

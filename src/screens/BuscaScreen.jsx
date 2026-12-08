@@ -178,7 +178,7 @@ export default function BuscaScreen({
   }
   function openReading(r, { whole = false } = {}) {
     const target = whole ? { ...r, verse: null, verseEnd: null, chapterEnd: null } : r
-    remember({ text: formatReference(target, lang), sub: referenceKind(target) })
+    remember({ text: formatReference(target, lang), sub: referenceKind(target, lang) })
     onOpenChapter(target.book, target.chapter, target.verse ?? undefined)
   }
   function openBook(row) {
