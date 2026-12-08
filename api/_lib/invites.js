@@ -17,8 +17,22 @@ function getStripe() {
   return stripeClient
 }
 
-// Mesmos status de "ainda está sendo cobrado" de api/_lib/accessRules.js.
-const PAYING = new Set(['active', 'trialing', 'past_due'])
+// Status em que a assinatura já acabou de vez. Qualquer outro (inclusive
+// 'unpaid' = Play em espera/ON_HOLD e 'incomplete' = compra pendente) ainda
+// pode voltar a cobrar, então conta como assinatura viva aqui — não só os
+// status que dão acesso.
+const ENDED = new Set(['canceled', 'incomplete_expired'])
+
+function subscriptionStillLive(current) {
+  if (!current || current.access_type !== 'recurring') return false
+  if (ENDED.has(current.status)) return false
+  // Cancelada pela pessoa e já passou do fim do período: acabou, mesmo que
+  // o aviso de expiração da loja não tenha chegado (mesma regra de
+  // api/_lib/entitlement.js). Sem isso, a linha ficava 'active' pra sempre e
+  // o convite nunca entrava.
+  if (current.cancel_at_period_end && current.current_period_end && Date.parse(current.current_period_end) <= Date.now()) return false
+  return true
+}
 
 export async function grantFreeAccessFromInvite(invite, userId) {
   // Quem já paga não pode ganhar o vitalício por cima e continuar sendo
@@ -27,12 +41,12 @@ export async function grantFreeAccessFromInvite(invite, userId) {
   // são ignorados pela RPC da 0088 — ninguém mais cancelava).
   const { data: current, error: currentErr } = await supabaseAdmin
     .from('subscriptions')
-    .select('access_type, status, billing_provider, stripe_subscription_id')
+    .select('access_type, status, billing_provider, stripe_subscription_id, cancel_at_period_end, current_period_end')
     .eq('user_id', userId)
     .maybeSingle()
   if (currentErr) throw new Error(`lookup_failed: ${currentErr.message}`)
 
-  const paying = current && current.access_type === 'recurring' && PAYING.has(current.status)
+  const paying = subscriptionStillLive(current)
   // Assinatura de loja só a própria pessoa cancela, no Play/App Store — o
   // servidor não consegue. Recusa ANTES de reivindicar, pro convite ficar
   // pendente e entrar num login (ou novo resgate) depois que a assinatura da

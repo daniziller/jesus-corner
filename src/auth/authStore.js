@@ -140,6 +140,7 @@ function unexpected(where, error) {
 // nascimento continua podendo ser preenchida depois em Perfil (o gate de
 // idade da Comunidade tolera data ausente, ver isAtLeast em utils/age.js).
 export async function signup({ name, email, password, language, birthdate, isPublic, ageConfirmed }) {
+  await waitForPendingLogout()
   const cleanEmail = normalizeEmail(email)
   if (!name.trim()) throw new Error('name_required')
   if (!isValidEmail(cleanEmail)) throw new Error('invalid_email')
@@ -197,6 +198,7 @@ export async function resendConfirmationEmail(email) {
 }
 
 export async function login({ email, password }) {
+  await waitForPendingLogout()
   const cleanEmail = normalizeEmail(email)
   const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password })
   if (error) {
@@ -251,8 +253,30 @@ export async function updateLanguage(_email, language) {
   if (error) throw new Error(error.message)
 }
 
-export async function logout() {
-  await supabase.auth.signOut()
+// Sair. `beforeSignOut` roda antes do signOut, ainda com a sessão (o App
+// apaga a inscrição de push deste aparelho ali, que precisa do JWT). A saída
+// fica guardada em `pendingLogout` até terminar: entrar de novo (login,
+// cadastro, Google/Apple, recuperação de senha) espera por ela antes. Sem
+// isso, quem saía e entrava com OUTRA conta nesses segundos tinha a sessão
+// nova derrubada pelo signOut atrasado da conta anterior (o signOut padrão
+// revoga a sessão guardada, que a essa altura já era a da conta nova).
+let pendingLogout = null
+
+export function logout(beforeSignOut) {
+  const run = (async () => {
+    try { await beforeSignOut?.() } catch { /* segue pro signOut mesmo assim */ }
+    await supabase.auth.signOut()
+  })()
+  const tracked = run.catch(() => {}).finally(() => {
+    if (pendingLogout === tracked) pendingLogout = null
+  })
+  pendingLogout = tracked
+  return run
+}
+
+// Espera uma saída em andamento terminar (nunca lança).
+export async function waitForPendingLogout() {
+  if (pendingLogout) await pendingLogout
 }
 
 // Avisa o App de eventos de sessão (ex: SIGNED_OUT quando a sessão cai
@@ -281,6 +305,7 @@ export function enabledOAuthProviders() {
 }
 
 export async function loginWithProvider(provider) {
+  await waitForPendingLogout()
   const { error } = await supabase.auth.signInWithOAuth({
     provider,
     options: { redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined },
@@ -318,6 +343,7 @@ export async function requestPasswordReset(email) {
 let verifiedRecovery = null // { email, user }
 
 export async function resetPassword({ email, code, newPassword }) {
+  await waitForPendingLogout()
   const cleanEmail = normalizeEmail(email)
   if (!isValidPassword(newPassword)) throw new Error('weak_password')
 

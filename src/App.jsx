@@ -72,7 +72,7 @@ import UpgradeScreen from './screens/UpgradeScreen'
 import AdminScreen from './screens/AdminScreen'
 import AdminMfaGate from './admin/AdminMfaGate'
 import HandsFreeScreen from './screens/HandsFreeScreen'
-import { getCurrentUser, logout, updateLanguage, needsPasswordChange, onAuthEvent, ensureAccountLanguage } from './auth/authStore'
+import { getCurrentUser, logout, waitForPendingLogout, updateLanguage, needsPasswordChange, onAuthEvent, ensureAccountLanguage } from './auth/authStore'
 import { getCompletedSet, markKeysDone, markKeysUndone } from './progress/progressStore'
 import { restartReading } from './reading/reiniciarStore'
 import { markChaptersManually, unmarkChaptersManually } from './bible/manualChapterMarks'
@@ -2335,6 +2335,10 @@ export default function App() {
   // nos dois lugares antigos deixava Meu Plano/Oração/Reflexão sem ver o que
   // a pessoa respondeu no onboarding assim que ela criasse conta de verdade.
   async function finishOnboarding(answers) {
+    // Começo de uso (normalmente como convidado): termina uma saída ainda em
+    // andamento e zera a trava de sessão (ver resetSessionState).
+    await waitForPendingLogout()
+    resetSessionGuard()
     await setSelectedPlanId(null, answers.planId)
     // Cada passo do 15f é independente agora — zerar Oração ou Reflexão
     // desliga só aquele passo (Leitura nunca zera, é a única obrigatória).
@@ -2402,6 +2406,8 @@ export default function App() {
   // de uma vez só, e só então atualiza o estado (evita um frame renderizando
   // o usuário novo com dados do usuário anterior/vazios).
   async function handleAuthenticated(user) {
+    await waitForPendingLogout()
+    resetSessionGuard()
     ensureAccountLanguage().catch(() => {})
     // migrateGuestRow() só migra de verdade quando há sessão real — no
     // "login" sintético do convidado (sem sessão nenhuma) não faz nada, é
@@ -2513,12 +2519,12 @@ export default function App() {
   // sem service worker registrado, serviceWorker.ready nunca resolve.
   function handleLogout() {
     clearPendingReminder()
-    const pushOff = Promise.race([
+    // logout() fica registrado em authStore até terminar: entrar com outra
+    // conta nesses segundos espera por ele (ver waitForPendingLogout).
+    logout(() => Promise.race([
       unsubscribeFromPush(),
       new Promise(resolve => setTimeout(resolve, 3000)),
-    ]).catch(() => {})
-    pushOff
-      .then(() => logout())
+    ]))
       .catch(err => console.error('Failed to logout', err))
       .finally(() => resetSessionGuard())
     resetSessionState()
@@ -2528,8 +2534,15 @@ export default function App() {
 
   // Zera tudo o que é da conta, sem chamar o signOut — usado pelo
   // handleLogout e quando a sessão cai sozinha (ver o efeito de onAuthEvent).
+  //
+  // Não zera a trava de sessão (resetSessionGuard) aqui: as telas ainda vão
+  // desmontar e gravar o que tinham pendente (tempo de leitura etc.). Na
+  // saída voluntária essa gravação vai pra conta certa (a sessão ainda
+  // existe até o signOut) e a trava é zerada depois dele; quando a sessão
+  // caiu sozinha, a trava faz essa gravação falhar em vez de cair na linha
+  // de convidado (que depois migraria pra conta seguinte). Quem volta a
+  // usar o app zera a trava ao entrar (handleAuthenticated/finishOnboarding).
   function resetSessionState() {
-    resetSessionGuard()
     setAuthUser(null)
     setCompletedSet(new Set())
     setPlanId('standard')
