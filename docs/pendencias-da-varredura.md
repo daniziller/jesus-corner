@@ -30,13 +30,9 @@ O arquivo .env.example agora lista todas as variáveis que o servidor usa. Se al
 
 **Arquivos:** `.env.example`, `vercel.json`
 
-### E-mail de confirmação de cadastro: conferir o modelo no Supabase (A14)
+### ~~E-mail de confirmação de cadastro: conferir o modelo no Supabase (A14)~~ Feito
 
-Já corrigido: o e-mail de confirmação de cadastro pedia para digitar um código que o app não tinha onde receber. Agora ele traz só o botão de confirmar. Isso vale para o e-mail enviado pelo servidor do app. O modelo reserva, que o Supabase usa se o envio próprio estiver desligado, precisa ser colado à mão.
-
-**O que fazer:** No painel do Supabase, abra Authentication > Hooks e veja se o "Send Email Hook" está ligado. Se estiver, não precisa fazer mais nada. Se não estiver, abra Authentication > Emails (Email Templates) > Confirm signup e cole o conteúdo do arquivo `supabase/email-templates/confirm-signup.html`.
-
-**Arquivos:** `api/auth-email-hook.js`, `supabase/email-templates/confirm-signup.html`
+Conferido em 8/12/2026: o "Send Email Hook" está ligado no Supabase, então o e-mail sai pelo servidor do app, já corrigido. Não precisa colar o modelo reserva.
 
 ### Testar entrada, cadastro e consentimento num aparelho de verdade
 
