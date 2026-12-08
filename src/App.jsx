@@ -99,7 +99,7 @@ import { getSelectedPlanId, setSelectedPlanId } from './plan/planStore'
 import { getActiveAltPlan, setActiveAltPlan as persistActiveAltPlan } from './plan/activePlanStore'
 import { resolveActivePlanSessions } from './plan/resolveActivePlan'
 import { getStepMinutes, setStepMinutes as persistStepMinutes } from './plan/stepMinutesStore'
-import { getWeeklyDays, setWeeklyDays as persistWeeklyDays, countTrue } from './routine/weeklyDaysStore'
+import { getWeeklyDays, setWeeklyDays as persistWeeklyDays } from './routine/weeklyDaysStore'
 import { getThemePlans, saveThemePlan, generateThemePlan, regenerateThemePassage } from './themePlans/themePlansStore'
 import { publishStudy, recordStudyUse } from './studies/publicStudiesStore'
 import { saveAiStudy, getAiStudies } from './studies/aiStudiesStore'
@@ -148,9 +148,9 @@ import { saveNote, getNotes } from './notes/notesStore'
 import { getLastReadPosition, setLastReadPosition } from './reading/lastReadPositionStore'
 import { PLANS } from './data/bibleBlocks'
 import { getAppLanguage, setAppLanguage } from './i18n/appLanguageStore'
-import { getFontSizePt, setFontSizePt, zoomForFontSize, FONT_SIZE_STEPS, DEFAULT_FONT_SIZE_PT } from './utils/textScaleStore'
+import { getFontSizePt, setFontSizePt, zoomForFontSize, DEFAULT_FONT_SIZE_PT } from './utils/textScaleStore'
 import { detectLanguageFromIp } from './i18n/detectLanguage'
-import { t } from './i18n'
+import { t, currentLanguage } from './i18n'
 import { getMyActiveChallenges, recordChallengeProgress } from './groups/challengesStore'
 import { getPendingGroupInvitesCount, getMyGroups } from './groups/groupsStore'
 import {
@@ -163,7 +163,7 @@ import { getMyProfile } from './profile/profileStore'
 import { getMySubscription, isPremiumActive } from './billing/subscriptionStore'
 import { resolveEntitlement } from './billing/entitlement'
 import { checkIsAdmin } from './admin/adminStore'
-import { applyPendingInvite, redeemPendingInviteCode } from './invites/inviteStore'
+import { applyPendingInvite } from './invites/inviteStore'
 import { savePendingFriendUsername, redeemPendingFriendUsername } from './friends/inviteLinkStore'
 import { applyPendingOnboardingChoices } from './onboarding/pendingOnboardingChoices'
 import { logActivity } from './activity/activityStore'
@@ -468,12 +468,6 @@ export default function App() {
   // planId); o progresso de verdade já foi salvo na linha local de
   // convidado por finishOnboarding, antes deste estado ser setado.
   const [pendingSignupAnswers, setPendingSignupAnswers] = useState(() => getOnboardingAnswers())
-  // Comunidade (5d): o painel Bento de UM grupo aberto tem cabeçalho
-  // próprio (ver GroupHomeView) e não precisa do AppHeader antigo por
-  // cima; a lista de vários grupos (fora do quadro 5d, sem desenho
-  // próprio) continua dependendo dele. GroupsScreen avisa qual dos dois
-  // está de fato na tela (onDetailOpenChange) pra o shell decidir.
-  const [groupsDetailOpen, setGroupsDetailOpen] = useState(false)
   // Perfil como folha (quadro 19a) — sobe por cima da tela atual (com a
   // barra de abas continuando visível/tocável embaixo dela), em vez de
   // navegar pra uma aba própria. Alcançado pelo avatar (Home e AppHeader,
@@ -780,10 +774,6 @@ export default function App() {
   // vive só entre a geração e a decisão em StudyProposalScreen.jsx (22b:
   // "Salvar p/ depois" ou "Começar"). Null fora dessa janela.
   const [generatedStudyPlan, setGeneratedStudyPlan] = useState(null)
-  // Texto digitado no mini-campo de "Criar com a IA" de AddStudyScreen.jsx
-  // (26e) — carregado pro campo de verdade de CreateStudyScreen.jsx (22a)
-  // pra revisar/escolher formato antes de gerar (26e não gera nada sozinho).
-  const [createStudyInitialText, setCreateStudyInitialText] = useState('')
   // Planos do grupo (22d) que EU já aceitei — mesmo motivo de themePlans
   // acima: buildSession precisa saber as sessões do plano de grupo ativo
   // sem esperar um fetch. Convites ainda pendentes (não aceitos/recusados)
@@ -933,6 +923,17 @@ export default function App() {
     document.documentElement.style.setProperty('--text-zoom', String(zoomForFontSize(fontSizePt)))
   }, [fontSizePt])
 
+  // <html lang> acompanha o idioma do app (index.html nasce com pt-BR): sem
+  // isso, leitor de tela e tradutor do navegador liam a interface em inglês
+  // como se fosse português. Sem lista de dependências de propósito — o
+  // idioma muda por caminhos fora do estado do App (idioma do aparelho
+  // antes do login) e a atribuição é barata.
+  useEffect(() => {
+    const lang = authUser?.language ?? currentLanguage()
+    const tag = lang === 'en' ? 'en' : 'pt-BR'
+    if (document.documentElement.lang !== tag) document.documentElement.lang = tag
+  })
+
   function changeFontSizePt(pt) {
     setFontSizePtState(pt)
     setFontSizePt(pt)
@@ -1064,7 +1065,7 @@ export default function App() {
       await applyPendingOnboardingChoices()
       if (cancelled) return
 
-      const [set, userPlanId, userReadingOrder, userWeeklyGoalDays, userWeeklyDays, userStepMinutes, userStepDays, userActiveAltPlan, userThemePlans, userAiStudies, routine, userRoutineModules, userActiveStudyId, userBibleOrderMode, stats, challenges, pendingSocial, myProfile, mySubscription, adminStatus, inviteAppliedByEmail, inviteAppliedByCode, groups, acceptedGroupPlans, pendingGroupPlans, userCustomBookOrder, userPlanPosition] = await Promise.all([
+      const [set, userPlanId, userReadingOrder, userWeeklyGoalDays, userWeeklyDays, userStepMinutes, userStepDays, userActiveAltPlan, userThemePlans, userAiStudies, routine, userRoutineModules, userActiveStudyId, userBibleOrderMode, stats, challenges, pendingSocial, myProfile, mySubscription, adminStatus, inviteApplied, groups, acceptedGroupPlans, pendingGroupPlans, userCustomBookOrder, userPlanPosition] = await Promise.all([
         getCompletedSet(user.email),
         getSelectedPlanId(user.email),
         getReadingOrder(user.email),
@@ -1086,11 +1087,6 @@ export default function App() {
         getMySubscription(),
         checkIsAdmin(),
         applyPendingInvite(),
-        // Código de convite digitado num cadastro que precisou confirmar
-        // email antes (ver savePendingInviteCode em AuthScreen.jsx) — só
-        // existe algo pra fazer aqui se a chave estiver salva; do
-        // contrário devolve false na hora, sem custo.
-        redeemPendingInviteCode(),
       getMyGroups().catch(() => []),
       getMyAcceptedGroupPlans().catch(() => []),
       getMyPendingGroupPlanInvites().catch(() => []),
@@ -1100,10 +1096,9 @@ export default function App() {
       if (cancelled) return
       // Username de /d/:username salvo antes de existir sessão (ver
       // App.jsx mais abaixo e src/friends/inviteLinkStore.js) — mesmo
-      // padrão de redeemPendingInviteCode, só que não afeta assinatura,
+      // padrão de applyPendingInvite, só que não afeta assinatura,
       // por isso fica fora do Promise.all de cima.
       redeemPendingFriendUsername().catch(() => false)
-      const inviteApplied = inviteAppliedByEmail || inviteAppliedByCode
 
       // Se um convite de acesso grátis acabou de ser aplicado, a assinatura
       // buscada acima (em paralelo) já está desatualizada — busca de novo
@@ -1679,6 +1674,11 @@ export default function App() {
     }
     if (saved.prayerMethod !== draft.prayerMethod) persistPrayerMethod(draft.prayerMethod)
     if (saved.reflectionMethod !== draft.reflectionMethod) persistReflectionMethod(draft.reflectionMethod)
+    // Oração e Reflexão ficam montadas por fora do mapa de telas e leem
+    // método e minutos só ao montar — sem remontar, a mudança só valia
+    // depois de concluir o passo ou recarregar o app.
+    if (saved.prayerMethod !== draft.prayerMethod || 'prayer' in minutesPatch) setPrayerRunKey(k => k + 1)
+    if (saved.reflectionMethod !== draft.reflectionMethod || 'reflection' in minutesPatch) setReflectionRunKey(k => k + 1)
     const daysPatch = {}
     for (const k of PLAN_STEP_KEYS) if (JSON.stringify(saved.stepDays[k]) !== JSON.stringify(draft.stepDays[k])) daysPatch[k] = draft.stepDays[k]
     if (Object.keys(daysPatch).length) {
@@ -2126,7 +2126,7 @@ export default function App() {
 
   async function handleSaveAiStudyForLater() {
     if (!authUser || !aiStudyDraft) return
-    const saved = await saveAiStudyDraftAsPersonalCopy(aiStudyDraft)
+    await saveAiStudyDraftAsPersonalCopy(aiStudyDraft)
     await publishAiStudyIfRequested(aiStudyDraft)
     setAiStudyDraft(null)
     goToTab('addStudy')
@@ -2136,7 +2136,7 @@ export default function App() {
     if (!authUser || !aiStudyDraft) return
     const saved = await saveAiStudyDraftAsPersonalCopy(aiStudyDraft)
     await publishAiStudyIfRequested(aiStudyDraft)
-    await selectActiveStudy(saved.id, saved.sessions.length)
+    await selectActiveStudy(saved.id)
     setAiStudyDraft(null)
     // "Começar agora"/"Começar amanhã" (41c) — bug real (2026-09-09,
     // reportado por ela): antes só ia pra Meu Plano ("entra no plano",
@@ -2158,6 +2158,21 @@ export default function App() {
 
   async function handleStartPreviewStudy() {
     if (!authUser || !aiStudyDraft) return
+    // Já existe uma cópia em andamento deste estudo (adotado antes, aberto
+    // de novo pelo cartão de origem): só ativa e abre. Regravar substituía
+    // as sessões pelas do cartão — sem os dias concluídos, sem as notas —
+    // e o progresso voltava ao dia 1. Estudo terminado segue recomeçando.
+    if (aiStudyDraft.sourceStudyId) {
+      const current = await getAiStudies(authUser.email)
+      const existing = current.find(s => s.id === aiStudyDraft.sourceStudyId)
+      if (existing && !(existing.sessions ?? []).every(s => s.completedAt)) {
+        setAiStudies(current)
+        await selectActiveStudy(existing.id)
+        setAiStudyDraft(null)
+        goToStudyOrFallback(existing)
+        return
+      }
+    }
     // Reusa o id de origem (Jesus Corner/grupo/salvos) em vez de gerar um
     // novo — pra "Salvos" isso significa só ativar o que já existia, sem
     // duplicar; pra Jesus Corner/grupo/banco público, cada conta guarda a
@@ -2179,7 +2194,7 @@ export default function App() {
     if (aiStudyDraft.fromPublicBank && aiStudyDraft.sourceStudyId) {
       recordStudyUse(aiStudyDraft.sourceStudyId).catch(err => console.error('Failed to record study use', err))
     }
-    await selectActiveStudy(saved.id, saved.sessions.length)
+    await selectActiveStudy(saved.id)
     setAiStudyDraft(null)
     goToStudyOrFallback(saved) // mesmo motivo de handleStartAiStudy acima
   }
@@ -2406,7 +2421,7 @@ export default function App() {
     // Mesmo motivo do bootstrap acima: aplicar ANTES de ler, pra não correr
     // contra a leitura de plano/ordem logo abaixo.
     await applyPendingOnboardingChoices()
-    const [set, userPlanId, userReadingOrder, userWeeklyGoalDays, userWeeklyDays, userStepMinutes, userStepDays, userActiveAltPlan, userThemePlans, userAiStudies, stats, routine, userRoutineModules, userActiveStudyId, userBibleOrderMode, challenges, pendingSocial, myProfile, mySubscription, adminStatus, inviteAppliedByEmail, inviteAppliedByCode, groups, acceptedGroupPlans, pendingGroupPlans, userCustomBookOrder, userPlanPosition] = await Promise.all([
+    const [set, userPlanId, userReadingOrder, userWeeklyGoalDays, userWeeklyDays, userStepMinutes, userStepDays, userActiveAltPlan, userThemePlans, userAiStudies, stats, routine, userRoutineModules, userActiveStudyId, userBibleOrderMode, challenges, pendingSocial, myProfile, mySubscription, adminStatus, inviteApplied, groups, acceptedGroupPlans, pendingGroupPlans, userCustomBookOrder, userPlanPosition] = await Promise.all([
       getCompletedSet(user.email),
       getSelectedPlanId(user.email),
       getReadingOrder(user.email),
@@ -2428,7 +2443,6 @@ export default function App() {
       getMySubscription(),
       checkIsAdmin(),
       applyPendingInvite(),
-      redeemPendingInviteCode(),
       getMyGroups().catch(() => []),
       getMyAcceptedGroupPlans().catch(() => []),
       getMyPendingGroupPlanInvites().catch(() => []),
@@ -2436,7 +2450,6 @@ export default function App() {
       getPlanPosition(),
     ])
     redeemPendingFriendUsername().catch(() => false)
-    const inviteApplied = inviteAppliedByEmail || inviteAppliedByCode
     const finalSubscription = inviteApplied ? await getMySubscription() : mySubscription
     // O AuthScreen só chama onAuthenticated depois de resolver o próprio
     // gate de consentimento, então aqui já está em dia (limpa um eventual
@@ -2687,22 +2700,6 @@ export default function App() {
     }
   }
 
-  // "Ritmo da semana" em Ajustar meu plano (27a, Bloco 8) — dias
-  // específicos da semana, não só uma quantidade (WeeklyDaysPicker.jsx,
-  // compartilhado com o onboarding). Grava em weeklyDaysStore.js, que
-  // mantém weekly_days (o array que 29a/30a/4b usam pra saber QUAIS dias) e
-  // weekly_goal_days (o número, compatibilidade com quem já lia só ele)
-  // sincronizados no banco; aqui espelha os dois no estado local na hora,
-  // sem esperar um refetch. Substitui a antiga selectWeeklyDaysCount (só
-  // dava pra escolher uma quantidade, não quais dias).
-  function saveWeeklyDays(days) {
-    setWeeklyDaysState(days)
-    setWeeklyGoalDaysState(countTrue(days))
-    if (authUser) {
-      persistWeeklyDays(days).catch(err => console.error('Failed to persist weekly days', err))
-    }
-  }
-
   // Troca o idioma do app (chamado a partir do seletor na aba Perfil) —
   // atualiza o estado local na hora (UI otimista) e salva em segundo plano.
   function changeLanguage(language) {
@@ -2797,10 +2794,8 @@ export default function App() {
   // conferindo Hoje contra Meu Plano): ativar um estudo NÃO pausa mais a
   // leitura contínua — Bíblia e Estudo têm dias próprios e podem coincidir
   // no mesmo dia (antes pausava até uma data de fim calculada; esse
-  // cálculo saiu, junto com activeStudyMath.js). `totalDays` (a duração do
-  // estudo) segue chegando de quem chama, mas não é mais usado aqui —
-  // mantido no parâmetro só pra não quebrar quem já passa.
-  async function selectActiveStudy(studyId, totalDays = 0) {
+  // cálculo saiu, junto com activeStudyMath.js).
+  async function selectActiveStudy(studyId) {
     if (!authUser) return
     setActiveStudyIdState(studyId)
     persistActiveStudyId(authUser.email, studyId).catch(err => console.error('Failed to persist active study', err))
@@ -2872,7 +2867,7 @@ export default function App() {
       }
       if (prefs.autoNext) {
         const queued = aiStudies.find(s => s.id !== finishedStudyId && !(s.sessions ?? []).every(sess => sess.completedAt))
-        if (queued) { await selectActiveStudy(queued.id, queued.sessions?.length ?? 0); return }
+        if (queued) { await selectActiveStudy(queued.id); return }
       }
       await selectActiveStudy(null)
     } catch (err) {
@@ -3269,6 +3264,8 @@ export default function App() {
     if (monthRecap.seconds >= 60) tiles.push(h ? { num: `${h}`, unit: `h${String(m).padStart(2, '0')}`, label: L('reading') } : { num: `${m}`, unit: 'min', label: L('reading') })
     if (monthRecap.weeksMet > 0) tiles.push({ num: String(monthRecap.weeksMet), unit: `/${monthRecap.weeksTotal}`, label: L('weeks'), accent: true })
     if (monthRecap.highlights > 0) tiles.push({ num: String(monthRecap.highlights), label: L('highlights') })
+    // Mesma ordem da tela (MonthRecapScreen): faltava na imagem compartilhada.
+    if (monthRecap.applicationsFulfilled > 0) tiles.push({ num: String(monthRecap.applicationsFulfilled), label: L('applications') })
     const tv = monthRecap.topVerse
     const verse = tv && verseText ? { label: L('topVerse'), text: verseText, ref: `${lang === 'en' ? (tv.bookEn || tv.book) : tv.book} ${tv.chapter}:${tv.verse}` } : null
     const month = monthLabel(monthRecap.month, lang)
@@ -3354,7 +3351,7 @@ export default function App() {
       ? <AjustarPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={completedSet} stepMinutes={stepMinutes} draftState={adjustDraft} onDraftChange={setAdjustDraft} onClearDraft={() => setAdjustDraft(null)} onSave={saveAdjustedPlan} onNavigate={navigateTo} onBack={goBack} initialOpenStep={adjustOpenStep} scrollToDays={!!adjustOpenStep} key={adjustOpenStep ?? 'fechado'} />
       : <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />,
     readingOrganize: hasPremium
-      ? <ReadingOrganizeScreen session={session} completedSet={completedSet} blocks={blocks} bookChapterCounts={bookChapterCounts} stepMinutes={stepMinutes} bibleOrderMode={bibleOrderMode} customBookOrder={customBookOrder} planPosition={planPosition} readingOrder={readingOrder} onSaveBibleOrderMode={saveBibleOrderMode} onSaveCustomBookOrder={saveCustomBookOrder} onSetStartPosition={applyReadingStartPosition} onNavigate={navigateTo} onBack={goBack} />
+      ? <ReadingOrganizeScreen session={session} completedSet={completedSet} blocks={blocks} bookChapterCounts={bookChapterCounts} stepMinutes={stepMinutes} bibleOrderMode={bibleOrderMode} customBookOrder={customBookOrder} planPosition={planPosition} readingOrder={readingOrder} onSaveBibleOrderMode={saveBibleOrderMode} onSaveCustomBookOrder={saveCustomBookOrder} onSetStartPosition={applyReadingStartPosition} onBack={goBack} />
       : <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />,
     studyOrganize: hasPremium
       ? <StudyOrganizeScreen session={session} onEndStudy={() => selectActiveStudy(null)} onNavigate={navigateTo} onBack={goBack} onOpenStudyDetail={() => goToTab('studyDetail')} />
@@ -3406,7 +3403,7 @@ export default function App() {
     // Bloco 4 não navega mais pra cá — ver createAiStudy/studyProposalNew.
     createStudy: !session.hasAI
       ? <PremiumRequired feature="ai" lang={session.lang} onNavigate={navigateTo} />
-      : <CreateStudyScreen session={session} initialText={createStudyInitialText} onBack={goBack} onGenerated={reviewGeneratedStudy} />,
+      : <CreateStudyScreen session={session} onBack={goBack} onGenerated={reviewGeneratedStudy} />,
     studyProposal: generatedStudyPlan
       ? <StudyProposalScreen session={session} plan={generatedStudyPlan} onBack={goBack} onRefazer={refazerGeneratedStudy} onSaveForLater={saveStudyForLater} onStart={startGeneratedStudy} />
       : null,
@@ -3464,7 +3461,7 @@ export default function App() {
       : !justCompletedStudy
       ? null
       : <StudyCompleteScreen
-          session={session} authUser={authUser} study={justCompletedStudy} returnedDays={returnedStudyDays}
+          session={session} study={justCompletedStudy} returnedDays={returnedStudyDays}
           onChooseAnother={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); goToTab('addStudy') }}
           onOnlyReadingForNow={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); goToTab('routine') }}
           onBackToPlan={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); goToTab('routine') }}
@@ -3509,13 +3506,13 @@ export default function App() {
     verseNote: <NotaDeVersiculoScreen lang={session.lang} groups={myGroups} highlightId={verseNoteTarget.highlightId ?? null} onClose={goBack} />,
     groups:  !meetsMinAge ? <MinAgeRestricted lang={session.lang} />
       : !hasPremium ? <PremiumRequired feature="groups" lang={session.lang} onNavigate={navigateTo} />
-      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} onDetailOpenChange={setGroupsDetailOpen} />,
+      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
     // Caixa de mensagens (33b) — página própria, aberta pelo sino de 33a;
     // "Ver" num grupo/pedido de amizade volta pra Comunidade (groups) já
     // no lugar certo, via groupsEntryTarget acima.
     groupMessages: !meetsMinAge ? <MinAgeRestricted lang={session.lang} />
       : !hasPremium ? <PremiumRequired feature="groups" lang={session.lang} onNavigate={navigateTo} />
-      : <MessagesScreen session={session} authUser={authUser} blocks={blocks} onBack={goBack} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenGroup={groupId => { setGroupsEntryTarget({ type: 'group', groupId }); goToTab('groups') }} onOpenFriends={() => { setGroupsEntryTarget({ type: 'friends' }); goToTab('groups') }} onOpenBiblePassage={openBiblePassage} />,
+      : <MessagesScreen session={session} onBack={goBack} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenGroup={groupId => { setGroupsEntryTarget({ type: 'group', groupId }); goToTab('groups') }} onOpenFriends={() => { setGroupsEntryTarget({ type: 'friends' }); goToTab('groups') }} onOpenBiblePassage={openBiblePassage} />,
     // "Minhas métricas" (30b/30c, Bloco 7) — quadrado "Minhas métricas" da
     // Home (34a) e Perfil (19a). Não tem gate de hasPremium: é a mesma
     // info de "progresso básico". "Sua caminhada" (ProgressScreen.jsx, aba

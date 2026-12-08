@@ -1180,7 +1180,7 @@ function OrdemPreview() {
           bibleOrderMode={mode} customBookOrder={custom} planPosition={position} readingOrder="ot_first"
           onSaveBibleOrderMode={saveMode} onSaveCustomBookOrder={setCustom}
           onSetStartPosition={(book, chapter) => setPosition(p => (mode === 'free' ? { ...p, free: { book, chapter } } : { ...p, start: { book, chapter } }))}
-          onNavigate={t => alert(`navegar: ${t}`)} onBack={() => alert('voltar')}
+          onBack={() => alert('voltar')}
         />
       </div>
     </div>

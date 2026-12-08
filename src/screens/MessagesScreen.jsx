@@ -29,7 +29,7 @@ function joinNames(names, lang) {
   return `${names.slice(0, -1).join(', ')}${sep}${names[names.length - 1]}`
 }
 
-export default function MessagesScreen({ session, authUser, blocks, onBack, onOpenGroupRoom, onOpenGroup, onOpenFriends, onOpenBiblePassage }) {
+export default function MessagesScreen({ session, onBack, onOpenGroupRoom, onOpenGroup, onOpenFriends, onOpenBiblePassage }) {
   const { lang } = session
   const L = (k, vars) => t(`groups.${k}`, vars, lang)
   const bookLabel = book => (lang === 'en' ? (BOOK_NAME_EN[book] ?? book) : book)
@@ -55,7 +55,6 @@ export default function MessagesScreen({ session, authUser, blocks, onBack, onOp
     setMarking(true)
     try {
       await markGroupMessagesRead()
-      const now = new Date().toISOString()
       setMessages(prev => prev.map(m => ({ ...m, isRead: true })))
       setSummary(prev => prev.map(s => ({ ...s, unreadCount: 0 })))
     } catch (err) {
