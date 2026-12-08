@@ -43,8 +43,6 @@ export const PAID_PLANS = {
   },
 }
 
-// Compatibilidade: o plano mensal, o que a maioria das telas mostra primeiro.
-export const PAID_PLAN = PAID_PLANS.month
 
 export const STORE_TIERS = { premium_monthly: PAID_PLANS.month, premium_annual: PAID_PLANS.year }
 

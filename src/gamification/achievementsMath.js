@@ -56,10 +56,6 @@ export function markSeen(store, ids) {
   return next
 }
 
-export function countEarned(store) {
-  return Object.keys(store ?? {}).length
-}
-
 export function unseenIds(store) {
   return Object.entries(store ?? {}).filter(([, v]) => !v.seen).map(([id]) => id)
 }

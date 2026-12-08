@@ -11,19 +11,33 @@ import FolhaFazerPedido from '../pedidos/FolhaFazerPedido'
 import { e, Esqueleto } from './estilos'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { formatRelativeTime } from '../../utils/time'
-import { getPrayerRequestsFeed, getMyPrayerRequests, deletePrayerRequest, closePrayerRequest } from '../../groups/prayerRequestsStore'
+import { getPrayerRequestsFeed, getMyPrayerRequests, getMyPrayerIntentions, deletePrayerRequest, closePrayerRequest } from '../../groups/prayerRequestsStore'
+import { prayedTodayIds } from '../../pedidos/pedidosMath'
+import { dateKey } from '../../utils/dateKey'
 import { orarPor } from '../../pedidos/orei'
 import { plural, prayerLists, markPrayed } from '../../comunidade/comunidadeMath'
 
 // Os abertos do grupo vêm do feed (que só traz abertos); os encerrados são
 // os da própria pessoa neste grupo — a folha de encerrar promete que o
 // pedido "vai para os encerrados", e antes ele simplesmente sumia.
+//
+// "Orei hoje": o feed calcula com o dia do SERVIDOR (UTC), mas a marca é
+// gravada com o dia do aparelho — no Brasil, das 21h à meia-noite o botão
+// voltava ativo e o toque não fazia nada. As próprias marcas, lidas com
+// dateKey() (mesmo jeito da tela Pedidos, mergePedidos), resolvem; sem
+// elas, fica o que o servidor disse.
 async function listGroupRequests(groupId) {
-  const [open, mine] = await Promise.all([getPrayerRequestsFeed(groupId), getMyPrayerRequests()])
+  const [open, mine, intentions] = await Promise.all([
+    getPrayerRequestsFeed(groupId),
+    getMyPrayerRequests(),
+    getMyPrayerIntentions().catch(err => { console.error('[grupo] minhas marcas', err); return null }),
+  ])
+  const today = intentions ? prayedTodayIds(intentions, dateKey()) : null
+  const openFixed = today ? open.map(r => ({ ...r, prayingByMe: today.has(r.id) })) : open
   const closed = mine
     .filter(r => r.groupId === groupId && r.status !== 'open')
     .map(r => ({ ...r, anonymous: false, authorName: '', status: 'closed' }))
-  return [...open, ...closed]
+  return [...openFixed, ...closed]
 }
 
 const realApi = { list: listGroupRequests, pray: orarPor, close: closePrayerRequest, remove: deletePrayerRequest }

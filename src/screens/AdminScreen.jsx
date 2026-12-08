@@ -27,6 +27,7 @@ import {
   getAccessGrants, grantAccess, GRANT_ERRORS, casePerson,
 } from '../admin/masterModerationStore'
 import AdminMobileShell from './AdminMobileShell'
+import { downloadCsvRows } from '../admin/csv'
 
 // Ordem e rótulo batem com a navegação lateral do mockup (23a-23d) —
 // `built` decide se a seção tem tela de verdade ou a de "ainda não
@@ -158,6 +159,12 @@ function NotBuiltSection({ lang, sectionId }) {
 const FUNNEL_DAY_OPTIONS = [7, 30, 90, 180]
 const FUNNEL_LANGUAGE_OPTIONS = ['all', 'pt', 'en']
 
+// readingPct vem null quando a leitura do grupo não carregou
+// (api/admin/groups.js) — um traço, não "null%".
+function pctOrDash(pct) {
+  return pct == null ? '—' : `${pct}%`
+}
+
 function overviewDateLabel(lang) {
   const now = new Date()
   const locale = lang === 'en' ? 'en-US' : 'pt-BR'
@@ -173,6 +180,7 @@ function OverviewSection({ lang, onNavigate }) {
   const [funnelDays, setFunnelDays] = useState(30)
   const [funnelLanguage, setFunnelLanguage] = useState('all')
   const requestIdRef = useRef(0)
+  const pastDueRef = useRef(null)
 
   useEffect(() => {
     // Mesma trava de request-mais-recente-vence da versão anterior — trocar
@@ -203,29 +211,26 @@ function OverviewSection({ lang, onNavigate }) {
       ['dau', dau],
       ['em_trial', subscriptions.trialCount],
       ['trials_vencem_48h', subscriptions.trialsExpiringSoon],
-      ['grupos_ativos', groups.activeCount],
+      ['grupos_total', groups.totalCount],
       ['pct_assinantes_em_grupo', groups.pctSubscribersInGroup],
       ['ia_perguntas_hoje', ai.questionsToday],
       ['ia_respostas_reportadas', ai.pendingReports],
       ['pagamentos_com_erro_hoje', paymentErrorsToday],
+      ['pagamentos_pendentes', pastDueSubscriptions.length],
       ...onboardingFunnel.steps.map(s => [`funil_${s.step}`, s.count]),
       ['funil_assinaram', onboardingFunnel.subscribed],
     ]
-    const csv = rows.map(r => r.join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `jesus-corner-admin-${new Date().toISOString().slice(0, 10)}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadCsvRows(`jesus-corner-admin-${new Date().toISOString().slice(0, 10)}.csv`, rows)
   }
   const dauPct = users.total > 0 ? Math.round((dau / users.total) * 100) : 0
   const maxWeeklySignup = Math.max(1, ...weeklySignups.map(w => w.count))
 
   const actionItems = [
     ai.pendingReports > 0 && { key: 'reports', label: t('admin.overview.actionReports', { count: ai.pendingReports }, lang), cta: t('admin.overview.actionReview', undefined, lang), onClick: () => onNavigate('ai') },
-    paymentErrorsToday > 0 && { key: 'payments', label: t('admin.overview.actionPayments', { count: paymentErrorsToday }, lang), cta: t('admin.overview.actionView', undefined, lang), onClick: () => onNavigate('users') },
+    // Leva pra lista de pagamentos pendentes logo abaixo — antes ia pra
+    // Usuários, que não mostra quem está com cobrança recusada, e só
+    // contava as que viraram past_due HOJE.
+    pastDueSubscriptions.length > 0 && { key: 'payments', label: t('admin.overview.actionPastDue', { count: pastDueSubscriptions.length }, lang), cta: t('admin.overview.actionView', undefined, lang), onClick: () => pastDueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
     subscriptions.trialsExpiringSoon > 0 && { key: 'trials', label: t('admin.overview.actionTrials', { count: subscriptions.trialsExpiringSoon }, lang), cta: t('admin.overview.actionMessage', undefined, lang), onClick: () => onNavigate('messages') },
   ].filter(Boolean)
 
@@ -377,8 +382,8 @@ function OverviewSection({ lang, onNavigate }) {
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
               <div style={styles.groupStatChip}>
-                <p style={styles.groupStatValue}>{groups.activeCount}</p>
-                <p style={styles.groupStatLabel}>{t('admin.overview.activeGroups', undefined, lang)}</p>
+                <p style={styles.groupStatValue}>{groups.totalCount}</p>
+                <p style={styles.groupStatLabel}>{t('admin.overview.totalGroups', undefined, lang)}</p>
               </div>
               <div style={styles.groupStatChip}>
                 <p style={styles.groupStatValue}>{groups.pctSubscribersInGroup}%</p>
@@ -409,6 +414,24 @@ function OverviewSection({ lang, onNavigate }) {
             )}
           </div>
         </div>
+        {pastDueSubscriptions.length > 0 && (
+          <div ref={pastDueRef} style={{ gridColumn: 'span 12' }}>
+            <div style={styles.whiteCard}>
+              <p style={styles.cardKicker}>{t('admin.pastDue.title', { count: pastDueSubscriptions.length }, lang)}</p>
+              <p style={styles.userRowEmail}>{t('admin.pastDue.subtitle', undefined, lang)}</p>
+              <div style={{ display: 'flex', flexDirection: 'column', marginTop: 8 }}>
+                {pastDueSubscriptions.map((p, i) => (
+                  <a key={`${p.email ?? ''}-${i}`} href={p.email ? `mailto:${p.email}` : undefined} style={{ ...styles.userRow, textDecoration: 'none' }}>
+                    <span style={styles.userRowName}>{p.name || p.email || '—'}</span>
+                    <span style={styles.userRowEmail}>
+                      {[p.name ? p.email : null, (p.plan === 'monthly' || p.plan === 'annual') && t(`admin.metric.${p.plan}`, undefined, lang), p.amountCents != null && p.currency ? formatAmount(p.amountCents, p.currency) : null].filter(Boolean).join(' · ')}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -816,6 +839,16 @@ function BroadcastSection({ lang }) {
     setError('')
     setResult(null)
     try {
+      // Envio não tem volta (o padrão é "todos"): confirma com a contagem
+      // real, rodando a checagem de destinatários se ela ainda não rodou.
+      let count = previewCount
+      if (count == null) {
+        const dry = await sendBroadcast({ languages, titlePt, titleEn, bodyPt, bodyEn, sendEmail: alsoEmail, sendPush: alsoPush, ...recipientPayload, dryRun: true })
+        count = dry.recipients
+        setPreviewCount(count)
+        setPreviewEmailCount(alsoEmail ? dry.emailRecipients ?? null : null)
+      }
+      if (!window.confirm(t('admin.broadcast.sendConfirm', { count }, lang))) return
       const res = await sendBroadcast({ languages, titlePt, titleEn, bodyPt, bodyEn, sendEmail: alsoEmail, sendPush: alsoPush, ...recipientPayload })
       setResult(res)
       setTitlePt(''); setTitleEn(''); setBodyPt(''); setBodyEn('')
@@ -1249,17 +1282,7 @@ function relativeHoursOrDays(iso, lang) {
 function downloadCsv(filename, rows) {
   if (!rows.length) return
   const headers = Object.keys(rows[0])
-  const escape = v => `"${String(v ?? '').replaceAll('"', '""')}"`
-  const csv = [headers.join(','), ...rows.map(r => headers.map(h => escape(r[h])).join(','))].join('\n')
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  downloadCsvRows(filename, [headers, ...rows.map(r => headers.map(h => r[h]))])
 }
 
 function ModerationSection({ lang, onDecided }) {
@@ -1297,7 +1320,12 @@ function ModerationSection({ lang, onDecided }) {
     if (!selected) { setCaseDetail(null); return }
     setCaseDetail(null)
     setReason('')
-    getModerationCase(selected.kind, selected.id).then(setCaseDetail).catch(err => setError(err.message))
+    // Resposta atrasada do caso anterior não pode sobrescrever o atual.
+    let cancelled = false
+    getModerationCase(selected.kind, selected.id)
+      .then(d => { if (!cancelled) setCaseDetail(d) })
+      .catch(err => { if (!cancelled) setError(err.message) })
+    return () => { cancelled = true }
   }, [selected])
 
   async function decide(decision) {
@@ -1576,7 +1604,7 @@ function GroupsAdminSection({ lang }) {
       <SectionHeader
         title={G('title')}
         subtitle={data ? G('subtitle', { active: data.activeCount, flagged: data.flaggedCount, stopped: data.stoppedCount }) : ''}
-        right={<button className="btn-secondary" style={{ width: 'auto', padding: '9px 16px' }} onClick={() => downloadCsv('grupos.csv', groups.map(g => ({ nome: g.name, admin: g.adminName, membros: g.memberCount, lendo: g.readingPct + '%', estado: g.flagged ? 'sinalizado' : g.stopped ? 'parado' : 'ativo' })))}>{G('exportBtn')}</button>}
+        right={<button className="btn-secondary" style={{ width: 'auto', padding: '9px 16px' }} onClick={() => downloadCsv('grupos.csv', groups.map(g => ({ nome: g.name, admin: g.adminName, membros: g.memberCount, lendo: pctOrDash(g.readingPct), estado: g.flagged ? 'sinalizado' : g.stopped ? 'parado' : 'ativo' })))}>{G('exportBtn')}</button>}
       />
       {error && <p style={styles.errorMsg}>{error}</p>}
 
@@ -1614,9 +1642,9 @@ function GroupsAdminSection({ lang }) {
                 <span style={{ flex: 2, fontWeight: 700, color: 'var(--bento-ink)' }}>{g.name}</span>
                 <span style={{ flex: 1, color: 'var(--bento-t3)' }}>{g.adminName}</span>
                 <span style={{ width: 70, textAlign: 'right', color: 'var(--bento-ink)', fontWeight: 700 }}>{g.memberCount}</span>
-                <span style={{ width: 70, textAlign: 'right', color: 'var(--bento-t3)' }}>{g.readingPct}%</span>
+                <span style={{ width: 70, textAlign: 'right', color: 'var(--bento-t3)' }}>{pctOrDash(g.readingPct)}</span>
                 <span style={{ width: 90, textAlign: 'right', color: g.flagged ? 'var(--bento-destructive)' : g.stopped ? 'var(--bento-t3)' : 'var(--bento-t3)', fontWeight: g.flagged ? 800 : 500, fontSize: 11 }}>
-                  {g.flagged ? G('statusFlagged') : g.stopped ? G('statusStopped', { n: g.lastReadDaysAgo ?? 0 }) : G('statusActive')}
+                  {g.flagged ? G('statusFlagged') : g.stopped ? (g.lastReadDaysAgo == null ? G('statusStoppedLong') : G('statusStopped', { n: g.lastReadDaysAgo })) : G('statusActive')}
                 </span>
               </button>
             ))}
@@ -1633,7 +1661,7 @@ function GroupsAdminSection({ lang }) {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginTop: 10 }}>
                   <div style={styles.userDetailStatBox}><p style={styles.replyPreviewLabel}>{G('colMembers')}</p><p style={styles.userRowName}>{detail.memberCount}</p></div>
                   <div style={styles.userDetailStatBox}><p style={styles.replyPreviewLabel}>{G('recentJoinsLabel')}</p><p style={styles.userRowName}>+{detail.recentJoins}</p></div>
-                  <div style={styles.userDetailStatBox}><p style={styles.replyPreviewLabel}>{G('colReading')}</p><p style={styles.userRowName}>{detail.readingPct}%</p></div>
+                  <div style={styles.userDetailStatBox}><p style={styles.replyPreviewLabel}>{G('colReading')}</p><p style={styles.userRowName}>{pctOrDash(detail.readingPct)}</p></div>
                 </div>
                 {detail.flagged && (
                   <div style={{ ...styles.replyPreview, background: 'var(--bento-sand)', marginTop: 10 }}>

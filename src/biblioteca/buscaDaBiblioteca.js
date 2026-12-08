@@ -5,7 +5,7 @@
 // recentes — e a combinação tipo + livro + período + pregador, que os
 // resultados (L5) também usam. Testes em scripts/test-biblioteca-busca.mjs.
 import { normalizeForSearch } from '../bible/searchNormalize.js'
-import { GAMIFICATION_BLOCKS, bookInfo } from '../data/gamificationBlocks.js'
+import { GAMIFICATION_BLOCKS } from '../data/gamificationBlocks.js'
 import { bookDisplayName } from '../busca/referencia.js'
 import { addRecentSearch } from '../busca/buscaMath.js'
 import { formatInt, dayMonthShort } from '../gamification/format.js'

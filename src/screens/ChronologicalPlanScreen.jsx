@@ -24,7 +24,7 @@
 // Home/Rotina quando o plano ativo é o cronológico — ver
 // App.jsx/continueToday).
 import { useState, useMemo, useEffect } from 'react'
-import { CHRONOLOGICAL_MOVEMENTS, deriveChronoProgress } from '../data/chronologicalPlan'
+import { deriveChronoProgress } from '../data/chronologicalPlan'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { splitPointsFor } from '../reading/bibleOrderMath'
@@ -84,7 +84,7 @@ export default function ChronologicalPlanScreen({
   // Sem quadro no handoff — cabeçalho e cartões seguem o mesmo padrão de
   // tela secundária já usado em ThemePlanScreen.jsx/GroupAdminScreen.jsx,
   // no lugar do degradê por bloco que essa lista tinha antes do redesign
-  // Bento (ver GRADIENT_MAP/ACCENT_MAP/GLOW_MAP, não usados mais aqui).
+  // Bento.
   return (
     <div style={styles.screen}>
       <div style={styles.header}>

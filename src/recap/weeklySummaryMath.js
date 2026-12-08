@@ -20,15 +20,6 @@ export function weekRangeFor(monday) {
   return { weekKey: dateKey(monday), startKey: dateKey(monday), endKey: dateKey(end) }
 }
 
-// Filtra linhas com coluna `data` (session_seconds/chapters_read-like, mas
-// genérico) pro intervalo [startKey, endKey], os dois inclusive.
-export function filterByWeek(rows, dateField, startKey, endKey) {
-  return rows.filter(r => {
-    const v = r[dateField]
-    return v && v >= startKey && v <= endKey
-  })
-}
-
 // 7 booleanos (segunda a domingo) — qual dia bateu a meta (isDayGoalMet)
 // dentro da semana de `monday`, mais quantos batem. `today` corta dias
 // futuros da semana atual (nunca marca um dia que ainda não chegou).

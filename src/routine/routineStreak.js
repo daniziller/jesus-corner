@@ -104,10 +104,10 @@ export function computeWeeksInGoal(dailyRoutine, weeklyGoalDays = DEFAULT_WEEKLY
 
 // Últimas `weeksBack` semanas (mais antiga primeiro) com o status de cada
 // uma em relação à meta — alimenta o gráfico de barras do cartão de
-// constância na aba Progresso ("Sua caminhada", redesign 1f/etapa 5). Mesmo
-// espírito de computeWeeklyRoutineStats, mas sobre a meta (isDayGoalMet),
-// não sobre a rotina inteira — e devolve `met` já pronto (daysMet >=
-// weeklyGoalDays), pra quem desenha a barra não precisar repetir a conta.
+// constância na aba Progresso ("Sua caminhada", redesign 1f/etapa 5). Conta
+// sobre a meta (isDayGoalMet), não sobre a rotina inteira — e devolve `met`
+// já pronto (daysMet >= weeklyGoalDays), pra quem desenha a barra não
+// precisar repetir a conta.
 export function computeRecentWeeksStatus(dailyRoutine, weeklyGoalDays = DEFAULT_WEEKLY_GOAL_DAYS, weeksBack = 9, today = new Date()) {
   const currentWeekStart = mondayOf(today)
   const weeks = []
@@ -135,39 +135,3 @@ export function mondayOf(d) {
   monday.setHours(0, 0, 0, 0)
   return monday
 }
-
-// Uso semanal dos 3 passos, das `weeksBack` semanas mais recentes (a mais
-// antiga primeiro) — vira a métrica de "constância ao longo do tempo" na
-// aba Progresso, em número de dias (não %), pra ficar direto: "quantos dias
-// você orou essa semana", não uma fração abstrata. Mais granular que uma
-// visão mensal — dá pra ver quedas de constância bem mais cedo. A semana
-// ainda em andamento conta só até hoje, pra não contar dias futuros que
-// ainda nem aconteceram.
-export function computeWeeklyRoutineStats(dailyRoutine, modules = DEFAULT_ROUTINE_MODULES, weeksBack = 6, today = new Date()) {
-  const currentWeekStart = mondayOf(today)
-  const todayKeyStr = dateKey(today)
-
-  const weeks = []
-  for (let i = weeksBack - 1; i >= 0; i--) {
-    const start = new Date(currentWeekStart)
-    start.setDate(start.getDate() - i * 7)
-    const isCurrentWeek = i === 0
-    const lastDay = isCurrentWeek ? today : new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6)
-
-    let prayerDays = 0, readingDays = 0, studyDays = 0, reflectionDays = 0, fullDays = 0, totalDays = 0
-    for (const d = new Date(start); d <= lastDay; d.setDate(d.getDate() + 1)) {
-      totalDays++
-      const dayKeyStr = dateKey(d)
-      const day = dailyRoutine[dayKeyStr]
-      if (day?.prayer) prayerDays++
-      if (day?.reading) readingDays++
-      if (day?.study) studyDays++
-      if (day?.reflection) reflectionDays++
-      if (isDayComplete(day, modulesForDay(dayKeyStr, modules, todayKeyStr))) fullDays++
-    }
-
-    weeks.push({ start, totalDays, prayerDays, readingDays, studyDays, reflectionDays, fullDays })
-  }
-  return weeks
-}
-

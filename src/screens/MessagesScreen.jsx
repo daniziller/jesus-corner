@@ -32,6 +32,9 @@ function joinNames(names, lang) {
 export default function MessagesScreen({ session, onBack, onOpenGroupRoom, onOpenGroup, onOpenFriends, onOpenBiblePassage }) {
   const { lang } = session
   const L = (k, vars) => t(`groups.${k}`, vars, lang)
+  // Frase que muda com a contagem (…One / …Many) — antes "1 mensagens",
+  // "Querem te acompanhar" pra uma pessoa só.
+  const LN = (base, n, vars) => L(`${base}${n === 1 ? 'One' : 'Many'}`, { n, ...vars })
   const bookLabel = book => (lang === 'en' ? (BOOK_NAME_EN[book] ?? book) : book)
 
   const [messages, setMessages] = useState([])
@@ -124,7 +127,11 @@ export default function MessagesScreen({ session, onBack, onOpenGroupRoom, onOpe
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={s.title}>{L('messagesTitle')}</p>
-          <p style={s.subtitle}>{L('messagesSubtitle', { n: unreadTotal, groups: groupsWithMessages.filter(g => (Object.fromEntries(summary.map(x => [x.groupId, x.unreadCount]))[g.groupId] ?? 0) > 0).length })}</p>
+          <p style={s.subtitle}>{(() => {
+            const unreadByGroup = Object.fromEntries(summary.map(x => [x.groupId, x.unreadCount]))
+            const groupCount = groupsWithMessages.filter(g => (unreadByGroup[g.groupId] ?? 0) > 0).length
+            return L('messagesSubtitle', { newCount: LN('messagesNew', unreadTotal), groupCount: LN('messagesGroups', groupCount) })
+          })()}</p>
         </div>
         <button type="button" style={s.markReadBtn} onClick={handleMarkRead} disabled={marking || unreadTotal === 0}>
           {L('markAllRead')}
@@ -160,7 +167,7 @@ export default function MessagesScreen({ session, onBack, onOpenGroupRoom, onOpe
                 <span style={s.friendIcon}><AppIcon name="UserPlus" size={16} color="var(--bento-sand)" /></span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={s.friendNames}>{joinNames(shownFriendRequests.map(r => r.name), lang)}</p>
-                  <p style={s.friendSub}>{L('wantsToFollowLabel')}</p>
+                  <p style={s.friendSub}>{L(shownFriendRequests.length === 1 ? 'wantsToFollowLabelOne' : 'wantsToFollowLabelMany')}</p>
                 </div>
                 <button type="button" style={s.friendSeeBtn} onClick={() => onOpenFriends?.()}>{L('seeAll')}</button>
               </div>
@@ -192,7 +199,7 @@ export default function MessagesScreen({ session, onBack, onOpenGroupRoom, onOpe
                       ? L('roomLockedBody', { book: bookLabel(m.contextBook), chapter: m.contextChapter })
                       : (m.kind === 'sala_capitulo' || m.kind === 'geral') ? `"${m.body}"` : m.body}
                 </p>
-                {m.extraCount > 0 && <p style={s.msgMore}>{L('moreMessagesAfter', { n: m.extraCount })}</p>}
+                {m.extraCount > 0 && <p style={s.msgMore}>{LN('moreMessagesAfter', m.extraCount)}</p>}
               </button>
             ))}
 
@@ -201,7 +208,7 @@ export default function MessagesScreen({ session, onBack, onOpenGroupRoom, onOpe
                 <span style={s.archiveIcon}>{avatarInitialsOf(g.groupName)}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={s.archiveTitle}>{L('readBeforeToday')}</p>
-                  <p style={s.archiveSub}>{L('archiveGroupCount', { group: g.groupName, n: g.totalCount })}</p>
+                  <p style={s.archiveSub}>{LN('archiveGroupCount', g.totalCount, { group: g.groupName })}</p>
                 </div>
                 <span style={s.archiveChevron}><AppIcon name="ChevronRight" size={14} strokeWidth={2.2} style={{ verticalAlign: '-2px' }} /></span>
               </button>

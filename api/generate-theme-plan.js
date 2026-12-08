@@ -20,12 +20,11 @@ import { fetchEntitlement } from './_lib/entitlement.js'
 import { isAdminEmail } from './_lib/adminAuth.js'
 import { BIBLE_BLOCKS, WORDS_PER_MINUTE, PLANS } from '../src/data/bibleBlocks.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
-import { slugify } from '../src/utils/slugify.js'
+import { fetchBookChapters } from './_lib/bibleText.js'
 import { mergeAdjacentPassages } from '../src/utils/wordChunking.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
-const APP_URL = 'https://app.jesuscorner.app'
 
 const ALLOWED_PACE_IDS = PLANS.map(p => p.id)
 const MAX_TITLE_LENGTH = 60
@@ -42,28 +41,6 @@ const BOOK_EN_BY_PT = Object.fromEntries(
   BIBLE_BLOCKS.flatMap(b => b.books.map((name, i) => [name, b.booksEn[i]]))
 )
 const CANONICAL_BOOKS = Object.keys(BOOK_EN_BY_PT)
-
-// Cache em memória do processo (dura enquanto a function/lambda ficar
-// "quente") — o mesmo livro pode aparecer em mais de uma passagem da
-// mesma resposta da IA, evita refazer o mesmo fetch de ~100KB. Guarda a
-// PROMISE (não o resultado já resolvido) — é o que permite validar todas
-// as passagens em paralelo (Promise.all abaixo) sem disparar 2 fetches
-// pro mesmo livro quando ele aparece em mais de uma passagem ao mesmo
-// tempo (mesmo padrão de src/bible-text/bibleTextStore.js).
-const bookTextCache = new Map()
-function fetchBookChapters(folder, bookName) {
-  const key = `${folder}:${bookName}`
-  if (bookTextCache.has(key)) return bookTextCache.get(key)
-  const slug = slugify(bookName)
-  const promise = fetch(`${APP_URL}/bible-text/${folder}/${slug}.json`)
-    .then(res => (res.ok ? res.json() : null))
-    .catch(err => {
-      console.error('[generate-theme-plan] failed to fetch book text:', bookName, err.message)
-      return null
-    })
-  bookTextCache.set(key, promise)
-  return promise
-}
 
 function wordCount(text) {
   return text.trim().split(/\s+/).filter(Boolean).length

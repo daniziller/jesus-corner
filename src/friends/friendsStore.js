@@ -57,6 +57,22 @@ export async function getPendingRequests() {
   })))
 }
 
+// Pedidos que EU mandei e ainda esperam resposta — só o id de quem recebeu.
+// As sugestões de amigos (AddFriendsScreen) pulam essas pessoas: antes, ao
+// reabrir a tela, quem já tinha recebido o pedido voltava como sugestão e
+// o toque batia no índice único do par.
+export async function getSentPendingRequests() {
+  const userId = await getUserId()
+  if (!userId) return []
+  const { data, error } = await supabase
+    .from('friendships')
+    .select('id, addressee_id')
+    .eq('status', 'pending')
+    .eq('requester_id', userId)
+  if (error) { console.error('[friendsStore] getSentPendingRequests failed:', error.message); return [] }
+  return (data ?? []).map(row => ({ friendshipId: row.id, userId: row.addressee_id }))
+}
+
 // Só a contagem — usado pro sino de notificações e pelo indicador de
 // pendência na navegação, mais leve que buscar os dados inteiros.
 export async function getPendingFriendRequestsCount() {
@@ -131,7 +147,13 @@ export async function sendFriendRequestByUserId(targetUserId) {
     .from('friendships')
     .insert({ requester_id: userId, addressee_id: targetUserId })
   if (error) {
-    if (error.code === '23505') throw new Error('Vocês já são amigos ou já existe um pedido pendente.')
+    // 23505 = o par já existe (amizade ou pedido pendente). Leva um `code`
+    // pra quem chama tratar como "já enviado" em vez de falha.
+    if (error.code === '23505') {
+      const err = new Error('Vocês já são amigos ou já existe um pedido pendente.')
+      err.code = 'already_exists'
+      throw err
+    }
     throw new Error(error.message)
   }
 }

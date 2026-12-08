@@ -259,11 +259,10 @@ export default async function handler(req, res) {
   const trialsExpiringSoon = subs.filter(s => s.status === 'trialing' && s.current_period_end && s.current_period_end <= in48hIso).length
 
   // "31% convertem" (42a, mobile) — não existe histórico de "entrou em
-  // trial" guardado à parte (subscriptions só tem o status ATUAL), então
-  // aproxima com a melhor informação real disponível: entre quem assinou
-  // recorrente (sempre passa por trial neste app) 7-60 dias atrás — tempo
-  // suficiente pro trial já ter se resolvido de um jeito ou de outro —
-  // qual fração está `active` hoje. Disclosed: é aproximação, não
+  // trial" guardado à parte (subscriptions só tem o status ATUAL), e o
+  // checkout do app nem cria trial (só existiria se criado direto no
+  // Stripe). Então aproxima: entre quem assinou recorrente 7-60 dias atrás,
+  // qual fração está `active` hoje. Disclosed: é retenção inicial, não
   // rastreio exato de conversão por coorte de trial.
   const trialCohort = recurringSubs.filter(s => {
     if (!s.created_at) return false
@@ -325,16 +324,19 @@ export default async function handler(req, res) {
     ai: {
       questionsToday: aiChatsTodayRes.count ?? 0,
       pendingReports: pendingReportsRes.count ?? 0,
-      // Custo do dia (42a, mobile) — não existe rastreio de tokens/custo
-      // por chamada neste app (nenhuma tabela guarda isso), então este é
-      // um custo ESTIMADO (perguntas × custo médio por pergunta do modelo
+      // Custo do dia (42a, mobile) — ai_usage_monthly (0079) guarda custo
+      // real só por pessoa por MÊS, não por dia, então este é um custo
+      // ESTIMADO e só das perguntas do chat (perguntas × custo médio por pergunta do modelo
       // usado em api/_lib/ai.js, claude-sonnet-5 via AI Gateway — entrada
       // curta + saída curta de chat, ~US$0.006 médio por pergunta ao
       // câmbio de referência de storeTiers.js), não um valor cobrado real.
       estimatedCostTodayBrl: Math.round((aiChatsTodayRes.count ?? 0) * 0.006 * 5.1 * 100) / 100,
     },
     groups: {
-      activeCount: groupsCountRes.count ?? 0,
+      // Total de grupos (a consulta não filtra nada). Antes saía como
+      // "grupos ativos" e brigava com a tela de Grupos, onde ativo = não
+      // parado (computeGroupStats).
+      totalCount: groupsCountRes.count ?? 0,
       pctSubscribersInGroup,
       retentionMultiplier: groupRetentionMultiplier,
     },

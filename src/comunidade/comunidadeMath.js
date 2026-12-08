@@ -213,16 +213,19 @@ export function challengeFormError({ name, books, duration, customDate }) {
   return null
 }
 
-// Quando o desafio termina: daqui a N dias, ou no FIM do dia escolhido, no
-// fuso de quem propõe (`new Date('AAAA-MM-DD')` é meia-noite UTC — um
-// desafio "até 30/10" acabava às 21h de 29/10 no Brasil).
+// Quando o desafio termina: no FIM do dia daqui a N dias, ou no FIM do dia
+// escolhido, no fuso de quem propõe (`new Date('AAAA-MM-DD')` é meia-noite
+// UTC — um desafio "até 30/10" acabava às 21h de 29/10 no Brasil). Os
+// prontos também vão até 23:59: com "agora + N×24h" o último dia acabava
+// na hora em que foi criado, e daysLeft dizia "falta 1 dia" de manhã e
+// "termina hoje" à tarde do mesmo dia.
 export function challengeEnd({ duration, customDate }, now = new Date()) {
   if (duration === 'custom') {
     const [y, m, d] = customDate.split('-').map(Number)
     return new Date(y, m - 1, d, 23, 59, 59, 999).toISOString()
   }
   const preset = CHALLENGE_DURATIONS.find(p => p.id === duration) ?? CHALLENGE_DURATIONS[0]
-  return new Date(now.getTime() + preset.days * DAY_MS).toISOString()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + preset.days, 23, 59, 59, 999).toISOString()
 }
 
 // ── Pedidos de oração do grupo ──────────────────────────────────────────

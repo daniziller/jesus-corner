@@ -69,7 +69,10 @@ export async function computeGroupStats(group, members) {
   if (spikeFlag) reasons.push(`Entradas ${Math.round(recentJoins / Math.max(avgDailyJoins, 0.1))}× acima da média do grupo`)
   if (inflatedFlag) reasons.push('leitura caindo')
 
-  const stopped = !readsUnknown && (lastReadDaysAgo === null || lastReadDaysAgo > 14)
+  // Só olhamos os últimos 14 dias de leitura, então lastReadDaysAgo nunca
+  // passa de 14: "parado" = nenhuma leitura na janela (lastReadDaysAgo null),
+  // e a tela mostra "14+ dias" em vez de um número inventado.
+  const stopped = !readsUnknown && lastReadDaysAgo === null
 
   return {
     memberCount, readingPct, recentJoins, flagged, spikeFlag,

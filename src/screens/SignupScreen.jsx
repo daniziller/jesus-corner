@@ -2,8 +2,7 @@
 //
 // Aparece logo depois do onboarding (App.jsx, finishOnboarding) e também
 // pelo "Criar conta" da tela de entrar (13b). O cartão areia mostra o que
-// vai para a conta (plano montado, e capítulos já lidos quando existirem —
-// ver `chaptersRead`). Consentimento e idade mínima ficam aqui.
+// vai para a conta (o plano montado). Consentimento e idade mínima ficam aqui.
 //
 // Decisão de produto de 2026-09-07: ninguém usa o app sem criar conta —
 // saiu o "Continuar sem conta" que existia aqui (e o convite a cadastrar
@@ -32,7 +31,7 @@ import { AccountShell, AccountField, AccountPasswordField, AccountPrimaryButton,
 
 const RESEND_COOLDOWN = 60
 
-export default function SignupScreen({ chaptersRead = 0, planId, onAuthenticated, onBack, onGoLogin }) {
+export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogin }) {
   const lang = getAppLanguage() ?? 'pt'
   const L = (k, vars) => t(`account.${k}`, vars, lang)
   const plan = PLANS.find(p => p.id === planId) ?? PLANS.find(p => p.id === 'standard')
@@ -156,14 +155,6 @@ export default function SignupScreen({ chaptersRead = 0, planId, onAuthenticated
 
       <div style={styles.sandCard}>
         <p style={styles.sandLabel}>{L('goesToAccount')}</p>
-        {/* Quem chega pelo "Criar conta" do login sem ter lido nada não tem
-            capítulo pra mostrar — a linha some, o plano fica. */}
-        {chaptersRead > 0 && (
-          <div style={{ ...styles.sandRow, margin: '0 0 9px' }}>
-            <span style={styles.sandDot} />
-            <p style={styles.sandText}>{chaptersRead === 1 ? L('chapterThisWeek') : L('chaptersThisWeek', { n: chaptersRead })}</p>
-          </div>
-        )}
         <div style={styles.sandRow}>
           <span style={styles.sandDot} />
           <p style={styles.sandText}>{plan.minutesPerDay ? L('planBuilt', { min: plan.minutesPerDay }) : L('planBuiltFree')}</p>

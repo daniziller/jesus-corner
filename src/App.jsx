@@ -464,8 +464,8 @@ export default function App() {
   const [welcomeDone, setWelcomeDone] = useState(() => getOnboardingAnswers() != null)
   // Onboarding concluído, esperando o cadastro (obrigatório desde
   // 2026-09-07 — ver finishOnboarding) — guarda as respostas só pra
-  // alimentar o cartão "o que vai pra conta" do SignupScreen (chaptersRead,
-  // planId); o progresso de verdade já foi salvo na linha local de
+  // alimentar o cartão "o que vai pra conta" do SignupScreen (planId); o
+  // progresso de verdade já foi salvo na linha local de
   // convidado por finishOnboarding, antes deste estado ser setado.
   const [pendingSignupAnswers, setPendingSignupAnswers] = useState(() => getOnboardingAnswers())
   // Perfil como folha (quadro 19a) — sobe por cima da tela atual (com a
@@ -3114,7 +3114,6 @@ export default function App() {
       return (
         <>
           <SignupScreen
-            chaptersRead={0}
             planId={pendingSignupAnswers.planId}
             onAuthenticated={handleAuthenticated}
             onBack={() => setPendingSignupAnswers(null)}

@@ -1,7 +1,7 @@
-// Testa src/prayer/prayerRequestFormat.js — "24 dias"/"3 meses" pro 36d
-// (pacote 36-37, Bloco 2): abaixo de 90 dias mostra dias, a partir daí
-// meses arredondados. Roda com: node scripts/test-prayer-request-format.mjs
-import { daysOrMonthsSpan, calendarDaysSince } from '../src/prayer/prayerRequestFormat.js'
+// Testa src/prayer/prayerRequestFormat.js — relativeTimeSpan: horas até 24 h,
+// depois dias, e a partir de 60 dias meses arredondados.
+// Roda com: node scripts/test-prayer-request-format.mjs
+import { relativeTimeSpan } from '../src/prayer/prayerRequestFormat.js'
 
 let failures = 0
 function check(label, actual, expected) {
@@ -14,28 +14,23 @@ function check(label, actual, expected) {
   }
 }
 
-check('1 dia (singular, pt)', daysOrMonthsSpan(1, 'pt'), '1 dia')
-check('24 dias (exemplo do quadro, pt)', daysOrMonthsSpan(24, 'pt'), '24 dias')
-// Corte em 60 dias (Regra 4 do handoff-oracao-pedidos, MONTH_THRESHOLD_DAYS)
-// — o teste ainda esperava o corte antigo de 90 e falhava (varredura 2026-10-25).
-check('59 dias ainda em dias', daysOrMonthsSpan(59, 'pt'), '59 dias')
-check('60 dias já vira meses (2 meses)', daysOrMonthsSpan(60, 'pt'), '2 meses')
-check('61 dias vira meses (exemplo do quadro, pt)', daysOrMonthsSpan(61, 'pt'), '2 meses')
-check('90 dias = 3 meses', daysOrMonthsSpan(90, 'pt'), '3 meses')
-check('1 mês (singular, pt)', daysOrMonthsSpan(30, 'pt'), '30 dias')
-check('95 dias = 3 meses', daysOrMonthsSpan(95, 'pt'), '3 meses')
-check('~8 meses (exemplo do quadro, pt)', daysOrMonthsSpan(240, 'pt'), '8 meses')
-check('0 dias', daysOrMonthsSpan(0, 'pt'), '0 dias')
-check('en: 1 day singular', daysOrMonthsSpan(1, 'en'), '1 day')
-check('en: 24 days', daysOrMonthsSpan(24, 'en'), '24 days')
-check('en: 8 months', daysOrMonthsSpan(240, 'en'), '8 months')
-
+const now = Date.UTC(2026, 9, 1, 12)
+const hourMs = 3600000
 const dayMs = 86400000
-check('calendarDaysSince: 2 dias atrás', calendarDaysSince(new Date(Date.now() - 2 * dayMs).toISOString()), 2)
-check('calendarDaysSince: agora mesmo = 0', calendarDaysSince(new Date().toISOString()), 0)
+const ago = ms => new Date(now - ms).toISOString()
+
+check('agora mesmo mostra 1 h, nunca 0 h', relativeTimeSpan(ago(0), 'pt', now), '1 h')
+check('23 h ainda em horas', relativeTimeSpan(ago(23 * hourMs), 'pt', now), '23 h')
+check('1 dia (singular, pt)', relativeTimeSpan(ago(dayMs), 'pt', now), '1 dia')
+check('24 dias (pt)', relativeTimeSpan(ago(24 * dayMs), 'pt', now), '24 dias')
+check('59 dias ainda em dias', relativeTimeSpan(ago(59 * dayMs), 'pt', now), '59 dias')
+check('60 dias já vira meses (2 meses)', relativeTimeSpan(ago(60 * dayMs), 'pt', now), '2 meses')
+check('~8 meses (pt)', relativeTimeSpan(ago(240 * dayMs), 'pt', now), '8 meses')
+check('en: 1 day singular', relativeTimeSpan(ago(dayMs), 'en', now), '1 day')
+check('en: 24 days', relativeTimeSpan(ago(24 * dayMs), 'en', now), '24 days')
+check('en: 8 months', relativeTimeSpan(ago(240 * dayMs), 'en', now), '8 months')
 
 if (failures > 0) {
   console.error(`\n${failures} teste(s) falharam.`)
   process.exit(1)
 }
-console.log('\nTodos os testes de prayerRequestFormat passaram.')

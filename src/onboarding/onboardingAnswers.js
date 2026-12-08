@@ -18,8 +18,6 @@ import { PLANS } from '../data/bibleBlocks'
 const ANSWERS_KEY = 'jc_onboarding_answers'
 const REMINDER_KEY = 'jc_pending_reminder'
 
-// 15a — histórico com a Bíblia.
-export const HISTORY = ['never', 'stopped', 'done']
 // 15b — o que faz parar (multi).
 export const PAINS = ['understand', 'rhythm', 'time', 'forget', 'alone']
 // 15f — tempo de cada passo, três controles independentes (5 em 5 min).

@@ -41,7 +41,8 @@ export default async function handler(req, res) {
   try {
     const session = await stripe.billingPortal.sessions.create({
       customer: sub.stripe_customer_id,
-      return_url: `${APP_URL}/?tab=profile`,
+      // Sem query: nada no app lia ?tab=profile, só ficava sujando a URL.
+      return_url: `${APP_URL}/`,
     })
     return res.status(200).json({ url: session.url })
   } catch (err) {

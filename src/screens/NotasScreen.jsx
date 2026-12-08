@@ -5,7 +5,7 @@
 // as N" — ou por data. Tocar numa nota abre a Bíblia ali, com a nota
 // aberta. Só lista e abre; as contas moram em src/biblioteca/tiposMath.js.
 import { useState, useMemo } from 'react'
-import { notesSummary, notesTabs, notesByBook, bookMarksShown, noteRow, groupByMonth, pageOf, emptyNotes } from '../biblioteca/tiposMath'
+import { notesSummary, notesTabs, notesByBook, noteRow, groupByMonth, pageOf, emptyNotes } from '../biblioteca/tiposMath'
 import { byRecent, bibliotecaText } from '../biblioteca/bibliotecaMath'
 import { usePaginas } from '../biblioteca/usePaginas'
 import { useSegurar } from '../biblioteca/useSegurar'

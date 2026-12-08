@@ -15,11 +15,11 @@ export { HAS_AUTH_KEY }
 
 // `onBack` — botão de voltar das telas de conta (13b/13c/13d) quando não há
 // tela anterior dentro daqui (leva de volta às boas-vindas, ver App.jsx).
-// `planId`/`chaptersRead` alimentam o cartão areia do 13c.
+// `planId` alimenta o cartão areia do 13c.
 // `initialPendingUser` — quem já abre aqui com sessão (App.jsx, troca de
 // senha forçada na abertura do app): o usuário logado, pra seguir o fluxo
 // depois da troca.
-export default function AuthScreen({ onAuthenticated, initialMode, onBack, planId, chaptersRead = 0, initialPendingUser = null }) {
+export default function AuthScreen({ onAuthenticated, initialMode, onBack, planId, initialPendingUser = null }) {
   // Abre sempre no login (13b): quem nunca autenticou neste aparelho nem
   // chega aqui — vê as boas-vindas e o onboarding (ver App.jsx). O
   // onboarding antigo (11 páginas + cadastro) saiu com o redesign.
@@ -87,7 +87,6 @@ export default function AuthScreen({ onAuthenticated, initialMode, onBack, planI
   if (mode === 'signup') {
     return (
       <SignupScreen
-        chaptersRead={chaptersRead}
         planId={planId}
         onAuthenticated={handleAuthenticated}
         onBack={() => setMode('login')}

@@ -12,9 +12,10 @@
 //   existe (índice único em master_alerts).
 // - crescimento: mesmo spikeFlag que 42g já calcula pra sinalizar o
 //   grupo (computeGroupStats, api/admin/groups.js) — um alerta por grupo
-//   sinalizado, sem recriar enquanto o alerta anterior seguir aberto.
+//   sinalizado; enquanto aberto não duplica, e depois de fechado reabre a
+//   mesma linha num pico novo.
 // - cancelamentos: subscriptions.status='canceled' com updated_at nas
-//   últimas 24h, comparado à média diária dos 7 dias anteriores — só
+//   últimas 24h, comparado à média diária dos 7 dias anteriores (total/7) — só
 //   dispara se hoje for >=3x a média E >=3 cancelamentos (evita alerta por
 //   ruído de base pequena).
 import { createClient } from '@supabase/supabase-js'
@@ -23,6 +24,8 @@ import { fetchAllPaged } from './_lib/paged.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 const DAY_MS = 86400000
+// Mesma janela de "entradas recentes" de computeGroupStats (api/admin/groups.js).
+const SPIKE_WINDOW_MS = 2 * DAY_MS
 
 async function detectDenuncia() {
   const { data: reports } = await supabaseAdmin
@@ -66,51 +69,69 @@ async function detectCrescimento() {
   for (const g of groups ?? []) {
     const stats = await computeGroupStats(g, membersByGroup.get(g.id) ?? [])
     if (!stats.spikeFlag) continue
-    // Não recria se já existe um alerta ABERTO pra este grupo — o Master
-    // decide quando arquivar/resolver, o detector não reabre sozinho.
+    // Uma linha por grupo (índice único kind+source+source_id vale pra
+    // QUALQUER status): procurar só a aberta fazia o insert bater no 23505
+    // em silêncio depois que o Master arquivava/resolvia, e o grupo nunca
+    // mais alertava até a retenção apagar a linha (180 dias). Agora: aberta
+    // = não mexe; fechada há mais que a janela do pico (2 dias) = é um pico
+    // novo, reabre a mesma linha; fechada há menos = é o mesmo pico que o
+    // Master já tratou, não insiste.
     const { data: existing } = await supabaseAdmin.from('master_alerts')
-      .select('id').eq('kind', 'crescimento').eq('source', 'reading_groups').eq('source_id', g.id).eq('status', 'open').maybeSingle()
-    if (existing) continue
-    await supabaseAdmin.from('master_alerts').insert({
-      kind: 'crescimento', source: 'reading_groups', source_id: g.id,
+      .select('id, status, updated_at').eq('kind', 'crescimento').eq('source', 'reading_groups').eq('source_id', g.id).maybeSingle()
+    if (existing?.status === 'open') continue
+    if (existing && Date.now() - new Date(existing.updated_at).getTime() < SPIKE_WINDOW_MS) continue
+    const nowIso = new Date().toISOString()
+    const fields = {
       title: 'Entradas muito acima da média',
       detail: `${g.name} · ${stats.recentJoins} entradas nos últimos 2 dias`,
       primary_action: 'group_detail',
-      status: 'open',
-    })
+      status: 'open', seen_at: null, created_at: nowIso, updated_at: nowIso,
+    }
+    const { error } = existing
+      ? await supabaseAdmin.from('master_alerts').update(fields).eq('id', existing.id)
+      : await supabaseAdmin.from('master_alerts').insert({ kind: 'crescimento', source: 'reading_groups', source_id: g.id, ...fields })
+    if (error && error.code !== '23505') console.error('[detect-master-alerts] crescimento', error.message)
   }
 }
 
 async function detectCancelamentos() {
-  const since7d = new Date(Date.now() - 7 * DAY_MS).toISOString()
-  const { data: recent } = await supabaseAdmin
+  // Janelas corridas: "hoje" = últimas 24h (o que o cabeçalho promete) e a
+  // base = os 7 dias inteiros antes disso, sempre dividida por 7. Antes a
+  // média só contava os dias que TIVERAM cancelamento (3 num dia só davam
+  // média 3, não 0,43) e "hoje" era o dia UTC — o alerta quase nunca saía.
+  const now = Date.now()
+  const since24h = now - DAY_MS
+  const since8d = now - 8 * DAY_MS
+  const { data: recent, error } = await supabaseAdmin
     .from('subscriptions')
     .select('updated_at')
     .eq('status', 'canceled')
-    .gte('updated_at', since7d)
-  const byDay = {}
-  for (const r of recent ?? []) {
-    const day = r.updated_at.slice(0, 10)
-    byDay[day] = (byDay[day] ?? 0) + 1
+    .gte('updated_at', new Date(since8d).toISOString())
+  if (error) {
+    console.error('[detect-master-alerts] cancelamentos', error.message)
+    return
   }
-  const today = new Date().toISOString().slice(0, 10)
-  const todayCount = byDay[today] ?? 0
-  const priorDays = Object.entries(byDay).filter(([day]) => day !== today)
-  const priorTotal = priorDays.reduce((sum, [, c]) => sum + c, 0)
-  const avgDaily = priorDays.length > 0 ? priorTotal / priorDays.length : 0
+  let todayCount = 0
+  let priorTotal = 0
+  for (const r of recent ?? []) {
+    if (new Date(r.updated_at).getTime() >= since24h) todayCount++
+    else priorTotal++
+  }
+  const avgDaily = priorTotal / 7
 
   if (todayCount >= 3 && todayCount >= avgDaily * 3) {
     const { data: existing } = await supabaseAdmin.from('master_alerts')
       .select('id').eq('kind', 'cancelamentos').eq('source', 'subscriptions').is('source_id', null).eq('status', 'open')
       .gte('created_at', new Date(Date.now() - DAY_MS).toISOString()).maybeSingle()
     if (!existing) {
-      await supabaseAdmin.from('master_alerts').insert({
+      const { error: insertErr } = await supabaseAdmin.from('master_alerts').insert({
         kind: 'cancelamentos', source: 'subscriptions', source_id: null,
         title: 'Cancelamentos acima da média',
-        detail: `${todayCount} cancelamentos hoje · média dos últimos dias: ${avgDaily.toFixed(1)}`,
+        detail: `${todayCount} cancelamentos nas últimas 24h · média diária dos 7 dias anteriores: ${avgDaily.toFixed(1)}`,
         primary_action: null,
         status: 'open',
       })
+      if (insertErr) console.error('[detect-master-alerts] cancelamentos', insertErr.message)
     }
   }
 }

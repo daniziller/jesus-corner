@@ -105,9 +105,16 @@ function stopKeepAlive() {
 // com stop() e uma Promise `done` que resolve quando terminou tudo (ou foi
 // interrompido). onChunk(index) avisa qual trecho começou (pra destacar o
 // versículo na tela, por exemplo).
+// Geração da fala: stopSpeaking() incrementa. Um laço de speakSequence só
+// segue enquanto a geração é a mesma do início — sem isso, o cancel() global
+// só encerrava o trecho atual (onerror → próximo) e um laço "órfão" (sem
+// ninguém guardando o stop() dele) continuava lendo o capítulo inteiro.
+let _gen = 0
+
 export function speakSequence(chunks, { lang = 'pt', rate = 1, pitch = 1, onChunk, onDone } = {}) {
   const list = Array.isArray(chunks) ? chunks.filter(Boolean) : splitIntoChunks(chunks)
   let stopped = false
+  const myGen = _gen
   let resolveDone
   const done = new Promise(res => { resolveDone = res })
 
@@ -123,6 +130,7 @@ export function speakSequence(chunks, { lang = 'pt', rate = 1, pitch = 1, onChun
     const voice = await pickVoice(lang)
     startKeepAlive()
     for (let i = 0; i < list.length; i++) {
+      if (myGen !== _gen) stopped = true
       if (stopped) break
       onChunk?.(i)
       await new Promise(res => {
@@ -137,10 +145,9 @@ export function speakSequence(chunks, { lang = 'pt', rate = 1, pitch = 1, onChun
       })
     }
     stopKeepAlive()
-    if (!stopped) {
-      onDone?.()
-      resolveDone()
-    }
+    if (!stopped) onDone?.()
+    // Parado pela geração (stopSpeaking global) também libera quem espera.
+    resolveDone()
   })()
 
   return {
@@ -160,6 +167,7 @@ export function say(text, { lang = 'pt', rate = 1 } = {}) {
 }
 
 export function stopSpeaking() {
+  _gen++
   stopKeepAlive()
   if (isSpeechSupported()) {
     try { window.speechSynthesis.cancel() } catch { /* noop */ }

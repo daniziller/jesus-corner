@@ -9,7 +9,8 @@ import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
-import { getGroupReadingActivity, sendGroupEncouragement } from '../groups/readingActivityStore'
+import { getGroupReadingActivity, sendGroupEncouragement, withPlanContext, stoppedMembers } from '../groups/readingActivityStore'
+import { getLatestGroupPlan } from '../groups/groupPlansStore'
 
 const FONT = 'var(--font-bento)'
 
@@ -36,6 +37,7 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
   const L = (k, vars) => t(`groupReadingActivity.${k}`, vars, lang)
 
   const [activity, setActivity] = useState(null)
+  const [plan, setPlan] = useState(undefined) // undefined = carregando, null = grupo sem plano
   const [composeOpen, setComposeOpen] = useState(false)
 
   useEffect(() => {
@@ -43,9 +45,12 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
     // .catch — sem ele, qualquer falha deixava a tela no esqueleto pra
     // sempre (varredura 2026-10-25); lista vazia ao menos tem saída.
     getGroupReadingActivity(groupId).then(setActivity).catch(err => { console.error('Failed to load group reading activity', err); setActivity([]) })
+    // O plano decide se "parou" faz sentido (ver withPlanContext) — mesma
+    // busca do painel (GroupAdminScreen). Falha = trata como sem plano.
+    getLatestGroupPlan(groupId).then(setPlan).catch(err => { console.error('Failed to load group plan', err); setPlan(null) })
   }, [groupId])
 
-  if (!activity) {
+  if (!activity || plan === undefined) {
     return (
       <div style={styles.screen}>
         <div style={styles.header}>
@@ -55,10 +60,11 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
     )
   }
 
-  const onTrack = activity.filter(a => a.status === 'onTrack')
-  const behind = activity.filter(a => a.status === 'behind')
-  const stopped = activity.filter(a => a.status === 'stopped')
-  const sorted = [...activity].sort((a, b) => (b.planDayCount ?? 0) - (a.planDayCount ?? 0))
+  const rows = withPlanContext(activity, plan)
+  const onTrack = rows.filter(a => a.status === 'onTrack')
+  const behind = rows.filter(a => a.status === 'behind')
+  const stopped = stoppedMembers(rows)
+  const sorted = [...rows].sort((a, b) => (b.planDayCount ?? 0) - (a.planDayCount ?? 0))
 
   function statusColor(status) {
     if (status === 'onTrack') return 'var(--bento-ink)'
@@ -91,10 +97,16 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
       </div>
 
       <div style={styles.body}>
+        {!plan && (
+          <div style={styles.sandCard}>
+            <p style={styles.sandLabel}>{L('noPlanCardLabel')}</p>
+            <p style={{ ...styles.sandText, margin: 0 }}>{L('noPlanCardText')}</p>
+          </div>
+        )}
         {stopped.length > 0 && (
           <div style={styles.sandCard}>
             <p style={styles.sandLabel}>{L('stoppedCardLabel')}</p>
-            <p style={styles.sandText}>{L('stoppedCardText', { names: joinNames(stopped.map(s => s.name), lang) })}</p>
+            <p style={styles.sandText}>{L(stopped.length === 1 ? 'stoppedCardTextOne' : 'stoppedCardTextMany', { names: joinNames(stopped.map(s => s.name), lang) })}</p>
             <button type="button" style={styles.writeBtn} onClick={() => setComposeOpen(true)}>
               {L(stopped.length === 1 ? 'writeToOneBtn' : 'writeToManyBtn', { n: stopped.length, name: stopped[0]?.name?.trim().split(/\s+/)[0] })}
             </button>
@@ -113,7 +125,7 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
                   ))}
                 </div>
               </div>
-              <span style={{ ...styles.dayLabel, color: statusColor(m.status) }}>{L('dayLabel', { n: m.planDayCount })}</span>
+              {m.status !== 'noPlan' && <span style={{ ...styles.dayLabel, color: statusColor(m.status) }}>{L('dayLabel', { n: m.planDayCount ?? 0 })}</span>}
             </div>
           ))}
         </div>
@@ -157,7 +169,10 @@ function ComposeSheet({ L, recipientNames, onClose, onSend }) {
       setSent(true)
       setTimeout(onClose, 1100)
     } catch (err) {
-      setError(err.message)
+      // A mensagem do servidor vem em português e técnica — fica no console;
+      // a pessoa vê o aviso genérico no idioma dela.
+      console.error('Failed to send group encouragement', err)
+      setError(L('composeError'))
     } finally {
       setSending(false)
     }

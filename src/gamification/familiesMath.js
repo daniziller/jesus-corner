@@ -21,7 +21,7 @@
 // valor, os `undated` primeiros são os mais antigos (foram lidos antes de
 // existir a tabela), então o k-ésimo item tem data só se k > undated.
 import { FAMILIES } from '../data/achievements.js'
-import { GAMIFICATION_BLOCKS, GAMIFICATION_BOOKS } from '../data/gamificationBlocks.js'
+import { GAMIFICATION_BLOCKS } from '../data/gamificationBlocks.js'
 import { parseLocalDateKey } from '../utils/dateKey.js'
 import { computeMetWeeks } from './weeksMath.js'
 
@@ -259,10 +259,4 @@ export function dateInMonths(months, today = new Date()) {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate())
   d.setDate(d.getDate() + Math.round(months * 30))
   return d
-}
-
-// Livro em ordem canônica cujo nome é `nome` — exportado pra G8/G10
-// montarem "{posição}/66" sem repetir a busca.
-export function bookPosition(nome) {
-  return GAMIFICATION_BOOKS.find(b => b.nome === nome)?.posicao ?? null
 }

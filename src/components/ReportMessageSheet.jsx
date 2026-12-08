@@ -26,7 +26,9 @@ export default function ReportMessageSheet({ lang, reportedUserName, onClose, on
       await onSubmit(reason, reason === 'outro' ? detail : null)
       onClose()
     } catch (err) {
-      setError(err.message)
+      // O texto do servidor é técnico e só em português — vai pro console.
+      console.error('[denúncia] enviar', err)
+      setError(t('report.submitError', undefined, lang))
     } finally {
       setSubmitting(false)
     }

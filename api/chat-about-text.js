@@ -131,6 +131,9 @@ export default async function handler(req, res) {
     .eq('user_id', caller.id)
     .eq('passage_key', passageKey)
     .order('created_at', { ascending: false })
+    // Desempate do par pergunta/resposta (mesmo created_at): crescente aqui
+    // vira pergunta-antes-da-resposta depois do reverse() abaixo.
+    .order('role', { ascending: true })
     .limit(HISTORY_LIMIT)
   if (historyErr) {
     console.error('[chat-about-text] failed to load history:', historyErr.message)

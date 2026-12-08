@@ -1,5 +1,5 @@
-// Sino de notificações — reaproveitado tanto no AppHeader (celular) quanto
-// na Sidebar (desktop). Ao clicar, mostra uma prévia: pedidos de amizade e
+// Sino de notificações — mora só na Sidebar (desktop); a variante do
+// AppHeader (celular) saiu junto com o próprio AppHeader. Ao clicar, mostra uma prévia: pedidos de amizade e
 // convites de grupo pendentes (acionáveis — clicar leva pra Comunidade,
 // onde dá pra responder), notificações persistidas pelo backend (hoje só o
 // lembrete de contribuição — acionável, leva pra tela de assinatura e
@@ -15,7 +15,7 @@ import { getFriendsActivity } from '../activity/activityStore'
 import { getUnreadNotifications, markNotificationRead } from '../notifications/notificationsStore'
 import { avatarInitialsOf } from '../utils/avatarInitials'
 
-export default function NotificationBell({ pendingCount, onNavigate, lang, variant = 'header' }) {
+export default function NotificationBell({ pendingCount, onNavigate, lang }) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [requests, setRequests] = useState([])
@@ -44,6 +44,8 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
     markNotificationRead(notif.id)
     setOpen(false)
     if (notif.type === 'contribution_reminder') onNavigate?.('upgrade')
+    // weekly_digest ninguém mais grava, mas linhas antigas não lidas ainda
+    // podem existir em produção — fica até alguém conferir/limpar.
     if (notif.type === 'weekly_digest') onNavigate?.('routine')
     // Resumo semanal (31a-c, Bloco 13) — substitui o antigo weekly_digest
     // (agora só um lembrete de reforço por email, ver send-weekly-digest.js);
@@ -67,20 +69,14 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
 
   const isEmpty = !loading && requests.length === 0 && invites.length === 0 && activity.length === 0 && notifications.length === 0
   const badgeCount = pendingCount + notifications.length
-  const panelStyle = variant === 'sidebar'
-    ? { ...styles.panel, top: 38, left: 0 }
-    : { ...styles.panel, top: 38, right: 0 }
-  // No header o botão segue o Figma (alvo de 44px, sem fundo/borda, ícone
-  // 20px em --bk); na sidebar continua o chip cinza de 30px.
-  const isHeader = variant !== 'sidebar'
-  const bellBtnStyle = isHeader ? styles.bellBtnHeader : styles.bellBtn
+  const panelStyle = { ...styles.panel, top: 38, left: 0 }
 
   return (
     <div style={{ position: 'relative' }} ref={wrapRef}>
-      <button style={bellBtnStyle} onClick={() => setOpen(v => !v)} aria-label={t('notifications.title', undefined, lang)}>
-        <AppIcon name="Bell" size={isHeader ? 20 : 17} color={isHeader ? 'var(--bento-ink)' : 'var(--bento-t3)'} />
+      <button style={styles.bellBtn} onClick={() => setOpen(v => !v)} aria-label={t('notifications.title', undefined, lang)}>
+        <AppIcon name="Bell" size={17} color="var(--bento-t3)" />
         {badgeCount > 0 && (
-          <span style={isHeader ? { ...styles.bellBadge, top: 6, right: 6 } : styles.bellBadge}>{badgeCount > 9 ? '9+' : badgeCount}</span>
+          <span style={styles.bellBadge}>{badgeCount > 9 ? '9+' : badgeCount}</span>
         )}
       </button>
 
@@ -163,7 +159,6 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
 
 const styles = {
   bellBtn:    { position: 'relative', width: 30, height: 30, borderRadius: '50%', border: 'none', background: 'var(--bento-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, padding: 0 },
-  bellBtnHeader: { position: 'relative', width: 44, height: 44, border: 'none', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, padding: 0 },
   bellBadge:  { position: 'absolute', top: -3, right: -3, minWidth: 16, height: 16, borderRadius: 8, background: 'var(--bento-accent)', color: 'var(--bento-ink)', fontFamily: 'var(--font-bento)', fontSize: 9.5, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 3px', border: '2px solid var(--bento-card)' },
   panel:      { position: 'absolute', width: 320, maxWidth: '85vw', maxHeight: 420, overflowY: 'auto', background: 'var(--bento-card)', borderRadius: 20, padding: 14, zIndex: 50 },
   panelTitle: { fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 800, color: 'var(--bento-ink)', marginBottom: 8 },

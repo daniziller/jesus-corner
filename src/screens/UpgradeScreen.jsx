@@ -155,7 +155,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
         await startPlayBillingPurchase({ sku: GOOGLE_PLAY_SUBSCRIPTION_ID, basePlanId: plan.googlePlayBasePlan })
         window.location.href = '/?checkout=success'
       } else if (storeContext === 'apple') {
-        await startIOSPurchase({ productId: plan.appleProductId, mode: interval === 'year' ? 'annual' : 'monthly' })
+        await startIOSPurchase({ productId: plan.appleProductId })
         window.location.href = '/?checkout=success'
       } else {
         const url = await startCheckout({ currency, interval })

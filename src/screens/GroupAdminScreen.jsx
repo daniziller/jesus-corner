@@ -29,7 +29,7 @@ import {
 import { getLatestGroupPlan } from '../groups/groupPlansStore'
 import { getActiveGroupChallenge } from '../groups/groupChallengesStore'
 import { getPendingGroupReports } from '../groups/reportsStore'
-import { getGroupReadingActivity } from '../groups/readingActivityStore'
+import { getGroupReadingActivity, withPlanContext, stoppedMembers } from '../groups/readingActivityStore'
 import { parseLocalDateKey } from '../utils/dateKey'
 
 const FONT = 'var(--font-bento)'
@@ -196,7 +196,9 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
   const todaySession = session.todaySession
   const canOpenWeeklyQuestion = todaySession && !todaySession.needsThemePick
 
-  const stoppedCount = activity.filter(a => a.status === 'stopped').length
+  // Só com plano no grupo existe "parou de ler" (ver withPlanContext) — sem
+  // ele, todo mundo (o moderador junto) virava "parou esta semana".
+  const stoppedCount = groupPlan ? stoppedMembers(withPlanContext(activity, groupPlan)).length : 0
   const readingTodayCount = activity.filter(a => a.daysActiveLast7[a.daysActiveLast7.length - 1]).length
   const totalCells = activity.length * 7
   const filledCells = activity.reduce((sum, a) => sum + a.daysActiveLast7.filter(Boolean).length, 0)

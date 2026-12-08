@@ -11,10 +11,11 @@ import { supabaseAdmin } from './_lib/invites.js'
 // valueIntro/features/prayerTime/firstTimeReading/readingPlan/
 // reflectionTime/preview) descrevia o wizard de 6 perguntas que
 // OnboardingFlow.jsx substituiu — nada gravava esses eventos havia tempo,
-// o funil do admin (23a) ficava mostrando quase só zero.
+// o funil do admin (23a) ficava mostrando quase só zero. Sem 'subscribed':
+// nenhum cliente manda, e "Assinaram" vem de subscriptions.created_at.
 const ALLOWED_STEPS = new Set([
   'welcome', 'history', 'pains', 'demo', 'minutes', 'days', 'reminder', 'chooseStart', 'plans', 'result',
-  'signup', 'signup_completed', 'checkout_started', 'subscribed',
+  'signup', 'signup_completed', 'checkout_started',
 ])
 
 export default async function handler(req, res) {

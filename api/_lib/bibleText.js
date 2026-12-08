@@ -4,6 +4,8 @@
 // (5xx, timeout, deploy em andamento) ficava em cache como null e todo
 // pedido seguinte pro mesmo livro naquela instância respondia
 // "invalid_passage" até ela ser reciclada.
+// Guarda a PROMISE (não o resultado) pra que várias passagens do mesmo livro
+// validadas em paralelo (Promise.all) não disparem fetches repetidos.
 import { slugify } from '../../src/utils/slugify.js'
 
 const APP_URL = 'https://app.jesuscorner.app'

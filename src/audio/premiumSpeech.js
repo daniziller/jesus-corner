@@ -161,6 +161,10 @@ export function speakSequence(chunks, { lang = 'pt', onChunk, onDone, deviceOnly
         onChunk?.(batches[b].idx)
         await playBlob(blob)
       } catch {
+        // Já parado (stop() durante o fetch, ou o load() do stop abortando o
+        // play()): não cai pra voz do aparelho — esse laço novo ninguém
+        // conseguiria parar e leria o resto em segundo plano.
+        if (stopped) return
         // Premium falhou daqui em diante — termina com a voz do aparelho.
         fellBack = true
         const rest = list.slice(batches[b].idx)

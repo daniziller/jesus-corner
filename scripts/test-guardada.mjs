@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import {
   longDate, savedTitle, savedHeaderLine, summaryLabel, summaryNote, wordsFingerprint, summaryPlan, storedSummary, summaryParts,
-  savedPoints, savedNumbers, pointsLabel, passagesLabel, markLabel, savedPassages, passagesToMark, markState, readLine, savedBlocks,
+  savedPoints, savedNumbers, pointsLabel, passagesLabel, markLabel, savedPassages, passagesToMark, markState, readLine,
   groupPostOfNote, groupsToShare, postsToRemove, nextGroupPosts, sharedLine, shareTextOfNote,
 } from '../src/anotar/guardadaMath.js'
 import { openNote, notePayload } from '../src/anotar/anotarMath.js'
@@ -43,7 +43,7 @@ check('título; sem título, "Sem título"', [savedTitle(nota), savedTitle({ tit
 check('três números: minutos anotando, pontos (tópicos com texto) e passagens', savedNumbers(nota).map(n => `${n.value} ${n.label}`), ['24 min anotando', '3 pontos', '3 passagens'])
 check('singular: "1 ponto", "1 passagem"; menos de um minuto conta 1', savedNumbers({ durationSeconds: 20, body: [{ type: 'topic', text: 'Um' }], passages: [{ book: 'Salmos', chapter: 23, verseStart: 1 }] }).map(n => `${n.value} ${n.label}`), ['1 min anotando', '1 ponto', '1 passagem'])
 check('número zero: a coluna não aparece', savedNumbers({ ...nota, durationSeconds: 0, body: [{ type: 'text', text: 'só texto' }] }).map(n => n.key), ['passages'])
-check('os três zerados: o cartão não aparece', [savedNumbers({ text: 'uma anotação antiga, só texto' }), savedBlocks({ text: 'uma anotação antiga, só texto' }).numbers], [[], false])
+check('os três zerados: o cartão não aparece', savedNumbers({ text: 'uma anotação antiga, só texto' }), [])
 check('milhar com ponto', savedNumbers({ durationSeconds: 72000 * 60 / 60 })[0].value, '1.200 min')
 check('os pontos, numerados em ordem (tópico vazio não conta)', savedPoints(nota).map(p => `${p.n}. ${p.text}`), ['1. A fome que obriga a voltar', '2. O irmão que precisa ser entregue', '3. A garantia que alguém oferece com o próprio nome'])
 check('as passagens, por extenso', savedPassages(nota).map(p => [p.label, p.book, p.chapter, p.verse]), [['Gênesis 43:3', 'Gênesis', 43, 3], ['Gênesis 41:51', 'Gênesis', 41, 51], ['Tiago 1:3-4', 'Tiago', 1, 3]])
@@ -55,10 +55,10 @@ check('"{n} palavras · # etiqueta · # etiqueta" — só as palavras da pessoa 
 check('uma palavra; sem etiquetas', [readLine({ text: 'Amém' }), readLine({ text: 'Graça e paz' })], ['1 palavra', '3 palavras'])
 
 // ── o que aparece e o que some ────────────────────────────────────────
-check('anotação completa: síntese, números, pontos e passagens', savedBlocks(nota), { summary: true, numbers: true, points: true, passages: true })
-check('menos de ~40 palavras: o bloco da síntese não aparece', savedBlocks({ ...nota, body: [{ type: 'text', text: 'Curta demais para ter síntese.' }, ...nota.body.slice(1)] }).summary, false)
-check('40 palavras é o limite: 39 não, 40 sim', [39, 40].map(n => savedBlocks({ text: Array.from({ length: n }, () => 'palavra').join(' ') }).summary), [false, true])
-check('sem tópicos, o cartão dos pontos não aparece; sem passagens, o das passagens também não', savedBlocks({ ...nota, passages: [], body: [nota.body[0]] }), { summary: true, numbers: true, points: false, passages: false })
+// (a tela decide pelos próprios savedNumbers/savedPoints/savedPassages e
+// pelo summaryPlan; aqui fica o corte de ~40 palavras da síntese)
+check('menos de ~40 palavras: o bloco da síntese não aparece', summaryPlan({ ...nota, body: [{ type: 'text', text: 'Curta demais para ter síntese.' }, ...nota.body.slice(1)] }).action, 'none')
+check('40 palavras é o limite: 39 não, 40 sim', [39, 40].map(n => summaryPlan({ text: Array.from({ length: n }, () => 'palavra').join(' ') }).action), ['none', 'request'])
 
 // ── a síntese guardada ────────────────────────────────────────────────
 const sintese = { before: 'Você voltou duas vezes ao mesmo ponto', highlight: 'a mudança de um homem ao longo de vinte anos de espera', after: '' }

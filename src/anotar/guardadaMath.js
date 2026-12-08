@@ -142,16 +142,6 @@ export function readLine(note, lang = 'pt') {
   return [txN(lang, 'words', words), ...(note?.tags ?? []).filter(Boolean).map(tag => `# ${tag}`)].join(' · ')
 }
 
-// O que aparece e o que some em N5.
-export function savedBlocks(note) {
-  return {
-    summary: sermonOwnWordCount(note) >= SUMMARY_MIN_WORDS,
-    numbers: savedNumbers(note).length > 0,
-    points: savedPoints(note).length > 0,
-    passages: (note?.passages ?? []).length > 0,
-  }
-}
-
 // ── Levar ao grupo ──────────────────────────────────────────────────────
 
 // O que vai ao grupo, como hoje: o título e as palavras da pessoa, na

@@ -42,8 +42,6 @@ function timeOpenLabel(createdAtIso, lang) {
   return t('groupReport.timeOpenDays', { n: Math.floor(hours / 24) }, lang)
 }
 
-const REASON_IDS = ['propaganda', 'cobranca', 'linguagem_agressiva', 'conteudo_improprio', 'outro']
-
 export default function ReportedMessageScreen({ session, groupId, onBack }) {
   const { lang } = session
   const [queue, setQueue] = useState(null) // null = carregando; [] = vazio
@@ -62,7 +60,7 @@ export default function ReportedMessageScreen({ session, groupId, onBack }) {
   useEffect(() => {
     if (!queue || queue.length === 0) { setDetail(null); return }
     let cancelled = false
-    getGroupReportDetail(queue[0].id).then(d => { if (!cancelled) setDetail(d) }).catch(err => { if (!cancelled) setLoadError(err.message) })
+    getGroupReportDetail(queue[0].id).then(d => { if (!cancelled) setDetail(d) }).catch(err => { console.error('[denúncia] detalhe', err); if (!cancelled) setLoadError(t('groupReport.loadError', undefined, lang)) })
     return () => { cancelled = true }
   }, [queue])
 
@@ -76,7 +74,10 @@ export default function ReportedMessageScreen({ session, groupId, onBack }) {
       setDecisionReason('')
       setQueue(prev => prev.filter(r => r.id !== detail.id))
     } catch (err) {
-      setDecideError(err.message)
+      // O texto do servidor é técnico e só em português — vai pro console;
+      // a pessoa vê o aviso no idioma dela.
+      console.error('[denúncia] decidir', err)
+      setDecideError(t('groupReport.decideError', undefined, lang))
     } finally {
       setDeciding(false)
     }

@@ -2,7 +2,7 @@
 // (I/O real — a leitura de user_data.weekly_summaries e o cron — verificado
 // manualmente, não aqui).
 // Roda com: node scripts/test-weekly-summary.mjs
-import { weekRangeFor, filterByWeek, daysMetForWeek, isBlankWeek, longestDayOf, chaptersRangeLabel, weekRangeLabel } from '../src/recap/weeklySummaryMath.js'
+import { weekRangeFor, daysMetForWeek, isBlankWeek, longestDayOf, chaptersRangeLabel, weekRangeLabel } from '../src/recap/weeklySummaryMath.js'
 
 let failures = 0
 function check(label, actual, expected) {
@@ -19,14 +19,6 @@ function check(label, actual, expected) {
 const monday = new Date(2025, 7, 25)
 
 check('weekRangeFor', weekRangeFor(monday), { weekKey: '2025-08-25', startKey: '2025-08-25', endKey: '2025-08-31' })
-
-const rows = [
-  { data: '2025-08-24', v: 1 }, // sábado anterior — fora
-  { data: '2025-08-25', v: 2 }, // segunda — dentro
-  { data: '2025-08-31', v: 3 }, // domingo — dentro (borda)
-  { data: '2025-09-01', v: 4 }, // segunda seguinte — fora
-]
-check('filterByWeek pega só os dois dias dentro (bordas inclusas)', filterByWeek(rows, 'data', '2025-08-25', '2025-08-31').map(r => r.v), [2, 3])
 
 // Persona: meta de leitura batida seg/qua/sex, hoje é sexta (28/ago) — sáb/dom
 // da mesma semana ainda não chegaram, não podem contar como "não cumprido"

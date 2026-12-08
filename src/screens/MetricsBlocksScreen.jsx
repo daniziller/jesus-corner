@@ -17,7 +17,7 @@
 import { useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
-import { METRICS_BLOCKS, BOOK_EN, computeMetricsBlocks, computeTestamentTotals, computeMetricsBlockBooks } from '../data/metricsBlocks'
+import { BOOK_EN, computeMetricsBlocks, computeTestamentTotals, computeMetricsBlockBooks } from '../data/metricsBlocks'
 import { exportMetricsPdf } from '../metrics/exportMetricsPdf'
 
 export default function MetricsBlocksScreen({ session, completedSet, onBack }) {

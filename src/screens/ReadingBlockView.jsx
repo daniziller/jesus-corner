@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useRef, useMemo } from 'react'
+import { Fragment, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { BOOK_INFO } from '../data/bookInfo'
 import { BOOK_INFO_EN } from '../data/bookInfo.en'
@@ -49,7 +49,7 @@ import { dayBarSegments, dayBarAria, stepSubtitle } from '../passos/passosMath'
 import { resolveMinutes } from '../meuPlano/meuPlanoMath'
 import { formatClock } from '../timer/formatClock'
 
-export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialTextOpen, initialFocusVerse, onActiveChapterChange, onBack, onCelebrateNow, onGoToReflection, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
+export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialTextOpen, initialFocusVerse, onBack, onCelebrateNow, onGoToReflection, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
   const { lang, hasPremium, hasAI } = session
   // A leitura é sempre de tela cheia (redesign 1b): cabeçalho que some ao
   // rolar, o texto num cartão e o rodapé fixo, sem barra de navegação. É
@@ -77,6 +77,39 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const bookInfoSource = lang === 'en' ? BOOK_INFO_EN : BOOK_INFO
 
   const scrollRef = useRef(null)
+  // O mesmo container também em estado: as telas cheias (contexto 10c,
+  // nota N4, compartilhar 39i, perguntar 39j) trocam o JSX inteiro e o
+  // container que rola é recriado na volta. Os efeitos de rolagem
+  // (cabeçalho que some, posição da leitura livre) dependem de scrollEl
+  // pra se religar ao container novo — antes ficavam presos ao antigo,
+  // e um cabeçalho escondido não voltava mais.
+  const [scrollEl, setScrollEl] = useState(null)
+  const scrollRefCb = useCallback(el => { scrollRef.current = el; setScrollEl(el) }, [])
+  // Rolagem de antes de abrir uma tela cheia — devolvida na volta, pra
+  // pessoa não cair no topo do capítulo. Abrir uma tela cheia também
+  // "gasta" o versículo em foco da chegada (busca/tema): na volta o texto
+  // não rola de novo até ele.
+  const savedScrollTopRef = useRef(null)
+  const focusConsumedRef = useRef(false)
+  function rememberScroll() {
+    savedScrollTopRef.current = scrollRef.current?.scrollTop ?? null
+    focusConsumedRef.current = true
+  }
+  useLayoutEffect(() => {
+    const top = savedScrollTopRef.current
+    if (!scrollEl || top == null) return undefined
+    savedScrollTopRef.current = null
+    // O texto do capítulo volta num render seguinte (fetchBookText é uma
+    // Promise mesmo em cache) — tenta por alguns quadros até caber.
+    let frames = 0
+    let raf = 0
+    const apply = () => {
+      scrollEl.scrollTop = top
+      if (Math.abs(scrollEl.scrollTop - top) > 2 && frames++ < 60) raf = requestAnimationFrame(apply)
+    }
+    apply()
+    return () => cancelAnimationFrame(raf)
+  }, [scrollEl])
   // Cartão branco do texto do capítulo em foco — é onde a leitura livre
   // procura o versículo que está no topo (ver o efeito de "onde parou").
   const textCardRef = useRef(null)
@@ -179,8 +212,12 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const [readerHeaderHidden, setReaderHeaderHidden] = useState(false)
   const lastReaderScrollY = useRef(0)
   useEffect(() => {
-    const el = scrollRef.current
+    const el = scrollEl
     if (!el) return
+    // Container novo (ou outro capítulo): parte da rolagem atual com o
+    // cabeçalho à vista.
+    lastReaderScrollY.current = Math.max(0, el.scrollTop)
+    setReaderHeaderHidden(false)
     function onScroll() {
       // Preso aos limites da rolagem — o "elástico" do iOS passa do fim e
       // volta, e essa volta não é a pessoa rolando pra cima.
@@ -195,7 +232,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     onScroll()
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
-  }, [heroSession?.id])
+  }, [heroSession?.id, scrollEl])
 
   // Relógio do passo — segundos desde que ESTA sessão de leitura começou;
   // zera a cada capítulo (exceto ao avançar por "Continuar lendo", 35g, que
@@ -438,7 +475,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const topRef = useRef(null)
   useEffect(() => {
     if (!freeReading || !heroSession || heroSession.type === 'reflection') return undefined
-    const el = scrollRef.current
+    const el = scrollEl
     if (!el) return undefined
     const open = heroSession
     let timer = null
@@ -470,7 +507,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
       clearTimeout(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [freeReading, heroSession?.id])
+  }, [freeReading, heroSession?.id, scrollEl])
 
   // Tempo de leitura (painel 12a, "horas de leitura acumulada") — conta só
   // enquanto um texto de capítulo está aberto E a aba está visível; segundos
@@ -490,9 +527,12 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     if (!readingActive) return
     let last = Date.now()
     let pending = 0
+    // Cada passo conta no máximo ~10s (o intervalo é de 5s): com o app
+    // suspenso (tela bloqueada no iOS, página congelada no Android) não há
+    // tique, e o primeiro tique na volta somava a madrugada inteira.
     const tick = () => {
       const now = Date.now()
-      if (typeof document === 'undefined' || document.visibilityState === 'visible') pending += (now - last) / 1000
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') pending += Math.min(now - last, 10000) / 1000
       last = now
     }
     const flush = () => {
@@ -503,7 +543,12 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
       }
     }
     const interval = setInterval(() => { tick(); if (pending >= 30) flush() }, 5000)
-    const onVisibility = () => { tick(); if (document.visibilityState !== 'visible') flush() }
+    // Ao voltar a ficar visível, recomeça a contar daqui — o tempo escondido
+    // não entra.
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') { last = Date.now(); return }
+      tick(); flush()
+    }
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       clearInterval(interval)
@@ -522,8 +567,16 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
 
   // A nota da sessão em destaque (folha Ferramentas → Notas).
   useEffect(() => {
-    if (!authUser?.email) { setNoteText(''); return }
-    getNotes(authUser.email).then(map => setNoteText(noteTextOf(map[heroNoteKey])))
+    // Zera antes de buscar: com a busca lenta ou falhando (offline), a nota
+    // do capítulo ANTERIOR ficava no painel e o Salvar a gravava na chave
+    // deste. `alive` descarta a resposta de uma troca de capítulo já velha.
+    setNoteText('')
+    if (!authUser?.email) return undefined
+    let alive = true
+    getNotes(authUser.email)
+      .then(map => { if (alive) setNoteText(noteTextOf(map[heroNoteKey])) })
+      .catch(err => { console.error('Failed to load notes', err) })
+    return () => { alive = false }
   }, [heroNoteKey, authUser?.email])
 
   function handleSaveNote(text) {
@@ -608,6 +661,11 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const [highlightSelection, setHighlightSelection] = useState(() => (
     initialFocusVerse && !initialFocusVerse.scrollOnly ? { chapter: initialFocusVerse.chapter, verses: new Set([initialFocusVerse.verse]) } : null
   )) // { chapter, verses: Set<number> } | null
+  // Enquanto a seleção é só o realce da chegada (acima), o primeiro toque
+  // num versículo começa uma seleção NOVA — antes ele somava ao versículo
+  // da busca (chegar em Jo 3:16 e tocar o 20 selecionava 16 e 20) e tocar
+  // o próprio 16 o tirava em vez de selecioná-lo.
+  const focusOnlySelectionRef = useRef(!!(initialFocusVerse && !initialFocusVerse.scrollOnly))
   const [highlightEditingId, setHighlightEditingId] = useState(null)
   // Chegar por um resultado "Nas suas notas" da busca (initialFocusVerse.
   // openNoteId): assim que as marcações carregam, abre a nota daquela
@@ -617,30 +675,13 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     const id = noteToOpenRef.current
     if (!id || !highlights?.some(h => h.id === id && !h.hidden)) return
     noteToOpenRef.current = null
+    focusOnlySelectionRef.current = false
     setHighlightSelection(null)
     setHighlightEditingId(id)
     setWantsToAnnotate(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [highlights])
 
-  // Avisa JourneyScreen.jsx (dono da folha de sermão flutuante, 34d/34e/
-  // 34f — README: "vive... na Bíblia inteira", por isso mora lá, não
-  // aqui) qual é o "na tela agora" pro botão "+ {ref}" — o versículo
-  // selecionado (highlightSelection), se houver, senão o 1º do capítulo
-  // aberto. Limpa (null) ao desmontar/trocar de capítulo, senão a folha
-  // continuaria sugerindo um capítulo que a pessoa já fechou.
-  useEffect(() => {
-    if (heroSession.type === 'reflection') { onActiveChapterChange?.(null); return undefined }
-    const hasSel = highlightSelection?.chapter != null && highlightSelection.verses?.size
-    onActiveChapterChange?.({
-      book: heroSession.book, bookEn: heroSession.bookEn,
-      chapter: hasSel ? highlightSelection.chapter : heroSession.chStart,
-      verseStart: hasSel ? Math.min(...highlightSelection.verses) : 1,
-      verseEnd: hasSel ? Math.max(...highlightSelection.verses) : 1,
-    })
-    return () => onActiveChapterChange?.(null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [heroSession.book, heroSession.chStart, heroSession.type, highlightSelection])
   // Liga quando "Anotar" (39e) é tocado — vira a tela da nota em um
   // versículo (N4; ver o retorno antecipado mais abaixo). Fica ligado até
   // "Pronto" ou "voltar".
@@ -732,6 +773,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   function handleHighlightVerseClick(ch, v) {
     if (!hasPremium) return // grifar/anotar é recurso Premium
     const existing = highlights?.find(h => !h.hidden && h.book === heroSession.book && h.chapter === ch && h.verses.includes(v))
+    const focusOnly = focusOnlySelectionRef.current
+    focusOnlySelectionRef.current = false
     if (existing) {
       setHighlightEditingId(existing.id)
       setHighlightSelection(null)
@@ -743,7 +786,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     }
     setHighlightEditingId(null)
     let next
-    if (!highlightSelection || highlightSelection.chapter !== ch) {
+    if (focusOnly || !highlightSelection || highlightSelection.chapter !== ch) {
       next = { chapter: ch, verses: new Set([v]) }
       setWantsToAnnotate(false) // seleção nova — sempre começa na etapa de cor
     } else {
@@ -763,6 +806,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // grifo já aberto pra edição), mesmo espírito de handleHighlightVerseClick.
   function handleHighlightTextRange(ch, verses) {
     if (!hasPremium) return // grifar/anotar é recurso Premium
+    focusOnlySelectionRef.current = false
     setHighlightEditingId(null)
     setHighlightSelection({ chapter: ch, verses })
     setWantsToAnnotate(false)
@@ -802,6 +846,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // próprio componente troca pra tela cheia de 39i (mesmo padrão de
   // startAnnotatingFromSheet pra a nota, N4).
   function openShareImageScreen() {
+    rememberScroll()
     setSelectionMenuOpen(false)
     setWantsToShareImage(true)
   }
@@ -809,6 +854,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // "Perguntar sobre este versículo" (39e) — fecha a folha e liga
   // wantsToAsk: o próprio componente troca pra tela cheia de 39j.
   function openAskScreen() {
+    rememberScroll()
     setSelectionMenuOpen(false)
     setWantsToAsk(true)
   }
@@ -817,6 +863,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // sem depender dela: 39j pode fechar sem nunca ter tido grifo/seleção
   // pendente se a pessoa só veio perguntar).
   function closeAskScreen() {
+    askSeqRef.current++ // resposta que ainda chegar depois de voltar é descartada
     setWantsToAsk(false)
     setPassageAnswer(null)
     setHighlightSelection(null)
@@ -835,16 +882,23 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   })()
   // "Perguntar" (39e) — chamado tanto do estado "asking" da folha nova
   // (VerseActionsSheet) quanto de uma sugestão pronta tocada ali dentro.
+  // Só a pergunta mais recente pode preencher a resposta: sem isso, uma
+  // resposta que chegava depois de "voltar" aparecia mais tarde sob OUTRO
+  // versículo (e ia pra nota com "Salvar na nota").
+  const askSeqRef = useRef(0)
   async function askAboutSelection(question) {
     if (!selectionRef) return
     const ref = selectionRef
+    const seq = ++askSeqRef.current
     setSelectionMenuOpen(false)
     setPassageAnswer({ status: 'loading', ref, question })
     try {
       const { answer } = await askAboutPassage({ ...ref, question, lang })
+      if (seq !== askSeqRef.current) return
       setPassageAnswer({ status: 'ready', ref, question, answer })
     } catch (err) {
       console.error('Failed to ask about passage', err)
+      if (seq !== askSeqRef.current) return
       setPassageAnswer({ status: 'error', ref, question, error: err.message })
     }
   }
@@ -889,6 +943,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   }
 
   function cancelHighlightCompose() {
+    focusOnlySelectionRef.current = false
     setHighlightSelection(null)
     setHighlightEditingId(null)
     setWantsToAnnotate(false)
@@ -915,6 +970,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // corpo desta função, antes do `return` de sempre — mesmo padrão de
   // BookChapterScreen.jsx pra 39d no Bloco 2).
   function startAnnotatingFromSheet() {
+    rememberScroll()
     setSelectionMenuOpen(false)
     setWantsToAnnotate(true)
   }
@@ -943,7 +999,6 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const heroBooks = [{ name: heroSession.book, displayName: heroSession.bookEn, info: bookInfoSource[heroSession.book] }].filter(b => b.info)
   const heroTitle = lang === 'en' ? heroSession.titleEn : heroSession.title
   const heroBookDisplayName = lang === 'en' ? heroSession.bookEn : heroSession.book
-  const chLabel = lang === 'en' ? 'Ch.' : 'Cap.'
   // Camada do grupo na leitura (quadro 17c): pontilhado laranja sob o
   // versículo marcado por outros do grupo + chip com a contagem. Só pra quem
   // está num grupo (primeiro grupo da pessoa), na leitura imersiva, e com a
@@ -972,8 +1027,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   }
 
   // heroSession já é sempre "o que a pessoa está lendo agora" mesmo em modo
-  // 'browse' — toggleInlineChapter (acima) chama featureSession sempre que
-  // um capítulo é aberto na lista, então não precisa rastrear
+  // 'browse' (o capítulo aberto vira a sessão em destaque — ver
+  // featureSession), então não precisa rastrear
   // expandedChapterId à parte aqui: abrir o chat sobre heroSession já
   // cobre tanto o card em destaque (modo 'session') quanto o capítulo
   // aberto na navegação livre (modo 'browse'). Não rola a tela: o chat
@@ -1068,7 +1123,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
               lang={lang}
               highlights={highlights}
               highlightSelection={highlightSelection}
-              focusVerseRequest={initialFocusVerse}
+              focusVerseRequest={focusConsumedRef.current ? null : initialFocusVerse}
               onVerseNumberClick={handleHighlightVerseClick}
               onTextSelectionRange={handleHighlightTextRange}
               groupMarks={myGroup && groupLayerOn ? groupMarks : null}
@@ -1083,7 +1138,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
       {/* Sessão de reflexão ao final do livro */}
       {heroSession.type === 'reflection' && (
         <div style={{ padding: '0 14px 4px' }}>
-          <ReflectionCard bookKey={heroSession.book} displayName={heroBookDisplayName} info={bookInfoSource[heroSession.book]} lang={lang} />
+          <ReflectionCard displayName={heroBookDisplayName} info={bookInfoSource[heroSession.book]} lang={lang} />
         </div>
       )}
     </>
@@ -1130,7 +1185,6 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     return (
       <VerseShareScreen
         lang={lang}
-        chLabel={chLabel}
         heroBook={heroSession.book}
         heroBookEn={heroSession.bookEn}
         selection={highlightSelection}
@@ -1147,7 +1201,6 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     return (
       <VersePerguntarScreen
         lang={lang}
-        chLabel={chLabel}
         heroBook={heroSession.book}
         heroBookEn={heroSession.bookEn}
         selection={highlightSelection}
@@ -1155,7 +1208,6 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
         state={passageAnswer}
         onBack={closeAskScreen}
         onAsk={askAboutSelection}
-        onAskAgain={askAboutSelection}
         onSaveNote={saveAnswerToNote}
       />
     )
@@ -1213,7 +1265,6 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
         <VerseActionsSheet
           lang={lang}
           hasAI={hasAI && getAskEnabled()}
-          chLabel={chLabel}
           heroBook={heroSession.book}
           heroBookEn={heroSession.bookEn}
           selection={highlightSelection}
@@ -1234,7 +1285,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
         {/* O respiro de baixo é a altura do próprio rodapé (a barra, ou o
             cartão de capítulo marcado, que é mais alto) — o fim do texto
             sempre consegue subir pra cima dele. */}
-        <div ref={scrollRef} style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: footerHeight, height: '100%' }}>
+        <div ref={scrollRefCb} style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: footerHeight, height: '100%' }}>
           {headerAndPanels}
         </div>
         {/* Rodapé portalado pro <body> — position:fixed dentro de
@@ -1291,7 +1342,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             // grupo, como já era. Fora do quadro 5e (que só desenha os 4
             // cards fixos) — vira linha cheia abaixo da grade.
             ...((!freeReading || myGroup) && heroSession.type !== 'reflection' ? [
-              { key: 'audio', icon: 'AudioLines', label: t('bibleAudio.listenChapter', undefined, lang), node: <BibleAudioPlayer session={heroSession} lang={lang} hasNext={false} allowPremiumVoice={hasPremium} compact /> },
+              { key: 'audio', icon: 'AudioLines', label: t('bibleAudio.listenChapter', undefined, lang), node: <BibleAudioPlayer session={heroSession} lang={lang} allowPremiumVoice={hasPremium} /> },
             ] : []),
             // Leitura do plano, pra quem está num grupo: a sala do capítulo
             // (17a), que era o botão "Grupo" do cabeçalho antigo.
@@ -1398,7 +1449,7 @@ const annotateStyles = {
 // princípio de 37d/dayCompleteImage.js): o cartão aqui dentro É o
 // resultado do canvas (renderVerseCardImage), só reduzido por CSS, e
 // redesenha sozinho a cada troca de estilo/formato/nota.
-function VerseShareScreen({ lang, chLabel, heroBook, heroBookEn, selection, editingHighlight, onBack }) {
+function VerseShareScreen({ lang, heroBook, heroBookEn, selection, editingHighlight, onBack }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
   const [style, setStyle] = useState('dark')
   const [format, setFormat] = useState('portrait')
@@ -1565,8 +1616,8 @@ const shareStyles = {
 // Sugestões prontas ficam visíveis o tempo todo (não somem depois da
 // primeira pergunta) — "a conversa continua na mesma tela".
 function VersePerguntarScreen({
-  lang, chLabel, heroBook, heroBookEn, selection, editingHighlight,
-  state, onBack, onAsk, onAskAgain, onSaveNote,
+  lang, heroBook, heroBookEn, selection, editingHighlight,
+  state, onBack, onAsk, onSaveNote,
 }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
   const LA = (k, vars) => t(`aiPassage.${k}`, vars, lang)
@@ -1912,6 +1963,10 @@ function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVe
   const versionId = versionIdProp ?? internalVersionId
   const version = findBibleVersion(versionId) ?? availableVersions[0]
   const [state, setState] = useState({ status: 'loading', chapters: null })
+  // Tentar de novo depois de um erro (sem rede, por exemplo): antes o erro
+  // dizia "tente de novo" mas não havia como — só trocando de livro/versão
+  // ou saindo da leitura. Voltar a rede também tenta sozinho.
+  const [retryKey, setRetryKey] = useState(0)
   const textRef = useRef(null)
 
   // Reidrata a versão escolhida quando o idioma muda (ex: pessoa troca de
@@ -1932,7 +1987,14 @@ function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVe
       .then(chapters => { if (!cancelled) setState({ status: 'ready', chapters }) })
       .catch(() => { if (!cancelled) setState({ status: 'error', chapters: null }) })
     return () => { cancelled = true }
-  }, [versionId, bookKey])
+  }, [versionId, bookKey, retryKey])
+
+  useEffect(() => {
+    if (state.status !== 'error') return undefined
+    const onOnline = () => setRetryKey(k => k + 1)
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [state.status])
 
   // Rola até o versículo pedido (39k/39l, Bloco 6) assim que o texto do
   // capítulo carrega — só 1x (focusVerseRequest não muda depois da
@@ -2025,7 +2087,14 @@ function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVe
       )}
 
       {state.status === 'loading' && <p style={styles.panelText}>{t('reading.textLoading', undefined, lang)}</p>}
-      {state.status === 'error' && <p style={styles.panelText}>{t('reading.textError', undefined, lang)}</p>}
+      {state.status === 'error' && (
+        <>
+          <p style={styles.panelText}>{t('reading.textError', undefined, lang)}</p>
+          <button type="button" style={{ ...styles.notesSaveBtn, marginTop: 10 }} onClick={() => setRetryKey(k => k + 1)}>
+            {t('reading.textRetry', undefined, lang)}
+          </button>
+        </>
+      )}
 
       {state.status === 'ready' && chapterNumbers.map(ch => {
         const chapter = state.chapters[String(ch)] ?? { verses: {}, breaks: {} }
@@ -2300,7 +2369,7 @@ function ChapterRecallSheet({ lang, book, chapter, data, onClose }) {
 // troca de tela cheia que Anotar/Compartilhar já fazem, pra 39j de
 // verdade (ver VersePerguntarScreen).
 function VerseActionsSheet({
-  lang, hasAI, chLabel, heroBook, heroBookEn, selection, editingHighlight,
+  lang, hasAI, heroBook, heroBookEn, selection, editingHighlight,
   onClose, onChooseColor, onRemove, onAnnotate, onCopy, onShare, onAsk,
 }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
@@ -2546,7 +2615,7 @@ const sheetStyles = {
   footerNote: { fontFamily: 'var(--font-bento)', fontSize: 11, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t4)', margin: 0 },
 }
 
-function ReflectionCard({ bookKey, displayName, info, lang }) {
+function ReflectionCard({ displayName, info, lang }) {
   if (!info) return null
 
   return (
@@ -2704,6 +2773,16 @@ function NotesPanel({ value, onSave, lang }) {
   const [justSaved, setJustSaved] = useState(false)
 
   useEffect(() => { setText(value) }, [value])
+
+  // Fechar a folha (ou voltar pra grade de Ferramentas) desmonta o painel —
+  // o texto digitado e não salvo sumia sem aviso. Grava sozinho ao sair,
+  // como a nota de versículo já faz.
+  const latestRef = useRef({ text, value, onSave })
+  latestRef.current = { text, value, onSave }
+  useEffect(() => () => {
+    const latest = latestRef.current
+    if (latest.text !== latest.value) latest.onSave(latest.text)
+  }, [])
 
   function handleSave() {
     onSave(text)

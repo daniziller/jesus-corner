@@ -15,6 +15,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { formatAmount } from '../billing/formatAmount'
+import { downloadCsvRows } from '../admin/csv'
 import { getAdminMetrics, searchAdminUsers, listAnswerReports, sendBroadcast } from '../admin/adminStore'
 import {
   getModerationCase, decideModerationCase, exportModerationLog,
@@ -30,6 +31,12 @@ function M(key, vars, lang) { return t(`admin.mobile.${key}`, vars, lang) }
 // duas chaves (Singular/Plural) em vez de uma só, mesmo padrão já usado
 // em admin.groupReport.timeOpenHours/timeOpenDays.
 function pluralKey(n, base) { return Math.abs(n) === 1 ? `${base}Singular` : `${base}Plural` }
+// readingPct vem null quando a leitura do grupo não carregou (api/admin/groups.js)
+// — mostra "leitura indisponível" em vez de "null% lendo".
+function membersReadingLine(g, lang) {
+  if (g.readingPct == null) return M(pluralKey(g.memberCount, 'membersReadingUnknown'), { n: g.memberCount }, lang)
+  return M(pluralKey(g.memberCount, 'membersReading'), { n: g.memberCount, pct: g.readingPct }, lang)
+}
 function initials(name) {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return '·'
@@ -257,7 +264,7 @@ function OverviewMobile({ lang, session, onOpenAlerts }) {
         <div style={styles.threeCol}>
           <StatChip label={M('activeTodayLabel', undefined, lang)} value={dau} sub={M('activeTodayLabel', undefined, lang)} />
           <StatChip label={M('trialsLabel', undefined, lang)} value={subscriptions.trialCount} sub={M('trialsLabel', undefined, lang)} />
-          <StatChip label={M('groupsLabel', undefined, lang)} value={groups.activeCount} sub={M('groupsLabel', undefined, lang)} />
+          <StatChip label={M('groupsLabel', undefined, lang)} value={groups.totalCount} sub={M('groupsLabel', undefined, lang)} />
         </div>
         <div style={styles.threeColSubs}>
           <p style={styles.chipSubMuted}>{M('pctOfBase', { pct: dauPct }, lang)}</p>
@@ -378,8 +385,28 @@ function ModerationCaseMobile({ lang, kind, id, onBack, onDecided }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => { setDetail(null); getModerationCase(kind, id).then(setDetail).catch(() => {}) }, [kind, id])
+  const [loadFailed, setLoadFailed] = useState(false)
+  // `cancelled`: trocar de caso rápido não deixa a resposta atrasada do
+  // anterior aparecer no lugar. Falha mostra o erro COM voltar — antes a
+  // aba ficava presa em "Carregando" até recarregar o app.
+  useEffect(() => {
+    let cancelled = false
+    setDetail(null)
+    setLoadFailed(false)
+    getModerationCase(kind, id)
+      .then(d => { if (!cancelled) setDetail(d) })
+      .catch(() => { if (!cancelled) setLoadFailed(true) })
+    return () => { cancelled = true }
+  }, [kind, id])
 
+  if (loadFailed) {
+    return (
+      <div style={styles.scrollBody}>
+        <BackHeader title={t('admin.moderation.caseTitle', { id: String(id ?? '').slice(0, 4).toUpperCase() }, lang)} onBack={onBack} />
+        <div style={styles.body}><p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{M('caseLoadFailed', undefined, lang)}</p></div>
+      </div>
+    )
+  }
   if (!detail) return <div style={styles.loadingBody}><p style={styles.hint}>{t('admin.loading', undefined, lang)}</p></div>
 
   async function decide(decision) {
@@ -537,6 +564,10 @@ function PersonDetailMobile({ lang, userId, onBack }) {
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false)
   const [deleteEmail, setDeleteEmail] = useState('')
   const [deleteMsg, setDeleteMsg] = useState('')
+  // Erro visível das ações do Master — antes falhavam em silêncio (promise
+  // rejeitada sem catch) e parecia que nada tinha acontecido.
+  const [actionError, setActionError] = useState('')
+  const [blockMsg, setBlockMsg] = useState('')
 
   const reload = useCallback(() => { getPersonDetail(userId).then(setPerson).catch(() => {}) }, [userId])
   useEffect(() => { reload() }, [reload])
@@ -554,7 +585,10 @@ function PersonDetailMobile({ lang, userId, onBack }) {
   async function confirmBlock() {
     if (!blockReason.trim()) return
     setBusy(true)
-    try { await blockPersonAccount({ userId, reason: blockReason }); setBlockSheetOpen(false); setBlockReason(''); reload() } finally { setBusy(false) }
+    setBlockMsg('')
+    try { await blockPersonAccount({ userId, reason: blockReason }); setBlockSheetOpen(false); setBlockReason(''); reload() }
+    catch (err) { setBlockMsg(M(String(err?.message).includes('cannot_block_self') ? 'blockSelfError' : 'actionFailed', undefined, lang)) }
+    finally { setBusy(false) }
   }
   // Exclusão a pedido (a pessoa escreveu para info@ pedindo). Digitar o
   // e-mail da conta confirma — o servidor confere de novo.
@@ -571,11 +605,17 @@ function PersonDetailMobile({ lang, userId, onBack }) {
   }
   async function handleEnterAs() {
     setBusy(true)
-    try { await enterAsPerson(userId); setEnterAsMsg(M('enterAsDone', undefined, lang)); reload() } finally { setBusy(false) }
+    setActionError('')
+    try { await enterAsPerson(userId); setEnterAsMsg(M('enterAsDone', undefined, lang)); reload() }
+    catch { setActionError(M('actionFailed', undefined, lang)) }
+    finally { setBusy(false) }
   }
   async function handleExtendTrial() {
     setBusy(true)
-    try { await extendPersonTrial({ userId, days: 7 }); reload() } finally { setBusy(false) }
+    setActionError('')
+    try { await extendPersonTrial({ userId, days: 7 }); reload() }
+    catch { setActionError(M('actionFailed', undefined, lang)) }
+    finally { setBusy(false) }
   }
 
   if (grantOpen) {
@@ -607,6 +647,7 @@ function PersonDetailMobile({ lang, userId, onBack }) {
           <StatChip label={M('lastAccessLabel', undefined, lang)} value={todayOrDate(person.lastSignInAt, lang)} sub={timeOfDay(person.lastSignInAt, lang)} />
           <StatChip label={M('groupsLabel', undefined, lang)} value={person.groups.length} sub={M('adminInN', { n: adminCount }, lang)} />
         </div>
+        {actionError && <p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{actionError}</p>}
 
         <div style={styles.whiteCard}>
           <button type="button" style={styles.listRow} onClick={() => setGrantOpen(true)}>
@@ -666,7 +707,7 @@ function PersonDetailMobile({ lang, userId, onBack }) {
 
       <div style={styles.footerFixed}>
         <div style={styles.twoBtnRow}>
-          <button type="button" style={{ ...styles.footerBtnDestructive, opacity: person.blocked ? 0.5 : 1 }} disabled={busy || !!person.blocked} onClick={() => setBlockSheetOpen(true)}>{t('admin.moderation.blockAccountBtn', undefined, lang)}</button>
+          <button type="button" style={{ ...styles.footerBtnDestructive, opacity: person.blocked ? 0.5 : 1 }} disabled={busy || !!person.blocked} onClick={() => { setBlockMsg(''); setBlockSheetOpen(true) }}>{t('admin.moderation.blockAccountBtn', undefined, lang)}</button>
           <button type="button" className="btn-primary" style={styles.footerBtnPrimary} onClick={() => setGrantOpen(true)}>{M('grantAccessBtn', undefined, lang)}</button>
         </div>
       </div>
@@ -675,6 +716,7 @@ function PersonDetailMobile({ lang, userId, onBack }) {
         <Sheet title={t('admin.moderation.blockAccountBtn', undefined, lang)} onClose={() => setBlockSheetOpen(false)}>
           <p style={styles.mutedLine}>{M('blockSheetIntro', { name: person.name || person.email }, lang)}</p>
           <textarea style={styles.textArea} placeholder={M('reasonPlaceholder', undefined, lang)} value={blockReason} onChange={e => setBlockReason(e.target.value)} />
+          {blockMsg && <p role="alert" style={styles.mutedLine}>{blockMsg}</p>}
           <button type="button" style={{ ...styles.footerBtnDestructiveOnDark, background: 'var(--bento-destructive)' }} disabled={busy || !blockReason.trim()} onClick={confirmBlock}>{M('blockAccountConfirmBtn', undefined, lang)}</button>
         </Sheet>
       )}
@@ -839,7 +881,7 @@ function GroupsMobile({ lang, focusGroupId, onConsumedFocus }) {
               <span style={styles.avatarSm}>{initials(g.name)}</span>
               <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                 <p style={styles.personName}>{g.name}</p>
-                <p style={styles.personSub}>{g.stopped ? M(pluralKey(g.lastReadDaysAgo ?? 0, 'stoppedFor'), { n: g.lastReadDaysAgo ?? 0 }, lang) : M(pluralKey(g.memberCount, 'membersReading'), { n: g.memberCount, pct: g.readingPct }, lang)}</p>
+                <p style={styles.personSub}>{g.stopped ? (g.lastReadDaysAgo == null ? M('stoppedForLong', undefined, lang) : M(pluralKey(g.lastReadDaysAgo, 'stoppedFor'), { n: g.lastReadDaysAgo }, lang)) : membersReadingLine(g, lang)}</p>
               </div>
               <AppIcon name="ChevronRight" size={16} color="var(--bento-t4)" />
             </button>
@@ -865,6 +907,7 @@ function GroupDetailMobile({ lang, groupId, onBack }) {
   const [typedName, setTypedName] = useState('')
   const [busy, setBusy] = useState(false)
   const [messageOpen, setMessageOpen] = useState(false)
+  const [actionError, setActionError] = useState('')
 
   const reload = useCallback(() => { getAdminGroupDetail(groupId).then(setGroup).catch(() => {}) }, [groupId])
   useEffect(() => { reload() }, [reload])
@@ -872,14 +915,26 @@ function GroupDetailMobile({ lang, groupId, onBack }) {
   if (!group) return <div style={styles.loadingBody}><p style={styles.hint}>{t('admin.loading', undefined, lang)}</p></div>
 
   async function act(action) {
+    // Código novo derruba o atual na hora: um toque sem querer não pode fazer isso.
+    if (action === 'invalidate_code' && !window.confirm(M('invalidateCodeConfirm', undefined, lang))) return
     setBusy(true)
-    try { await adminGroupAction({ groupId, action }); reload() } finally { setBusy(false) }
+    setActionError('')
+    try {
+      await adminGroupAction({ groupId, action })
+      // Grupo encerrado não existe mais: o reload daria 404 e a tela ficava
+      // mostrando o grupo apagado. Volta pra lista.
+      if (action === 'end_group') { onBack(); return }
+      reload()
+    } catch {
+      setActionError(M('actionFailed', undefined, lang))
+    } finally { setBusy(false) }
   }
 
   return (
     <div style={styles.scrollBody}>
-      <BackHeader title={group.name} subtitle={M(pluralKey(group.memberCount, 'membersReading'), { n: group.memberCount, pct: group.readingPct }, lang)} onBack={onBack} />
+      <BackHeader title={group.name} subtitle={membersReadingLine(group, lang)} onBack={onBack} />
       <div style={styles.body}>
+        {actionError && <p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{actionError}</p>}
         <div style={styles.whiteCard}>
           <button type="button" style={styles.listRow} onClick={() => act('invalidate_code')} disabled={busy}>
             <div style={{ flex: 1, textAlign: 'left' }}><p style={styles.rowTitle}>{M('invalidateCodeBtn', undefined, lang)}</p><p style={styles.rowSub}>{group.inviteCode}</p></div>
@@ -1114,14 +1169,8 @@ function MoreMessagesMobile({ lang, onBack }) {
 }
 
 function MoreExportMobile({ lang, onBack }) {
-  function exportCsv(filename, rows) {
-    const csv = rows.map(r => r.join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url; a.download = filename; a.click()
-    URL.revokeObjectURL(url)
-  }
+  // Mesmo CSV do desktop (aspas, BOM, sem fórmula) — ver src/admin/csv.js.
+  const exportCsv = downloadCsvRows
   async function exportModeration() {
     const rows = await exportModerationLog()
     exportCsv(`jesus-corner-moderacao-${new Date().toISOString().slice(0, 10)}.csv`, [
@@ -1137,7 +1186,7 @@ function MoreExportMobile({ lang, onBack }) {
       ['mrr_brl', (m.subscriptions.mrrCents.brl / 100).toFixed(2)],
       ['dau', m.dau],
       ['em_trial', m.subscriptions.trialCount],
-      ['grupos_ativos', m.groups.activeCount],
+      ['grupos_total', m.groups.totalCount],
     ])
   }
   return (

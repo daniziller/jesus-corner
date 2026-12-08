@@ -55,7 +55,10 @@ export function FriendProfilePanel({ friendUserId, lang, authUser, myFriendIds, 
       setAddedIds(prev => new Set(prev).add(targetUserId))
       onFriendAdded?.()
     } catch (err) {
-      console.error('Failed to send friend request', err)
+      // Pedido que já existia conta como enviado — antes o botão só parava
+      // de girar, sem dizer nada.
+      if (err?.code === 'already_exists') setAddedIds(prev => new Set(prev).add(targetUserId))
+      else console.error('Failed to send friend request', err)
     } finally {
       setAddingId(null)
     }

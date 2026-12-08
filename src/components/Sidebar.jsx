@@ -43,7 +43,7 @@ export default function Sidebar({ activeTab, onNavigate, onBack, canGoBack, avat
           >
             <AppIcon name="Type" size={16} color={largeText ? 'white' : 'var(--bento-t3)'} />
           </button>
-          <NotificationBell pendingCount={pendingCount} onNavigate={onNavigate} lang={lang} variant="sidebar" />
+          <NotificationBell pendingCount={pendingCount} onNavigate={onNavigate} lang={lang} />
         </div>
       </div>
 

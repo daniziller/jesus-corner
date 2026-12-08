@@ -45,7 +45,7 @@ export default function BookChapterScreen({
   session, authUser, block, bookName, displayName,
   browseSessionsByBlock, completedSet,
   onToggleSession, onToggleChapter, onMarkChaptersManually, onGoToReflectionFrom, onNavigate,
-  onBack, onOpenSelo, onCelebrateNow, initialSessionId, initialTextOpen, initialFocusVerse, onActiveChapterChange,
+  onBack, onOpenSelo, onCelebrateNow, initialSessionId, initialTextOpen, initialFocusVerse,
 }) {
   const { lang } = session
   const [perguntar, folha] = useConfirmacao(lang)
@@ -70,9 +70,17 @@ export default function BookChapterScreen({
   // ainda carregando (a linha dos números fica em esqueleto).
   const [originMap, setOriginMap] = useState(new Map())
   const [stats, setStats] = useState(null)
+  // Abrir um capítulo não desmonta esta tela (ela troca o JSX pela
+  // leitura), então os números ficavam com a foto do primeiro carregamento
+  // — tempo de leitura, notas e marcações velhos ao voltar pra grade.
+  // Rebusca ao fechar a leitura; com uma folga curta, porque o tempo lido é
+  // gravado (assíncrono) na desmontagem da leitura.
+  const readerWasOpenRef = useRef(false)
   useEffect(() => {
+    if (openTextOpen) { readerWasOpenRef.current = true; return }
     let alive = true
-    Promise.allSettled([getAllChapterReadRows(), getAllSessions(), getNotes(email), getHighlights(email), getGamificationRow()])
+    const delay = readerWasOpenRef.current ? 800 : 0
+    const timer = setTimeout(() => Promise.allSettled([getAllChapterReadRows(), getAllSessions(), getNotes(email), getHighlights(email), getGamificationRow()])
       .then(([rows, sessions, notes, highlights, row]) => {
         if (!alive) return
         const chapterRows = rows.status === 'fulfilled' ? rows.value : []
@@ -84,9 +92,9 @@ export default function BookChapterScreen({
           highlights: highlights.status === 'fulfilled' ? highlights.value : [],
           seal: row.status === 'fulfilled' ? (row.value.bookSeals?.[bookName] ?? null) : null,
         })
-      })
-    return () => { alive = false }
-  }, [email, bookName])
+      }), delay)
+    return () => { alive = false; clearTimeout(timer) }
+  }, [email, bookName, openTextOpen])
 
   const cells = useMemo(() => chapterCells(bookName, total, completedSet, originMap), [bookName, total, completedSet, originMap])
   const legend = chapterLegend(cells, lang)
@@ -190,7 +198,6 @@ export default function BookChapterScreen({
         initialSessionId={openSessionId}
         initialTextOpen
         initialFocusVerse={openFocusVerse}
-        onActiveChapterChange={onActiveChapterChange}
         onCelebrateNow={onCelebrateNow}
         onBack={() => { setOpenSessionId(null); setOpenTextOpen(false); setOpenFocusVerse(null) }}
         onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'journey', blockId: block.id, sessionId: heroSession.id, book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}

@@ -104,14 +104,14 @@ export default function GroupMembersScreen({ session, authUser, groupId, onBack 
     }
   }
 
+  // O erro sobe pra folha mostrar (antes só ia pro console e o botão
+  // simplesmente não fazia nada).
   async function handlePromote(userId) {
     setBusyUserId(userId)
     try {
       await setMemberRole(groupId, userId, 'moderator')
       setGroup(g => ({ ...g, members: g.members.map(m => m.userId === userId ? { ...m, role: 'moderator' } : m) }))
       setActionSheetMember(null)
-    } catch (err) {
-      console.error('Failed to promote member', err)
     } finally {
       setBusyUserId(null)
     }
@@ -301,19 +301,32 @@ function BackBtn({ onBack, lang }) {
 // Folha de ações (42j) — "repete de quem se trata" antes de qualquer coisa
 // (a mesma regra da 19c antiga: no celular o toque erra de linha). Silenciar
 // e remover pedem motivo (obrigatório, checklist do HANDOFF); tornar admin
-// não (não é uma ação corretiva).
+// não (não é uma ação corretiva), mas pede um "tem certeza?": hoje nenhuma
+// tela tira o admin de alguém, então um toque errado não tinha volta.
 function MemberActionSheet({ L, lang, member, busy, onPromote, onSilence, onRemove, onClose }) {
-  const [step, setStep] = useState('menu') // 'menu' | 'silenceDuration' | 'silenceReason' | 'removeReason'
+  const [step, setStep] = useState('menu') // 'menu' | 'promoteConfirm' | 'silenceDuration' | 'silenceReason' | 'removeReason'
   const [duration, setDuration] = useState(7)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
+
+  async function confirmPromote() {
+    setError('')
+    try {
+      await onPromote()
+    } catch (err) {
+      console.error('[membros] tornar admin', err)
+      setError(L('memberActionError'))
+    }
+  }
 
   async function confirmSilence() {
     setError('')
     try {
       await onSilence(duration, reason)
     } catch (err) {
-      setError(err.message)
+      // Texto do servidor (técnico, em português) só no console.
+      console.error('[membros] ação', err)
+      setError(L('memberActionError'))
     }
   }
 
@@ -322,7 +335,9 @@ function MemberActionSheet({ L, lang, member, busy, onPromote, onSilence, onRemo
     try {
       await onRemove(reason)
     } catch (err) {
-      setError(err.message)
+      // Texto do servidor (técnico, em português) só no console.
+      console.error('[membros] ação', err)
+      setError(L('memberActionError'))
     }
   }
 
@@ -339,12 +354,25 @@ function MemberActionSheet({ L, lang, member, busy, onPromote, onSilence, onRemo
 
         {step === 'menu' && (
           <>
-            <button style={styles.sheetOptionBtn} onClick={onPromote} disabled={busy}>{L('promoteAction')}</button>
+            <button style={styles.sheetOptionBtn} onClick={() => setStep('promoteConfirm')} disabled={busy}>{L('promoteAction')}</button>
             <button style={styles.sheetOptionBtn} onClick={() => setStep('silenceDuration')} disabled={busy}>
               {L('silenceAction')} <span style={{ float: 'right', color: 'var(--bento-t3)', fontWeight: 600 }}>{L('silenceDurationHint')}</span>
             </button>
             <button style={{ ...styles.sheetOptionBtn, color: 'var(--bento-destructive)' }} onClick={() => setStep('removeReason')} disabled={busy}>{L('removeMemberAction')}</button>
             <button style={styles.secondarySmallBtn} onClick={onClose} disabled={busy}>{L('cancelAction')}</button>
+          </>
+        )}
+
+        {step === 'promoteConfirm' && (
+          <>
+            <p style={{ ...styles.sheetMemberSub, fontSize: 13.5, lineHeight: 1.5, color: 'var(--bento-t2)' }}>{L('promoteConfirmText', { name: (member.name ?? '').trim().split(/\s+/)[0] })}</p>
+            {error && <p style={styles.errorText}>{error}</p>}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button style={styles.secondarySmallBtn} onClick={onClose} disabled={busy}>{L('cancelAction')}</button>
+              <button style={styles.primarySmallBtn} onClick={confirmPromote} disabled={busy}>
+                {busy ? L('savingGroupInfo') : L('promoteConfirmBtn')}
+              </button>
+            </div>
           </>
         )}
 

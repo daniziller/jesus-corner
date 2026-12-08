@@ -11,8 +11,8 @@ import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../src/data/bibleBlocks.js'
 import { computeBookChapterCounts } from '../src/utils/progress.js'
 import { computeBibleProgress, closestSeal, nextUnreadChapter, nextBlockToLight } from '../src/gamification/bibleProgressMath.js'
 import { goalForWeek, appendGoalHistory, computeMetWeeks, computeWeeksInGoal, computeWeekCapsules, computeWeekDayStates, computeCurrentWeekGoal } from '../src/gamification/weeksMath.js'
-import { computeFamilyStates, thresholdDate, tempoStats, oracaoStats, dayKeyToIso, familyRatePerMonth, monthsToNext, bookPosition } from '../src/gamification/familiesMath.js'
-import { computeEarnedAchievements, mergeAchievementStore, mergeBookSeals, markSeen, unseenIds, countEarned, pickClosest, alignFamiliesWithStore, pickCelebration, startReread, recordRereadChapter } from '../src/gamification/achievementsMath.js'
+import { computeFamilyStates, thresholdDate, tempoStats, oracaoStats, dayKeyToIso, familyRatePerMonth, monthsToNext } from '../src/gamification/familiesMath.js'
+import { computeEarnedAchievements, mergeAchievementStore, mergeBookSeals, markSeen, unseenIds, pickClosest, alignFamiliesWithStore, pickCelebration, startReread, recordRereadChapter } from '../src/gamification/achievementsMath.js'
 import { readingRatePerDay, projectPercentInOneYear, estimateBibleCompletion, projectBookReads, firstActivityIso } from '../src/gamification/projectionMath.js'
 import { computeSlices, fillPath, markerAngle, USABLE_DEGREES, START_DEGREES, GAP_BLOCK, sectorPath } from '../src/gamification/wheelGeometry.js'
 import { formatInt, formatPct, faltamPhrase, deOf, monthYearShort, dayMonthLong, formatDuration, monthYearLong } from '../src/gamification/format.js'
@@ -43,7 +43,7 @@ check('38 conquistas, ids únicos', [ALL_ACHIEVEMENT_IDS.length, new Set(ALL_ACH
 check('5 famílias × 6 degraus crescentes', FAMILIES.every(f => f.degraus.length === 6 && f.degraus.every((d, i) => i === 0 || d.limiar > f.degraus[i - 1].limiar)), true)
 check('parseAchievementId', [parseAchievementId('tempo:2'), parseAchievementId('bloco:lei')], [{ familyId: 'tempo', degrau: 2 }, { blocoId: 'lei' }])
 check('material dos 6 degraus', Object.keys(DEGRAU_MATERIAL).length, 6)
-check('bookInfo(Jonas) bloco e posição', [bookInfo('Jonas').blocoId, bookInfo('Jonas').posicao, bookPosition('Jonas')], ['profetas-menores', 32, 32])
+check('bookInfo(Jonas) bloco e posição', [bookInfo('Jonas').blocoId, bookInfo('Jonas').posicao], ['profetas-menores', 32])
 
 // ── Progresso: conta nova ──────────────────────────────────────────────
 const empty = computeBibleProgress(new Set())
@@ -172,7 +172,7 @@ check('rodar de novo não duplica nem altera', [m2.newIds, m2.store], [[], m1.st
 check('data desconhecida → data da migração, dateKnown=false', mergeAchievementStore({}, [{ id: 'leitura:1', earnedAt: null }], { now, seen: true }).store['leitura:1'], { earnedAt: now, seen: true, dateKnown: false })
 const earnedUnmarked = computeEarnedAchievements(computeFamilyStates(statsFor(unmarked)))
 const m3 = mergeAchievementStore(m1.store, earnedUnmarked, { now, seen: false })
-check('capítulo desmarcado: conquista já ganha fica', [countEarned(m3.store), m3.store['bloco:profetas-menores'].seen], [6, true])
+check('capítulo desmarcado: conquista já ganha fica', [Object.keys(m3.store).length, m3.store['bloco:profetas-menores'].seen], [6, true])
 const m4 = mergeAchievementStore(m1.store, computeEarnedAchievements(computeFamilyStates(statsFor(new Set([...blockKeys, ...Array.from({ length: 150 }, (_, i) => `Salmos:${i + 1}`)])))), { now, seen: false })
 check('conquista nova de verdade: não vista até abrir G5', [m4.newIds, unseenIds(m4.store)], [['leitura:3'], ['leitura:3']])
 check('markSeen', unseenIds(markSeen(m4.store, ['leitura:3'])), [])
