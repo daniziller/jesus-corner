@@ -1136,15 +1136,10 @@ export default function App() {
       // Consentimento em dia? Se a política mudou de versão desde o último
       // "aceito", reapresenta antes de liberar o app (LGPD — não basta
       // pegar quem passa pelo login). Falha fechada, com o que o aparelho
-      // já confirmou como reserva (ver needsConsentRefresh em consent.js). Convidado (redesign 1g/etapa 7)
-      // nunca passa por aqui — sem sessão real, needsConsentRefresh() só
-      // enxergaria uma tabela vazia (RLS) e diria "falta consentir",
-      // travando a leitura ANTES de existir conta — exatamente o que essa
-      // etapa existe pra evitar. Consentimento entra só no cadastro de
-      // verdade (ver SignupStep, que já grava tudo antes de liberar o app).
-      if (!user.isGuest) await flushPendingConsents().catch(() => false)
-      setPasswordChangeNeeded(user.isGuest ? false : await needsPasswordChange().catch(() => false))
-      setConsentRefreshNeeded(user.isGuest ? false : await needsConsentRefresh(user.id))
+      // já confirmou como reserva (ver needsConsentRefresh em consent.js).
+      await flushPendingConsents().catch(() => false)
+      setPasswordChangeNeeded(await needsPasswordChange().catch(() => false))
+      setConsentRefreshNeeded(await needsConsentRefresh(user.id))
       setBootstrapped(true)
     }
     // Sem .catch, qualquer falha (sem rede no PWA instalado, 5xx do
@@ -1169,7 +1164,7 @@ export default function App() {
   useEffect(() => {
     return onAuthEvent((event, session) => {
       const current = authUserRef.current
-      if (!current || current.isGuest) return
+      if (!current) return
       if (event === 'SIGNED_OUT') {
         setTimeout(() => resetSessionStateRef.current?.(), 0)
       } else if (event === 'SIGNED_IN' && session?.user?.id && session.user.id !== current.id) {
@@ -2417,7 +2412,7 @@ export default function App() {
     // Limpa pra não reaparecer indevidamente numa visita futura como
     // convidado no mesmo aparelho, depois de um logout.
     clearOnboardingAnswers()
-    if (!user.isGuest) applyPendingReminder()
+    applyPendingReminder()
     // Mesmo motivo do bootstrap acima: aplicar ANTES de ler, pra não correr
     // contra a leitura de plano/ordem logo abaixo.
     await applyPendingOnboardingChoices()
