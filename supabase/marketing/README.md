@@ -13,6 +13,10 @@ Editor do Supabase e não entram no `supabase db push`.
   e-mail, sem nome de usuário e marcadas com `marketing_fake: true`. Ninguém
   além da Aurora e dos outros fictícios vê o que eles publicam. Elas entram
   na contagem de usuários do painel admin.
+- Fotos dos amigos: retratos gerados por IA (pessoas que não existem), em
+  `avatars/`. Estão no bucket `avatars` do Supabase como
+  `<id>/avatar-mkt.jpg`, e `profiles.avatar_url` aponta para elas. Os scripts
+  1 e 2 não mexem nisso, então as fotos continuam depois de rodar de novo.
 
 ## Scripts
 
@@ -31,3 +35,8 @@ As datas são contadas a partir do dia em que o script roda. Depois de alguns
 dias a sequência quebra e as datas ficam velhas: rode de novo os scripts 1 e 2
 (nessa ordem) antes de uma nova sessão de fotos. As 6 contas fictícias precisam
 já existir; o script 3 as apaga.
+
+O script 3 não apaga as fotos do armazenamento (o Supabase não deixa apagar
+arquivos por SQL). Depois de rodá-lo, apague à mão as pastas
+`a0f0a0f0-0000-4000-8000-00000000000N` em Storage → avatars, no painel do
+Supabase.
