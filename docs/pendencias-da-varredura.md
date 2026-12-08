@@ -10,13 +10,9 @@ Nada disto foi testado com uma conta logada no navegador. Vale um teste à mão 
 
 Passos que precisam acontecer no deploy desta versão, ou logo depois dele.
 
-### Aplicar a migração 0089 (correções da Comunidade) no Supabase de produção (C1)
+### ~~Aplicar a migração 0089 (correções da Comunidade) no Supabase de produção (C1)~~ Feito
 
-Hoje, em produção, qualquer membro comum de um grupo consegue se declarar "moderador que está saindo" e passar a moderação para outra pessoa chamando o banco direto. A correção está pronta na migração 0089, junto com outras da Comunidade (C2 parte a, C6, C9, C10, C12, C14), mas nenhuma vale até a 0089 ser aplicada.
-
-**O que fazer:** No painel do Supabase, abra SQL Editor > New query, cole todo o conteúdo de `supabase/migrations/0089_varredura_comunidade.sql` e clique em Run (ou rode `supabase db push`). Para conferir, rode: `select pg_get_functiondef('public.leave_group_with_new_moderator(uuid,uuid)'::regprocedure) ilike '%not_a_moderator%' as ok_c1, exists(select 1 from pg_proc where proname = 'get_group_plan_accepted_counts') as ok_c14;` as duas colunas devem vir true.
-
-**Arquivos:** `supabase/migrations/0089_varredura_comunidade.sql`
+Aplicada em produção em 8/12/2026, pelo conector do Supabase. A conferência (`ok_c1` e `ok_c14`) deu true nas duas colunas.
 
 ### Publicar o servidor todo de uma vez
 
