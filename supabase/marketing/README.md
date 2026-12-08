@@ -17,6 +17,9 @@ Editor do Supabase e não entram no `supabase db push`.
   `avatars/`. Estão no bucket `avatars` do Supabase como
   `<id>/avatar-mkt.jpg`, e `profiles.avatar_url` aponta para elas. Os scripts
   1 e 2 não mexem nisso, então as fotos continuam depois de rodar de novo.
+- Foto da Aurora: também gerada por IA, em `avatars/00-aurora.jpg`, no bucket
+  como `9926f2a3-fd48-4133-9837-d2051b6d4bba/avatar-mkt.jpg`. O script 3 não
+  mexe nela, porque a conta da Aurora continua existindo.
 
 ## Scripts
 
