@@ -11,6 +11,7 @@ import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
+import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
@@ -22,6 +23,10 @@ const HISTORY_LIMIT = 10
 // teto diário, generoso o bastante pra uma sessão de leitura de verdade,
 // mas que barra abuso/custo descontrolado.
 const MAX_MESSAGES_PER_DAY = 40
+// O livro entra no prompt e na passage_key — só aceita os nomes canônicos
+// (pt), como os outros endpoints de IA; antes qualquer texto (até enorme)
+// passava e ia direto pro modelo.
+const VALID_BOOKS = new Set(BIBLE_BLOCKS.flatMap(b => b.books))
 
 // Garantida pelo servidor, nunca só pelo texto que o modelo gerou sozinho
 // (ver comentário em answerTextQuestion) — sempre que sensitiveTopic for
@@ -100,7 +105,7 @@ export default async function handler(req, res) {
 
   const { book, chStart, chEnd, message, lang } = req.body ?? {}
   const cleanMessage = (message ?? '').trim()
-  if (!book || !Number.isInteger(chStart) || !Number.isInteger(chEnd) || chStart > chEnd) {
+  if (!book || !VALID_BOOKS.has(book) || !Number.isInteger(chStart) || !Number.isInteger(chEnd) || chStart > chEnd) {
     return res.status(400).json({ error: 'invalid_passage' })
   }
   if (!cleanMessage || cleanMessage.length > MAX_MESSAGE_LENGTH) {

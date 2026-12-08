@@ -135,7 +135,9 @@ export default async function handler(req, res) {
   ] = await Promise.all([
     supabaseAdmin.rpc('admin_total_users'),
     supabaseAdmin.rpc('admin_new_users_by_day', { days_back: 30 }),
-    supabaseAdmin.from('subscriptions').select('user_id, access_type, status, plan, currency, amount_cents, current_period_end, created_at, updated_at'),
+    // Paginado: uma linha por assinante — passando de 1.000, MRR/churn/
+    // inadimplentes saíam calculados sobre uma fatia arbitrária.
+    fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id, access_type, status, plan, currency, amount_cents, current_period_end, created_at, updated_at', { order: ['user_id'] }),
     supabaseAdmin.from('contact_messages').select('*', { count: 'exact', head: true }),
     supabaseAdmin.from('contact_messages').select('*', { count: 'exact', head: true }).is('replied_at', null),
     funnelEventsQuery,

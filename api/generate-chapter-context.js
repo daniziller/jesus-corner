@@ -21,11 +21,11 @@ import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
-import { slugify } from '../src/utils/slugify.js'
+// Texto bíblico dos assets estáticos do app, com cache que não guarda falha.
+import { fetchBookChapters } from './_lib/bibleText.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
-const APP_URL = 'https://app.jesuscorner.app'
 
 // Nome canônico (pt) -> inglês — só pra achar o arquivo certo em
 // public/bible-text/en-nlt/ quando lang=en (mesmo padrão de
@@ -34,22 +34,6 @@ const BOOK_EN_BY_PT = Object.fromEntries(
   BIBLE_BLOCKS.flatMap(b => b.books.map((name, i) => [name, b.booksEn[i]]))
 )
 const VALID_BOOKS = new Set(BIBLE_BLOCKS.flatMap(b => b.books))
-
-// Mesma técnica de api/ask-about-passage.js — busca o JSON de capítulos
-// direto dos assets estáticos do próprio app publicado.
-const bookTextCache = new Map()
-function fetchBookChapters(folder, bookName) {
-  const key = `${folder}:${bookName}`
-  if (bookTextCache.has(key)) return bookTextCache.get(key)
-  const promise = fetch(`${APP_URL}/bible-text/${folder}/${slugify(bookName)}.json`)
-    .then(res => (res.ok ? res.json() : null))
-    .catch(err => {
-      console.error('[generate-chapter-context] failed to fetch book text:', bookName, err.message)
-      return null
-    })
-  bookTextCache.set(key, promise)
-  return promise
-}
 
 function chapterFullText(chapterData) {
   if (!chapterData?.verses) return null
@@ -126,8 +110,11 @@ export default async function handler(req, res) {
   // se a escrita falhar (ex: outra requisição simultânea já gravou a
   // mesma linha primeiro, esbarra no unique), a resposta desta chamada
   // sai normalmente do mesmo jeito; a próxima simplesmente acha no cache.
-  supabaseAdmin.from('chapter_contexts').insert({ book, chapter: chapterNum, lang: cleanLang, context })
-    .then(({ error }) => { if (error) console.error('[generate-chapter-context] cache write failed:', error.message) })
+  // Com await: solta (sem esperar), a escrita podia ser cortada quando a
+  // instância congela depois da resposta, e o capítulo era gerado (e
+  // cobrado) de novo. Só custa uma ida ao banco na primeira geração.
+  const { error: cacheWriteErr } = await supabaseAdmin.from('chapter_contexts').insert({ book, chapter: chapterNum, lang: cleanLang, context })
+  if (cacheWriteErr) console.error('[generate-chapter-context] cache write failed:', cacheWriteErr.message)
 
   // Segunda camada, na borda da Vercel — mais rápido que a consulta ao
   // banco pros capítulos mais lidos; quem garante "nunca gera duas vezes"

@@ -178,6 +178,10 @@ export default async function handler(req, res) {
         access_type: 'recurring',
         tier,
         ...(previousSubscriptionId ? { previous_subscription_id: previousSubscriptionId } : {}),
+        // O convite só é marcado como usado quando o pagamento fecha (ver
+        // api/stripe-webhook.js) — marcar aqui, na criação da sessão,
+        // queimava o desconto de quem abandonava o checkout.
+        ...(pendingDiscount ? { invite_id: pendingDiscount.id } : {}),
       },
       line_items: [{
         price_data: {
@@ -199,17 +203,6 @@ export default async function handler(req, res) {
       success_url: `${APP_URL}/?checkout=success`,
       cancel_url: `${APP_URL}/?checkout=cancel`,
     })
-
-    if (pendingDiscount) {
-      await supabaseAdmin
-        .from('admin_invites')
-        .update({ status: 'claimed', claimed_by: caller.id, claimed_at: new Date().toISOString() })
-        .eq('id', pendingDiscount.id)
-        .eq('status', 'pending')
-        .then(({ error }) => {
-          if (error) console.error('Failed to mark discount invite as claimed:', error.message)
-        })
-    }
 
     return res.status(200).json({ url: session.url })
   } catch (err) {

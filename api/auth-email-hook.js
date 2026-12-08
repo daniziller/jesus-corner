@@ -73,12 +73,16 @@ async function verifyWebhookSignature(rawBody, headers) {
 
 const COPY = {
   pt: {
+    // Cadastro: só o botão. A tela "Confirme seu email" do app não tem
+    // campo pra digitar código (só a redefinição de senha aceita) — o
+    // e-mail mandava usar um código que não tinha onde ser usado.
     signup: {
-      subject: token => `Confirme seu email — ${token} · Jesus' Corner`,
+      linkOnly: true,
+      subject: () => "Confirme seu email · Jesus' Corner",
       heading: 'Confirme seu email',
-      body: 'Use o código abaixo pra confirmar sua conta e começar sua jornada de leitura bíblica.',
-      cta: 'Ou confirme com um clique →',
-      note: 'Esse código expira em 1 hora. Não compartilhe com ninguém.',
+      body: 'Toque no botão abaixo pra confirmar sua conta e começar sua jornada de leitura bíblica.',
+      cta: 'Confirmar meu email',
+      note: "Esse link expira em 1 hora. Se você não criou uma conta no Jesus' Corner, ignore este email.",
     },
     recovery: {
       subject: token => `Redefinir senha — ${token} · Jesus' Corner`,
@@ -97,11 +101,12 @@ const COPY = {
   },
   en: {
     signup: {
-      subject: token => `Confirm your email — ${token} · Jesus' Corner`,
+      linkOnly: true,
+      subject: () => "Confirm your email · Jesus' Corner",
       heading: 'Confirm your email',
-      body: 'Use the code below to confirm your account and start your Bible reading journey.',
-      cta: 'Or confirm with one click →',
-      note: "This code expires in 1 hour. Don't share it with anyone.",
+      body: 'Tap the button below to confirm your account and start your Bible reading journey.',
+      cta: 'Confirm my email',
+      note: "This link expires in 1 hour. If you didn't create a Jesus' Corner account, you can safely ignore this email.",
     },
     recovery: {
       subject: token => `Reset your password — ${token} · Jesus' Corner`,
@@ -137,7 +142,7 @@ function buildEmailHtml(lang, actionType, token, confirmationUrl) {
   return `<!doctype html>
 <html lang="${lang}">
   <body style="margin:0;padding:0;background:#F5F5F5;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-    <span style="display:none;font-size:1px;color:#F5F5F5;line-height:1px;max-height:0;overflow:hidden;">${c.heading}: ${token}</span>
+    <span style="display:none;font-size:1px;color:#F5F5F5;line-height:1px;max-height:0;overflow:hidden;">${c.linkOnly ? c.body : `${c.heading}: ${token}`}</span>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F5;padding:32px 16px;">
       <tr><td align="center">
         <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%;background:#ffffff;border-radius:20px;overflow:hidden;">
@@ -151,19 +156,7 @@ function buildEmailHtml(lang, actionType, token, confirmationUrl) {
             <h1 style="margin:0 0 10px;font-size:20px;font-weight:800;color:#121212;line-height:1.3;">${c.heading}</h1>
             <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#525252;">${c.body}</p>
           </td></tr>
-          <tr><td style="padding:0 32px 8px;text-align:center;">
-            <div style="background:#F5E9DE;border:1.5px dashed #9D4300;border-radius:16px;padding:22px 16px;">
-              <div style="font-size:32px;font-weight:800;letter-spacing:8px;color:#9D4300;font-family:'Courier New',monospace;">${token}</div>
-            </div>
-            <p style="margin:14px 0 0;font-size:12px;color:#A3A3A3;">${c.note}</p>
-          </td></tr>
-          <tr><td style="padding:24px 32px 32px;text-align:center;">
-            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
-              <tr><td style="background:#9D4300;border-radius:14px;">
-                <a href="${confirmationUrl}" style="display:inline-block;padding:13px 26px;font-size:13px;font-weight:700;color:#ffffff;text-decoration:none;">${c.cta}</a>
-              </td></tr>
-            </table>
-          </td></tr>
+          ${c.linkOnly ? linkOnlyBlock(c, confirmationUrl) : codeAndLinkBlocks(c, token, confirmationUrl)}
           <tr><td style="padding:0 32px 28px;border-top:1px solid #F5F5F5;text-align:center;">
             ${emailFooterLinksHtml()}
           </td></tr>
@@ -172,6 +165,36 @@ function buildEmailHtml(lang, actionType, token, confirmationUrl) {
     </table>
   </body>
 </html>`
+}
+
+function ctaButton(c, confirmationUrl) {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
+              <tr><td style="background:#9D4300;border-radius:14px;">
+                <a href="${confirmationUrl}" style="display:inline-block;padding:13px 26px;font-size:13px;font-weight:700;color:#ffffff;text-decoration:none;">${c.cta}</a>
+              </td></tr>
+            </table>`
+}
+
+// Só o botão (cadastro).
+function linkOnlyBlock(c, confirmationUrl) {
+  return `<tr><td style="padding:0 32px 32px;text-align:center;">
+            ${ctaButton(c, confirmationUrl)}
+            <p style="margin:18px 0 0;font-size:12px;color:#A3A3A3;">${c.note}</p>
+          </td></tr>`
+}
+
+// Código em destaque e o botão como alternativa (redefinição de senha,
+// que o app aceita digitando o código).
+function codeAndLinkBlocks(c, token, confirmationUrl) {
+  return `<tr><td style="padding:0 32px 8px;text-align:center;">
+            <div style="background:#F5E9DE;border:1.5px dashed #9D4300;border-radius:16px;padding:22px 16px;">
+              <div style="font-size:32px;font-weight:800;letter-spacing:8px;color:#9D4300;font-family:'Courier New',monospace;">${token}</div>
+            </div>
+            <p style="margin:14px 0 0;font-size:12px;color:#A3A3A3;">${c.note}</p>
+          </td></tr>
+          <tr><td style="padding:24px 32px 32px;text-align:center;">
+            ${ctaButton(c, confirmationUrl)}
+          </td></tr>`
 }
 
 export default async function handler(request) {

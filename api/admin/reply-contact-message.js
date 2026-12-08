@@ -5,11 +5,21 @@ import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../_lib/adminAuth.js'
 import { sendEmail } from '../_lib/resend.js'
 import { emailFooterLinksHtml } from '../_lib/emailFooter.js'
+import { escapeHtml } from '../_lib/escapeHtml.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 const APP_URL = 'https://app.jesuscorner.app'
 
+// O nome vem do formulário público (anon insere direto em contact_messages),
+// então é escapado e cortado — senão alguém manda HTML/link no "nome" com o
+// email de outra pessoa e, se o admin responder, a vítima recebe aquilo do
+// nosso remetente. A resposta do admin também é escapada pra que um '<' ou
+// '&' digitado apareça literal (pre-wrap já preserva as quebras de linha).
+const MAX_NAME_LENGTH = 100
+
 function buildReplyHtml(name, replyBody) {
+  name = escapeHtml(String(name ?? '').trim().slice(0, MAX_NAME_LENGTH))
+  replyBody = escapeHtml(replyBody)
   return `<!doctype html>
 <html lang="pt-BR">
   <body style="margin:0;padding:0;background:#F5F5F5;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">

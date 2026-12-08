@@ -76,6 +76,14 @@ async function upsertFromSubscription(subscription, eventCreatedSeconds) {
     // cancel_at (uma data) no lugar — os dois contam.
     p_cancel_at_period_end: !!(subscription.cancel_at_period_end || subscription.cancel_at),
   })
+  // Conta já excluída: a única FK de subscriptions é user_id → auth.users,
+  // então 23503 só pode ser isso (ex: o customer.subscription.deleted que
+  // eraseAccount provoca chegando depois do deleteUser). Tentar de novo
+  // nunca resolveria — responder erro só fazia o Stripe insistir por dias.
+  if (error?.code === '23503') {
+    console.warn('Stripe subscription event for a deleted account, ignoring:', subscription.id)
+    return
+  }
   // Falhou: responde erro pro Stripe tentar de novo (ver o catch do
   // handler) — antes respondia "ok" e o pagante ficava sem acesso.
   if (error) throw new Error(`Failed to upsert subscription: ${error.message}`)
@@ -130,6 +138,23 @@ export default async function handler(req, res) {
         if (session.subscription) {
           const subscription = await stripe.subscriptions.retrieve(session.subscription)
           await upsertFromSubscription(subscription, event.created)
+          // Convite de desconto aplicado nesta sessão (ver
+          // api/create-checkout-session.js): só agora, com o pagamento
+          // fechado, ele conta como usado. Falha aqui só loga — não vale
+          // fazer o Stripe reenviar o evento inteiro por causa disso.
+          const inviteId = session.metadata?.invite_id
+          if (inviteId) {
+            const { error: inviteErr } = await supabaseAdmin
+              .from('admin_invites')
+              .update({
+                status: 'claimed',
+                claimed_by: session.metadata?.supabase_user_id ?? session.client_reference_id ?? null,
+                claimed_at: new Date().toISOString(),
+              })
+              .eq('id', inviteId)
+              .eq('status', 'pending')
+            if (inviteErr) console.error('Failed to mark discount invite as claimed:', inviteErr.message)
+          }
           // Só cancela a assinatura antiga (troca de valor/periodicidade)
           // depois que a nova já está confirmada e gravada — ver o
           // comentário em api/create-checkout-session.js sobre por que essa

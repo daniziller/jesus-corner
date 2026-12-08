@@ -42,6 +42,9 @@
     "api/send-weekly-digest.js": {
       "maxDuration": 300
     },
+    "api/send-reading-reminders.js": {
+      "maxDuration": 120
+    },
     "api/retention.js": {
       "maxDuration": 60
     },

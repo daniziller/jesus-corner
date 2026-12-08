@@ -190,8 +190,9 @@ export default async function handler(req, res) {
   // ela precisa existir para a conversa dos outros não quebrar. Quando não
   // sobra nenhuma referência, a lápide perde a razão de ser.
   try {
-    const { data: tombstones } = await supabaseAdmin
+    const { data: tombstones, error: tombErr } = await supabaseAdmin
       .from('profiles').select('user_id').not('deleted_at', 'is', null)
+    if (tombErr) throw tombErr
 
     let removed = 0
     for (const { user_id } of tombstones ?? []) {
@@ -206,15 +207,28 @@ export default async function handler(req, res) {
             .select('*', { count: 'exact', head: true })
             .eq(col, user_id)),
         )
-        const stillReferenced = counts.some(c => (c.count ?? 0) > 0)
+        // Contagem que falhou volta como count null (sem lançar) — e lida
+        // como 0 apagava a lápide com tudo que o CASCADE leva junto. Na
+        // dúvida, deixa pra próxima rodada. Testa count null e não só error:
+        // um HEAD que dá 404 volta sem erro nenhum e sem contagem.
+        const failed = counts.findIndex(c => c.error || c.count == null)
+        if (failed !== -1) {
+          console.error(`retention: contagem falhou em ${TOMBSTONE_REFERENCES[failed][0]}, lápide fica pra próxima rodada:`, counts[failed].error?.message ?? 'sem contagem')
+          continue
+        }
+        const stillReferenced = counts.some(c => c.count > 0)
         if (!stillReferenced) {
           // invited_by não tem ON DELETE (não é FK dela que deve decidir se a
           // lápide pode sumir) — zera antes, senão o delete abaixo falha com
           // violação de FK sempre que essa lápide já convidou alguém que
           // ainda está no grupo, e por estar no mesmo try teria travado o
           // laço inteiro no meio, parando a limpeza das lápides seguintes.
-          await supabaseAdmin.from('reading_group_members').update({ invited_by: null }).eq('invited_by', user_id)
-          await supabaseAdmin.from('profiles').delete().eq('user_id', user_id)
+          const { error: invitedErr } = await supabaseAdmin.from('reading_group_members').update({ invited_by: null }).eq('invited_by', user_id)
+          if (invitedErr) throw invitedErr
+          // Erro aqui (ex: FK sem ON DELETE, como group_challenges) não pode
+          // contar como removida.
+          const { error: deleteErr } = await supabaseAdmin.from('profiles').delete().eq('user_id', user_id)
+          if (deleteErr) throw deleteErr
           removed++
         }
       } catch (err) {

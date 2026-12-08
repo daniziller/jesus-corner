@@ -4,11 +4,48 @@
 // vias precisam terminar exatamente na mesma gravação, então fica num só
 // lugar em vez de duplicar (isso mexe com acesso/dinheiro, divergir os dois
 // caminhos seria fácil de não notar).
+import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
+// Criado só quando precisa: o SDK do Stripe lança erro no construtor sem
+// chave, e a maioria dos convites nunca chega a falar com o Stripe.
+let stripeClient = null
+function getStripe() {
+  if (!stripeClient) stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2026-06-24.dahlia' })
+  return stripeClient
+}
+
+// Mesmos status de "ainda está sendo cobrado" de api/_lib/accessRules.js.
+const PAYING = new Set(['active', 'trialing', 'past_due'])
+
 export async function grantFreeAccessFromInvite(invite, userId) {
+  // Quem já paga não pode ganhar o vitalício por cima e continuar sendo
+  // cobrado: o upsert abaixo só troca as colunas que manda, então a
+  // assinatura antiga seguia viva (e, depois do vitalício, os eventos dela
+  // são ignorados pela RPC da 0088 — ninguém mais cancelava).
+  const { data: current, error: currentErr } = await supabaseAdmin
+    .from('subscriptions')
+    .select('access_type, status, billing_provider, stripe_subscription_id')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (currentErr) throw new Error(`lookup_failed: ${currentErr.message}`)
+
+  const paying = current && current.access_type === 'recurring' && PAYING.has(current.status)
+  // Assinatura de loja só a própria pessoa cancela, no Play/App Store — o
+  // servidor não consegue. Recusa ANTES de reivindicar, pro convite ficar
+  // pendente e entrar num login (ou novo resgate) depois que a assinatura da
+  // loja terminar.
+  if (paying && (current.billing_provider === 'google_play' || current.billing_provider === 'apple')) {
+    throw new Error('store_subscription_active')
+  }
+  const stripeSubscriptionToCancel = paying
+    && (current.billing_provider === 'stripe' || current.billing_provider == null)
+    && current.stripe_subscription_id
+    ? current.stripe_subscription_id
+    : null
+
   // Reivindica o convite PRIMEIRO, de forma atômica (.eq('status','pending')
   // no UPDATE + .select() pra saber quantas linhas realmente mudaram) — e só
   // concede acesso se essa reivindicação realmente afetou a linha. Na ordem
@@ -43,6 +80,22 @@ export async function grantFreeAccessFromInvite(invite, userId) {
       .eq('id', invite.id)
     if (rollbackErr) console.error('[invites] rollback failed:', rollbackErr.message)
     throw new Error(`grant_failed: ${upsertErr.message}`)
+  }
+
+  // Só cancela DEPOIS de o vitalício estar gravado — se o cancelamento
+  // viesse antes e a gravação falhasse, a pessoa ficava sem nada. O
+  // customer.subscription.deleted que o Stripe manda em seguida já é
+  // ignorado pela RPC (linha vitalícia). Falha aqui não desfaz o acesso:
+  // fica no log pra cancelar à mão no painel do Stripe.
+  if (stripeSubscriptionToCancel) {
+    try {
+      await getStripe().subscriptions.cancel(stripeSubscriptionToCancel)
+    } catch (err) {
+      // Já cancelada/inexistente no Stripe é o resultado que queríamos.
+      if (err?.code !== 'resource_missing') {
+        console.error(`[invites] ATENÇÃO: vitalício concedido mas a assinatura Stripe ${stripeSubscriptionToCancel} (user ${userId}) NÃO foi cancelada — cancelar à mão:`, err?.message ?? err)
+      }
+    }
   }
 }
 

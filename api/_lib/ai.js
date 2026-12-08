@@ -6,6 +6,7 @@
 // env var precisa ser setada); localmente precisa de AI_GATEWAY_API_KEY no
 // .env (ver .env.example).
 import { generateText as sdkGenerateText, Output } from 'ai'
+import { NoObjectGeneratedError } from 'ai'
 import { z } from 'zod'
 import { recordModelUsage } from './aiBudget.js'
 
@@ -15,7 +16,17 @@ import { recordModelUsage } from './aiBudget.js'
 // pessoa (pedido dela, 2026-11-18). As funções abaixo chamam generateText
 // como sempre; só o import mudou.
 async function generateText(options) {
-  const result = await sdkGenerateText(options)
+  let result
+  try {
+    result = await sdkGenerateText(options)
+  } catch (err) {
+    // JSON fora do schema: o SDK lança NoObjectGeneratedError DEPOIS de o
+    // modelo já ter respondido (tokens cobrados) — sem isto essa tentativa
+    // não entrava na conta da pessoa e os retries saíam de graça pro limite.
+    // Chamadas de um passo só, então err.usage é o total.
+    if (NoObjectGeneratedError.isInstance(err) && err.usage) recordModelUsage(options.model, err.usage)
+    throw err
+  }
   recordModelUsage(options.model, result.totalUsage ?? result.usage)
   return result
 }
@@ -552,7 +563,11 @@ ${buildFieldsLangInstruction(lang, 'questions')}`,
 const StudyDayContentSchema = z.object({
   teachingParagraph1: z.string().describe('Primeiro parágrafo (no idioma pedido) do ensino do dia — prosa corrida, nunca lista/tópicos, tom pastoral e direto: o que esse trecho diz, ancorado no texto específico (cite um detalhe concreto dele), ligado ao tema do estudo.'),
   teachingParagraph2: z.string().describe('Segundo parágrafo (no idioma pedido), continuando o primeiro — aprofunda ou aplica o que foi dito, ainda ancorado no texto, nunca genérico a ponto de servir pra qualquer trecho.'),
-  anchorVerse: z.number().int().describe('O número de UM versículo dentro da faixa lida — o que melhor resume o trecho pro tema do estudo. Só o número, o texto vem do original depois.'),
+  // Capítulo + versículo (não só o versículo): num dia de vários capítulos,
+  // só o número do versículo era resolvido no PRIMEIRO capítulo que o tinha
+  // — a IA pensava em Gn 39:21 e a pessoa via o texto de 37:21.
+  anchorChapter: z.number().int().describe('O capítulo do versículo-âncora, tirado da marcação [capítulo:versículo] que vem antes dele no texto fornecido.'),
+  anchorVerse: z.number().int().describe('O número de UM versículo dentro da faixa lida — o que melhor resume o trecho pro tema do estudo, tirado da marcação [capítulo:versículo] que vem antes dele no texto. Só o número, o texto vem do original depois.'),
   question: z.string().describe('Uma pergunta pessoal (uma frase, no idioma pedido, respondível em algumas frases, nunca genérica) que ajude a pessoa a aplicar esse trecho especificamente à vida dela, ligada ao tema do estudo — pergunta de diário, não um ensaio.'),
 })
 
@@ -563,10 +578,10 @@ export async function generateStudyDayContent({ book, chStart, chEnd, chapterTex
     output: Output.object({ schema: StudyDayContentSchema }),
     prompt: `Você é um guia de estudo bíblico escrevendo o ensino de um dia dentro de um estudo guiado de vários dias. O tema/pedido original de quem está fazendo o estudo: "${scope}".
 
-Texto de ${book} ${range} — a passagem de hoje dentro desse estudo:
+Texto de ${book} ${range} — a passagem de hoje dentro desse estudo (cada versículo vem precedido da marcação [capítulo:versículo]):
 "${chapterText}"
 
-Escreva o ensino do dia (dois parágrafos) e escolha o versículo-âncora e a pergunta pessoal do dia, todos ligados ao tema do estudo acima, não só ao trecho isoladamente.
+Escreva o ensino do dia (dois parágrafos) e escolha o versículo-âncora e a pergunta pessoal do dia, todos ligados ao tema do estudo acima, não só ao trecho isoladamente. O versículo-âncora (anchorChapter e anchorVerse) tem que ser um dos marcados no texto acima — copie os números da marcação, não cite de memória. Não escreva as marcações no ensino.
 
 ${buildFieldsLangInstruction(lang, 'teachingParagraph1, teachingParagraph2, question')}`,
   })

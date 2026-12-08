@@ -19,6 +19,7 @@
 //   ruído de base pequena).
 import { createClient } from '@supabase/supabase-js'
 import { computeGroupStats } from './admin/groups.js'
+import { fetchAllPaged } from './_lib/paged.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 const DAY_MS = 86400000
@@ -46,9 +47,17 @@ async function detectDenuncia() {
 
 async function detectCrescimento() {
   const { data: groups } = await supabaseAdmin.from('reading_groups').select('id, name, created_at')
-  const { data: allMembers } = await supabaseAdmin
-    .from('reading_group_members')
-    .select('group_id, user_id, status, joined_at, role')
+  // Paginado e só 'joined' (computeGroupStats já descarta o resto): a
+  // tabela inteira passa de 1.000 linhas cedo, e o corte silencioso deixava
+  // grupos com lista de membros pela metade — pico perdido ou inventado.
+  const { data: allMembers, error: membersErr } = await fetchAllPaged(supabaseAdmin, 'reading_group_members', 'group_id, user_id, status, joined_at, role', {
+    apply: q => q.eq('status', 'joined'),
+    order: ['group_id', 'user_id'],
+  })
+  if (membersErr) {
+    console.error('[detect-master-alerts] membros', membersErr.message)
+    return
+  }
   const membersByGroup = new Map()
   for (const m of allMembers ?? []) {
     if (!membersByGroup.has(m.group_id)) membersByGroup.set(m.group_id, [])

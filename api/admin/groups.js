@@ -17,6 +17,7 @@ export const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process
 const TWO_DAYS_MS = 2 * 86400000
 const SEVEN_DAYS_MS = 7 * 86400000
 const FOURTEEN_DAYS_MS = 14 * 86400000
+const READS_ID_CHUNK = 200
 
 // Exportada pra api/detect-master-alerts.js (Bloco 5, 42b) reaproveitar o
 // MESMO cálculo de "sinalizado por pico de entradas" em vez de duplicá-lo
@@ -32,27 +33,47 @@ export async function computeGroupStats(group, members) {
   const userIds = joined.map(m => m.user_id)
   let readingPct = 0
   let lastReadDaysAgo = null
+  // Leitura não carregou (erro do banco): readingPct vira null e o grupo NÃO
+  // é marcado como parado/inflado — antes o erro era ignorado e um grupo
+  // grande e saudável aparecia "parado" e "leitura caindo".
+  let readsUnknown = false
   if (userIds.length > 0) {
     const since = new Date(Date.now() - FOURTEEN_DAYS_MS).toISOString()
-    const { data: reads } = await fetchAllPaged(supabaseAdmin, 'chapters_read', 'user_id, created_at', { apply: q => q.in('user_id', userIds).gte('created_at', since) })
-    const readingIds = new Set((reads ?? []).filter(r => Date.now() - new Date(r.created_at).getTime() < SEVEN_DAYS_MS).map(r => r.user_id))
-    readingPct = Math.round((readingIds.size / memberCount) * 100)
-    const lastRead = (reads ?? []).reduce((max, r) => Math.max(max, new Date(r.created_at).getTime()), 0)
-    lastReadDaysAgo = lastRead > 0 ? Math.floor((Date.now() - lastRead) / 86400000) : null
+    // Em blocos de ids: o .in() vai na URL e, num grupo com algumas
+    // centenas de membros, passava do limite de tamanho.
+    const reads = []
+    for (let i = 0; i < userIds.length && !readsUnknown; i += READS_ID_CHUNK) {
+      const ids = userIds.slice(i, i + READS_ID_CHUNK)
+      const { data, error } = await fetchAllPaged(supabaseAdmin, 'chapters_read', 'user_id, created_at', { apply: q => q.in('user_id', ids).gte('created_at', since) })
+      if (error) {
+        console.error('Failed to load group reads:', error.message)
+        readsUnknown = true
+      } else {
+        reads.push(...(data ?? []))
+      }
+    }
+    if (readsUnknown) {
+      readingPct = null
+    } else {
+      const readingIds = new Set(reads.filter(r => Date.now() - new Date(r.created_at).getTime() < SEVEN_DAYS_MS).map(r => r.user_id))
+      readingPct = Math.round((readingIds.size / memberCount) * 100)
+      const lastRead = reads.reduce((max, r) => Math.max(max, new Date(r.created_at).getTime()), 0)
+      lastReadDaysAgo = lastRead > 0 ? Math.floor((Date.now() - lastRead) / 86400000) : null
+    }
   }
 
   const spikeFlag = recentJoins >= 5 && recentJoins >= avgDailyJoins * 10
-  const inflatedFlag = memberCount >= 50 && readingPct < 30
+  const inflatedFlag = !readsUnknown && memberCount >= 50 && readingPct < 30
   const flagged = spikeFlag || inflatedFlag
   const reasons = []
   if (spikeFlag) reasons.push(`Entradas ${Math.round(recentJoins / Math.max(avgDailyJoins, 0.1))}× acima da média do grupo`)
   if (inflatedFlag) reasons.push('leitura caindo')
 
-  const stopped = lastReadDaysAgo === null || lastReadDaysAgo > 14
+  const stopped = !readsUnknown && (lastReadDaysAgo === null || lastReadDaysAgo > 14)
 
   return {
     memberCount, readingPct, recentJoins, flagged, spikeFlag,
-    whyFlagged: reasons.join(' e '), stopped, lastReadDaysAgo,
+    whyFlagged: reasons.join(' e '), stopped, lastReadDaysAgo, readsUnknown,
   }
 }
 
