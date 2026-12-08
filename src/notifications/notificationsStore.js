@@ -3,10 +3,10 @@
 // só ler/marcar como lida a própria linha (ver
 // supabase/migrations/0018_notifications.sql); criar é só a service role.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 export async function getUnreadNotifications() {

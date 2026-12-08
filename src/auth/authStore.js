@@ -3,6 +3,7 @@
 // progresso do app (leitura, oração, notas etc.) mora à parte, na tabela
 // user_data (ver src/backend/userDataStore.js).
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 import { isUnderMinAge, MIN_AGE } from '../privacy/minAge'
 
 export function isValidEmail(email) {
@@ -204,6 +205,14 @@ export async function logout() {
   await supabase.auth.signOut()
 }
 
+// Avisa o App de eventos de sessão (ex: SIGNED_OUT quando a sessão cai
+// sozinha — saiu em outra aba/aparelho, token revogado). Devolve a função
+// que cancela a inscrição.
+export function onAuthEvent(callback) {
+  const { data } = supabase.auth.onAuthStateChange((event, session) => callback(event, session))
+  return () => data?.subscription?.unsubscribe()
+}
+
 // Entrar com Google/Apple (botões da tela 13b, LoginScreen.jsx). Usa o fluxo
 // OAuth do próprio Supabase: redireciona pro provedor e volta pra esta
 // mesma origem já com sessão (onAuthStateChange acima cuida do resto). Só
@@ -275,8 +284,7 @@ export async function resetPassword({ email, code, newPassword }) {
 // pra senha forte (ver migration 0026 e ForceChangePasswordStep em
 // AuthScreen.jsx). Lido do próprio perfil.
 export async function needsPasswordChange() {
-  const { data: userData } = await supabase.auth.getUser()
-  const userId = userData?.user?.id
+  const userId = await getSessionUserId()
   if (!userId) return false
   // A policy de SELECT em profiles também libera amigos aceitos e colegas
   // de grupo, não só o dono (ver 0002_friends_groups_challenges.sql) — sem
@@ -311,8 +319,8 @@ export async function changePassword(newPassword) {
   if (!isValidPassword(newPassword)) {
     throw new Error('A nova senha precisa ter pelo menos 8 caracteres, com maiúscula, minúscula, número e caractere especial.')
   }
-  const { data: userData } = await supabase.auth.getUser()
+  const userId = await getSessionUserId()
   const { error } = await supabase.auth.updateUser({ password: newPassword })
   if (error) throw new Error(isSamePasswordError(error.message) ? 'same_as_old_password' : error.message)
-  await clearPasswordNeedsUpdate(userData?.user?.id)
+  await clearPasswordNeedsUpdate(userId)
 }

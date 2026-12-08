@@ -6,11 +6,11 @@
 // daí pra frente funciona como qualquer outro plano alternativo (mesmo
 // mecanismo de src/plan/resolveActivePlan.js).
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 import { authHeaders } from '../lib/authHeaders'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 // Convites de plano de grupo ainda pendentes pra mim, em qualquer grupo do

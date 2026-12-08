@@ -10,15 +10,15 @@
 // /d/:username de verdade exige que o link aponte pra onde essa rota
 // realmente existe.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 import { resolveAvatarUrl } from '../profile/profileStore'
 import { sendFriendRequestByUserId } from './friendsStore'
 
 const APP_URL = 'https://app.jesuscorner.app'
 const PENDING_USERNAME_KEY = 'jc_pending_friend_username'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 // Só letras minúsculas/dígitos, sem acento nem espaço — mesmo alfabeto da

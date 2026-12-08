@@ -10,10 +10,10 @@
 // via saveThemePlan (themePlansStore.js). O banco e a cópia pessoal nunca
 // se misturam: apagar do banco (withdrawStudy) não mexe em quem já usou.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 function mapStudyRow(row) {

@@ -26,11 +26,11 @@
 // verdade. Toda tela que chama essas funções já tinha um `.catch()`
 // escrito esperando por isso; só nunca disparava.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 import { dateKey } from '../utils/dateKey'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 function mapFeedRow(row) {

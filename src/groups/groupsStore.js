@@ -3,10 +3,10 @@
 // "só moderador promove" mora nas RPCs do banco
 // (supabase/migrations/0002_friends_groups_challenges.sql), não aqui.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 // Grupos dos quais já sou membro de verdade (status 'joined').

@@ -14,7 +14,7 @@ import ConsentRefreshScreen from './screens/ConsentRefreshScreen'
 import AiConsentSheet from './privacy/AiConsentSheet'
 import { needsConsentRefresh, flushPendingConsents } from './privacy/consent'
 import LanguageSelectScreen from './screens/LanguageSelectScreen'
-import { migrateGuestRow } from './backend/userDataStore'
+import { migrateGuestRow, resetSessionGuard } from './backend/userDataStore'
 import { migrateGuestExtraTables } from './backend/guestTableStore'
 import { clearGuestInviteState } from './onboarding/guestInviteStore'
 import { saveOnboardingAnswers, getOnboardingAnswers, clearOnboardingAnswers, savePendingReminder, getPendingReminder, clearPendingReminder } from './onboarding/onboardingAnswers'
@@ -72,7 +72,7 @@ import UpgradeScreen from './screens/UpgradeScreen'
 import AdminScreen from './screens/AdminScreen'
 import AdminMfaGate from './admin/AdminMfaGate'
 import HandsFreeScreen from './screens/HandsFreeScreen'
-import { getCurrentUser, logout, updateLanguage, needsPasswordChange } from './auth/authStore'
+import { getCurrentUser, logout, updateLanguage, needsPasswordChange, onAuthEvent } from './auth/authStore'
 import { getCompletedSet, markKeysDone, markKeysUndone } from './progress/progressStore'
 import { restartReading } from './reading/reiniciarStore'
 import { markChaptersManually, unmarkChaptersManually } from './bible/manualChapterMarks'
@@ -95,7 +95,6 @@ import { getStudyFinishPrefs } from './studies/studyFinishPrefsStore'
 import { WEEKDAY_FULL } from './routine/weeklyDaysMath'
 import { STEP_ORDER } from './routine/planTodayRows'
 import { dateKey } from './utils/dateKey'
-import { resetPremiumSpeechAuth } from './audio/premiumSpeech'
 import { getSelectedPlanId, setSelectedPlanId } from './plan/planStore'
 import { getActiveAltPlan, setActiveAltPlan as persistActiveAltPlan } from './plan/activePlanStore'
 import { resolveActivePlanSessions } from './plan/resolveActivePlan'
@@ -168,7 +167,7 @@ import { applyPendingInvite, redeemPendingInviteCode } from './invites/inviteSto
 import { savePendingFriendUsername, redeemPendingFriendUsername } from './friends/inviteLinkStore'
 import { applyPendingOnboardingChoices } from './onboarding/pendingOnboardingChoices'
 import { logActivity } from './activity/activityStore'
-import { syncPushTimezone, subscribeToPush } from './notifications/pushStore'
+import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, getMyReminderSchedule } from './notifications/pushStore'
 import { avatarInitialsOf } from './utils/avatarInitials'
 
 function defaultBlockIdFor(completedSet, planId, readingOrder, readingMinutesPerDay = null) {
@@ -431,6 +430,11 @@ export default function App() {
   // de carregamento em vez de renderizar com dados parciais/errados.
   const [bootstrapped, setBootstrapped] = useState(false)
   const [authUser, setAuthUser] = useState(null)
+  // Espelho de authUser pro ouvinte de eventos de sessão (registrado uma vez
+  // só, então não enxerga o estado atual pelo closure).
+  const authUserRef = useRef(null)
+  authUserRef.current = authUser
+  const resetSessionStateRef = useRef(null)
   // Sessão ativa cujo consentimento obrigatório está faltando ou é de uma
   // versão anterior da política (ver POLICY_VERSION em src/privacy/consent.js).
   // Bloqueia o app até a pessoa reconsentir ou sair — o AuthScreen já cobre
@@ -650,6 +654,13 @@ export default function App() {
   const tabHistoryRef = useRef([])
   tabHistoryRef.current = tabHistory
   const screensRef = useRef(null)
+  const persistentTabsRef = useRef(new Set(['prayer', 'reflection']))
+  // Dia que compõe o key de Oração/Reflexão (ver o render). Só avança com a
+  // tela fora da frente e o relógio parado: avaliar dateKey() direto no key
+  // remontava a tela no meio de uma sessão que passava da meia-noite (bastava
+  // pausar ou bloquear o celular), perdendo etapa, notas e o tempo corrido.
+  const prayerDayRef = useRef(dateKey())
+  const reflectionDayRef = useRef(dateKey())
   const completedSetRef = useRef(completedSet)
   completedSetRef.current = completedSet
   const guidedAdvanceTimerRef = useRef(null)
@@ -784,6 +795,10 @@ export default function App() {
   // GroupPlanProposalScreen.jsx (22d: "Enviar para o grupo"). Null fora
   // dessa janela — mesmo padrão de generatedStudyPlan acima.
   const [generatedGroupPlan, setGeneratedGroupPlan] = useState(null)
+  // Plano de grupo aberto pelo painel do moderador (o último enviado ao
+  // grupo dele) — que pode não ser o plano ativo da pessoa, nem um que ela
+  // aceitou. null = o leitor mostra o plano de grupo ativo dela.
+  const [readerGroupPlan, setReaderGroupPlan] = useState(null)
   // "Auto-abrir" — consumidos por ThemePlanScreen/ChronologicalPlanScreen
   // quando "Continuar sessão" (Home/Rotina) aponta pra um plano alternativo,
   // mesmo padrão de journeyEntryMode/journeyResumeSessionId abaixo.
@@ -1032,6 +1047,13 @@ export default function App() {
         // src/backend/guestTableStore.js.
         await migrateGuestExtraTables().catch(err => console.error('Failed to migrate guest extra tables', err))
         clearGuestInviteState()
+        // Quem confirma o e-mail pelo link volta por aqui, não por
+        // handleAuthenticated — sem isto o lembrete escolhido no
+        // onboarding nunca virava inscrição e as respostas ficavam
+        // guardadas no aparelho. Sem esperar: subscribeToPush aguarda o
+        // service worker.
+        clearOnboardingAnswers()
+        applyPendingReminder()
       }
 
       // Aplica plano/ordem de leitura pendentes (salvos no onboarding se a
@@ -1142,6 +1164,27 @@ export default function App() {
     return () => { cancelled = true }
   }, [])
 
+  // A sessão pode cair sem a pessoa tocar em "Sair": saiu em outra aba, saiu
+  // em outro aparelho (o signOut padrão encerra todas as sessões da conta),
+  // token revogado. Antes nada no App percebia — a tela seguia mostrando a
+  // conta e tudo o que a pessoa fazia ia parar no armazenamento de
+  // convidado, sumindo ou sendo misturado na próxima conta que entrasse.
+  // Agora volta pra tela de entrada. Nunca chama logout() daqui: o signOut
+  // emite SIGNED_OUT de novo.
+  useEffect(() => {
+    return onAuthEvent((event, session) => {
+      const current = authUserRef.current
+      if (!current || current.isGuest) return
+      if (event === 'SIGNED_OUT') {
+        setTimeout(() => resetSessionStateRef.current?.(), 0)
+      } else if (event === 'SIGNED_IN' && session?.user?.id && session.user.id !== current.id) {
+        // Outra aba entrou numa conta diferente: o estado em memória é da
+        // conta anterior.
+        window.location.reload()
+      }
+    })
+  }, [])
+
   // Mantém o fuso horário guardado da inscrição de push em dia com o do
   // aparelho — assim o lembrete de leitura continua tocando na hora local
   // escolhida (ex: 7h) mesmo depois de a pessoa mudar de fuso, sem precisar
@@ -1242,7 +1285,9 @@ export default function App() {
     // recarregar. Nada mais salvou? Vai pra Home.
     const hist = tabHistoryRef.current
     let i = hist.length - 1
-    while (i >= 0 && screensRef.current?.[hist[i]] == null) i--
+    // Oração, Reflexão e (no Premium) Anotações/Estudos não estão no mapa
+    // `screens` — ficam montadas por fora — e não podem ser puladas.
+    while (i >= 0 && !persistentTabsRef.current.has(hist[i]) && screensRef.current?.[hist[i]] == null) i--
     const target = i >= 0 ? hist[i] : 'home'
     setTabHistory(i >= 0 ? hist.slice(0, i) : [])
     setActiveTab(target)
@@ -1696,6 +1741,7 @@ export default function App() {
     // então abre direto no leitor (GroupPlanReaderScreen.jsx acha sozinho
     // onde a pessoa parou, via completedSet).
     if (active.kind === 'group') {
+      setReaderGroupPlan(null)
       goToTab('groupPlanReader')
       return
     }
@@ -2245,7 +2291,7 @@ export default function App() {
       goToTab('themePlan')
     }
     else if (d.tab === 'chronologicalPlan') openChronoSession(d.movementId)
-    else if (d.tab === 'groupPlanReader') goToTab('groupPlanReader')
+    else if (d.tab === 'groupPlanReader') { setReaderGroupPlan(null); goToTab('groupPlanReader') }
   }
 
   // Rebusca a assinatura e atualiza o estado — usado depois de resgatar um
@@ -2325,6 +2371,9 @@ export default function App() {
     if (!pending) return
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
     try {
+      // Já existe lembrete deste aparelho nesta conta (ajustado em Perfil
+      // depois): não troca pelo horário antigo do onboarding.
+      if (await getMyReminderSchedule()) { clearPendingReminder(); return }
       await subscribeToPush({ hour: pending.hour, minute: pending.minute, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] })
       clearPendingReminder()
     } catch (err) {
@@ -2441,8 +2490,31 @@ export default function App() {
   const [applicationRefreshVersion, setApplicationRefreshVersion] = useState(0)
   function bumpApplicationRefresh() { setApplicationRefreshVersion(v => v + 1) }
 
+  // Sair por vontade própria. A inscrição de push deste aparelho é apagada
+  // ANTES do signOut (o delete precisa do JWT da conta): sem isso, o
+  // aparelho seguia recebendo os lembretes e o resumo semanal da conta que
+  // saiu, e a próxima conta não conseguia gravar o próprio horário (a linha
+  // do endpoint era da outra pessoa, e a RLS barrava). Com limite de tempo:
+  // sem service worker registrado, serviceWorker.ready nunca resolve.
   function handleLogout() {
-    logout().catch(err => console.error('Failed to logout', err))
+    clearPendingReminder()
+    const pushOff = Promise.race([
+      unsubscribeFromPush(),
+      new Promise(resolve => setTimeout(resolve, 3000)),
+    ]).catch(() => {})
+    pushOff
+      .then(() => logout())
+      .catch(err => console.error('Failed to logout', err))
+      .finally(() => resetSessionGuard())
+    resetSessionState()
+  }
+
+  resetSessionStateRef.current = resetSessionState
+
+  // Zera tudo o que é da conta, sem chamar o signOut — usado pelo
+  // handleLogout e quando a sessão cai sozinha (ver o efeito de onAuthEvent).
+  function resetSessionState() {
+    resetSessionGuard()
     setAuthUser(null)
     setCompletedSet(new Set())
     setPlanId('standard')
@@ -2469,6 +2541,7 @@ export default function App() {
     setGroupPlans([])
     setPendingGroupPlanInvites([])
     setGeneratedGroupPlan(null)
+    setReaderGroupPlan(null)
     setChapterRoom(null)
     setMonthRecap(null)
     // Estado transitório por pessoa (varredura 2026-10-25) — sem zerar,
@@ -2493,7 +2566,6 @@ export default function App() {
     setAdjustDraft(null)
     setAdminGroupId(null)
     setPasswordChangeNeeded(false)
-    resetPremiumSpeechAuth()
     // Caches por pessoa no localStorage (sem namespace por conta): a
     // próxima conta no mesmo aparelho via as perguntas à IA, o "você parou
     // em…" e os capítulos recentes de quem saiu.
@@ -2826,7 +2898,7 @@ export default function App() {
   function continueStudyDayToNextStep() {
     const nextKey = (session.todaysSteps ?? []).find(k => !session.todayRoutine?.[k])
     if (!nextKey) {
-      setRoutineCompleteInfo({ steps: session.todaysSteps ?? ['study'], readingSession: lastReadSession })
+      setRoutineCompleteInfo({ steps: session.todaysSteps?.length ? session.todaysSteps : ['study'], readingSession: lastReadSession })
       goToTab('routineComplete')
       return
     }
@@ -2853,7 +2925,7 @@ export default function App() {
     if (gf && gf.steps[gf.idx] === 'reflection') { advanceGuided('reflection'); return }
     const nextKey = (session.todaysSteps ?? []).find(k => k !== 'reflection' && !session.todayRoutine?.[k])
     if (!nextKey) {
-      setRoutineCompleteInfo({ steps: session.todaysSteps ?? ['reflection'], readingSession: lastReadSession })
+      setRoutineCompleteInfo({ steps: session.todaysSteps?.length ? session.todaysSteps : ['reflection'], readingSession: lastReadSession })
       goToTab('routineComplete')
       return
     }
@@ -3417,7 +3489,14 @@ export default function App() {
     groupPlanProposal: generatedGroupPlan
       ? <GroupPlanProposalScreen session={session} authUser={authUser} plan={generatedGroupPlan} onBack={goBack} onSend={sendGeneratedGroupPlan} />
       : null,
-    groupPlanReader: <GroupPlanReaderScreen session={session} authUser={authUser} completedSet={completedSet} plan={groupPlans.find(p => p.id === activeAltPlan?.planId)} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onBack={goBack} onGoToReflectionFrom={goToReflectionFrom} />,
+    // null quando não há plano (ex: o moderador trocou o próprio plano):
+    // o goBack pula a entrada em vez de voltar pra uma tela vazia.
+    groupPlanReader: (() => {
+      const plan = readerGroupPlan ?? groupPlans.find(p => p.id === activeAltPlan?.planId)
+      return plan
+        ? <GroupPlanReaderScreen session={session} authUser={authUser} completedSet={completedSet} plan={plan} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onBack={goBack} onGoToReflectionFrom={goToReflectionFrom} />
+        : null
+    })(),
     chronologicalPlan: !hasPremium
       ? <PremiumRequired feature="generic" lang={session.lang} onNavigate={navigateTo} />
       : <ChronologicalPlanScreen session={session} authUser={authUser} completedSet={completedSet} paceId={session.activePlan.paceId ?? 'standard'} autoOpenMovementId={chronoAutoOpenMovementId} autoOpenSessionId={chronoAutoOpenSessionId} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onGoToReflectionFrom={goToReflectionFrom} onBack={goBack} />,
@@ -3558,7 +3637,7 @@ export default function App() {
     // 42i "Painel do grupo" (handoff-admin-42, Bloco 2) — substitui a 19c
     // antiga por inteiro (README do pacote). Alcançada pela folha do
     // Perfil ou pelo cabeçalho do grupo em Comunidade.
-    groupAdmin: <GroupAdminScreen session={session} authUser={authUser} myGroup={myModeratorGroup} moderatedGroups={moderatedGroups} onSwitchGroup={setAdminGroupId} onBack={goBack} onNavigate={navigateTo} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenReportedMessages={groupId => { setReportedMessageGroupId(groupId); goToTab('reportedMessage') }} onOpenMembers={groupId => { setGroupMembersGroupId(groupId); goToTab('groupMembers') }} onOpenReadingActivity={groupId => { setGroupReadingActivityGroupId(groupId); goToTab('groupReadingActivity') }} />,
+    groupAdmin: <GroupAdminScreen session={session} authUser={authUser} myGroup={myModeratorGroup} moderatedGroups={moderatedGroups} onSwitchGroup={setAdminGroupId} onBack={goBack} onNavigate={navigateTo} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenReportedMessages={groupId => { setReportedMessageGroupId(groupId); goToTab('reportedMessage') }} onOpenMembers={groupId => { setGroupMembersGroupId(groupId); goToTab('groupMembers') }} onOpenReadingActivity={groupId => { setGroupReadingActivityGroupId(groupId); goToTab('groupReadingActivity') }} onOpenGroupPlan={plan => { setReaderGroupPlan(plan); goToTab('groupPlanReader') }} />,
     // Mensagem denunciada (handoff-admin-42, 42l) — fila do admin do grupo.
     reportedMessage: reportedMessageGroupId
       ? <ReportedMessageScreen session={session} groupId={reportedMessageGroupId} onBack={goBack} />
@@ -3599,6 +3678,9 @@ export default function App() {
     }),
   }
   screensRef.current = screens
+  if (activeTab !== 'prayer' && !prayerTimerRunning) prayerDayRef.current = dateKey()
+  if (activeTab !== 'reflection' && !reflectionTimerRunning) reflectionDayRef.current = dateKey()
+  persistentTabsRef.current = new Set(['prayer', 'reflection', ...(hasPremium ? ['notes', 'studies'] : [])])
 
   // Leitura imersiva (redesign 1b) — a leitura guiada de hoje ocupa a tela
   // inteira, sem barra de navegação nem sidebar: só a Palavra e os
@@ -3676,12 +3758,12 @@ export default function App() {
                 key troca ao concluir o passo e na virada do dia. */}
             {prayerVisitedRef.current && (
               <div style={{ display: activeTab === 'prayer' ? 'contents' : 'none' }}>
-                <PrayerScreen key={`${dateKey()}-${prayerRunKey}`} session={session} authUser={authUser} stepMinutes={stepMinutes} active={activeTab === 'prayer'} onPrayerCompleted={finishPrayerStep} onNavigate={navigateTo} onExitGuided={exitGuidedRoutine} onBack={goBack} timerControlsRef={prayerTimerControlsRef} onTimerRunningChange={setPrayerTimerRunning} />
+                <PrayerScreen key={`${prayerDayRef.current}-${prayerRunKey}`} session={session} authUser={authUser} stepMinutes={stepMinutes} active={activeTab === 'prayer'} onPrayerCompleted={finishPrayerStep} onNavigate={navigateTo} onExitGuided={exitGuidedRoutine} onBack={goBack} timerControlsRef={prayerTimerControlsRef} onTimerRunningChange={setPrayerTimerRunning} />
               </div>
             )}
             {reflectionVisitedRef.current && (
               <div style={{ display: activeTab === 'reflection' ? 'contents' : 'none' }}>
-                <ReflectionScreen key={`${dateKey()}-${reflectionRunKey}`} session={session} authUser={authUser} stepMinutes={stepMinutes} active={activeTab === 'reflection'} lastReadChapterInfo={lastReadChapterInfo} onReflectionCompleted={finishReflectionStep} onExitGuided={exitGuidedRoutine} onBack={goBack} onApplicationChanged={bumpApplicationRefresh} timerControlsRef={reflectionTimerControlsRef} onTimerRunningChange={setReflectionTimerRunning} />
+                <ReflectionScreen key={`${reflectionDayRef.current}-${reflectionRunKey}`} session={session} authUser={authUser} stepMinutes={stepMinutes} active={activeTab === 'reflection'} lastReadChapterInfo={lastReadChapterInfo} onReflectionCompleted={finishReflectionStep} onExitGuided={exitGuidedRoutine} onBack={goBack} onApplicationChanged={bumpApplicationRefresh} timerControlsRef={reflectionTimerControlsRef} onTimerRunningChange={setReflectionTimerRunning} />
               </div>
             )}
             {hasPremium && notesVisitedRef.current && (

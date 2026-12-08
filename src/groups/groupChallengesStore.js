@@ -3,6 +3,7 @@
 // (endpoint HTTP, não RPC); publicar/marcar dia lido são RPCs simples, no
 // mesmo padrão dos outros stores de src/groups/.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 import { parseLocalDateKey } from '../utils/dateKey'
 
 export async function generateGroupChallenge(groupId, text, lang) {
@@ -77,13 +78,13 @@ export async function getActiveGroupChallenge(groupId) {
 }
 
 export async function getMyGroupChallengeProgress(challengeId) {
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return []
+  const userId = await getSessionUserId()
+  if (!userId) return []
   const { data, error } = await supabase
     .from('group_challenge_members')
     .select('completed_days')
     .eq('challenge_id', challengeId)
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .maybeSingle()
   if (error) { console.error('[groupChallengesStore] getMyGroupChallengeProgress failed:', error.message); return [] }
   return data?.completed_days ?? []

@@ -5,10 +5,10 @@
 // fica por conta de quem chama (ver src/screens/GroupsScreen.jsx), não
 // aqui — este store só busca/grava as chaves cruas.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 // Propõe um novo desafio num grupo — qualquer membro pode chamar (a RLS

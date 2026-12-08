@@ -196,7 +196,7 @@ check('releitura não muda a roda', computeBibleProgress(blockKeys).capitulosLid
 // ── Ritmo, estimativas, projeção ───────────────────────────────────────
 const recentRows = Array.from({ length: 30 }, (_, i) => ({ livro: 'Gênesis', capitulo: i + 1, created_at: new Date(2026, 10, 10 - i).toISOString() }))
 const stRate = statsFor(new Set(recentRows.map(r => `Gênesis:${r.capitulo}`)), { chapterRows: recentRows })
-check('ritmo 8 semanas: 30 capítulos em 56 dias ≈ 16,1/mês', Math.round(familyRatePerMonth('leitura', stRate, computeFamilyStates(stRate)) * 10) / 10, 16.1)
+check('ritmo 8 semanas: 30 capítulos em 56 dias ≈ 16,1/mês', Math.round(familyRatePerMonth('leitura', stRate, computeFamilyStates(stRate), new Date(2026, 10, 10)) * 10) / 10, 16.1)
 check('monthsToNext: 20 que faltam a 16/mês = 1,25 meses; ritmo 0 → null; > 36 meses → null', [monthsToNext(20, 16), monthsToNext(20, 0), monthsToNext(1000, 10)], [1.25, null, null])
 check('readingRatePerDay: menos de 14 dias de uso → null', readingRatePerDay(recentRows, new Date(2026, 10, 1).toISOString(), today), null)
 const rate = readingRatePerDay(recentRows, new Date(2026, 8, 1).toISOString(), today)

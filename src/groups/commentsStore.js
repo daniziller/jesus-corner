@@ -4,10 +4,10 @@
 // a UI só deve *esconder* o botão de apagar pra quem não pode, nunca
 // confiar só nisso.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 // Comentários de um grupo, mais antigos primeiro — cada um já com nome do

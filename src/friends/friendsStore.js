@@ -5,11 +5,11 @@
 // RLS definida em supabase/migrations/0002_friends_groups_challenges.sql,
 // não o código aqui.
 import { supabase } from '../lib/supabaseClient'
+import { getSessionUserId } from '../lib/sessionUser'
 import { resolveAvatarUrl } from '../profile/profileStore'
 
-async function getUserId() {
-  const { data } = await supabase.auth.getUser()
-  return data?.user?.id ?? null
+function getUserId() {
+  return getSessionUserId()
 }
 
 // Amigos já aceitos — {friendshipId, userId, name, avatarUrl} pra cada
