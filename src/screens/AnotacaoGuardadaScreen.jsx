@@ -14,7 +14,7 @@ import { shareNote } from '../anotar/levarAoGrupo'
 import { whoSeesLabel } from '../anotar/anotarMath'
 import {
   savedTitle, savedHeaderLine, summaryLabel, summaryNote, summaryPlan, storedSummary, summaryParts, savedNumbers, savedPoints,
-  pointsLabel, passagesLabel, markLabel, savedPassages, passagesToMark, markState, readLine, groupsToShare, sharedLine,
+  pointsLabel, passagesLabel, markLabel, savedPassages, passagesToMark, markState, readLine, groupsToShare, postsToRemove, nextGroupPosts, sharedLine,
   notSharedNoPassage, notSharedFailed, shareTextOfNote,
 } from '../anotar/guardadaMath'
 import DetalhesDaAnotacao from '../components/anotar/DetalhesDaAnotacao'
@@ -41,6 +41,7 @@ export default function AnotacaoGuardadaScreen({ lang = 'pt', api = anotarApi, n
   const [notice, setNotice] = useState(arrivedWith)
   const [memberCounts, setMemberCounts] = useState({})
   const [busy, setBusy] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState(false)
   const sharedBefore = useRef([])
   const asked = useRef(null)
 
@@ -125,19 +126,38 @@ export default function AnotacaoGuardadaScreen({ lang = 'pt', api = anotarApi, n
     setDetails(focus)
   }
   // Fechar os detalhes: um grupo escolhido agora, numa anotação já
-  // finalizada, recebe a anotação — e a linha de confirmação aparece.
+  // finalizada, recebe a anotação — e a linha de confirmação aparece. Um
+  // grupo tirado de "Quem vê" perde a publicação (postsToRemove); se tirar
+  // falhar, o grupo volta à escolha — o rótulo nunca esconde um grupo que
+  // ainda vê a anotação.
   async function closeDetails() {
     setDetails(null)
-    const ids = groupsToShare({ chosen: draft.sharedGroupIds, wasFinalized: !!draft.finalizedAt, sharedBefore: sharedBefore.current })
-    if (ids.length === 0) return
-    const result = await shareNote(api, draft, ids)
-    if (result.failed.length) change({ sharedGroupIds: draft.sharedGroupIds.filter(id => !result.failed.includes(id)) })
-    setNotice(result)
+    const chosen = draft.sharedGroupIds
+    const wasFinalized = !!draft.finalizedAt
+    const ids = groupsToShare({ chosen, wasFinalized, sharedBefore: sharedBefore.current })
+    const removing = postsToRemove({ chosen, wasFinalized, sharedBefore: sharedBefore.current, groupPosts: draft.groupPosts })
+    if (ids.length === 0 && removing.length === 0) return
+    const [result, unpublished] = await Promise.all([
+      shareNote(api, draft, ids),
+      Promise.allSettled(removing.map(x => api.unpublish(x.postId))),
+    ])
+    const removed = removing.filter((_, i) => unpublished[i].status === 'fulfilled').map(x => x.groupId)
+    const stillThere = removing.filter((_, i) => unpublished[i].status === 'rejected').map(x => x.groupId)
+    change(prev => ({
+      ...prev,
+      sharedGroupIds: [...prev.sharedGroupIds.filter(id => !result.failed.includes(id)), ...stillThere.filter(id => !prev.sharedGroupIds.includes(id))],
+      groupPosts: nextGroupPosts(prev.groupPosts, { added: result.shared, removed }),
+    }))
+    if (ids.length) setNotice(result)
   }
   async function undoShare() {
     const undone = notice.shared
     setNotice(null)
-    change({ sharedGroupIds: draft.sharedGroupIds.filter(id => !undone.some(x => x.groupId === id)) })
+    change(prev => ({
+      ...prev,
+      sharedGroupIds: prev.sharedGroupIds.filter(id => !undone.some(x => x.groupId === id)),
+      groupPosts: nextGroupPosts(prev.groupPosts, { removed: undone.map(x => x.groupId) }),
+    }))
     await Promise.allSettled(undone.filter(x => x.postId).map(x => api.unpublish(x.postId)))
   }
   async function share() {
@@ -151,12 +171,15 @@ export default function AnotacaoGuardadaScreen({ lang = 'pt', api = anotarApi, n
   async function remove() {
     setMenu(false)
     if (!(await perguntar({ title: t('confirmations.deleteNoteTitle', undefined, lang), text: t('confirmations.cantUndo', undefined, lang), confirmLabel: t('confirmations.deleteBtn', undefined, lang) }))) return
+    setDeleteFailed(false)
     discard()
     try {
       await api.remove(draft.id)
       onDeleted()
     } catch (err) {
+      // Antes a tela ficava como se nada tivesse acontecido.
       console.error('[anotar] apagar', err)
+      setDeleteFailed(true)
     }
   }
 
@@ -176,6 +199,7 @@ export default function AnotacaoGuardadaScreen({ lang = 'pt', api = anotarApi, n
           </button>
         </div>
 
+        {deleteFailed && <p style={s.deleteFailed} role="alert">{N('deleteFailed')}</p>}
         <div style={s.scroll}>
           <div style={s.body}>
             {summary.state !== 'none' && summary.state !== 'idle' && (
@@ -293,6 +317,7 @@ const s = {
   title: { fontFamily: FONT, fontSize: 17, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-.5px', color: 'var(--bento-ink)', margin: '0 0 3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   untitled: { color: 'var(--bento-t4)' },
   sub: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.2, color: 'var(--bento-t3)', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+  deleteFailed: { flexShrink: 0, fontFamily: FONT, fontSize: 11.5, fontWeight: 700, lineHeight: 1.45, color: 'var(--bento-now-text)', margin: '10px 22px 0' },
   problem: { fontFamily: FONT, fontSize: 13, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-t3)', margin: '18px 22px 0' },
 
   scroll: { flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' },

@@ -12,7 +12,7 @@ import { computeBookChapterCounts } from '../src/utils/progress.js'
 import { computeBibleProgress, closestSeal, nextUnreadChapter, nextBlockToLight } from '../src/gamification/bibleProgressMath.js'
 import { goalForWeek, appendGoalHistory, computeMetWeeks, computeWeeksInGoal, computeWeekCapsules, computeWeekDayStates, computeCurrentWeekGoal } from '../src/gamification/weeksMath.js'
 import { computeFamilyStates, thresholdDate, tempoStats, oracaoStats, dayKeyToIso, familyRatePerMonth, monthsToNext, bookPosition } from '../src/gamification/familiesMath.js'
-import { computeEarnedAchievements, mergeAchievementStore, mergeBookSeals, markSeen, unseenIds, countEarned, pickClosest, pickCelebration, startReread, recordRereadChapter } from '../src/gamification/achievementsMath.js'
+import { computeEarnedAchievements, mergeAchievementStore, mergeBookSeals, markSeen, unseenIds, countEarned, pickClosest, alignFamiliesWithStore, pickCelebration, startReread, recordRereadChapter } from '../src/gamification/achievementsMath.js'
 import { readingRatePerDay, projectPercentInOneYear, estimateBibleCompletion, projectBookReads, firstActivityIso } from '../src/gamification/projectionMath.js'
 import { computeSlices, fillPath, markerAngle, USABLE_DEGREES, START_DEGREES, GAP_BLOCK, sectorPath } from '../src/gamification/wheelGeometry.js'
 import { formatInt, formatPct, faltamPhrase, deOf, monthYearShort, dayMonthLong, formatDuration, monthYearLong } from '../src/gamification/format.js'
@@ -183,6 +183,22 @@ check('parabéns: prioridade livro > bloco > maior degrau', [pickCelebration(['J
 const closest = pickClosest(computeFamilyStates(statsFor(eleven, { sessionRows: sessions })).families)
 check('a mais perto: tempo 1/10 (10%) < leitura 11/50 (22%)', [closest.familyId, closest.nome, closest.remaining], ['leitura', 'Cinquenta capítulos', 39])
 check('a mais perto leva o progresso entre o degrau atual e o próximo (11 entre 10 e 50)', closest.progress, 1 / 40)
+// Desmarcar capítulos depois de ganhar: a próxima é a primeira ainda não
+// gravada, nunca uma medalha já ganha.
+{
+  const fsEleven = computeFamilyStates(statsFor(eleven, { sessionRows: sessions }))
+  const store45 = { 'leitura:1': {}, 'leitura:2': {} }
+  const aligned = alignFamiliesWithStore(fsEleven.families, store45)
+  const leit = aligned.find(f => f.id === 'leitura')
+  check('desmarcou depois de ganhar leitura:2: próxima = degrau 3 (150), barra 0% (11 abaixo de 50)', [leit.degrau, leit.next.degrau, leit.next.limiar, leit.remaining, leit.progress, leit.ratio], [2, 3, 150, 139, 0, 11 / 150])
+  check('a mais perto não devolve medalha já ganha', pickClosest(aligned).familyId === 'leitura' ? pickClosest(aligned).degrau : 'outra', 'outra')
+  check('sem nada a mais no store, nada muda', alignFamiliesWithStore(fsEleven.families, { 'leitura:1': {} }), fsEleven.families)
+  check('sem store, devolve como veio', alignFamiliesWithStore(fsEleven.families, null), fsEleven.families)
+  const fakeFam = { id: 'leitura', value: 45, degrau: 1, next: FAMILIES[1].degraus[1], degraus: FAMILIES[1].degraus }
+  const all = Object.fromEntries(FAMILIES[1].degraus.map(d => [`leitura:${d.degrau}`, {}]))
+  check('tudo gravado: sem próxima, barra cheia', (([f]) => [f.next, f.progress, f.ratio, f.remaining])(alignFamiliesWithStore([fakeFam], all)), [null, 1, 1, 0])
+  check('valor entre degraus gravados: barra entre o último gravado e o próximo', alignFamiliesWithStore([fakeFam], { 'leitura:1': {}, 'leitura:2': {} })[0].progress, 0)
+}
 check('a mais perto: null com tudo completo', pickClosest(FAMILIES.map(f => ({ id: f.id, next: null, ratio: 1 }))), null)
 // Releitura
 let seals = startReread(seals1.seals, 'Jonas', { now })

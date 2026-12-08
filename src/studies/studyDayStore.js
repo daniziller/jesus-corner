@@ -6,12 +6,13 @@
 // chStart/chEnd/reason/minutes (buildText em api/generate-theme-plan.js).
 //
 // `updateStudyDay` é o único jeito de escrever aqui — lê o estudo inteiro,
-// aplica o patch só no dia certo, salva de volta (saveAiStudy já faz
-// upsert por id). `updater` pode ser um objeto (mescla direto) ou uma
+// aplica o patch só no dia certo, salva de volta, tudo DENTRO do lock
+// (updateAiStudy — ler fora do lock deixava dois saves sobrepostos se
+// atropelarem). `updater` pode ser um objeto (mescla direto) ou uma
 // função `(diaAtual) => patch` — usado quando o patch depende do valor
 // atual (ex: somar segundos à duração já guardada, nunca sobrescrever).
 import { supabase } from '../lib/supabaseClient'
-import { getAiStudies, saveAiStudy } from './aiStudiesStore'
+import { updateAiStudy } from './aiStudiesStore'
 
 // Devolve o ARRAY inteiro de estudos (mesmo formato de saveAiStudy) —
 // bug real (2026-09-09, tela branca ao digitar a resposta): antes
@@ -21,17 +22,15 @@ import { getAiStudies, saveAiStudy } from './aiStudiesStore'
 // gravação — studyReplacesReadingToday() chamando `aiStudies.find`
 // quebrava (`TypeError: en.find is not a function`, 'en' era aiStudies
 // minificado) assim que o rascunho salvava automaticamente.
-export async function updateStudyDay(email, studyId, dayId, updater) {
-  const studies = await getAiStudies(email)
-  const study = studies.find(s => s.id === studyId)
-  if (!study) throw new Error('study_not_found')
-  const sessions = (study.sessions ?? []).map(s => {
-    if (s.id !== dayId) return s
-    const patch = typeof updater === 'function' ? updater(s) : updater
-    return { ...s, ...patch }
-  })
-  const updatedStudy = { ...study, sessions }
-  return saveAiStudy(email, updatedStudy)
+export function updateStudyDay(email, studyId, dayId, updater) {
+  return updateAiStudy(email, studyId, study => ({
+    ...study,
+    sessions: (study.sessions ?? []).map(s => {
+      if (s.id !== dayId) return s
+      const patch = typeof updater === 'function' ? updater(s) : updater
+      return { ...s, ...patch }
+    }),
+  }))
 }
 
 // Chama api/generate-study-day.js — devolve o conteúdo PRONTO (ensino,

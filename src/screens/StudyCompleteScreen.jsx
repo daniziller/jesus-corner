@@ -45,6 +45,9 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
 
   const [synthesis, setSynthesis] = useState(null)
   const [loadingSynthesis, setLoadingSynthesis] = useState(false)
+  // Síntese que falhou cai na frase local (a resposta mais longa), em vez
+  // de o cartão do fio simplesmente não aparecer.
+  const [synthesisFailed, setSynthesisFailed] = useState(false)
   const [answersOpen, setAnswersOpen] = useState(false)
   const [shared, setShared] = useState(false)
 
@@ -63,7 +66,7 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
     setLoadingSynthesis(true)
     generateStudySynthesisFor(answered.map(s => ({ dayIndex: sessions.indexOf(s), text: s.answer })), lang)
       .then(result => { if (!cancelled) setSynthesis(result) })
-      .catch(err => console.error('Failed to generate study synthesis', err))
+      .catch(err => { console.error('Failed to generate study synthesis', err); if (!cancelled) setSynthesisFailed(true) })
       .finally(() => { if (!cancelled) setLoadingSynthesis(false) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,7 +74,7 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
 
   // Com menos de 3 respostas, só a frase (regra 4 §9) — escolhida
   // localmente (a mais longa), sem gastar IA numa amostra tão pequena.
-  const localHighlight = answered.length > 0 && answered.length < 3
+  const localHighlight = answered.length > 0 && (answered.length < 3 || synthesisFailed)
     ? answered.reduce((best, s) => (s.answer.length > (best?.answer.length ?? 0) ? s : best), null)
     : null
   const highlightQuote = synthesis?.highlightQuote ?? localHighlight?.answer ?? null
@@ -96,7 +99,9 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
           <p style={s.metaLine}>{L('metaLine', { time: formatTotal(totalSeconds, lang), n: answered.length, from: shortDate(sessions[0]?.completedAt, lang), to: shortDate(sessions[total - 1]?.completedAt, lang) })}</p>
         </div>
 
-        {highlightQuote && (
+        {/* Também durante o carregamento — antes o cartão inteiro (com o
+            "preparando…") só existia depois que a síntese chegava. */}
+        {(highlightQuote || loadingSynthesis) && (
           <div style={s.darkCard}>
             <div style={s.darkLabelRow}>
               <span style={s.diamond} />
@@ -104,10 +109,12 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
             </div>
             {loadingSynthesis && <p style={s.synthesisLoading}>{L('generatingSynthesis')}</p>}
             {synthesis?.body && <p style={s.synthesisBody}>{synthesis.body}</p>}
-            <div style={s.highlightBox}>
-              <p style={s.highlightLabel}>{L('highlightLabel', { n: highlightDayIndex != null ? highlightDayIndex + 1 : '' })}</p>
-              <p style={s.highlightQuote}>&ldquo;{highlightQuote}&rdquo;</p>
-            </div>
+            {highlightQuote && (
+              <div style={s.highlightBox}>
+                <p style={s.highlightLabel}>{L('highlightLabel', { n: highlightDayIndex != null ? highlightDayIndex + 1 : '' })}</p>
+                <p style={s.highlightQuote}>&ldquo;{highlightQuote}&rdquo;</p>
+              </div>
+            )}
           </div>
         )}
 

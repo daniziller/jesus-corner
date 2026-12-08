@@ -23,6 +23,7 @@ import { postComment } from '../groups/commentsStore'
 import { nextScheduledDate } from '../studies/estudosStore'
 import { formatWeekdayDate } from '../utils/weekdayDateLabel'
 import { dateKey } from '../utils/dateKey'
+import { studyBookName } from '../studies/studyBookName'
 
 const FONT = 'var(--font-bento)'
 
@@ -37,29 +38,39 @@ export default function StudyDayCompleteScreen({ session, authUser, study, day, 
   const { lang } = session
   const L = (k, vars) => t(`studyDayComplete.${k}`, vars, lang)
 
+  // `answer` é o rascunho do campo de edição; `savedAnswer` é o que está
+  // gravado. "Cancelar" volta pro gravado — antes o texto não salvo ficava
+  // na tela e era ele que ia pro grupo e virava pedido de oração.
+  const [savedAnswer, setSavedAnswer] = useState(day.answer ?? '')
   const [answer, setAnswer] = useState(day.answer ?? '')
   const [editing, setEditing] = useState(false)
   const [savingEdit, setSavingEdit] = useState(false)
+  const [editError, setEditError] = useState(false)
   const [turnIntoPrayer, setTurnIntoPrayer] = useState(day.turnedIntoPrayer ?? true)
   const [groupPickerOpen, setGroupPickerOpen] = useState(false)
   const [sentToGroup, setSentToGroup] = useState(false)
   const [leaving, setLeaving] = useState(false)
 
-  const passageLabel = day.chStart === day.chEnd ? `${day.book} ${day.chStart}` : `${day.book} ${day.chStart}–${day.chEnd}`
+  const bookName = studyBookName(day, lang)
+  const passageLabel = day.chStart === day.chEnd ? `${bookName} ${day.chStart}` : `${bookName} ${day.chStart}–${day.chEnd}`
   const minutes = Math.max(1, Math.round((day.durationSeconds ?? 0) / 60))
-  const excerpt = firstExcerpt(answer)
+  const excerpt = firstExcerpt(savedAnswer)
 
   const nextDay = totalDays > dayIndex + 1 ? study.sessions[dayIndex + 1] : null
   const nextDayDate = stepDays?.study ? nextScheduledDate(stepDays.study) : null
 
   async function handleSaveEdit() {
     setSavingEdit(true)
+    setEditError(false)
     try {
       const updated = await markStudyDayEditing(authUser.email, study.id, day.id, answer)
       onStudyUpdated?.(updated)
+      setSavedAnswer(answer.trim())
+      setAnswer(answer.trim())
       setEditing(false)
     } catch (err) {
       console.error('Failed to edit study day answer', err)
+      setEditError(true)
     } finally {
       setSavingEdit(false)
     }
@@ -68,7 +79,7 @@ export default function StudyDayCompleteScreen({ session, authUser, study, day, 
   async function handleSendToGroup(groupId) {
     setGroupPickerOpen(false)
     try {
-      await postComment(groupId, `${L('groupShareLabel', { title: study.title, n: dayIndex + 1 })}\n\n${answer}`)
+      await postComment(groupId, `${L('groupShareLabel', { title: study.title, n: dayIndex + 1 })}\n\n${savedAnswer}`)
       setSentToGroup(true)
     } catch (err) {
       console.error('Failed to send study answer to group', err)
@@ -78,15 +89,22 @@ export default function StudyDayCompleteScreen({ session, authUser, study, day, 
   // Finaliza (ambos os botões do rodapé passam por aqui) — só cria o
   // pedido de oração na SAÍDA da tela, uma vez (day.turnedIntoPrayer já
   // persistido evita duplicar se a pessoa voltar aqui de novo).
+  // Uma falha aqui NUNCA prende a pessoa na tela (ela não tem seta de
+  // voltar): antes um erro ao marcar o dia rejeitava finalize() e nenhum
+  // botão do rodapé navegava. O dia só é marcado depois que o pedido foi
+  // criado de verdade — se a criação falha, o pedido não some calado
+  // atrás de um turnedIntoPrayer=true.
   async function finalize() {
     if (leaving) return
     setLeaving(true)
     try {
-      if (turnIntoPrayer && !day.turnedIntoPrayer && answer.trim()) {
-        await createPrayerRequest({ body: answer.trim(), scope: 'only_me' }).catch(err => console.error('Failed to create prayer request from study answer', err))
+      if (turnIntoPrayer && !day.turnedIntoPrayer && savedAnswer.trim()) {
+        await createPrayerRequest({ body: savedAnswer.trim(), scope: 'only_me' })
         const updated = await markStudyDayPrayerRequest(authUser.email, study.id, day.id, true)
         onStudyUpdated?.(updated)
       }
+    } catch (err) {
+      console.error('Failed to turn study answer into a prayer request', err)
     } finally {
       setLeaving(false)
     }
@@ -117,16 +135,17 @@ export default function StudyDayCompleteScreen({ session, authUser, study, day, 
             <>
               <textarea style={s.editInput} value={answer} onChange={e => setAnswer(e.target.value)} rows={4} autoFocus />
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                <button style={s.actionBtn} onClick={() => setEditing(false)} disabled={savingEdit}>{L('cancelEdit')}</button>
+                <button style={s.actionBtn} onClick={() => { setAnswer(savedAnswer); setEditError(false); setEditing(false) }} disabled={savingEdit}>{L('cancelEdit')}</button>
                 <button style={{ ...s.actionBtn, background: 'var(--bento-ink)', color: '#fff' }} onClick={handleSaveEdit} disabled={savingEdit}>{L('saveEdit')}</button>
               </div>
+              {editError && <p role="alert" style={s.editError}>{t('studyDay.actionError', undefined, lang)}</p>}
             </>
           ) : (
             <>
-              <p style={s.writtenText}>{answer || L('noAnswer')}</p>
+              <p style={s.writtenText}>{savedAnswer || L('noAnswer')}</p>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button style={s.actionBtn} onClick={() => setEditing(true)}>{L('editAction')}</button>
-                {session.myGroups?.length > 0 && !!answer.trim() && (
+                {session.myGroups?.length > 0 && !!savedAnswer.trim() && (
                   <button style={s.actionBtn} onClick={() => setGroupPickerOpen(true)} disabled={sentToGroup}>
                     {sentToGroup ? L('sentToGroup') : L('sendToGroupAction')}
                   </button>
@@ -137,7 +156,7 @@ export default function StudyDayCompleteScreen({ session, authUser, study, day, 
         </div>
 
         {/* Virar pedido de oração (preto). */}
-        {!!answer.trim() && (
+        {!!savedAnswer.trim() && (
           <div style={s.darkCard}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <p style={s.darkLabel}>{L('prayerLabel')}</p>
@@ -160,7 +179,7 @@ export default function StudyDayCompleteScreen({ session, authUser, study, day, 
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
               <span style={s.nextDayNum}>{dayIndex + 2}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <p style={s.nextDayTitle}>{nextDay.book} {nextDay.chStart === nextDay.chEnd ? nextDay.chStart : `${nextDay.chStart}–${nextDay.chEnd}`}</p>
+                <p style={s.nextDayTitle}>{studyBookName(nextDay, lang)} {nextDay.chStart === nextDay.chEnd ? nextDay.chStart : `${nextDay.chStart}–${nextDay.chEnd}`}</p>
                 <p style={s.nextDaySub}>
                   {nextDay.reason}{nextDayDate ? ` · ${formatWeekdayDate(dateKey(nextDayDate), lang)}` : ''}
                 </p>
@@ -169,10 +188,10 @@ export default function StudyDayCompleteScreen({ session, authUser, study, day, 
           </div>
         )}
 
-        {/* Regra 4 §9: no último dia (M de M) esta tela vira 41g (síntese,
-            Bloco 5, ainda não construído) — por ora, se não sobrou
-            próximo dia, a "linha de respiro" (que só faz sentido citando
-            um dia que existe) simplesmente não aparece. */}
+        {/* Regra 4 §9: no último dia (M de M) quem abre é 41g
+            (StudyCompleteScreen.jsx). Se mesmo assim esta tela aparecer
+            sem próximo dia, a "linha de respiro" (que só faz sentido
+            citando um dia que existe) simplesmente não aparece. */}
         {nextDay && <p style={s.breatheLine}>{L('breatheLine', { n: dayIndex + 2 })}</p>}
       </div>
 
@@ -216,6 +235,7 @@ const s = {
   writtenText: { fontFamily: FONT, fontSize: 14.5, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-ink)', margin: '0 0 14px' },
   noAnswer: { fontFamily: FONT, fontSize: 13, fontWeight: 500, color: 'var(--bento-t4)' },
   editInput: { width: '100%', border: 'none', outline: 'none', background: 'var(--bento-line)', borderRadius: 14, padding: 12, fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-ink)', resize: 'none', boxSizing: 'border-box' },
+  editError: { fontFamily: FONT, fontSize: 12, fontWeight: 600, color: 'var(--bento-accent)', margin: '10px 0 0' },
   actionBtn: { flex: 1, height: 42, borderRadius: 14, border: 'none', background: 'var(--bento-line)', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'var(--bento-ink)', cursor: 'pointer' },
 
   darkCard: { display: 'flex', alignItems: 'center', gap: 14, borderRadius: 24, background: 'var(--bento-ink)', padding: '18px 20px' },

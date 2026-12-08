@@ -67,6 +67,9 @@ export default function PrayerRequestsScreen({ session, authUser, onBack, onOpen
       pedidos.reload()
     } catch (err) {
       console.error('Failed to archive prayer request', err)
+      // Repassa: a folha fica aberta e mostra o aviso (sem rede, antes
+      // nada acontecia e nada era dito).
+      throw err
     }
   }
 

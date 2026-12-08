@@ -314,9 +314,11 @@ export default async function handler(req, res) {
 
   for (const row of userDataRows) {
     // Para antes do limite da function (maxDuration 300 no vercel.json) e
-    // devolve o parcial, em vez de ser morta no meio de uma pessoa. Quem
-    // ficou pra trás é pego por uma nova execução no mesmo domingo (o
-    // weekKey já gravado faz pular quem já recebeu).
+    // devolve o parcial (timedOut: true), em vez de ser morta no meio de
+    // uma pessoa. Hoje só há um agendamento por domingo no vercel.json:
+    // quem ficou pra trás fica sem o resumo da semana, a menos que a
+    // função rode de novo no mesmo domingo (o weekKey já gravado faz pular
+    // quem já recebeu).
     if (Date.now() - startedAt > TIME_BUDGET_MS) { timedOut = true; break }
     try {
       const summaries = row.weekly_summaries ?? []

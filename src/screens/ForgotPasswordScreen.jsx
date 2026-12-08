@@ -16,6 +16,7 @@
 // nova (ver resetPassword em authStore.js: verifyOtp type 'recovery').
 import { useState, useEffect, useRef } from 'react'
 import { requestPasswordReset, resetPassword, isValidPassword } from '../auth/authStore'
+import { authErrorMessage } from '../auth/authErrors'
 import { t } from '../i18n'
 import { getAppLanguage } from '../i18n/appLanguageStore'
 import { AccountShell, AccountField, AccountPasswordField, AccountPrimaryButton, AccountError, SentCard, formatCountdown, FONT, ui } from './accountUi'
@@ -65,7 +66,7 @@ export default function ForgotPasswordScreen({ onAuthenticated, onBack, onGoLogi
         setSent(true)
         startCooldown()
       } else {
-        setError(err.message)
+        setError(authErrorMessage(err, lang))
       }
     } finally {
       setLoading(false)
@@ -79,7 +80,7 @@ export default function ForgotPasswordScreen({ onAuthenticated, onBack, onGoLogi
       await requestPasswordReset(email)
       setError('')
     } catch (err) {
-      if (err.message !== 'rate_limited') setError(err.message)
+      if (err.message !== 'rate_limited') setError(authErrorMessage(err, lang))
     } finally {
       setLoading(false)
       startCooldown()
@@ -91,12 +92,23 @@ export default function ForgotPasswordScreen({ onAuthenticated, onBack, onGoLogi
     if (loading) return
     if (!isValidPassword(password)) { setError(L('passwordRule')); return }
     setLoading(true)
+    let user
     try {
-      const user = await resetPassword({ email, code, newPassword: password })
+      user = await resetPassword({ email, code, newPassword: password })
       setError('')
-      onAuthenticated(user)
     } catch (err) {
-      setError(err.message === 'same_as_old_password' ? t('auth.samePasswordError', undefined, lang) : err.message)
+      setError(authErrorMessage(err, lang))
+      setLoading(false)
+      return
+    }
+    // Mesmo cuidado de LoginScreen: espera o app carregar a conta. Aqui a
+    // senha já foi trocada — se o carregamento falhar, o aviso não pode dar
+    // a entender que a troca falhou.
+    try {
+      await onAuthenticated(user)
+    } catch (err) {
+      console.error('Falha ao carregar a conta depois de trocar a senha', err)
+      setError(L('errLoadAfterPassword'))
     } finally {
       setLoading(false)
     }

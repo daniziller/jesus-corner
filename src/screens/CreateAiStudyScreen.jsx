@@ -12,7 +12,7 @@
 // quadro — só fazem sentido pros formatos gerados por IA (Plano temático/
 // Tema); Livro e Para o grupo têm o próprio tamanho/destino (ver
 // needsBook/isGroupFormat abaixo).
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { buildBookPlan, allBooksFlat } from '../themePlans/bookPlan'
@@ -72,19 +72,28 @@ export default function CreateAiStudyScreen({ session, quota, initialText = '', 
     setBookPickerOpen(id === 'book' || id === 'group')
   }
 
+  // O reconhecimento fica guardado pra poder PARAR de verdade: tocar de
+  // novo só apagava o botão e um resultado atrasado ainda entrava no
+  // texto (nem ao sair da tela ele parava).
+  const recognitionRef = useRef(null)
+  useEffect(() => () => recognitionRef.current?.stop?.(), [])
+
   function toggleDictation() {
     const Recognition = getSpeechRecognition()
     if (!Recognition) return
-    if (listening) { setListening(false); return }
+    if (listening) { recognitionRef.current?.stop?.(); recognitionRef.current = null; setListening(false); return }
     const recognition = new Recognition()
+    recognitionRef.current = recognition
     recognition.lang = lang === 'en' ? 'en-US' : 'pt-BR'
     recognition.interimResults = false
     recognition.onresult = e => {
+      if (recognitionRef.current !== recognition) return
       const heard = e.results?.[0]?.[0]?.transcript ?? ''
       if (heard) setText(prev => (prev ? `${prev} ${heard}` : heard).slice(0, MAX_SCOPE_LENGTH))
     }
-    recognition.onend = () => setListening(false)
-    recognition.onerror = () => setListening(false)
+    const finish = () => { if (recognitionRef.current === recognition) { recognitionRef.current = null; setListening(false) } }
+    recognition.onend = finish
+    recognition.onerror = finish
     recognition.start()
     setListening(true)
   }

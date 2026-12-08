@@ -41,6 +41,8 @@ export const PT_BOOK_ABBREVIATIONS = {
   sl: 'Salmos', sal: 'Salmos', salmo: 'Salmos', salmos: 'Salmos', pv: 'Provérbios',
   prov: 'Provérbios', ec: 'Eclesiastes', ecl: 'Eclesiastes', cc: 'Cântico dos Cânticos',
   ct: 'Cântico dos Cânticos', cantares: 'Cântico dos Cânticos',
+  // "Cânticos 2" — "canticos" não é prefixo de "cantico dos canticos".
+  canticos: 'Cântico dos Cânticos',
   is: 'Isaías', isa: 'Isaías',
   jr: 'Jeremias', jer: 'Jeremias',
   lm: 'Lamentações', lam: 'Lamentações',
@@ -69,6 +71,9 @@ export const PT_BOOK_ABBREVIATIONS = {
   gl: 'Gálatas', gal: 'Gálatas',
   ef: 'Efésios', efe: 'Efésios',
   fp: 'Filipenses', fil: 'Filipenses',
+  // "Fl" é Filipenses nas edições católicas (Jerusalém, Ave-Maria, CNBB);
+  // nunca Filemom (lá é "Fm").
+  fl: 'Filipenses',
   cl: 'Colossenses', col: 'Colossenses',
   '1ts': '1 Tessalonicenses', '1 ts': '1 Tessalonicenses', '1tes': '1 Tessalonicenses',
   '2ts': '2 Tessalonicenses', '2 ts': '2 Tessalonicenses', '2tes': '2 Tessalonicenses',
@@ -76,6 +81,8 @@ export const PT_BOOK_ABBREVIATIONS = {
   '2tm': '2 Timóteo', '2 tm': '2 Timóteo', '2tim': '2 Timóteo',
   tt: 'Tito', tit: 'Tito',
   fm: 'Filemon', flm: 'Filemon',
+  // Grafia de ARA/NVI ("Filemom"); "filemom" não é prefixo de "filemon".
+  filemom: 'Filemon',
   hb: 'Hebreus', heb: 'Hebreus',
   tg: 'Tiago', tia: 'Tiago',
   '1pe': '1 Pedro', '1 pe': '1 Pedro', '1ped': '1 Pedro',
@@ -113,6 +120,9 @@ export const EN_BOOK_ABBREVIATIONS = {
   pro: 'Provérbios', prov: 'Provérbios',
   ecc: 'Eclesiastes', eccl: 'Eclesiastes',
   sos: 'Cântico dos Cânticos', song: 'Cântico dos Cânticos', 'song of songs': 'Cântico dos Cânticos',
+  // Depois de `sos` de propósito: o PRIMEIRO apelido inglês de cada livro
+  // é a sigla curta da Biblioteca (biblioteca/tiposMath.js).
+  'song of solomon': 'Cântico dos Cânticos',
   isa: 'Isaías', is: 'Isaías',
   jer: 'Jeremias',
   lam: 'Lamentações',

@@ -34,6 +34,26 @@ export function saveAiStudy(_email, study) {
   })
 }
 
+// Lê-modifica-grava UM estudo inteiro dentro do lock. updateStudyDay usa
+// isto (e não saveAiStudy) porque saveAiStudy recebe o estudo já montado
+// FORA do lock: dois saves sobrepostos do mesmo estudo (autosave do
+// rascunho + "Concluir") liam a mesma versão e o último apagava o patch do
+// primeiro (ex: dia voltava a "não concluído"). Aqui a leitura acontece
+// dentro da fila, então cada `mutate` vê o resultado do anterior. O
+// estudo fica na mesma posição do array (não sobe pro topo a cada tecla).
+// Não chamar saveAiStudy de dentro do `mutate` — withRowLock não é
+// reentrante e travaria a fila.
+export function updateAiStudy(_email, studyId, mutate) {
+  return withRowLock(async () => {
+    const studies = await getAiStudies(_email)
+    const i = studies.findIndex(s => s.id === studyId)
+    if (i < 0) throw new Error('study_not_found')
+    const next = studies.map((s, j) => (j === i ? mutate(s) : s))
+    const updated = await updateRow({ ai_studies: next })
+    return updated?.ai_studies ?? next
+  })
+}
+
 export function deleteAiStudy(_email, studyId) {
   return withRowLock(async () => {
     const studies = await getAiStudies(_email)

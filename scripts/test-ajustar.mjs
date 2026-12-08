@@ -47,6 +47,7 @@ check('último entre leitura e estudo não desliga', [canDisable(saved, 'reading
 check('minutos de 5 a 60, de 5 em 5', [clampMinutes(0), clampMinutes(62), clampMinutes(23), withMinutes(saved, 'reading', 65).minutes.reading], [5, 60, 25, 60])
 const lastDay = withDayToggled(withDayToggled(withDayToggled(saved, 'reading', 1).plan, 'reading', 3).plan, 'reading', 5)
 check('desmarcar o último dia desliga o passo', [lastDay.disabled, lastDay.plan.enabled.reading], [true, false])
+check('o último dia fica guardado: religar volta com ele (igual ao switch)', [lastDay.plan.stepDays.reading.filter(Boolean).length, withEnabled(lastDay.plan, 'reading', true).stepDays.reading.some(Boolean)], [1, true])
 
 // ── rascunho × salvo ───────────────────────────────────────────────────
 const draftA2 = withDayToggled(withMinutes(saved, 'reading', 20), 'reading', 5).plan

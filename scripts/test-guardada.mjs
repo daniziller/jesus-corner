@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import {
   longDate, savedTitle, savedHeaderLine, summaryLabel, summaryNote, wordsFingerprint, summaryPlan, storedSummary, summaryParts,
   savedPoints, savedNumbers, pointsLabel, passagesLabel, markLabel, savedPassages, passagesToMark, markState, readLine, savedBlocks,
-  groupPostOfNote, groupsToShare, sharedLine, shareTextOfNote,
+  groupPostOfNote, groupsToShare, postsToRemove, nextGroupPosts, sharedLine, shareTextOfNote,
 } from '../src/anotar/guardadaMath.js'
 import { openNote, notePayload } from '../src/anotar/anotarMath.js'
 
@@ -94,6 +94,9 @@ check('um rascunho com grupo escolhido não vai a lugar nenhum enquanto é rascu
 check('ao finalizar, vai aos grupos escolhidos', groupsToShare({ chosen: ['g1', 'g2'], finalizedNow: true }), ['g1', 'g2'])
 check('finalizar de novo uma anotação já compartilhada não publica de novo', groupsToShare({ chosen: ['g1'], wasFinalized: true, finalizedNow: true, sharedBefore: ['g1'] }), [])
 check('numa anotação já finalizada, só o grupo escolhido depois recebe', groupsToShare({ chosen: ['g1', 'g2'], wasFinalized: true, sharedBefore: ['g1'] }), ['g2'])
+check('tirar um grupo de "Quem vê" numa anotação finalizada tira a publicação daquele grupo', postsToRemove({ chosen: ['g2'], wasFinalized: true, sharedBefore: ['g1', 'g2'], groupPosts: { g1: 'p1', g2: 'p2' } }), [{ groupId: 'g1', postId: 'p1' }])
+check('rascunho, ou grupo sem id guardado (levada antes do campo existir): nada a tirar', [postsToRemove({ chosen: [], wasFinalized: false, sharedBefore: ['g1'], groupPosts: { g1: 'p1' } }), postsToRemove({ chosen: [], wasFinalized: true, sharedBefore: ['g1'], groupPosts: {} })], [[], []])
+check('o mapa de onde a anotação está: entra quem recebeu, sai quem foi tirado', [nextGroupPosts({ g1: 'p1' }, { added: [{ groupId: 'g2', postId: 'p2' }], removed: ['g1'] }), nextGroupPosts(undefined, { added: [{ groupId: 'g3', postId: null }] })], [{ g2: 'p2' }, {}])
 const grupos = [{ groupId: 'g1', name: 'Grupo Semente' }, { groupId: 'g2', name: 'Manhã com a Palavra' }, { groupId: 'g3', name: 'Família' }]
 check('a linha de confirmação', [sharedLine(grupos, ['g1']), sharedLine(grupos, ['g1', 'g2']), sharedLine(grupos, ['g1', 'g2', 'g3']), sharedLine(grupos, []), sharedLine(grupos, ['saiu'])], ['Compartilhada com Grupo Semente.', 'Compartilhada com Grupo Semente e Manhã com a Palavra.', 'Compartilhada com Grupo Semente, Manhã com a Palavra e Família.', null, null])
 

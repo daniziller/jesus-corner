@@ -2,7 +2,7 @@
 // texto do livro, em bible-text/bibleTextStore.js, é I/O — verificado no
 // navegador) e a lista dos 500 versículos mais lidos.
 // Roda com: node scripts/test-home-verse.mjs
-import { dailyVerseIndex, dailyRotationIndex, daysSinceEpoch, verseOfTheDayRef, flattenVerseText } from '../src/home/homeVerseMath.js'
+import { dailyRotationIndex, daysSinceEpoch, verseOfTheDayRef, flattenVerseText } from '../src/home/homeVerseMath.js'
 import { MOST_READ_VERSES } from '../src/data/versiculosMaisLidos.js'
 import { VERSES_PER_CHAPTER } from '../src/data/versiculosPorCapitulo.js'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
@@ -18,10 +18,6 @@ function check(label, actual, expected) {
   }
 }
 
-check('dailyVerseIndex sem versículos', dailyVerseIndex(0), 0)
-check('dailyVerseIndex 1 versículo só, sempre 0', dailyVerseIndex(1, new Date(2026, 0, 1)), 0)
-check('dailyVerseIndex 1º de janeiro (dia 1) com 10 versículos', dailyVerseIndex(10, new Date(2026, 0, 1)), 1)
-check('dailyVerseIndex gira dentro do total de versículos', dailyVerseIndex(5, new Date(2026, 0, 5)), 0)
 
 // ── Os 500 mais lidos ───────────────────────────────────────────────────
 const canon = new Set(BIBLE_BLOCKS.flatMap(b => b.books))

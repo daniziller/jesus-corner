@@ -1,8 +1,7 @@
 // Seletor pequeno e discreto (bolinhas) pra pular direto entre os passos
 // da rotina de hoje (Oração/Leitura/Estudo guiado/Reflexão) sem precisar
-// voltar pra aba Rotina — usado logo acima do conteúdo principal das telas
-// de cada passo (PrayerScreen.jsx, ReflectionScreen.jsx,
-// ReadingBlockView.jsx no fluxo guiado, StudiesScreen.jsx). Oração,
+// voltar pra aba Rotina. Hoje só StudiesScreen.jsx usa (Oração, Reflexão
+// e Leitura passaram a ter o cabeçalho próprio dos passos). Oração,
 // Reflexão e Estudo não têm aba própria na navegação (só moram dentro de
 // Rotina ou chegando por aqui), então sem isso o único jeito de ir de uma
 // pra outra era voltar pra Rotina toda vez. Só mostra os passos que a

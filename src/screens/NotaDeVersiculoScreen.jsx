@@ -127,6 +127,8 @@ function Nota({ lang, api, reference, highlight, highlightId, groups = NO_GROUPS
           <button type="button" className="biblioteca-alvo" style={s.done} onClick={() => close(true)} disabled={busy}>{N('done')}</button>
         </div>
         {save.error && <p style={s.saveError} role="status">{N('saveError')}</p>}
+        {/* Ditado que não começou: antes o botão só voltava ao normal, sem dizer por quê. */}
+        {dictation.error && <p style={s.saveError} role="status">{N(dictation.error === 'not-allowed' || dictation.error === 'service-not-allowed' ? 'dictationDenied' : 'dictationFailed')}</p>}
 
         <div style={s.scroll} data-anotar-rolagem>
           <div style={s.body}>

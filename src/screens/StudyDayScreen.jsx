@@ -25,6 +25,7 @@ import { saveHighlight } from '../highlights/highlightsStore'
 import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS } from '../data/highlightColors'
 import { renderVerseShareImage, shareVerseImage } from '../home/verseShareImage'
 import { dateKey } from '../utils/dateKey'
+import { studyBookName } from '../studies/studyBookName'
 
 const FONT = 'var(--font-bento)'
 const READING_FONT = 'var(--font-bento)'
@@ -59,15 +60,42 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   const [savedAnchor, setSavedAnchor] = useState(false)
   const [sharingAnchor, setSharingAnchor] = useState(false)
   const [copiedVerse, setCopiedVerse] = useState(false)
+  // Erro de "Concluir"/"Salvar e voltar depois" — antes só ia pro console
+  // e o botão voltava como se nada tivesse acontecido.
+  const [actionError, setActionError] = useState('')
+  // Conteúdo gerado que ainda não conseguiu ser guardado no dia: mostra
+  // assim mesmo (a geração já foi paga) e o "Tentar de novo" só regrava,
+  // sem gerar outra vez.
+  const [generated, setGenerated] = useState(null)
+  const [genAttempt, setGenAttempt] = useState(0)
 
   const holdTimerRef = useRef(null)
+  const recognitionRef = useRef(null)
   const answerAtMountRef = useRef(day.answer ?? day.draft ?? '')
+  // Espelhos do estado pro flush ao sair (unmount/aba escondida), que roda
+  // fora do ciclo de render: o que já foi gravado e quantos segundos desta
+  // visita já foram somados ao dia — pra nunca somar o mesmo tempo duas
+  // vezes. closedRef: "Concluir"/"Salvar" já cuidam da gravação, o flush
+  // não pode regravar um rascunho num dia concluído.
+  const answerRef = useRef(answer)
+  const elapsedRef = useRef(0)
+  const lastSavedAnswerRef = useRef(answerAtMountRef.current)
+  const flushedSecondsRef = useRef(0)
+  const closedRef = useRef(false)
+  answerRef.current = answer
+  elapsedRef.current = elapsedSeconds
+
+  const teaching = day.teaching ?? generated?.teaching
+  const anchorVerse = day.anchorVerse ?? generated?.anchorVerse
+  const question = day.question ?? generated?.question
+  const bookName = studyBookName(day, lang)
 
   // Relógio da SESSÃO (visita atual) — só conta pra cima, nunca expira,
   // sem barra de progresso (regra 4 §4). Pausa quando a aba não está
   // visível (mesmo padrão de ReadingBlockView.jsx) pra não somar tempo
   // parado. Acumulado é somado ao total do dia só ao sair (Salvar/
-  // Concluir), nunca aqui — ver saveStudyDayDraft/completeStudyDay.
+  // Concluir, ou o flush ao esconder/desmontar), nunca aqui — ver
+  // saveStudyDayDraft/completeStudyDay.
   useEffect(() => {
     const interval = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') setElapsedSeconds(s => s + 1)
@@ -82,6 +110,9 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   }, [day.book, day.bookEn, lang])
 
   // Ensino/versículo-âncora/pergunta — gerado uma vez, guardado com o dia.
+  // genAttempt: o "Tentar de novo" roda isto outra vez sem sair da tela.
+  // Se a geração deu certo e só a gravação falhou, a nova tentativa só
+  // regrava o que já veio (`generated`) — nunca paga outra geração.
   useEffect(() => {
     if (day.teaching) { setGenerating(false); return }
     let cancelled = false
@@ -90,21 +121,26 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     // slice(0, 200) = MAX_SCOPE_LENGTH do servidor — estudos adotados do
     // banco só têm `overview` (2 a 4 frases, passa fácil de 200) e o dia
     // nunca gerava (400 invalid_scope, varredura 2026-10-25).
-    generateStudyDayContent({ book: day.book, bookEn: day.bookEn, chStart: day.chStart, chEnd: day.chEnd, scope: (study.scope || study.overview || study.title || '').slice(0, 200), lang })
+    const content = generated
+      ? Promise.resolve(generated)
+      : generateStudyDayContent({ book: day.book, bookEn: day.bookEn, chStart: day.chStart, chEnd: day.chEnd, scope: (study.scope || study.overview || study.title || '').slice(0, 200), lang })
+    content
       .then(async result => {
         if (cancelled) return
+        setGenerated(result)
         try {
           const updated = await updateStudyDay(authUser.email, study.id, day.id, result)
           onStudyUpdated?.(updated)
         } catch (err) {
           console.error('Failed to save generated study day content', err)
+          if (!cancelled) setGenError(L('actionError'))
         }
       })
       .catch(err => { if (!cancelled) { console.error('Failed to generate study day content', err); setGenError(L('genError')) } })
       .finally(() => { if (!cancelled) setGenerating(false) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day.id])
+  }, [day.id, genAttempt])
 
   // Rascunho salvo automaticamente (regra 4 §4) — não soma tempo aqui
   // (só ao sair), evita gravar a cada tecla.
@@ -116,6 +152,8 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     if (answer === answerAtMountRef.current) return
     draftTimerRef.current = setTimeout(() => {
       draftTimerRef.current = null
+      if (closedRef.current) return
+      lastSavedAnswerRef.current = answer
       saveStudyDayDraft(authUser.email, study.id, day.id, answer, 0)
         .then(updated => onStudyUpdated?.(updated))
         .catch(err => console.error('Failed to autosave study day draft', err))
@@ -124,35 +162,81 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answer])
 
+  // Sair pela seta, por "Abrir na Bíblia", trocar de app ou fechar o app
+  // perdia o tempo da visita (só "Salvar"/"Concluir" somavam) e o que foi
+  // digitado no último 1,2 s (o autosave pendente era cancelado no
+  // unmount). Mesmo padrão de anotar/useAnotacao.js: grava ao esconder a
+  // aba, no pagehide e ao desmontar — só o que ainda não foi gravado.
+  useEffect(() => {
+    function flush() {
+      if (closedRef.current) return
+      const text = answerRef.current
+      const seconds = elapsedRef.current - flushedSecondsRef.current
+      if (text === lastSavedAnswerRef.current && seconds <= 0) return
+      clearTimeout(draftTimerRef.current); draftTimerRef.current = null
+      lastSavedAnswerRef.current = text
+      flushedSecondsRef.current = elapsedRef.current
+      saveStudyDayDraft(authUser.email, study.id, day.id, text, seconds)
+        .then(updated => onStudyUpdated?.(updated))
+        .catch(err => console.error('Failed to flush study day draft', err))
+    }
+    const onVisibility = () => { if (document.hidden) flush() }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', flush)
+      flush()
+      // Ditado ainda ouvindo ao sair não pode escrever numa tela que já foi.
+      recognitionRef.current?.stop?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const chapterList = Array.from({ length: day.chEnd - day.chStart + 1 }, (_, i) => day.chStart + i)
   const canDictate = !!getSpeechRecognition()
 
   function toggleDictation() {
     const Recognition = getSpeechRecognition()
     if (!Recognition) return
-    if (listening) { setListening(false); return }
+    // Tocar de novo PARA o reconhecimento de verdade — antes só apagava o
+    // botão e um resultado que chegasse depois ainda entrava na resposta.
+    if (listening) { recognitionRef.current?.stop?.(); recognitionRef.current = null; setListening(false); return }
     const recognition = new Recognition()
+    recognitionRef.current = recognition
     recognition.lang = lang === 'en' ? 'en-US' : 'pt-BR'
     recognition.interimResults = false
     recognition.onresult = e => {
+      if (recognitionRef.current !== recognition) return
       const heard = e.results?.[0]?.[0]?.transcript ?? ''
       if (heard) setAnswer(prev => (prev ? `${prev} ${heard}` : heard))
     }
-    recognition.onend = () => setListening(false)
-    recognition.onerror = () => setListening(false)
+    // Só o reconhecimento atual mexe no botão (um antigo, já parado, pode
+    // terminar depois que outro começou).
+    const finish = () => { if (recognitionRef.current === recognition) { recognitionRef.current = null; setListening(false) } }
+    recognition.onend = finish
+    recognition.onerror = finish
     recognition.start()
     setListening(true)
   }
 
+  // closedRef sobe ANTES da gravação (o flush não pode somar os mesmos
+  // segundos enquanto esta espera a rede) e desce de novo se falhar —
+  // a pessoa continua na tela e o flush volta a valer.
   async function handleSaveForLater() {
     if (savingForLater) return
     setSavingForLater(true)
+    setActionError('')
+    closedRef.current = true
+    clearTimeout(draftTimerRef.current); draftTimerRef.current = null
     try {
-      const updated = await saveStudyDayDraft(authUser.email, study.id, day.id, answer, elapsedSeconds)
+      const updated = await saveStudyDayDraft(authUser.email, study.id, day.id, answer, elapsedSeconds - flushedSecondsRef.current)
       onStudyUpdated?.(updated)
       onSavedForLater?.()
     } catch (err) {
       console.error('Failed to save study day for later', err)
+      closedRef.current = false
+      setActionError(L('actionError'))
     } finally {
       setSavingForLater(false)
     }
@@ -162,9 +246,11 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     if (completing) return
     if (!answer.trim() && !confirmSkip) { setConfirmSkip(true); return }
     setCompleting(true)
+    setActionError('')
+    closedRef.current = true
     clearTimeout(draftTimerRef.current); draftTimerRef.current = null
     try {
-      const updated = await completeStudyDay(authUser.email, study.id, day.id, { answer, skippedQuestion: !answer.trim(), elapsedSeconds })
+      const updated = await completeStudyDay(authUser.email, study.id, day.id, { answer, skippedQuestion: !answer.trim(), elapsedSeconds: elapsedSeconds - flushedSecondsRef.current })
       onStudyUpdated?.(updated)
       // `isLastDay` calculado aqui (não relido de `aiStudies` em App.jsx)
       // — mesmo motivo do bug de "página errada" achado antes: o estado
@@ -172,6 +258,8 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
       onCompleted?.(study.id, day.id, dayIndex === totalDays - 1)
     } catch (err) {
       console.error('Failed to complete study day', err)
+      closedRef.current = false
+      setActionError(L('actionError'))
     } finally {
       setCompleting(false)
     }
@@ -202,7 +290,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   async function handleCopyHeldVerse() {
     if (!heldVerse) return
     try {
-      await navigator.clipboard?.writeText(`"${heldVerse.text}" — ${day.book} ${heldVerse.chapter}:${heldVerse.verse}`)
+      await navigator.clipboard?.writeText(`"${heldVerse.text}" — ${bookName} ${heldVerse.chapter}:${heldVerse.verse}`)
       setCopiedVerse(true)
       setTimeout(() => setCopiedVerse(false), 1600)
     } catch (err) {
@@ -213,7 +301,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   async function handleShareHeldVerse() {
     if (!heldVerse) return
     try {
-      const blob = await renderVerseShareImage({ text: heldVerse.text, ref: `${day.book} ${heldVerse.chapter}:${heldVerse.verse}`, brandText: "Jesus' Corner" })
+      const blob = await renderVerseShareImage({ text: heldVerse.text, ref: `${bookName} ${heldVerse.chapter}:${heldVerse.verse}`, brandText: "Jesus' Corner" })
       await shareVerseImage(blob, { title: L('verseTitle'), text: `"${heldVerse.text}"` })
     } catch (err) {
       console.error('Failed to share verse from study day', err)
@@ -223,12 +311,12 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   }
 
   async function handleSaveAnchor() {
-    if (savedAnchor || !day.anchorVerse) return
+    if (savedAnchor || !anchorVerse) return
     setSavedAnchor(true)
     try {
       await saveHighlight(authUser.email, {
         id: `hl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        book: day.book, bookEn: day.bookEn, chapter: day.anchorVerse.chapter, verses: [day.anchorVerse.verse],
+        book: day.book, bookEn: day.bookEn, chapter: anchorVerse.chapter, verses: [anchorVerse.verse],
         text: '', color: DEFAULT_HIGHLIGHT_COLOR, createdAt: new Date().toISOString(), date: dateKey(), sessionMode: 'browse',
       })
     } catch (err) {
@@ -237,17 +325,17 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   }
 
   async function handleShareAnchor() {
-    if (sharingAnchor || !day.anchorVerse) return
+    if (sharingAnchor || !anchorVerse) return
     setSharingAnchor(true)
     try {
-      const blob = await renderVerseShareImage({ text: day.anchorVerse.text, ref: `${day.book} ${day.anchorVerse.chapter}:${day.anchorVerse.verse}`, brandText: "Jesus' Corner" }).catch(() => null)
-      await shareVerseImage(blob, { title: L('verseTitle'), text: `"${day.anchorVerse.text}"` })
+      const blob = await renderVerseShareImage({ text: anchorVerse.text, ref: `${bookName} ${anchorVerse.chapter}:${anchorVerse.verse}`, brandText: "Jesus' Corner" }).catch(() => null)
+      await shareVerseImage(blob, { title: L('verseTitle'), text: `"${anchorVerse.text}"` })
     } finally {
       setSharingAnchor(false)
     }
   }
 
-  const passageLabel = day.chStart === day.chEnd ? `${day.book} ${day.chStart}` : `${day.book} ${day.chStart}–${day.chEnd}`
+  const passageLabel = day.chStart === day.chEnd ? `${bookName} ${day.chStart}` : `${bookName} ${day.chStart}–${day.chEnd}`
 
   return (
     <div style={s.screen}>
@@ -326,18 +414,24 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
           </div>
           {generating ? (
             <p style={s.teachingLoading}>{L('generatingTeaching')}</p>
-          ) : genError ? (
-            <p style={s.teachingLoading}>{genError}</p>
           ) : (
-            day.teaching?.body.split('\n\n').map((p, i) => <p key={i} style={s.teachingPara}>{p}</p>)
+            <>
+              {teaching?.body?.split('\n\n').map((p, i) => <p key={i} style={s.teachingPara}>{p}</p>)}
+              {genError && (
+                <div role="alert">
+                  <p style={s.teachingLoading}>{genError}</p>
+                  <button type="button" style={s.retryBtn} onClick={() => setGenAttempt(n => n + 1)}>{L('retryBtn')}</button>
+                </div>
+              )}
+            </>
           )}
         </div>
 
         {/* Guarde esta (areia). */}
-        {day.anchorVerse && (
+        {anchorVerse && (
           <div style={s.sandCard}>
             <p style={s.sandLabel}>{L('anchorLabel')}</p>
-            <p style={s.anchorText}>&ldquo;{day.anchorVerse.text}&rdquo;</p>
+            <p style={s.anchorText}>&ldquo;{anchorVerse.text}&rdquo;</p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button style={s.sandBtn} onClick={handleSaveAnchor}>{L(savedAnchor ? 'savedToLibrary' : 'saveToLibrary')}</button>
               <button style={s.sandBtn} onClick={handleShareAnchor} disabled={sharingAnchor}>{L('shareAction')}</button>
@@ -348,7 +442,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
         {/* A pergunta do dia N (branco). */}
         <div style={s.card}>
           <p style={s.questionLabel}>{L('questionLabel', { n: dayIndex + 1 })}</p>
-          <p style={s.questionText}>{generating ? '' : day.question}</p>
+          <p style={s.questionText}>{generating ? '' : question}</p>
           <div style={{ position: 'relative' }}>
             <textarea
               style={s.answerInput}
@@ -367,6 +461,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
         </div>
 
         {confirmSkip && <p style={s.skipHint}>{L('skipHint')}</p>}
+        {actionError && <p role="alert" style={s.skipHint}>{actionError}</p>}
       </div>
 
       <div style={s.footer}>
@@ -380,7 +475,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
         <div style={s.verseSheetBackdrop} onClick={() => setHeldVerse(null)}>
           <div style={s.verseSheet} onClick={e => e.stopPropagation()}>
             <div style={s.verseSheetHandleWrap}><div style={s.verseSheetHandle} /></div>
-            <p style={s.verseSheetTitle}>{day.book} {heldVerse.chapter}:{heldVerse.verse}</p>
+            <p style={s.verseSheetTitle}>{bookName} {heldVerse.chapter}:{heldVerse.verse}</p>
             <div style={s.verseSheetColorRow}>
               {HIGHLIGHT_COLORS.map(c => (
                 <button key={c.id} type="button" style={{ ...s.verseSheetColorSwatch, background: c.swatch }} onClick={() => handleMarkHeldVerse(c.id)} aria-label={c.id} />
@@ -431,6 +526,7 @@ const s = {
   diamond: { width: 10, height: 10, background: 'var(--bento-accent)', transform: 'rotate(45deg)', borderRadius: 2, flexShrink: 0 },
   darkLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-accent)', margin: 0 },
   teachingLoading: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, color: 'rgba(255,255,255,.5)', margin: 0 },
+  retryBtn: { marginTop: 12, height: 36, padding: '0 16px', borderRadius: 12, border: 'none', background: 'var(--bento-accent)', fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
   teachingPara: { fontFamily: READING_FONT, fontWeight: 400, fontSize: 14.5, lineHeight: 1.65, color: 'rgba(255,255,255,.82)', margin: '0 0 12px' },
 
   sandCard: { borderRadius: 24, background: 'var(--bento-sand)', padding: '18px 20px' },

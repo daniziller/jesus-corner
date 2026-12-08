@@ -10,7 +10,12 @@ async function authorizedPost(path, body) {
     headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body ?? {}),
   })
-  if (!res.ok) throw new Error(`request_failed_${res.status}`)
+  // O código de erro do corpo (ex: 'store_subscription_active' no resgate)
+  // chega até a tela; sem corpo, cai no status.
+  if (!res.ok) {
+    const payload = await res.json().catch(() => null)
+    throw new Error(payload?.error || `request_failed_${res.status}`)
+  }
   return res.json()
 }
 

@@ -19,9 +19,13 @@ import { t, LANGUAGES } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { getMyProfile, updateProfile } from '../profile/profileStore'
 import { termsUrl, privacyUrl } from '../utils/legalLinks'
-import { getManageSubscriptionUrl } from '../billing/subscriptionStore'
+import { getManageSubscriptionUrl, isCancelScheduled } from '../billing/subscriptionStore'
 import { formatAmount } from '../billing/formatAmount'
 import { exportMyData, deleteMyAccount } from '../privacy/privacyStore'
+import { setConsent, PURPOSES } from '../privacy/consent'
+import { isUnderMinAge } from '../privacy/minAge'
+import { PrivacyChoices } from './ProfileScreen'
+import { canManageSubscription } from './profileSubscription'
 import { calculateAge, ageToApproxBirthdate } from '../utils/age'
 import { getShowApplicationCard, setShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
 import { PLANS } from '../data/bibleBlocks'
@@ -51,6 +55,7 @@ export default function ProfileSheet({
   const [readingOrderPickerOpen, setReadingOrderPickerOpen] = useState(false)
   const [pacePickerOpen, setPacePickerOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [privacyOpen, setPrivacyOpen] = useState(false)
   const [showApplicationCard, setShowApplicationCardState] = useState(getShowApplicationCard)
 
   const [profile, setProfile] = useState(null)
@@ -167,7 +172,13 @@ export default function ProfileSheet({
     try {
       const avatarUrl = profile?.avatarUrl ?? null
       const birthdate = ageToApproxBirthdate(ageNum)
+      // Mesmas regras do Perfil do desktop (ProfileScreen.jsx): idade < 18
+      // recusada (src/privacy/minAge.js) — salvar uma idade menor tirava a
+      // pessoa da Comunidade sem aviso — e cada troca de perfil público
+      // registrada como consentimento opcional (LGPD art. 8º).
+      if (isUnderMinAge(birthdate)) { setSaveError(L('ageUnderMinError')); setSaving(false); return }
       await updateProfile({ name: editName, birthdate, bio: editBio, isPublic: editIsPublic })
+      if (editIsPublic !== (profile?.isPublic ?? false)) setConsent(PURPOSES.PUBLIC_PROFILE, editIsPublic).catch(() => {})
       setProfile({ bio: editBio.trim(), avatarUrl, isPublic: editIsPublic })
       onProfileUpdated?.({ name: editName.trim(), birthdate, avatarUrl })
       setEditMode(false)
@@ -183,7 +194,9 @@ export default function ProfileSheet({
   const [restartOpen, setRestartOpen] = useState(false)
 
   async function handleSubscriptionClick() {
-    if (subscription?.access_type !== 'recurring') { go('upgrade'); return }
+    // Assinatura que já acabou também vai pra tela de assinar (ver
+    // canManageSubscription), não pro portal do provedor.
+    if (!canManageSubscription(subscription)) { go('upgrade'); return }
     try {
       const url = await getManageSubscriptionUrl(subscription)
       window.location.href = url
@@ -197,6 +210,12 @@ export default function ProfileSheet({
     if (subscription?.access_type === 'lifetime') return t('billing.subscriptionLifetimeSub', undefined, lang)
     if (session.hasPremium) {
       const tierName = t('billing.tiers.premium', undefined, lang)
+      // Cancelada, valendo até o fim do período — igual ao ProfileScreen
+      // (2026-11-19); sem isso a folha seguia mostrando o valor mensal.
+      if (isCancelScheduled(subscription) && subscription.current_period_end) {
+        const date = new Date(subscription.current_period_end).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'short' })
+        return t('billing.subscriptionCanceledSub', { date }, lang)
+      }
       if (subscription?.access_type === 'recurring' && subscription.amount_cents != null && subscription.currency) {
         const key = subscription.plan === 'annual' ? 'billing.subscriptionRecurringAnnualSub' : 'billing.subscriptionRecurringSub'
         return `${tierName} · ${t(key, { amount: formatAmount(subscription.amount_cents, subscription.currency) }, lang)}`
@@ -340,8 +359,12 @@ export default function ProfileSheet({
             <Row
               label={L('appearanceLabel')} sub={L('appearanceSubValue', { n: fontSizePt })}
               onPress={() => go('appearance')}
-              last
             />
+            {/* Privacidade (escrita assistida, resumo por e-mail, novidades) —
+                fora do "Mais opções" porque os textos do app e do e-mail de
+                descadastro mandam a pessoa a "Perfil → Privacidade". */}
+            <Row label={L('privacyChoicesLabel')} sub={L('privacyChoicesSub')} onPress={() => setPrivacyOpen(v => !v)} last={!privacyOpen} />
+            {privacyOpen && <PrivacyChoices lang={lang} />}
           </div>
 
           {/* Fora do quadro 19a — funcionalidade real que já existia,

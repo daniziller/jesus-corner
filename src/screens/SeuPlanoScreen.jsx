@@ -12,7 +12,7 @@ import { getStepDays } from '../routine/stepDaysStore'
 import { computeProjection } from '../plan/readingProjection'
 import { getUseLearnedPace } from '../reading/readingPaceStore'
 import { getMyReminderSchedule } from '../notifications/pushStore'
-import { resolveMinutes, stepName } from '../meuPlano/meuPlanoMath'
+import { resolveMinutes, stepName, readingPlanName } from '../meuPlano/meuPlanoMath'
 import { computeWeekRows, daysWithSomething, countDaysWithSomething, paceSentence, readingHeadline, readingSubline, reminderLine } from '../meuPlano/seuPlanoMath'
 import { BIBLE_CHAPTERS } from '../data/gamificationBlocks'
 import { bookNameFor } from '../utils/progress'
@@ -38,7 +38,7 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
   const rows = useMemo(() => (stepDays ? computeWeekRows({ stepDays, routineModules, minutes, dailyRoutine, lang }) : []), [stepDays, routineModules, minutes, dailyRoutine, lang])
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
   const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks }) : null
-  const planName = t('routine.bibleWholeLabel', undefined, lang)
+  const planName = readingPlanName({ planBooks: session.planBooks, hasNoPlan }, lang)
   const bar = Math.round((Math.min(chaptersRead, BIBLE_CHAPTERS) / BIBLE_CHAPTERS) * 100)
 
   return (
@@ -58,7 +58,7 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
         <div style={s.card}>
           <div style={s.cardHead}>
             <p style={s.label}>{P('readingLabel')}</p>
-            <p style={s.planName}>{planName}</p>
+            {planName && <p style={s.planName}>{planName}</p>}
           </div>
           {currentBlock?.book && currentBlock?.chapter && (
             <p style={s.headline}>{readingHeadline(bookNameFor(currentBlock.book, lang), currentBlock.chapter, currentBlock.bookChapters, lang)}</p>
@@ -67,15 +67,26 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
           <div style={s.track} role="progressbar" aria-valuemin={0} aria-valuemax={BIBLE_CHAPTERS} aria-valuenow={chaptersRead ?? 0}>
             {chaptersRead > 0 && <span style={{ ...s.fill, width: `max(8px, ${bar}%)` }} />}
           </div>
-          <div style={s.divider} />
+          {/* Esqueleto só enquanto os dias carregam; carregados sem projeção
+              (sem plano, sem dia de leitura), nada — antes o esqueleto
+              pulsava para sempre. Sem dia marcado, diz isso. */}
           {proj?.finishDateLabel ? (
             <>
+              <div style={s.divider} />
               <p style={s.finish}>{P('finishesIn', { date: proj.finishDateLabel })}</p>
               <p style={s.pace}>{paceSentence(proj.chaptersPerDay, useLearnedPace, readingDays, lang)}</p>
             </>
-          ) : (
-            stepDays && <div className="rb-context-skeleton" style={{ height: 36, borderRadius: 8, background: 'var(--bento-line)' }} />
-          )}
+          ) : !stepDays ? (
+            <>
+              <div style={s.divider} />
+              <div className="rb-context-skeleton" style={{ height: 36, borderRadius: 8, background: 'var(--bento-line)' }} />
+            </>
+          ) : readingDays === 0 ? (
+            <>
+              <div style={s.divider} />
+              <p style={s.pace}>{P('ajNoDays')}</p>
+            </>
+          ) : null}
         </div>
 
         <div style={s.weekCard}>

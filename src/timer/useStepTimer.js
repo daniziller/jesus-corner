@@ -31,9 +31,16 @@ export function useStepTimer({ onTick } = {}) {
     return accumulatedRef.current + (Date.now() - startedAtRef.current) / 1000
   }, [])
 
+  // O pedido é assíncrono: se a pessoa pausou antes de ele voltar, solta a
+  // trava na hora (senão a tela ficava acesa sem relógio andando), e nunca
+  // deixa uma trava antiga sem dono.
   async function requestWakeLock() {
     try {
-      if ('wakeLock' in navigator) wakeLockRef.current = await navigator.wakeLock.request('screen')
+      if (!('wakeLock' in navigator)) return
+      const lock = await navigator.wakeLock.request('screen')
+      if (!startedAtRef.current) { lock.release().catch(() => {}); return }
+      wakeLockRef.current?.release().catch(() => {})
+      wakeLockRef.current = lock
     } catch (err) {
       console.error('[useStepTimer] wake lock request failed:', err.message)
     }

@@ -20,6 +20,7 @@ import { GAMIFICATION_BOOKS, bookInfo } from '../data/gamificationBlocks.js'
 import { BIBLE_BLOCKS } from '../data/bibleBlocks.js'
 import { PT_BOOK_ABBREVIATIONS, EN_BOOK_ABBREVIATIONS } from '../bible/bookAbbreviations.js'
 import { verseCount } from '../data/versiculosPorCapitulo.js'
+import { tr, trN } from '../i18n/tr.js'
 
 // Minúsculas, sem acento, sem ponto de abreviação, espaços simples.
 function clean(text) {
@@ -172,10 +173,11 @@ export function formatReference(r, lang = 'pt') {
   return `${name} ${r.chapter}${r.chapterEnd != null ? `–${r.chapterEnd}` : ''}`
 }
 
-// O botão do cartão "Ir direto".
+// O botão do cartão "Ir direto". Os textos vêm de bibliaTx (antes a frase
+// era fixa em português e só o nome do livro mudava de idioma).
 export function openReferenceLabel(r, lang = 'pt') {
-  const name = bookDisplayName(r.book, lang)
-  return r.verse != null ? `Abrir ${name} ${r.chapter} no versículo ${r.verse}` : `Abrir ${name} ${r.chapter}`
+  const ref = `${bookDisplayName(r.book, lang)} ${r.chapter}`
+  return r.verse != null ? tr(lang, 'bibliaTx.refOpenVerse', { ref, verse: r.verse }) : tr(lang, 'bibliaTx.refOpenChapter', { ref })
 }
 
 // Quais versículos o cartão mostra: o versículo pedido; num intervalo, os
@@ -187,10 +189,10 @@ export function referencePreview(r) {
 }
 
 // O que era, para o subtítulo das buscas recentes.
-export function referenceKind(r) {
-  if (r.verseEnd != null) return 'Trecho'
-  if (r.verse != null) return 'Versículo'
-  return r.chapterEnd != null ? 'Capítulos' : 'Capítulo'
+export function referenceKind(r, lang = 'pt') {
+  if (r.verseEnd != null) return tr(lang, 'bibliaTx.refKindPassage')
+  if (r.verse != null) return tr(lang, 'bibliaTx.refKindVerse')
+  return tr(lang, r.chapterEnd != null ? 'bibliaTx.refKindChapters' : 'bibliaTx.refKindChapter')
 }
 
 // A linha "O capítulo inteiro" — só quando a referência aponta um
@@ -198,5 +200,5 @@ export function referenceKind(r) {
 export function wholeChapterRow(r, lang = 'pt') {
   if (r.verse == null) return null
   const n = verseCount(r.book, r.chapter)
-  return { title: `${bookDisplayName(r.book, lang)} ${r.chapter}`, sub: `${n} ${n === 1 ? 'versículo' : 'versículos'}` }
+  return { title: `${bookDisplayName(r.book, lang)} ${r.chapter}`, sub: trN(lang, 'bibliaTx.refVerseCount', n) }
 }

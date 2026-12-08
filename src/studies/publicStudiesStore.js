@@ -40,6 +40,21 @@ function mapStudyRow(row) {
 
 const STUDY_COLUMNS = 'id, author_id, system_author_name, author:profiles!studies_author_id_fkey(name), title, overview, format, tags, passages, visibility, hidden, uses_count, report_count, minutes_per_day, reviewed, group_id, group:reading_groups!studies_group_id_fkey(name), created_at'
 
+// O texto digitado entra numa árvore lógica do PostgREST (`.or(...)`),
+// onde um valor sem aspas termina em ',' ou ')': "fé, esperança" ou
+// "amor (1 Co 13)" quebravam o filtro (400) e a busca voltava vazia, como
+// se não houvesse estudo nenhum. Entre aspas duplas (com \ e " escapados)
+// o valor vale inteiro. O filtro por tema (`tags.cs.{…}`) só entra quando
+// o termo não tem nada que confunda o literal de array — o tema exato
+// nunca tem vírgula, chave, aspas ou parêntese mesmo.
+const quoted = value => `"${String(value).replace(/[\\"]/g, '\\$&')}"`
+const SAFE_TAG = /^[^,{}()"\\]+$/
+function textClauses(term, columns) {
+  const clauses = columns.map(col => `${col}.ilike.${quoted(`%${term}%`)}`)
+  if (SAFE_TAG.test(term)) clauses.push(`tags.cs.{${term}}`)
+  return clauses
+}
+
 // Banco público (26e "estudos prontos" + 26g busca por tema) — nunca
 // escondido (RLS já filtra `hidden`, mas o filtro explícito documenta a
 // intenção). `query` casa contra título, resumo ou tema (41i: "Tema, livro
@@ -48,7 +63,7 @@ const STUDY_COLUMNS = 'id, author_id, system_author_name, author:profiles!studie
 export async function searchPublicStudies({ query = '', tag = null, maxN = 30 } = {}) {
   let q = supabase.from('studies').select(STUDY_COLUMNS).eq('visibility', 'public').eq('hidden', false)
   const trimmed = query.trim()
-  if (trimmed) q = q.or(`title.ilike.%${trimmed}%,overview.ilike.%${trimmed}%,tags.cs.{${trimmed}}`)
+  if (trimmed) q = q.or(textClauses(trimmed, ['title', 'overview']).join(','))
   if (tag) q = q.contains('tags', [tag])
   q = q.order('uses_count', { ascending: false }).limit(maxN)
   const { data, error } = await q
@@ -67,7 +82,7 @@ export async function searchStudiesByAnything(query, groupIds = []) {
   if (!trimmed) return []
   const authorProfiles = await supabase.from('profiles').select('user_id').ilike('name', `%${trimmed}%`).limit(20)
   const authorIds = (authorProfiles.data ?? []).map(p => p.user_id)
-  const orClauses = [`title.ilike.%${trimmed}%`, `overview.ilike.%${trimmed}%`, `tags.cs.{${trimmed}}`, `system_author_name.ilike.%${trimmed}%`]
+  const orClauses = textClauses(trimmed, ['title', 'overview', 'system_author_name'])
   if (authorIds.length) orClauses.push(`author_id.in.(${authorIds.join(',')})`)
   let visibilityFilter = `visibility.eq.public`
   if (groupIds.length) visibilityFilter += `,and(visibility.eq.group,group_id.in.(${groupIds.join(',')}))`

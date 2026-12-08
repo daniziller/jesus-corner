@@ -110,6 +110,15 @@ export default function BibliotecaScreen({
 
   // O menu de um item (segurar).
   const [menu, setMenu] = useState(null)
+  // Apagar que falhou: antes só ia pro console e o item continuava na
+  // lista sem explicação. Aviso flutuante (a Biblioteca tem várias telas
+  // e nenhuma moldura comum), some sozinho.
+  const [deleteFailed, setDeleteFailed] = useState(false)
+  useEffect(() => {
+    if (!deleteFailed) return undefined
+    const timer = setTimeout(() => setDeleteFailed(false), 5000)
+    return () => clearTimeout(timer)
+  }, [deleteFailed])
   async function shareItem(item) {
     setMenu(null)
     const verseText = item.type === 'marcacao' ? await api.verseText(item, lang).catch(() => '') : ''
@@ -124,6 +133,7 @@ export default function BibliotecaScreen({
   async function deleteItem(item) {
     setMenu(null)
     if (!(await perguntar({ title: t('confirmations.deleteNoteTitle', undefined, lang), text: t('confirmations.cantUndo', undefined, lang), confirmLabel: t('confirmations.deleteBtn', undefined, lang) }))) return
+    setDeleteFailed(false)
     try {
       await api.remove(item)
       // A frase fixada no Hoje pode ter saído junto.
@@ -131,6 +141,7 @@ export default function BibliotecaScreen({
       await bib.reload()
     } catch (err) {
       console.error('[biblioteca] apagar', err)
+      setDeleteFailed(true)
     }
   }
 
@@ -177,7 +188,14 @@ export default function BibliotecaScreen({
           onShare={() => shareItem(menu)} onDelete={() => deleteItem(menu)} onClose={() => setMenu(null)}
         />
       )}
+      {deleteFailed && <p role="alert" style={deleteFailedStyle}>{t('notasTx.deleteFailed', undefined, lang)}</p>}
       {folha}
     </>
   )
+}
+
+const deleteFailedStyle = {
+  position: 'fixed', left: 20, right: 20, bottom: 'calc(96px + var(--safe-bottom))', zIndex: 60, margin: 0,
+  padding: '12px 16px', borderRadius: 16, background: 'var(--bento-ink)', color: '#fff',
+  fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 700, lineHeight: 1.45, textAlign: 'center',
 }

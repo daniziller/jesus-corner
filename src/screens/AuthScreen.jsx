@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { logout, isValidPassword, needsPasswordChange, changePassword } from '../auth/authStore'
-import { t } from '../i18n'
-import { getAppLanguage } from '../i18n/appLanguageStore'
+import { logout, isValidPassword, needsPasswordChange, changePassword, getCurrentUser } from '../auth/authStore'
+import { authErrorMessage } from '../auth/authErrors'
+import { t, currentLanguage } from '../i18n'
 import { needsConsentRefresh, flushPendingConsents } from '../privacy/consent'
 import ConsentRefreshScreen from './ConsentRefreshScreen'
 import LoginScreen from './LoginScreen'
@@ -16,7 +16,10 @@ export { HAS_AUTH_KEY }
 // `onBack` — botão de voltar das telas de conta (13b/13c/13d) quando não há
 // tela anterior dentro daqui (leva de volta às boas-vindas, ver App.jsx).
 // `planId`/`chaptersRead` alimentam o cartão areia do 13c.
-export default function AuthScreen({ onAuthenticated, initialMode, onBack, planId, chaptersRead = 0 }) {
+// `initialPendingUser` — quem já abre aqui com sessão (App.jsx, troca de
+// senha forçada na abertura do app): o usuário logado, pra seguir o fluxo
+// depois da troca.
+export default function AuthScreen({ onAuthenticated, initialMode, onBack, planId, chaptersRead = 0, initialPendingUser = null }) {
   // Abre sempre no login (13b): quem nunca autenticou neste aparelho nem
   // chega aqui — vê as boas-vindas e o onboarding (ver App.jsx). O
   // onboarding antigo (11 páginas + cadastro) saiu com o redesign.
@@ -24,19 +27,27 @@ export default function AuthScreen({ onAuthenticated, initialMode, onBack, planI
   // Guardado durante 'forcePasswordChange'/'consentRefresh': a pessoa já
   // está autenticada no Supabase nesse ponto, só falta o app "liberar" a
   // sessão (chamar onAuthenticated) depois de resolver as pendências.
-  const [pendingUser, setPendingUser] = useState(null)
+  const [pendingUser, setPendingUser] = useState(initialPendingUser)
 
   // Encadeia as checagens pós-login: senha fraca primeiro (mais urgente,
   // segurança da conta), depois consentimento. Cada etapa, ao terminar,
   // chama handleAuthenticated(user) de novo — na segunda passada a
   // pendência que acabou de ser resolvida já não bloqueia mais, então o
   // fluxo naturalmente avança pra próxima checagem (ou libera o app).
-  async function handleAuthenticated(user) {
+  async function handleAuthenticated(givenUser, { passwordJustChanged = false } = {}) {
+    // Aberto direto em 'forcePasswordChange' pelo App (sessão que já existia)
+    // não passou por aqui antes, então pode não haver usuário guardado —
+    // `user.id` lá embaixo quebrava e o botão ficava em "Aguarde…" pra
+    // sempre. Sem ele, lê da sessão.
+    const user = givenUser ?? await getCurrentUser().catch(() => null)
     if (typeof localStorage !== 'undefined') localStorage.setItem(HAS_AUTH_KEY, '1')
 
     // Quem já tinha conta quando a senha deixou de ser um PIN de 6 dígitos
     // (ver migration 0026) precisa trocar antes de continuar.
-    const needsPwChange = await needsPasswordChange().catch(() => false)
+    // Logo depois da troca não pergunta de novo: se a marca no perfil não
+    // tiver sido limpa (falha só registrada no console), a tela voltaria pra
+    // ela mesma com o botão preso em "Aguarde…".
+    const needsPwChange = !passwordJustChanged && await needsPasswordChange().catch(() => false)
     if (needsPwChange) {
       setPendingUser(user)
       setMode('forcePasswordChange')
@@ -49,14 +60,16 @@ export default function AuthScreen({ onAuthenticated, initialMode, onBack, planI
     // Consentimento guardado no aparelho num cadastro sem sessão (confirmação
     // de e-mail) — envia agora que existe sessão (ver consent.js).
     await flushPendingConsents().catch(() => false)
-    const needsRefresh = await needsConsentRefresh(user.id)
+    const needsRefresh = await needsConsentRefresh(user?.id)
     if (needsRefresh) {
       setPendingUser(user)
       setMode('consentRefresh')
       return
     }
 
-    onAuthenticated(user)
+    // Espera (e deixa subir a falha) pra tela que chamou manter o botão
+    // ocupado até o app carregar a conta e mostrar um aviso se não der.
+    await onAuthenticated(user)
   }
 
   // Telas de conta do redesign Bento (13b/13c/13d) — tela cheia, sem o
@@ -102,7 +115,7 @@ export default function AuthScreen({ onAuthenticated, initialMode, onBack, planI
       <div style={{ ...ui.body, padding: '52px 20px 0' }}>
         <div style={{ ...ui.col, display: 'flex', flexDirection: 'column', flex: 1 }}>
           {mode === 'forcePasswordChange' && (
-            <ForceChangePasswordStep onDone={() => handleAuthenticated(pendingUser)} />
+            <ForceChangePasswordStep onDone={() => handleAuthenticated(pendingUser, { passwordJustChanged: true })} />
           )}
           {mode === 'consentRefresh' && (
             <ConsentRefreshScreen
@@ -124,7 +137,9 @@ export default function AuthScreen({ onAuthenticated, initialMode, onBack, planI
 // segurança da própria conta — mas ainda oferece "Sair" pra quem não quiser
 // trocar agora, em vez de prender a pessoa na tela sem saída nenhuma.
 function ForceChangePasswordStep({ onDone }) {
-  const lang = getAppLanguage() ?? 'pt'
+  // Já existe sessão aqui: idioma da conta, como o resto da tela (t() sem
+  // idioma explícito) — não o do aparelho.
+  const lang = currentLanguage()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [loading, setLoading] = useState(false)
@@ -137,9 +152,18 @@ function ForceChangePasswordStep({ onDone }) {
     setError('')
     try {
       await changePassword(password)
-      onDone()
     } catch (err) {
-      setError(err.message === 'same_as_old_password' ? t('auth.samePasswordError') : err.message)
+      setError(authErrorMessage(err, lang))
+      setLoading(false)
+      return
+    }
+    // Esperado de propósito: uma falha depois da troca (ex: ao carregar a
+    // conta) antes sumia sem aviso, com o botão preso em "Aguarde…".
+    try {
+      await onDone()
+    } catch (err) {
+      console.error('Falha ao seguir depois da troca de senha', err)
+      setError(t('account.errLoadAfterPassword', undefined, lang))
       setLoading(false)
     }
   }

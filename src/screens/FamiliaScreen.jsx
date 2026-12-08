@@ -7,7 +7,7 @@ import AppIcon from '../icons/AppIcon'
 import Medalha from '../components/gamificacao/Medalha'
 import { familyById, familyAchievementId, familyName, degrauName, familyUnit, familyMede } from '../data/achievements'
 import { loadGamificationStats } from '../gamification/evaluate'
-import { earnedAtOf } from '../gamification/achievementsMath'
+import { earnedAtOf, alignFamiliesWithStore } from '../gamification/achievementsMath'
 import { formatInt, deOf, monthYearShort } from '../gamification/format'
 import { t } from '../i18n'
 
@@ -33,7 +33,9 @@ export default function FamiliaScreen({ familyId, session, completedSet, gamific
   }, [completedSet, dailyRoutine, weeklyGoalDays])
 
   if (!fam) return null
-  const st = data?.states.families.find(f => f.id === fam.id)
+  // Alinhada ao store: a barra mede o próximo degrau AINDA NÃO ganho, o
+  // mesmo da linha marcada como próxima (nextDegrau).
+  const st = data ? alignFamiliesWithStore(data.states.families, store).find(f => f.id === fam.id) : null
   const earnedN = fam.degraus.filter(d => store[familyAchievementId(fam.id, d.degrau)]).length
   const nextDegrau = earnedN + 1
 

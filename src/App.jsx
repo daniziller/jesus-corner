@@ -72,7 +72,7 @@ import UpgradeScreen from './screens/UpgradeScreen'
 import AdminScreen from './screens/AdminScreen'
 import AdminMfaGate from './admin/AdminMfaGate'
 import HandsFreeScreen from './screens/HandsFreeScreen'
-import { getCurrentUser, logout, updateLanguage, needsPasswordChange, onAuthEvent } from './auth/authStore'
+import { getCurrentUser, logout, updateLanguage, needsPasswordChange, onAuthEvent, ensureAccountLanguage } from './auth/authStore'
 import { getCompletedSet, markKeysDone, markKeysUndone } from './progress/progressStore'
 import { restartReading } from './reading/reiniciarStore'
 import { markChaptersManually, unmarkChaptersManually } from './bible/manualChapterMarks'
@@ -1006,6 +1006,9 @@ export default function App() {
     let cancelled = false
     async function bootstrap() {
       let user = await getCurrentUser()
+      // Conta sem idioma salvo (ex: entrou com Google/Apple) recebe o do
+      // aparelho, pra os e-mails do servidor saírem no idioma certo.
+      if (user) ensureAccountLanguage().catch(() => {})
       if (cancelled) return
       if (!user) {
         // Ninguém logado ainda — se o dispositivo também não tem idioma
@@ -1522,8 +1525,10 @@ export default function App() {
 
   // Depois de voltar do Stripe Checkout (success_url leva pra cá com
   // ?checkout=success) — o webhook grava a assinatura de forma assíncrona,
-  // então tenta buscar de novo algumas vezes em vez de só uma, pra dar tempo
-  // dele processar antes de desistir.
+  // então tenta buscar de novo por até ~2 minutos (1,5 s nas primeiras
+  // tentativas, depois a cada 5 s): 6 s não bastavam quando o webhook
+  // atrasava, e a pessoa pagava e seguia vendo o paywall. Depende só do id
+  // — editar o perfil troca o objeto authUser e cancelava a busca no meio.
   useEffect(() => {
     if (!authUser) return
     const params = new URLSearchParams(window.location.search)
@@ -1536,11 +1541,12 @@ export default function App() {
       if (cancelled) return
       setSubscription(sub)
       attempts += 1
-      if (!isPremiumActive(sub) && attempts < 4) setTimeout(poll, 1500)
+      if (!isPremiumActive(sub) && attempts < 26) setTimeout(poll, attempts < 4 ? 1500 : 5000)
     }
     poll()
     return () => { cancelled = true }
-  }, [authUser])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser?.id])
 
   // Gamificação — na primeira abertura depois da atualização, a migração
   // retroativa silenciosa (tudo que a pessoa já tem vira ganho e já
@@ -2182,7 +2188,7 @@ export default function App() {
     // cota (regra 4 §3); só o "Salvos" reabre o próprio 'created' de
     // quando foi gerado a primeira vez (aiStudyDraft.origin já vem certo
     // dos cartões de 41a/41i, ver onOpenPreview).
-    const study = { id, title: aiStudyDraft.title, overview: aiStudyDraft.overview ?? null, format: aiStudyDraft.format ?? 'thematic', createdAt: aiStudyDraft.createdAt ?? new Date().toISOString(), sessions: aiStudyDraft.sessions, origin: aiStudyDraft.origin ?? 'created' }
+    const study = { id, title: aiStudyDraft.title, overview: aiStudyDraft.overview ?? null, format: aiStudyDraft.format ?? 'thematic', scope: aiStudyDraft.scope ?? null, createdAt: aiStudyDraft.createdAt ?? new Date().toISOString(), sessions: aiStudyDraft.sessions, origin: aiStudyDraft.origin ?? 'created' }
     const updated = await saveAiStudy(authUser.email, study)
     setAiStudies(updated)
     const saved = updated.find(s => s.id === id) ?? study
@@ -2396,6 +2402,7 @@ export default function App() {
   // de uma vez só, e só então atualiza o estado (evita um frame renderizando
   // o usuário novo com dados do usuário anterior/vazios).
   async function handleAuthenticated(user) {
+    ensureAccountLanguage().catch(() => {})
     // migrateGuestRow() só migra de verdade quando há sessão real — no
     // "login" sintético do convidado (sem sessão nenhuma) não faz nada, é
     // seguro chamar sempre (ver src/backend/userDataStore.js). Sempre
@@ -2825,8 +2832,7 @@ export default function App() {
   function goToStudyOrFallback(study) {
     if (study && isNewFormatStudy(study)) {
       if (currentDayOf(study).day) { goToTab('studyDay'); return }
-      // Todos os dias já feitos — 41f ("estudo por dentro", Bloco 4) e 41g
-      // (síntese, Bloco 5) ainda não existem; por ora volta pro hub.
+      // Todos os dias já feitos: volta pro hub de estudos.
       goToTab('addStudy')
       return
     }
@@ -3134,6 +3140,7 @@ export default function App() {
       <>
         <AuthScreen
           initialMode="forcePasswordChange"
+          initialPendingUser={authUser}
           planId={planId}
           onAuthenticated={() => { setPasswordChangeNeeded(false); setConsentRefreshNeeded(false) }}
           onBack={handleLogout}
@@ -3360,7 +3367,7 @@ export default function App() {
     // cartão ESTA SEMANA da Home (Bloco 5, HomeScreen.jsx).
     themePlan: !session.hasAI
       ? <PremiumRequired feature="ai" lang={session.lang} onNavigate={navigateTo} />
-      : <ThemePlanScreen session={session} authUser={authUser} completedSet={completedSet} plans={themePlans} isAdmin={isAdmin} onPlansChanged={setThemePlans} autoOpenPlanId={themeAutoOpenId} autoOpenKeys={themeAutoOpenKeys} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onCreateStudy={() => navigateTo('addStudy')} onGoToReflectionFrom={goToReflectionFrom} onBack={goBack} />,
+      : <ThemePlanScreen session={session} authUser={authUser} quota={isAdmin ? { ...studyQuota([]), exhausted: false } : studyQuota([...aiStudies, ...themePlans])} completedSet={completedSet} plans={themePlans} isAdmin={isAdmin} onPlansChanged={setThemePlans} autoOpenPlanId={themeAutoOpenId} autoOpenKeys={themeAutoOpenKeys} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onCreateStudy={() => navigateTo('addStudy')} onGoToReflectionFrom={goToReflectionFrom} onBack={goBack} />,
     // 26e — entrada real de "Adicionar estudo" (pelo botão "Criar" em Meu
     // Plano/MeuPlanoScreen.jsx): prontos + banco da comunidade não pedem IA
     // nenhuma, só o cartão "Criar com a IA" lá dentro pede session.hasAI —
@@ -3496,7 +3503,7 @@ export default function App() {
     // A anotação longa (handoff-biblioteca-55 §7A): a página de escrever
     // (N2) — uma nova ou o rascunho em andamento — e a anotação guardada
     // (N5), ao finalizar e ao tocar numa já finalizada na Biblioteca.
-    sermonNote: <PaginaDeAnotacao lang={session.lang} groups={myGroups} target={noteTarget} canSummarize={!!session.hasAI} onClose={goBack} onOpenBiblePassage={openBiblePassage} />,
+    sermonNote: <PaginaDeAnotacao lang={session.lang} groups={myGroups} target={noteTarget} canSummarize={!!session.hasAI} onClose={goBack} onOpenBiblePassage={openBiblePassage} onNoteTargetChange={setNoteTarget} />,
     // A nota em um versículo (N4), fora da leitura da Bíblia.
     verseNote: <NotaDeVersiculoScreen lang={session.lang} groups={myGroups} highlightId={verseNoteTarget.highlightId ?? null} onClose={goBack} />,
     groups:  !meetsMinAge ? <MinAgeRestricted lang={session.lang} />

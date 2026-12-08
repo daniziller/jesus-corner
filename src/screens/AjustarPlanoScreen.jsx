@@ -55,6 +55,10 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   const [saveError, setSaveError] = useState(false)
   const [leaveAsk, setLeaveAsk] = useState(false)
   const [clockOpen, setClockOpen] = useState(false)
+  // A carga do salvo pode falhar (sem rede): sem isto a tela ficava no
+  // esqueleto para sempre, sem aviso nem como tentar de novo.
+  const [loadError, setLoadError] = useState(false)
+  const [loadTry, setLoadTry] = useState(0)
   const clockRowRef = useRef(null)
   const [pace, setPace] = useState(null) // { wordsPerMinute, isColdStart } quando o ritmo aprendido está ligado
   const bodyRef = useRef(null)
@@ -67,6 +71,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
     let alive = true
     // O lembrete vem à parte: depende do service worker e nunca pode
     // segurar o rascunho (sem push, a promessa pode nem resolver).
+    setLoadError(false)
     getMyReminderSchedule().then(r => { if (alive) setReminder(r) }).catch(() => {})
     Promise.all([getUseLearnedPace(), getReadingPaceSessions()]).then(([on, sessions]) => {
       if (!alive) return
@@ -89,10 +94,10 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
           pendingScrollRef.current = target ? { key: target, days: scrollToDays } : null
         }
       })
-      .catch(err => console.error('[ajustar] carregar', err))
+      .catch(err => { console.error('[ajustar] carregar', err); if (alive) setLoadError(true) })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [loadTry])
 
   const draft = draftState?.draft ?? null
   const hasActiveStudy = !!activeStudy
@@ -142,6 +147,11 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
     // Desmarcar o último dia desliga o passo e fecha (HANDOFF §12.3).
     const idx = days.findIndex((v, i) => v !== draft.stepDays[key][i])
     if (idx < 0) return
+    // ...mas só se o switch deixaria: o último dia da Leitura com o Estudo
+    // desligado (ou vice-versa) não pode tirar os dois do plano.
+    const emptying = draft.stepDays[key][idx] && draft.stepDays[key].filter(Boolean).length === 1
+    if (emptying && !canDisable(draft, key)) { setWarningKey(key); return }
+    setWarningKey(null)
     const r = withDayToggled(draft, key, idx)
     update(r.plan)
     if (r.disabled) setOpenKey(null)
@@ -151,7 +161,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   function timeHint(key) {
     if (key === 'prayer') return draft.prayerMethod === 'acts' ? stageMinutes(draft.minutes.prayer, lang) : null
     if (key === 'reading') return pace ? chaptersApprox(chaptersPerSession(pace.wordsPerMinute, draft.minutes.reading, AVG_WORDS_PER_CHAPTER), lang) : null
-    if (key === 'reflection') return draft.reflectionMethod === 'questions' ? 'Perguntas geradas do trecho do dia' : null
+    if (key === 'reflection') return draft.reflectionMethod === 'questions' ? P('ajQuestionsHint') : null
     return null
   }
 
@@ -189,7 +199,13 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
       </div>
 
       <div ref={bodyRef} style={s.body}>
-        {!draft ? (
+        {!draft && loadError ? (
+          <div style={s.loadError} role="alert">
+            <p style={s.loadErrorTitle}>{t('hojeTx.errorTitle', undefined, lang)}</p>
+            <p style={s.loadErrorLine}>{t('hojeTx.errorLine', undefined, lang)}</p>
+            <button type="button" style={s.loadErrorBtn} onClick={() => setLoadTry(n => n + 1)}>{t('hojeTx.btnRetry', undefined, lang)}</button>
+          </div>
+        ) : !draft ? (
           <>
             <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 210, borderRadius: 26 }} />
             {[0, 1, 2, 3].map(i => <div key={i} className="rb-context-skeleton" style={{ ...s.skeleton, height: 70 }} />)}
@@ -226,7 +242,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                 <div key={key} ref={el => { rowRefs.current[key] = el }} style={{ ...s.row, ...(on ? {} : s.rowOff), ...(open ? s.rowOpen : {}) }}>
                   <div
                     style={s.rowHead} role="button" tabIndex={on ? 0 : -1} aria-expanded={on ? open : undefined}
-                    aria-label={`${name}, ${on ? `${draft.minutes[key]} minutos, ligado, ${open ? 'aberto' : 'fechado'}` : 'desligado'}`}
+                    aria-label={on ? P('ajRowAriaOn', { name, n: draft.minutes[key], state: P(open ? 'ajRowOpen' : 'ajRowClosed') }) : P('ajRowAriaOff', { name })}
                     onClick={() => toggleOpen(key)}
                     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleOpen(key) } }}
                   >
@@ -239,7 +255,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                     </span>
                     {on && <AppIcon name={open ? 'ChevronUp' : 'ChevronDown'} size={14} strokeWidth={2} color="var(--bento-t3)" />}
                     <button
-                      type="button" role="switch" aria-checked={on} aria-label={`${name}: ${on ? 'ligado' : 'desligado'}`}
+                      type="button" role="switch" aria-checked={on} aria-label={`${name}: ${P(on ? 'ajSwitchOn' : 'ajSwitchOff')}`}
                       style={{ ...s.switch, background: on ? 'var(--bento-ink)' : 'var(--bento-t6)', justifyContent: on ? 'flex-end' : 'flex-start' }}
                       onClick={e => { e.stopPropagation(); toggleStep(key, !on) }}
                     >
@@ -291,7 +307,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                         <p style={{ ...s.sectionTitle, margin: 0 }}>{P('ajWhichDays')}</p>
                         <span style={s.sectionValue}>{perWeekLabel(draft.stepDays[key], lang)}</span>
                       </div>
-                      <WeekdayChipRow days={draft.stepDays[key]} onChange={days => setDays(key, days)} lang="pt" tone="ajustar" />
+                      <WeekdayChipRow days={draft.stepDays[key]} onChange={days => setDays(key, days)} lang={lang} tone="ajustar" />
                       {key === 'reading' && <p style={s.daysNote}>{P('ajOtherDaysStudy')}</p>}
                     </div>
                   )}
@@ -408,6 +424,10 @@ const s = {
   title: { flex: 1, minWidth: 0, fontFamily: FONT, fontSize: 17, fontWeight: 800, letterSpacing: '-.5px', color: 'var(--bento-ink)', margin: 0 },
   body: { flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '16px 20px 20px', display: 'flex', flexDirection: 'column', gap: 10 },
   skeleton: { borderRadius: 22, background: 'var(--bento-line)', flexShrink: 0 },
+  loadError: { borderRadius: 22, background: '#fff', padding: '20px 18px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, flexShrink: 0 },
+  loadErrorTitle: { fontFamily: FONT, fontSize: 15, fontWeight: 800, color: 'var(--bento-ink)', margin: 0 },
+  loadErrorLine: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t3)', margin: 0 },
+  loadErrorBtn: { marginTop: 8, height: 40, padding: '0 16px', borderRadius: 12, border: 'none', background: 'var(--bento-ink)', color: '#fff', fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' },
   weekCard: { borderRadius: 26, background: 'var(--bento-ink)', padding: '18px 18px 16px', flexShrink: 0 },
   weekHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 16 },
   weekLabel: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'rgba(255,255,255,.45)', margin: 0 },

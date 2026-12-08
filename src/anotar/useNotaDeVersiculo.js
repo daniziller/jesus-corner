@@ -176,13 +176,38 @@ export function useNotaDeVersiculo({ api = anotarApi, lang = 'pt', reference = n
       }
       if (!done || !text || !current.stored) return
       const before = current.sharedGroupIds
-      const sameChoice = before.length === chosen.length && chosen.every(id => before.includes(id))
-      if (!sameChoice) tell(await api.updateVerseNote(current.id, { text, tags: current.tags, sharedGroupIds: chosen }))
-      if (!verseText) return
-      const post = groupPost({ note: current, verseText, versionShort, lang })
-      for (const groupId of groupsToPublish({ before, chosen, text, textChanged: text !== openedTextRef.current })) {
-        api.publish(groupId, post).catch(err => console.error('[nota] levar ao grupo', groupId, err))
+      // Publica PRIMEIRO e só então grava "Quem vê": antes o grupo entrava
+      // em sharedGroupIds e a publicação ia solta — se o texto do
+      // versículo ainda não tinha carregado (ou a rede falhava), nada
+      // chegava à sala e um "Pronto" seguinte não tentava de novo (o grupo
+      // já constava como enviado). Agora um grupo que não recebeu fica de
+      // fora da escolha gravada (mesma regra da anotação longa: "Quem vê"
+      // nunca mostra um grupo que não recebeu) e pode ser escolhido de novo.
+      const targets = groupsToPublish({ before, chosen, text, textChanged: text !== openedTextRef.current })
+      let failed = []
+      if (targets.length) {
+        let quote = verseText
+        if (!quote) {
+          quote = await api.chapterVerses(current.book, current.chapter, lang)
+            .then(verses => verseQuote(verses, current.verses))
+            .catch(err => { console.error('[nota] texto do versículo', err); return '' })
+        }
+        if (!quote) failed = targets
+        else {
+          const post = groupPost({ note: current, verseText: quote, versionShort, lang })
+          const results = await Promise.allSettled(targets.map(groupId => api.publish(groupId, post)))
+          failed = targets.filter((groupId, i) => {
+            if (results[i].status === 'fulfilled') return false
+            console.error('[nota] levar ao grupo', groupId, results[i].reason)
+            return true
+          })
+        }
       }
+      // Grupo que já tinha a nota continua em "quem vê" mesmo se a
+      // republicação falhou: o post antigo segue na sala dele.
+      const shared = chosen.filter(id => before.includes(id) || !failed.includes(id))
+      const sameChoice = before.length === shared.length && shared.every(id => before.includes(id))
+      if (!sameChoice) tell(await api.updateVerseNote(current.id, { text, tags: current.tags, sharedGroupIds: shared }))
     } catch (err) {
       console.error('[nota] sair', err)
     }

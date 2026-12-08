@@ -48,6 +48,10 @@ export default function WeeklySummaryNumbersScreen({ session, weeklyDays, summar
     .map((done, i) => ({ done, index: i }))
     .filter((_, i) => weeklyDays?.[i])
 
+  // O número grande conta só os dias MARCADOS cumpridos — os mesmos das
+  // casinhas e da nota embaixo (daysMetCount conta os 7 dias e chegava a
+  // mostrar "5 de 5" com duas casinhas vazias, ou "7 de 5").
+  const metMarked = markedDays.filter(d => d.done).length
   const missingMarked = markedDays.filter(d => !d.done)
   let statusLine
   if (missingMarked.length === 0) statusLine = L('goalMetLine')
@@ -88,7 +92,7 @@ export default function WeeklySummaryNumbersScreen({ session, weeklyDays, summar
             <span style={s.markedTag}>{L('daysMarkedTag', { n: markedDays.length })}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, margin: '0 0 16px' }}>
-            <p style={s.bigNumber}>{L('metOfTotal', { met: current.daysMetCount, total: markedDays.length })}</p>
+            <p style={s.bigNumber}>{L('metOfTotal', { met: metMarked, total: markedDays.length })}</p>
             <p style={s.bigNumberSub}>{L('daysMetSuffix')}</p>
           </div>
           <div style={{ display: 'flex', gap: 8, margin: '0 0 14px' }}>

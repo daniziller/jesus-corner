@@ -4,7 +4,8 @@
 // user_data (ver src/backend/userDataStore.js).
 import { supabase } from '../lib/supabaseClient'
 import { getSessionUserId } from '../lib/sessionUser'
-import { isUnderMinAge, MIN_AGE } from '../privacy/minAge'
+import { isUnderMinAge } from '../privacy/minAge'
+import { getAppLanguage } from '../i18n/appLanguageStore'
 
 export function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
@@ -54,13 +55,28 @@ function isSamePasswordError(message) {
   return /different from the old password/i.test(message ?? '')
 }
 
+// Idioma escolhido neste aparelho antes do login (appLanguageStore) — sem
+// localStorage (ex: modo privado restrito) só não tem preferência.
+function deviceLanguage() {
+  try { return getAppLanguage() } catch { return null }
+}
+
+// Conta criada sem passar pelo cadastro por e-mail (Google/Apple, ou pelo
+// painel) nasce sem `language` no user_metadata — só signup() grava. Nesses
+// casos vale o idioma do aparelho em vez de cair sempre em português. Conta
+// de e-mail sem idioma é conta antiga, de antes da escolha existir: continua
+// em português, pra não virar inglês só por ter sido aberta noutro aparelho.
+function needsLanguageFallback(authUser) {
+  return !authUser.user_metadata?.language && authUser.app_metadata?.provider !== 'email'
+}
+
 function mapUser(authUser) {
   if (!authUser) return null
   return {
     id: authUser.id,
     name: authUser.user_metadata?.name ?? '',
     email: authUser.email,
-    language: authUser.user_metadata?.language ?? 'pt',
+    language: authUser.user_metadata?.language ?? (needsLanguageFallback(authUser) ? deviceLanguage() : null) ?? 'pt',
     birthdate: authUser.user_metadata?.birthdate ?? null,
   }
 }
@@ -86,6 +102,31 @@ export async function getCurrentUser() {
   return mapUser(data.session.user)
 }
 
+// Grava na conta o idioma que mapUser() deduziu do aparelho (conta criada
+// pelo Google/Apple, ver needsLanguageFallback) — os e-mails do servidor
+// (resumo semanal, lembretes, avisos) leem o idioma do user_metadata e, sem
+// isso, sairiam sempre em português. Chamar sem esperar, no bootstrap e
+// depois do login; nunca de dentro do onAuthStateChange (chamar o Auth do
+// Supabase lá dentro pode travar).
+export async function ensureAccountLanguage() {
+  const { data } = await supabase.auth.getSession()
+  const user = data.session?.user
+  if (!user || !needsLanguageFallback(user)) return
+  const { error } = await supabase.auth.updateUser({ data: { language: deviceLanguage() ?? 'pt' } })
+  if (error) console.error('Falha ao gravar o idioma da conta', error)
+}
+
+// Erros desta área saem como códigos estáveis ('invalid_credentials',
+// 'rate_limited'...), nunca como frase: a tela traduz pelo idioma dela
+// (authErrorMessage em authErrors.js). Antes, frases em português subiam
+// cruas pra quem usa o app em inglês — e o texto cru em inglês do Supabase
+// pra quem usa em português. Falha inesperada vira 'auth_failed', com o
+// texto original só no console.
+function unexpected(where, error) {
+  console.error(`Falha inesperada em ${where}`, error)
+  return new Error('auth_failed')
+}
+
 // Se a confirmação de email estiver ativada no projeto Supabase (Authentication
 // → Providers → Email → "Confirm email"), signUp() não retorna uma sessão —
 // só o usuário é criado, e ele só consegue entrar depois de clicar no link
@@ -100,20 +141,20 @@ export async function getCurrentUser() {
 // idade da Comunidade tolera data ausente, ver isAtLeast em utils/age.js).
 export async function signup({ name, email, password, language, birthdate, isPublic, ageConfirmed }) {
   const cleanEmail = normalizeEmail(email)
-  if (!name.trim()) throw new Error('Informe seu nome.')
-  if (!isValidEmail(cleanEmail)) throw new Error('Informe um email válido.')
-  if (!isValidPassword(password)) throw new Error('A senha precisa ter pelo menos 8 caracteres, com maiúscula, minúscula, número e caractere especial.')
-  if (!birthdate && !ageConfirmed) throw new Error('Informe sua data de nascimento.')
+  if (!name.trim()) throw new Error('name_required')
+  if (!isValidEmail(cleanEmail)) throw new Error('invalid_email')
+  if (!isValidPassword(password)) throw new Error('weak_password')
+  if (!birthdate && !ageConfirmed) throw new Error('invalid_birthdate')
   if (birthdate) {
     const birthDateObj = new Date(birthdate)
     if (Number.isNaN(birthDateObj.getTime()) || birthDateObj > new Date()) {
-      throw new Error('Informe uma data de nascimento válida.')
+      throw new Error('invalid_birthdate')
     }
     // O Jesus' Corner é para maiores de 18 (ver src/privacy/minAge.js). A
     // tela também checa antes de chegar aqui — esta é a rede de segurança
     // para quem chamar signup() por outro caminho.
     if (isUnderMinAge(birthdate)) {
-      throw new Error(`É preciso ter pelo menos ${MIN_AGE} anos para criar uma conta.`)
+      throw new Error('under_min_age')
     }
   }
 
@@ -130,10 +171,18 @@ export async function signup({ name, email, password, language, birthdate, isPub
   })
   if (error) {
     if (isRateLimitError(error.message)) throw new Error('rate_limited')
-    if (/already/i.test(error.message)) throw new Error('Já existe uma conta com esse email.')
-    throw new Error(error.message)
+    if (/already/i.test(error.message)) throw new Error('email_in_use')
+    throw unexpected('signup', error)
   }
-  return { ...mapUser(data.user), needsEmailConfirmation: !data.session }
+  // Com a confirmação de e-mail ligada, o Supabase não dá erro pra um e-mail
+  // que JÁ tem conta confirmada: devolve um usuário de mentira, sem
+  // identidades, e não manda e-mail nenhum (de propósito, pra não revelar
+  // quem tem conta). Marcamos isso pra tela não guardar nada no aparelho
+  // (consentimento, plano, ordem) como se fosse um cadastro novo — essas
+  // escolhas pendentes cairiam por cima da conta existente no próximo login.
+  // Conta nova (ou ainda não confirmada) sempre tem uma identidade.
+  const alreadyRegistered = !data.session && Array.isArray(data.user?.identities) && data.user.identities.length === 0
+  return { ...mapUser(data.user), needsEmailConfirmation: !data.session, alreadyRegistered }
 }
 
 // Reenvia o email de confirmação de cadastro — pra quando a pessoa não
@@ -144,7 +193,7 @@ export async function signup({ name, email, password, language, birthdate, isPub
 export async function resendConfirmationEmail(email) {
   const cleanEmail = normalizeEmail(email)
   const { error } = await supabase.auth.resend({ type: 'signup', email: cleanEmail })
-  if (error) throw new Error(isRateLimitError(error.message) ? 'rate_limited' : error.message)
+  if (error) throw isRateLimitError(error.message) ? new Error('rate_limited') : unexpected('resendConfirmationEmail', error)
 }
 
 export async function login({ email, password }) {
@@ -152,7 +201,7 @@ export async function login({ email, password }) {
   const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password })
   if (error) {
     if (error.code === 'email_not_confirmed' || /not confirmed/i.test(error.message)) {
-      throw new Error('Confirme seu email antes de entrar — verifique sua caixa de entrada.')
+      throw new Error('email_not_confirmed')
     }
     // Bug real (varredura geral, 2026-09-19): TODO erro (rede instável,
     // servidor fora do ar, qualquer falha que não seja credencial errada)
@@ -163,9 +212,10 @@ export async function login({ email, password }) {
     // isso) mostram essa frase; qualquer outra falha mostra um aviso
     // honesto, sem culpar a senha.
     if (/invalid login credentials/i.test(error.message)) {
-      throw new Error('Email ou senha incorretos.')
+      throw new Error('invalid_credentials')
     }
-    throw new Error('Não foi possível entrar agora. Tente novamente em instantes.')
+    console.error('Falha ao entrar', error)
+    throw new Error('login_unavailable')
   }
   return mapUser(data.user)
 }
@@ -237,7 +287,7 @@ export async function loginWithProvider(provider) {
   })
   if (error) {
     if (/not enabled|unsupported|not supported|disabled/i.test(error.message)) throw new Error('provider_unavailable')
-    throw new Error(error.message)
+    throw unexpected('loginWithProvider', error)
   }
 }
 
@@ -256,27 +306,46 @@ export async function requestPasswordReset(email) {
   // erro de verdade era limite de envio (pedir de novo rápido demais),
   // mostrando uma mensagem enganosa dizendo que a conta não existe quando
   // ela existe e o código já tinha sido mandado segundos antes.
-  if (error) throw new Error(isRateLimitError(error.message) ? 'rate_limited' : error.message)
+  if (error) throw isRateLimitError(error.message) ? new Error('rate_limited') : unexpected('requestPasswordReset', error)
   return { email: cleanEmail }
 }
 
+// O código de recuperação só vale uma vez: verifyOtp() o consome e abre a
+// sessão. Se a troca de senha logo depois falhar (senha igual à atual, rede),
+// a pessoa corrige e envia de novo — e verificar o mesmo código outra vez
+// dava "código inválido". Guardamos a verificação que deu certo (por e-mail)
+// até a senha ser trocada, e a segunda tentativa vai direto pro updateUser.
+let verifiedRecovery = null // { email, user }
+
 export async function resetPassword({ email, code, newPassword }) {
   const cleanEmail = normalizeEmail(email)
-  if (!isValidPassword(newPassword)) throw new Error('A nova senha precisa ter pelo menos 8 caracteres, com maiúscula, minúscula, número e caractere especial.')
+  if (!isValidPassword(newPassword)) throw new Error('weak_password')
 
-  // type: 'recovery' — o token foi gerado por resetPasswordForEmail(), não
-  // pelo fluxo de confirmação de signup (que usaria type: 'email').
-  const { data, error } = await supabase.auth.verifyOtp({ email: cleanEmail, token: code, type: 'recovery' })
-  if (error) throw new Error('Código inválido ou expirado.')
+  let recoveredUser = verifiedRecovery?.email === cleanEmail ? verifiedRecovery.user : null
+  if (!recoveredUser) {
+    // type: 'recovery' — o token foi gerado por resetPasswordForEmail(), não
+    // pelo fluxo de confirmação de signup (que usaria type: 'email').
+    const { data, error } = await supabase.auth.verifyOtp({ email: cleanEmail, token: code, type: 'recovery' })
+    if (error) throw new Error('invalid_code')
+    recoveredUser = data.user
+    verifiedRecovery = { email: cleanEmail, user: recoveredUser }
+  }
 
   const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
-  if (updateError) throw new Error(isSamePasswordError(updateError.message) ? 'same_as_old_password' : updateError.message)
+  if (updateError) {
+    if (isSamePasswordError(updateError.message)) throw new Error('same_as_old_password')
+    // Sessão de recuperação caiu (expirou, saiu): a próxima tentativa
+    // precisa verificar um código de novo.
+    if (/session/i.test(updateError.message)) verifiedRecovery = null
+    throw unexpected('resetPassword', updateError)
+  }
+  verifiedRecovery = null
 
   // A senha nova já nasce no padrão forte, então não faz sentido pedir troca
   // de novo no próximo login — mesmo raciocínio de changePassword() abaixo.
-  await clearPasswordNeedsUpdate(data.user?.id)
+  await clearPasswordNeedsUpdate(recoveredUser?.id)
 
-  return mapUser(data.user)
+  return mapUser(recoveredUser)
 }
 
 // true quando esta conta precisa trocar a senha antes de continuar — quem
@@ -317,10 +386,10 @@ async function clearPasswordNeedsUpdate(userId) {
 // sessão válida — não é preciso reautenticar manualmente aqui).
 export async function changePassword(newPassword) {
   if (!isValidPassword(newPassword)) {
-    throw new Error('A nova senha precisa ter pelo menos 8 caracteres, com maiúscula, minúscula, número e caractere especial.')
+    throw new Error('weak_password')
   }
   const userId = await getSessionUserId()
   const { error } = await supabase.auth.updateUser({ password: newPassword })
-  if (error) throw new Error(isSamePasswordError(error.message) ? 'same_as_old_password' : error.message)
+  if (error) throw isSamePasswordError(error.message) ? new Error('same_as_old_password') : unexpected('changePassword', error)
   await clearPasswordNeedsUpdate(userId)
 }
