@@ -68,6 +68,18 @@ export function addRecentSearch(list, item, max = MAX_RECENT_SEARCHES) {
 
 // ── Passagens com nome ──────────────────────────────────────────────────
 
+// O nome da passagem no idioma do app (N10): em inglês, `nomeEn`, se houver.
+export function passageName(p, lang = 'pt') {
+  return lang === 'en' && p?.nomeEn ? p.nomeEn : p?.nome ?? ''
+}
+
+// As palavras pelas quais a passagem é achada: em inglês, as inglesas e as
+// portuguesas (quem usa em inglês às vezes conhece o nome em português).
+export function passageSearchTerms(p, lang = 'pt') {
+  const pt = [p.nome, ...(p.palavras ?? [])]
+  return lang === 'en' ? [...(p.nomeEn ? [p.nomeEn] : []), ...(p.palavrasEn ?? []), ...pt] : pt
+}
+
 // "Salmos 23" · "Mateus 5–7" · "Lucas 15:11-32" · "Gênesis 1:1–2:3".
 export function passageReference(p, lang = 'pt') {
   const name = bookDisplayName(p.livro, lang)

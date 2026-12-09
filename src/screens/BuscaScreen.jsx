@@ -35,7 +35,7 @@ import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
 import { computeBibleProgress } from '../gamification/bibleProgressMath'
 import { NAMED_PASSAGES } from '../data/passagensComNome'
 import { interpretReference, formatReference, openReferenceLabel, referencePreview, referenceKind, wholeChapterRow, bookDisplayName } from '../busca/referencia'
-import { typeFilters as typeFilterList, REFERENCE_EXAMPLES, whereYouWere, passageReference, passageStart, featuredPassages } from '../busca/buscaMath'
+import { typeFilters as typeFilterList, REFERENCE_EXAMPLES, whereYouWere, passageReference, passageName, passageStart, featuredPassages } from '../busca/buscaMath'
 import {
   VERSES_PREVIEW, VERSES_PAGE, testamentFilters, buildMatcher, highlightSegments, searchVerses, searchBooks, searchPassages, searchThemes, searchNotes,
   searchCounts, filterPills, effectiveFilter, versesLabel, seeAllVersesLabel, themeRecentSub, emptyMessage,
@@ -281,7 +281,7 @@ export default function BuscaScreen({
                 <GrupoRotulo>{K('popular')}</GrupoRotulo>
                 <ListaCartao>
                   {featured.map((p, i) => (
-                    <ListaLinha key={p.nome} title={p.nome} sub={passageReference(p, lang)} last={i === featured.length - 1} onClick={() => openPassage(p)} />
+                    <ListaLinha key={p.nome} title={passageName(p, lang)} sub={passageReference(p, lang)} last={i === featured.length - 1} onClick={() => openPassage(p)} />
                   ))}
                 </ListaCartao>
               </>

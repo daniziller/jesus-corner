@@ -15,7 +15,7 @@ import { verseCount } from '../data/versiculosPorCapitulo.js'
 import { formatInt } from '../gamification/format.js'
 import { testamentOfBook } from '../biblia/bibliaMath.js'
 import { bookDisplayName } from './referencia.js'
-import { bookRow, passageReference } from './buscaMath.js'
+import { bookRow, passageReference, passageName, passageSearchTerms } from './buscaMath.js'
 import { tr, trN } from '../i18n/tr.js'
 
 const tx = (lang, key, vars) => tr(lang, `buscaTx.${key}`, vars)
@@ -124,11 +124,11 @@ export function searchBooks(matcher, books, allBooks, progress, lang = 'pt', tes
 // diz quantos versículos tem ("Salmos 23 · 6 versículos").
 export function searchPassages(matcher, passages, lang = 'pt', testament = 'all') {
   return (passages ?? [])
-    .filter(p => inTestament(p.livro, testament) && (matchesText(matcher, p.nome) || (p.palavras ?? []).some(w => matchesText(matcher, w))))
+    .filter(p => inTestament(p.livro, testament) && passageSearchTerms(p, lang).some(w => matchesText(matcher, w)))
     .map(p => {
       const whole = p.versInicio == null && p.capInicio === p.capFim
       const n = whole ? verseCount(p.livro, p.capInicio) : 0
-      return { passage: p, title: p.nome, sub: whole ? `${passageReference(p, lang)} · ${txN(lang, 'verses', n, { n: formatInt(n, lang) })}` : passageReference(p, lang) }
+      return { passage: p, title: passageName(p, lang), sub: whole ? `${passageReference(p, lang)} · ${txN(lang, 'verses', n, { n: formatInt(n, lang) })}` : passageReference(p, lang) }
     })
 }
 

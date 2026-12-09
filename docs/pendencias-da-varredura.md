@@ -245,13 +245,11 @@ Feito em 9/12/2026. O painel monta só a versão do tamanho de tela atual: as m�
 
 Feito em 9/12/2026. Em `docs/lgpd.md`: `text_ai_chats` entrou na tabela de dados sensíveis, com o que é guardado em cada caso, os 60 dias de `api/retention.js`, a exportação e a exclusão junto com a conta. Na seção 6, `ai_conversations`/`ai_messages` (que não existem) viraram `text_ai_chats`. A linha da Anthropic nos operadores deixou de dizer "futuro": hoje ela recebe, pelo Vercel AI Gateway, o texto da escrita assistida, só com o consentimento `ai_processing`.
 
-### Passagens famosas da busca aparecem em português para quem usa em inglês (N10)
+### ~~Passagens famosas da busca aparecem em português para quem usa em inglês (N10)~~ Feito
 
-Quase tudo deste item já está traduzido: o botão "Abrir…", o tipo da busca recente, o nome do livro nos estudos e o tipo de pregação na busca da Biblioteca. Falta uma parte. A lista "Passagens mais procuradas" e a busca por nome de passagem (ex.: "O filho pródigo") só têm nomes em português. Quem usa o app em inglês vê esses nomes e precisa digitar em português.
+Feito em 9/12/2026. Cada passagem de `src/data/passagensComNome.js` ganhou nome e palavras em inglês (ex.: "The Prodigal Son", "Daniel in the Lions' Den"). Em inglês, "Passagens mais procuradas" e os resultados mostram o nome em inglês, e a busca acha pelo inglês e também pelo português. Em português nada muda. Teste em `scripts/test-passagens-em-ingles.mjs`.
 
-**O que fazer:** Código: acrescentar nomeEn e palavrasEn a cada passagem em `src/data/passagensComNome.js`. Depois usar esses campos quando o idioma for inglês, em `src/screens/BuscaScreen.jsx` (lista de destaque) e em searchPassages, em `src/busca/palavra.js`. Os nomes em inglês são escolhidos a dedo, então você precisa revisar a lista (a lista em português também ainda espera a sua revisão).
-
-**Arquivos:** `src/data/passagensComNome.js`, `src/busca/palavra.js`, `src/screens/BuscaScreen.jsx`
+**Para revisar:** os nomes em inglês foram escolhidos a dedo, como os em português; vale a mesma revisão da lista (`src/data/passagensComNome.js`).
 
 ### No iPhone, "Salvar imagem" do dia e PDF das Métricas não salvam (T-x3)
 
