@@ -165,11 +165,11 @@ Ficou de fora: na tela de denúncia do moderador, o nome de quem escreveu contin
 
 **Arquivos:** `supabase/migrations/0093_autor_anonimo_por_funcao.sql`, `supabase/migrations/0094_fecha_coluna_autor.sql`, `src/groups/commentsStore.js`, `src/groups/chapterRoomStore.js`, `src/groups/prayerRequestsStore.js`, `src/groups/reportsStore.js`, `scripts/test-autor-anonimo.mjs`
 
-### ~~Limite de IA pode ser furado com vários pedidos ao mesmo tempo (S2)~~ Feito; falta aplicar a migração 0095
+### ~~Limite de IA pode ser furado com vários pedidos ao mesmo tempo (S2)~~ Feito
 
 Feito em 9/12/2026. Antes de gerar, o servidor reserva US$0,02 no gasto do mês numa operação única no banco (`reserve_ai_usage`). Se o mês já bateu o teto, recusa com 429 sem chamar a IA. No fim, a reserva é trocada pelo custo real (`settle_ai_usage`). O chat agora conta as perguntas do dia e grava a pergunta na mesma operação (`claim_chat_question`, com uma trava por pessoa). Se a resposta falhar, a pergunta é apagada e a vaga do dia volta. Testado no banco de produção numa transação desfeita: com o teto de US$0,03, a terceira reserva foi recusada; com limite de 2 perguntas, a terceira não foi gravada. Testes em `scripts/test-limite-ia-paralelo.mjs` e `scripts/test-limite-ia.mjs`. O limite de tokens de saída (opcional) não foi feito: um corte no meio quebraria as respostas estruturadas.
 
-**Falta:** aplicar `supabase/migrations/0095_reserva_atomica_ia.sql` no Supabase antes de publicar este código. Sem ela, o medidor segue como antes (sem reserva), mas o chat responde erro.
+Migração `supabase/migrations/0095_reserva_atomica_ia.sql` aplicada no Supabase em 9/12/2026: as três funções existem e só o servidor pode chamá-las. O código entra em produção quando a branch for mesclada.
 
 ### Resumo, sugestões e pergunta da semana são gerados e pagos a cada pessoa (S1)
 
