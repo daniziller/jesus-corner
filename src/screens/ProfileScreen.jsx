@@ -14,6 +14,7 @@ import { calculateAge, ageToApproxBirthdate } from '../utils/age'
 import { getShowApplicationCard, setShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
 import { PLANS } from '../data/bibleBlocks'
 import ReiniciarLeituraSheet from '../components/biblia/ReiniciarLeituraSheet'
+import TrilhaPerfil from '../components/gamificacao/TrilhaPerfil'
 import {
   isSubscribedToPush, subscribeToPush, unsubscribeFromPush, getMyReminderSchedule,
   DEFAULT_REMINDER_HOUR, DEFAULT_REMINDER_MINUTE, DEFAULT_REMINDER_DAYS,
@@ -35,7 +36,7 @@ const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
 // em vez de inventar um tratamento novo — só a moldura muda (página cheia
 // com título, sem backdrop/puxador de folha) porque aqui há espaço de
 // sobra pra mostrar tudo de uma vez, sem a gaveta "Mais opções" da folha.
-export default function ProfileScreen({ session, authUser, subscription, isAdmin, onNavigate, onLogout, onResetProgress, onChangeLanguage, onChangeReadingOrder, onSelectPace, onProfileUpdated }) {
+export default function ProfileScreen({ session, authUser, subscription, isAdmin, onNavigate, onLogout, onResetProgress, onChangeLanguage, onChangeReadingOrder, onSelectPace, onProfileUpdated, completedSet, gamification, onToggleTrailVisibility }) {
   const [notifications, setNotifications] = useState(false)
   const [remindersBusy, setRemindersBusy] = useState(false)
   const [remindersError, setRemindersError] = useState('')
@@ -296,6 +297,8 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
             (Configurações, logo abaixo), como pede o handoff. */}
         <div style={s.card}>
           <Row icon="BarChart3" label={t('profile.metricsLabel', undefined, lang)} sub={t('profile.metricsSub', undefined, lang)} onPress={() => onNavigate('metrics')} />
+          {/* Trilha na montanha: o nível e quem pode vê-lo. */}
+          <TrilhaPerfil session={session} completedSet={completedSet} gamification={gamification} onOpen={() => onNavigate('trilha')} onToggleVisibility={onToggleTrailVisibility} Row={Row} Switch={Switch} />
           {/* Gamificação (handoff-gamificacao-43-46): G5 também pelo Perfil. */}
           <Row icon="Award" label={t('profile.achievementsLabel', undefined, lang)} sub={t('profile.achievementsSub', undefined, lang)} onPress={() => onNavigate('conquistas')} last />
         </div>

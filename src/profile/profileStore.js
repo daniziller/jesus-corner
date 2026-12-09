@@ -114,7 +114,7 @@ export async function uploadMyAvatar(blob) {
 export async function getFriendProfile(friendUserId) {
   const { data, error } = await supabase
     .from('profiles')
-    .select('name, bio, avatar_url, is_public')
+    .select('name, bio, avatar_url, is_public, trail_level')
     .eq('user_id', friendUserId)
     .maybeSingle()
   if (error) { console.error('[profileStore] getFriendProfile failed:', error.message); return null }
@@ -124,6 +124,8 @@ export async function getFriendProfile(friendUserId) {
     bio: data.bio ?? '',
     avatarUrl: await resolveAvatarUrl(data.avatar_url),
     isPublic: data.is_public ?? false,
+    // Trilha na montanha: só vem preenchido se o amigo escolheu mostrar.
+    trailLevel: data.trail_level ?? null,
   }
 }
 

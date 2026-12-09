@@ -6,6 +6,7 @@
 // funcionam pra convidado sem mudança (a linha local tem o mesmo formato).
 // Toda a lógica (o que entra, quando) é pura e vive em achievementsMath.js.
 import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
+import { readJourney } from './trilhaStore'
 
 export async function getGamificationRow() {
   const row = await fetchRow()
@@ -14,6 +15,7 @@ export async function getGamificationRow() {
     bookSeals: row?.book_seals ?? {},
     goalHistory: Array.isArray(row?.weekly_goal_history) ? row.weekly_goal_history : [],
     migratedAt: row?.gamification_migrated_at ?? null,
+    journey: readJourney(row),
   }
 }
 

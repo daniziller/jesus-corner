@@ -21,6 +21,9 @@ import { getFriendFriendsList, sendFriendRequestByUserId } from '../friends/frie
 import { getFriendProfile, getFriendProgressSummary } from '../profile/profileStore'
 import { deriveProgress, computeOverallStats, pickActiveBlock } from '../utils/progress'
 import { avatarInitialsOf } from '../utils/avatarInitials'
+import MontanhaTrilha from './gamificacao/MontanhaTrilha'
+import { trailPosition } from '../gamification/trilhaMath'
+import { stopLabel } from '../gamification/trilhaText'
 
 export function FriendProfilePanel({ friendUserId, lang, authUser, myFriendIds, onUnfriend, onFriendAdded }) {
   const [profile, setProfile] = useState(null)
@@ -88,6 +91,15 @@ export function FriendProfilePanel({ friendUserId, lang, authUser, myFriendIds, 
         <div style={{ flex: 1 }}>
           <p style={styles.bMemberName}>{profile.name}</p>
           {profile.bio && <p style={{ ...styles.bMemberSub, marginTop: 2 }}>{profile.bio}</p>}
+          {/* Trilha na montanha: só o nível e a parada, quando o amigo escolheu mostrar. */}
+          {profile.trailLevel && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+              <MontanhaTrilha variant="tile" theme="light" size={22} radius={6} position={trailPosition(profile.trailLevel, 0)} ariaLabel="" />
+              <p style={{ ...styles.bMemberSub, margin: 0 }}>
+                {t('trilhaTx.friendLevel', { n: profile.trailLevel, stop: stopLabel(profile.trailLevel, lang) }, lang)}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

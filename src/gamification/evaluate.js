@@ -18,6 +18,8 @@ import { getGamificationRow, updateGamification } from './achievementsStore.js'
 import { getAllChapterReadRows } from '../bible/chapterReadLog.js'
 import { getAllSessions } from '../metrics/sessionDurationStore.js'
 import { getMyPrayerIntentions, getMyPrayerRequestIds } from '../groups/prayerRequestsStore.js'
+import { computeTrilha } from './trilhaMath.js'
+import { syncSharedLevel } from './trilhaStore.js'
 
 async function settled(promise, fallback) {
   try { return await promise } catch (err) { console.error('[gamificação] fonte indisponível', err); return fallback }
@@ -57,8 +59,19 @@ export async function evaluateGamification({ completedSet, dailyRoutine, weeklyG
     if (a.newIds.length === 0 && b.newBooks.length === 0 && !migrating) return null
     return { achievements: a.store, bookSeals: b.seals, migratedAt: migrating ? now : null }
   })
-  const celebration = seen ? null : pickCelebration(result.newBooks, result.newIds)
-  return { ...loaded, row, ...result, celebration }
+  // Trilha na montanha: recalculada aqui também, pra (1) manter o nível
+  // visível aos amigos em dia e (2) avisar quando a pessoa chega a uma
+  // parada nova — o parabéns da trilha só entra quando não há outro
+  // (livro/conquista) na fila; o próximo cálculo pega o que ficou.
+  let journey = row.journey
+  let trilha = null
+  if (journey?.startedAt) {
+    trilha = computeTrilha({ startedAt: journey.startedAt, stats: loaded.stats })
+    try { journey = await syncSharedLevel(journey, trilha.level) } catch (err) { console.error('[trilha] nível dos amigos', err) }
+  }
+  let celebration = seen ? null : pickCelebration(result.newBooks, result.newIds)
+  if (!celebration && !seen && trilha && trilha.level > (journey?.celebratedLevel ?? 1)) celebration = { kind: 'trilha', level: trilha.level }
+  return { ...loaded, row: { ...row, journey }, ...result, celebration, trilha }
 }
 
 // Marca conquistas como vistas (ao abrir G5) e devolve a linha atualizada.
