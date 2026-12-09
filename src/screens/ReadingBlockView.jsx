@@ -402,8 +402,11 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // Fecha o passo de verdade (marca feito, vai pra Reflexão) — quem chama
   // já gravou a amostra de ritmo antes, se for o caso (ver
   // handleConcludePress/handleContinueReading), pra nunca gravar 2x.
+  // Trecho já concluído e lido de novo: não marca nada, mas a releitura
+  // conta nos desafios de grupo ativos (C7, ver toggleSession em App.jsx).
   function goToReflectionAfterReading() {
     if (heroSession.status !== 'done') onToggleSession(heroSession, true)
+    else onToggleSession(heroSession, true, { rereadOnly: true })
     if (onGoToReflection) onGoToReflection(heroSession)
     else onNavigate?.('reflection')
   }
@@ -423,6 +426,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     const next = getNextSessionFor(heroSession)
     if (!next) { goToReflectionAfterReading(); return }
     if (heroSession.status !== 'done') onToggleSession(heroSession, true, { keepReading: true })
+    else onToggleSession(heroSession, true, { rereadOnly: true })
     keepClockOnNextSessionChange.current = true
     featureSession(next)
   }

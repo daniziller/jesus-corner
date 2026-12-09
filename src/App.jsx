@@ -175,6 +175,7 @@ import { installSystemBack, rearmSystemBack, shouldTrapSystemBack } from './navi
 import { logActivity } from './activity/activityStore'
 import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThisDeviceOnly, getMyReminderSchedule } from './notifications/pushStore'
 import { avatarInitialsOf } from './utils/avatarInitials'
+import { keysForChallenge } from './groups/challengeKeys'
 
 // O painel admin (com o AdminMobileShell) tem cerca de 225 KB e só é
 // usado por quem é admin: carregado sob demanda, fica fora do arquivo
@@ -2864,15 +2865,18 @@ export default function App() {
     setTabHistory([])
   }
 
-  // Grava, nos desafios de grupo ativos, os capítulos que acabaram de virar
-  // concluídos nesta ação — só os que já não estavam marcados antes, e só
-  // os que pertencem ao(s) livro(s) do escopo de cada desafio. É assim que
-  // "só conta o que foi lido depois de entrar no desafio" funciona, sem
+  // Grava, nos desafios de grupo ativos, os capítulos lidos nesta ação que
+  // pertencem ao(s) livro(s) do escopo de cada desafio. É assim que "só
+  // conta o que foi lido depois de entrar no desafio" funciona, sem
   // precisar comparar datas (ver reading_challenge_progress na migração).
-  function recordChallengeProgressForNewlyDoneKeys(newlyDoneKeys) {
-    if (newlyDoneKeys.length === 0 || activeChallenges.length === 0) return
+  // Conta também o capítulo que já estava marcado e foi relido agora (C7
+  // da varredura): quem entra num desafio e relê um livro que já tinha
+  // lido antes precisa ver a releitura contar. Gravar de novo é seguro:
+  // recordChallengeProgress junta sem duplicar.
+  function recordChallengeProgressForKeys(doneKeys) {
+    if (doneKeys.length === 0 || activeChallenges.length === 0) return
     for (const challenge of activeChallenges) {
-      const matching = newlyDoneKeys.filter(k => challenge.books.includes(k.split(':')[0]))
+      const matching = keysForChallenge(doneKeys, challenge.books)
       if (matching.length > 0) {
         recordChallengeProgress(challenge.challengeId, matching).catch(err => {
           console.error('Failed to record challenge progress', err)
@@ -3074,9 +3078,16 @@ export default function App() {
   // — o trecho conta como lido, mas o modo guiado não avança sozinho pro
   // próximo passo (ele avança quando ela concluir de fato, ver
   // goToReflectionFrom).
-  function toggleSession(session, done, { keepReading = false } = {}) {
+  // `rereadOnly`: o trecho já estava concluído e a pessoa leu de novo até o
+  // fim (ReadingBlockView). Nada muda na marcação, na rotina nem no fluxo
+  // guiado — só a releitura conta nos desafios de grupo ativos (C7).
+  function toggleSession(session, done, { keepReading = false, rereadOnly = false } = {}) {
     if (!authUser) return
     const keys = sessionKeys(session)
+    if (rereadOnly) {
+      if (done) recordChallengeProgressForKeys(keys)
+      return
+    }
     // completedSetRef (e não o `completedSet` do render) — varredura
     // 2026-10-25: chamadas em sequência síncrona (applyReadingStartPosition
     // marca livro por livro; offerUnmarkAlreadyRead desmarca vários textos)
@@ -3092,7 +3103,7 @@ export default function App() {
     setCompletedSet(nextSet)
     const persist = done ? markKeysDone(authUser.email, keys) : markKeysUndone(authUser.email, keys)
     persist.catch(err => console.error('Failed to persist session progress', err))
-    recordChallengeProgressForNewlyDoneKeys(newlyDoneKeys)
+    if (done) recordChallengeProgressForKeys(keys)
     // Traço de auditoria com data (chapters_read, origem 'sessao') — sem
     // isso "capítulos lidos" em 30 dias/este ano (métricas, 30b) não tem
     // como filtrar por período (completed_keys não guarda quando cada
@@ -3140,7 +3151,7 @@ export default function App() {
     setCompletedSet(nextSet)
     const persist = done ? markKeysDone(authUser.email, [key]) : markKeysUndone(authUser.email, [key])
     persist.catch(err => console.error('Failed to persist chapter progress', err))
-    recordChallengeProgressForNewlyDoneKeys(newlyDoneKeys)
+    if (done) recordChallengeProgressForKeys([key])
     if (done && newlyDoneKeys.length) logChaptersRead(newlyDoneKeys, 'sessao')
     if (done && newlyDoneKeys.length) scheduleGamificationCheck()
     if (done) {
@@ -3169,7 +3180,7 @@ export default function App() {
     setCompletedSet(nextSet)
     const persist = done ? markChaptersManually(book, chapters) : unmarkChaptersManually(book, chapters)
     persist.catch(err => console.error('Failed to persist manual chapter marks', err))
-    recordChallengeProgressForNewlyDoneKeys(newlyDoneKeys)
+    if (done) recordChallengeProgressForKeys(keys)
     if (done && newlyDoneKeys.length) scheduleGamificationCheck()
   }
 

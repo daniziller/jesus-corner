@@ -193,13 +193,11 @@ Conferido num navegador simulando Android instalado, nas telas de entrada e do q
 
 Botões de voltar novos precisam do atributo `data-voltar` (folhas feitas com FolhaInferior já se registram sozinhas). Lógica em `src/navigation/systemBack.js`, teste em `scripts/test-voltar-android.mjs`.
 
-### Releitura de capítulo já marcado não conta no desafio do grupo (C7)
+### ~~Releitura de capítulo já marcado não conta no desafio do grupo (C7)~~ Feito
 
-Quem entra num desafio de grupo e relê um capítulo que já tinha marcado como lido antes não vê esse capítulo contar no desafio. O app só registra no desafio os capítulos que viram "lidos" pela primeira vez, e para um capítulo já marcado a tela de leitura não registra nada ao concluir.
+Feito em 9/12/2026. Ao marcar um trecho, um capítulo ou "Marcar lidos", todos os capítulos lidos na ação entram nos desafios ativos dos livros do escopo, não só os que viravam lidos pela primeira vez. Na tela de leitura, concluir (ou "Continuar lendo") um trecho que já estava concluído agora registra a releitura no desafio, sem mexer na marcação, na rotina do dia nem no fluxo guiado. Capítulo que já conta no desafio não é gravado de novo. Teste em `scripts/test-desafio-releitura.mjs`.
 
-**O que fazer:** Em `src/App.jsx`, passar para recordChallengeProgressForNewlyDoneKeys todos os capítulos marcados na ação (não só os novos) em toggleSession (~linha 2965), na marcação de capítulo (~linha 3012) e em markChaptersManuallyFor (~linha 3042); gravar de novo é seguro, porque recordChallengeProgress junta sem duplicar. Em `src/screens/ReadingBlockView.jsx` (linhas 406 e 425, que só chamam onToggleSession se o trecho não estiver concluído), registrar o progresso do desafio também quando o capítulo já estava marcado e faz parte de um desafio ativo.
-
-**Arquivos:** `src/App.jsx`, `src/screens/ReadingBlockView.jsx`, `src/groups/challengesStore.js`
+**Para conferir no aparelho:** entrar num desafio de um livro já lido, reler um trecho até o fim e ver o capítulo contar no placar do desafio.
 
 ### Abrir link de amigo envia pedido de amizade sem avisar a pessoa (SH7)
 
