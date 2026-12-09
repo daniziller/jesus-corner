@@ -159,11 +159,11 @@ Ao tocar em Sair, o aparelho já para de receber os lembretes da conta, e a pró
 
 **Arquivos:** `src/App.jsx`, `src/notifications/pushStore.js`
 
-### ~~Autor de post anônimo ainda pode ser descoberto lendo as tabelas direto (C2)~~ Código feito e 0093 aplicada; falta a 0094 depois do deploy
+### ~~Autor de post anônimo ainda pode ser descoberto lendo as tabelas direto (C2)~~ Feito (0093 e 0094 aplicadas em 9/12/2026)
 
 Feito em 9/12/2026. O mural, a sala do capítulo e "meus pedidos" passam a ser lidos por funções do banco que devolvem autor e nome nulos em post anônimo de outra pessoa (migração 0093). A 0093 também deixa denunciar post anônimo sem o app saber o autor e refaz a regra do "orei" para não depender da coluna. A 0094 tira do app a leitura direta da coluna user_id das três tabelas. As duas foram testadas no banco de produção numa transação desfeita: post anônimo sem autor, leitura direta negada, e "orei", postar e apagar funcionando.
 
-**Ordem obrigatória:** (1) a 0093 já foi aplicada em produção em 9/12/2026, antes do deploy, porque o app novo usa as funções dela; (2) publicar o app; (3) aplicar a 0094 só depois, de preferência um dia depois, para os aparelhos com o app antigo em cache se atualizarem. O app antigo lê user_id direto, e com a 0094 o mural e a sala ficariam vazios para ele.
+**Ordem obrigatória:** (1) a 0093 já foi aplicada em produção em 9/12/2026, antes do deploy, porque o app novo usa as funções dela; (2) publicar o app; (3) a 0094 foi aplicada logo depois do deploy, no mesmo dia, a pedido da dona do app. O app antigo lê user_id direto, e com a 0094 o mural e a sala ficariam vazios para ele.
 
 Ficou de fora: na tela de denúncia do moderador, o nome de quem escreveu continua aparecendo mesmo quando o post denunciado é anônimo (vem da tabela de denúncias, não destas).
 
