@@ -3,7 +3,7 @@
 // US$57).
 // node scripts/test-assinatura.mjs
 import { readFileSync } from 'node:fs'
-import { PAID_PLANS, STORE_TIERS, LEGACY_STORE_TIERS, paidPlanCents, annualFreeMonths, normalizeInterval, currencyForCountry, findTierByAppleProductId, findTierByGooglePlayBasePlan } from '../src/billing/storeTiers.js'
+import { PAID_PLANS, STORE_TIERS, paidPlanCents, annualFreeMonths, normalizeInterval, currencyForCountry, findTierByAppleProductId, findTierByGooglePlayBasePlan } from '../src/billing/storeTiers.js'
 import { FREE_FEATURES, PREMIUM_FEATURES } from '../src/billing/planFeatures.js'
 import { STRINGS } from '../src/i18n/translations.js'
 
@@ -28,7 +28,8 @@ check('sem país, o idioma decide', [currencyForCountry(null, 'pt'), currencyFor
 
 // ── Quem já assinou um plano que não se vende mais ──────────────────────
 check('mensal e anual são reconhecidos nas duas lojas', Object.values(PAID_PLANS).map(p => [findTierByAppleProductId(p.appleProductId)?.key, findTierByGooglePlayBasePlan(p.googlePlayBasePlan)?.key]), [['premium_monthly', 'premium_monthly'], ['premium_annual', 'premium_annual']])
-check('o antigo "Premium + IA" ainda renova (Apple e Google)', Object.values(LEGACY_STORE_TIERS).map(tr => [!!findTierByAppleProductId(tr.appleProductId), !!findTierByGooglePlayBasePlan(tr.googlePlayBasePlan)]), [[true, true], [true, true]])
+check('o antigo "Premium + IA" saiu das lojas (D3)', [findTierByAppleProductId('com.jesuscorner.app.premium_ai.monthly'), findTierByAppleProductId('com.jesuscorner.app.premium_ai.annual'), findTierByGooglePlayBasePlan('premium-ai-monthly'), findTierByGooglePlayBasePlan('premium-ai-annual')], [null, null, null, null])
+check('os planos atuais continuam reconhecidos', Object.values(STORE_TIERS).map(tr => [findTierByAppleProductId(tr.appleProductId)?.interval, findTierByGooglePlayBasePlan(tr.googlePlayBasePlan)?.interval]), [['month', 'month'], ['year', 'year']])
 check('produto desconhecido continua recusado', [findTierByAppleProductId('x'), findTierByGooglePlayBasePlan('x')], [null, null])
 
 // ── Acesso: qualquer assinatura ativa dá tudo ───────────────────────────
