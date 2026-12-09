@@ -5,6 +5,7 @@
 // account (ver checklist do plano — Google Cloud → IAM → Service Accounts),
 // nunca com a conta pessoal de ninguém.
 import { google } from 'googleapis'
+import { findTierByGooglePlayBasePlan, findTierByGooglePlayProductId } from '../../src/billing/storeTiers.js'
 
 export const PACKAGE_NAME = 'com.jesuscorner.app'
 
@@ -75,4 +76,66 @@ export function playSubscriptionState(purchase, nowMs = Date.now()) {
   const status = mapPlaySubscriptionState(state)
   const autoRenewOff = lineItem?.autoRenewingPlan?.autoRenewEnabled === false
   return { status, cancelAtPeriodEnd: status === 'active' && autoRenewOff }
+}
+
+// Toda assinatura do Play precisa ser reconhecida (acknowledge) em até 3
+// dias, senão o Google estorna a compra e tira o acesso da pessoa. A
+// Digital Goods API dentro do TWA não reconhece sozinha — quem reconhece
+// é o servidor, depois de gravar a assinatura. Só faz algo quando a compra
+// ainda está pendente e paga; erro aqui não derruba a compra (a notificação
+// do Play, em api/google-play-rtdn.js, tenta de novo).
+export function needsAcknowledge(purchase) {
+  if (purchase?.acknowledgementState !== 'ACKNOWLEDGEMENT_STATE_PENDING') return false
+  return purchase?.subscriptionState === 'SUBSCRIPTION_STATE_ACTIVE'
+    || purchase?.subscriptionState === 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD'
+}
+
+export async function acknowledgeSubscription(purchase, purchaseToken) {
+  if (!needsAcknowledge(purchase)) return false
+  const productId = purchase.lineItems?.[0]?.productId
+  if (!productId) return false
+  const publisher = getPublisher()
+  await publisher.purchases.subscriptions.acknowledge({
+    packageName: PACKAGE_NAME,
+    subscriptionId: productId,
+    token: purchaseToken,
+    requestBody: {},
+  })
+  return true
+}
+
+// A linha de `subscriptions` de uma compra do Play — a mesma na compra
+// (api/verify-google-play-purchase.js) e no aviso do Play que chega antes
+// dela ou sem ela (api/google-play-rtdn.js). O plano vem da resposta da
+// API, nunca do cliente (o basePlanId do cliente é só o último recurso).
+// Devolve null quando o plano não é um dos nossos.
+export function playSubscriptionRow({ userId, purchase, purchaseToken, fallbackBasePlanId = null, nowMs = Date.now() }) {
+  const lineItem = purchase?.lineItems?.[0]
+  // Base plan primeiro; o productId (um por plano desde 9/12/2026) cobre
+  // um base plan com outro nome no Console.
+  const tier = findTierByGooglePlayBasePlan(lineItem?.offerDetails?.basePlanId)
+    ?? findTierByGooglePlayProductId(lineItem?.productId)
+    ?? findTierByGooglePlayBasePlan(fallbackBasePlanId)
+  if (!tier) return null
+  const basePlanId = tier.googlePlayBasePlan
+  const { status, cancelAtPeriodEnd } = playSubscriptionState(purchase, nowMs)
+  // Play decide a moeda pelo país da conta de quem compra — regionCode é o
+  // melhor sinal que a subscriptionsv2.get dá.
+  const currency = purchase?.regionCode === 'BR' ? 'brl' : 'usd'
+  return {
+    user_id: userId,
+    billing_provider: 'google_play',
+    google_play_purchase_token: purchaseToken,
+    google_play_product_id: basePlanId,
+    google_play_order_id: purchase?.latestOrderId ?? null,
+    access_type: 'recurring',
+    plan: tier.interval === 'year' ? 'annual' : 'monthly',
+    tier: tier.tier,
+    status,
+    cancel_at_period_end: cancelAtPeriodEnd,
+    amount_cents: Math.round(tier[currency] * 100),
+    currency,
+    current_period_end: lineItem?.expiryTime ?? null,
+    updated_at: new Date(nowMs).toISOString(),
+  }
 }

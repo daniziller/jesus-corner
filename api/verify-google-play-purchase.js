@@ -7,8 +7,7 @@
 // subscriptions não libera INSERT/UPDATE pra usuário comum).
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
-import { getSubscriptionPurchase, playSubscriptionState } from './_lib/googlePlay.js'
-import { findTierByGooglePlayBasePlan } from '../src/billing/storeTiers.js'
+import { getSubscriptionPurchase, playSubscriptionRow, acknowledgeSubscription } from './_lib/googlePlay.js'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2026-06-24.dahlia' })
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
@@ -49,10 +48,9 @@ export default async function handler(req, res) {
 
   // Nunca confiar em valor/moeda/plano vindos do cliente — o base plan
   // autoritativo vem da própria resposta da Play Developer API; o valor
-  // enviado pelo cliente é só um fallback. Ver src/billing/storeTiers.js.
-  const basePlanId = purchase.lineItems?.[0]?.offerDetails?.basePlanId ?? clientBasePlanId
-  const tier = findTierByGooglePlayBasePlan(basePlanId)
-  if (!tier) {
+  // enviado pelo cliente é só um fallback. Ver playSubscriptionRow.
+  const row = playSubscriptionRow({ userId: caller.id, purchase, purchaseToken, fallbackBasePlanId: clientBasePlanId })
+  if (!row) {
     return res.status(400).json({ error: 'unknown_base_plan' })
   }
 
@@ -64,50 +62,47 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: 'account_mismatch' })
   }
 
-  // Quem já tinha assinatura Stripe ativa e comprou pelo Play não deve
-  // continuar sendo cobrado nos dois — mesma proteção que
-  // activate-free-access.js já aplica.
   const { data: existing } = await supabase
     .from('subscriptions')
-    .select('stripe_subscription_id, status')
+    .select('stripe_subscription_id, status, access_type, google_play_purchase_token')
     .eq('user_id', caller.id)
     .maybeSingle()
-  if (existing?.stripe_subscription_id && existing.status !== 'canceled') {
-    await stripe.subscriptions.cancel(existing.stripe_subscription_id).catch((err) => {
-      console.error('Failed to cancel previous Stripe subscription:', err.message)
-    })
+
+  // Vitalício (convite resgatado) não depende de loja: uma compra do Play
+  // não troca essa linha. A compra ainda é reconhecida lá embaixo, pra não
+  // ficar pendente; a pessoa pode pedir o reembolso no Play.
+  const keepExisting = existing?.access_type === 'lifetime'
+    // Compra que já não vale (vencida, estornada) só atualiza a própria
+    // linha — nunca apaga outra assinatura que a pessoa tenha. Isso importa
+    // na recuperação de compras, que reenvia tokens guardados no aparelho.
+    || (row.status !== 'active' && existing && existing.google_play_purchase_token !== purchaseToken)
+
+  if (!keepExisting) {
+    // Quem já tinha assinatura Stripe ativa e comprou pelo Play não deve
+    // continuar sendo cobrado nos dois — mesma proteção que
+    // activate-free-access.js já aplica.
+    if (row.status === 'active' && existing?.stripe_subscription_id && existing.status !== 'canceled') {
+      await stripe.subscriptions.cancel(existing.stripe_subscription_id).catch((err) => {
+        console.error('Failed to cancel previous Stripe subscription:', err.message)
+      })
+    }
+
+    const { error: upsertErr } = await supabaseAdmin.from('subscriptions').upsert(row)
+    if (upsertErr) {
+      console.error('Failed to save Google Play subscription:', upsertErr.message)
+      return res.status(500).json({ error: 'save_failed' })
+    }
   }
 
-  const { status, cancelAtPeriodEnd } = playSubscriptionState(purchase)
-  const lineItem = purchase.lineItems?.[0]
-  const currentPeriodEnd = lineItem?.expiryTime ?? null
-  // Play decide a moeda pelo país da conta de quem compra, não por escolha
-  // manual (diferente do Stripe) — regionCode é o melhor proxy disponível
-  // na resposta da subscriptionsv2.get pra isso. CONFERIR contra a
-  // documentação atual: se a API expuser a moeda cobrada diretamente em
-  // algum campo, preferir isso a essa heurística por região.
-  const currency = purchase.regionCode === 'BR' ? 'brl' : 'usd'
-
-  const { error: upsertErr } = await supabaseAdmin.from('subscriptions').upsert({
-    user_id: caller.id,
-    billing_provider: 'google_play',
-    google_play_purchase_token: purchaseToken,
-    google_play_product_id: basePlanId,
-    google_play_order_id: purchase.latestOrderId ?? null,
-    access_type: 'recurring',
-    plan: tier.interval === 'year' ? 'annual' : 'monthly',
-    tier: tier.tier,
-    status,
-    cancel_at_period_end: cancelAtPeriodEnd,
-    amount_cents: Math.round(tier[currency] * 100),
-    currency,
-    current_period_end: currentPeriodEnd,
-    updated_at: new Date().toISOString(),
-  })
-  if (upsertErr) {
-    console.error('Failed to save Google Play subscription:', upsertErr.message)
-    return res.status(500).json({ error: 'save_failed' })
+  // Reconhece a compra só depois de gravar o acesso: sem isso o Google
+  // estorna em 3 dias. Uma falha aqui não desfaz a compra — o aviso do
+  // Play (google-play-rtdn.js) e a próxima abertura do app tentam de novo.
+  let acknowledged = purchase.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED'
+  try {
+    if (await acknowledgeSubscription(purchase, purchaseToken)) acknowledged = true
+  } catch (err) {
+    console.error('Failed to acknowledge Google Play purchase:', err.message)
   }
 
-  return res.status(200).json({ ok: true })
+  return res.status(200).json({ ok: true, active: row.status === 'active', acknowledged })
 }

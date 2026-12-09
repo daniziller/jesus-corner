@@ -108,19 +108,21 @@ Todas decididas em 9/12/2026. O que pedia código foi feito no branch `claude/pr
 
 Correções que não entraram na varredura: são maiores, precisam de migração nova ou de teste num aparelho. Estão em ordem de importância dentro de cada área.
 
-### Compra no Google Play não é confirmada junto ao Google e não tem recuperação (A2)
+### ~~Compra no Google Play não é confirmada junto ao Google e não tem recuperação (A2)~~ Código feito em 9/12/2026; falta o lado do Play Console
 
-Quando a compra pelo Play for ligada, o servidor grava a assinatura mas nunca avisa o Google que recebeu a compra (o chamado acknowledge). Sem esse aviso, o Google devolve o dinheiro sozinho em uns 3 dias e a pessoa perde o Premium. Se a verificação falhar no meio do caminho, nada recupera a compra, e o app trata qualquer erro como "a pessoa desistiu", sem mostrar mensagem nenhuma. Hoje isso ainda não acontece: o projeto Android no repositório não tem a biblioteca de cobrança do Play.
+O projeto Android agora tem a cobrança do Play (biblioteca `billing:1.2.0`, `PaymentActivity`/`PaymentService` no manifest e o `DigitalGoodsRequestHandler` no `DelegationService`; versionCode 5). O servidor reconhece a compra (acknowledge) logo depois de gravar a assinatura, e o aviso do Play (`google-play-rtdn.js`) reconhece de novo e cria a linha quando o app não chegou a confirmar, usando o id da conta que vem na compra (nunca por cima de vitalício ou de outra assinatura ativa). O app separa "a pessoa fechou" de "o Play falhou", mostra o aviso certo e, ao abrir a tela de assinatura sem Premium, recupera compras do Play não confirmadas.
 
-**O que fazer:** Antes de ligar a compra pelo Play, falta código: (1) em `api/_lib/googlePlay.js`, criar a função de acknowledge e chamá-la em `api/verify-google-play-purchase.js`, só depois de gravar a assinatura; (2) em `api/google-play-rtdn.js`, fazer o mesmo como reforço e criar a linha da assinatura quando ela não existir, usando o id da pessoa que vem na compra (sem mexer em linha vitalícia); (3) em `src/billing/subscriptionStore.js`, parar de transformar todo erro em 'user_cancelled' e mostrar um aviso em UpgradeScreen.jsx. No Play Console, dar à conta de serviço a permissão "Gerenciar pedidos e assinaturas", gerar o app Android de novo com bubblewrap (para entrar a cobrança do Play) e testar com uma conta de teste de licença.
+Mudança de produto: a cobrança do TWA sempre compra a primeira oferta do produto, então cada plano virou um produto próprio — `premium_monthly` (base plan `premium-monthly`) e `premium_annual` (base plan `premium-annual`), sem ofertas.
 
-**Arquivos:** `api/_lib/googlePlay.js`, `api/verify-google-play-purchase.js`, `api/google-play-rtdn.js`, `src/billing/subscriptionStore.js`, `src/screens/UpgradeScreen.jsx`, `android-twa/twa-manifest.json`
+**Falta (Play Console e computador):** criar os dois produtos de assinatura com esses IDs e preços (R$27 / US$7 por mês, R$270 / US$70 por ano) e ativar; dar à conta de serviço a permissão "Gerenciar pedidos e assinaturas"; gerar o app Android de novo (bubblewrap ou gradle) e subir a versão 5; testar com uma conta de teste de licença (compra, cancelamento e o reconhecimento).
+
+**Arquivos:** `api/_lib/googlePlay.js`, `api/verify-google-play-purchase.js`, `api/google-play-rtdn.js`, `src/billing/storeTiers.js`, `src/billing/subscriptionStore.js`, `src/screens/UpgradeScreen.jsx`, `android-twa/`
 
 ### ~~Período de carência da loja tira o Premium antes da hora (A10)~~ Feito; vale conferir nas lojas
 
 Feito em 9/12/2026. Na App Store (status 4) e no Google Play (IN_GRACE_PERIOD), a carência agora conta como assinatura ativa: a pessoa continua com Premium enquanto a loja tenta cobrar de novo. Se a cobrança não vier, a loja avisa e o status muda para sem acesso, como antes. A regra do Stripe (atrasado = sem acesso) não mudou. Teste em `scripts/test-cancelamento.mjs`.
 
-**Para conferir (opcional):** se a carência está ligada na App Store Connect (App > Assinaturas > Billing Grace Period) e no Play Console (Monetizar > Assinaturas > planos premium-monthly e premium-annual > período de carência). Desligada, a mudança simplesmente não entra em ação.
+**Para conferir (opcional):** se a carência está ligada na App Store Connect (App > Assinaturas > Billing Grace Period) e no Play Console (Monetizar > Assinaturas > produtos premium_monthly e premium_annual > período de carência). Desligada, a mudança simplesmente não entra em ação.
 
 ### ~~Escolhas e consentimentos de cadastro não confirmado caem na conta de outra pessoa (A5)~~ Feito
 
