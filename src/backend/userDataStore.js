@@ -88,6 +88,13 @@ export function hasGuestRow() {
   return getGuestRow() !== null
 }
 
+// Cópia da linha de convidado (sem apagar nada) — pro cadastro guardar as
+// escolhas do onboarding antes da fusão "servidor vence" (ver
+// pendingOnboardingChoices.js).
+export function peekGuestRow() {
+  return getGuestRow()
+}
+
 // Copia a linha local do convidado pra dentro da conta que acabou de ser
 // criada/logada, e apaga o local — chamado depois de QUALQUER autenticação
 // real bem-sucedida (login ou cadastro, ver App.jsx/SignupScreen.jsx). Só
@@ -109,10 +116,12 @@ export function hasGuestRow() {
 // nova" e "existe sessão + resto de convidado". Corrigido removendo esse
 // parâmetro: a fusão agora é sempre a mesma, pra toda conta, sem exceção —
 // só preenche o que a conta ainda não tinha, nunca troca o que já é real.
-// Efeito colateral aceitável (e já era assim antes pro caminho de login):
-// um cadastro cujo gatilho no banco já cria `plan_id`/`weekly_days` com um
-// valor padrão não-vazio pode não herdar a escolha exata feita no
-// onboarding como convidado nesses dois campos específicos —
+// Efeito colateral (e já era assim antes pro caminho de login): um
+// cadastro cujo gatilho no banco já cria `plan_id`/`weekly_days` com um
+// valor padrão não-vazio não herdaria, por aqui, a escolha feita no
+// onboarding nesses campos — por isso o cadastro guarda essas escolhas à
+// parte, presas ao e-mail da conta nova (pickOnboardingFields em
+// onboarding/pendingOnboardingChoices.js, decisão de 2026-12-09) —
 // completed_keys/daily_routine/notes (o que realmente importa) continuam
 // migrando normal, porque começam vazios em qualquer conta nova de
 // verdade.

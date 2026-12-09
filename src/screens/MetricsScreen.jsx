@@ -83,8 +83,13 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
   const chaptersPercent = totalChapters ? Math.round((countChaptersRead(completedSet) / totalChapters) * 1000) / 10 : 0
 
   const readingMinutesPerDay = stepMinutes?.reading ?? session.plan.readingMinutes
+  // "Minha ordem" (item T7): a previsão conta só os livros escolhidos, igual
+  // ao Meu Plano (session.planBooks; null = a Bíblia inteira). O cartão de
+  // cima continua falando da Bíblia inteira, então a frase da previsão diz
+  // "no seu plano" pra não parecer o mesmo número.
+  const planBooks = Array.isArray(session.planBooks) ? session.planBooks : null
   const projection = weeklyDays
-    ? computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang })
+    ? computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang, books: planBooks })
     : null
 
   const avgSeconds = useMemo(() => averageSessionSeconds(sessionRows, sinceDate, untilDate), [sessionRows, sinceDate, untilDate])
@@ -173,8 +178,8 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
             <p style={s.chaptersOf}>{L('chaptersReadRemaining', { n: chaptersRemaining })}</p>
           </div>
           <div style={s.chaptersBarTrack}><div style={{ ...s.chaptersBarFill, width: `${chaptersPercent}%` }} /></div>
-          {projection?.monthsRemaining != null && (
-            <p style={s.projectionText}>{L('projectionText', { n: chaptersRemaining, time: formatYearsMonths(projection.monthsRemaining, lang) })}</p>
+          {projection?.monthsRemaining != null && projection.chaptersRemaining > 0 && (
+            <p style={s.projectionText}>{L(planBooks ? 'projectionTextPlan' : 'projectionText', { n: projection.chaptersRemaining, time: formatYearsMonths(projection.monthsRemaining, lang) })}</p>
           )}
         </div>
 

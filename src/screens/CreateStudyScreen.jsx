@@ -1,66 +1,45 @@
-// CreateStudyScreen.jsx — "Criar estudo" (quadro 22a). Alcançada pelo
-// cartão "Criar com a IA" de AddStudyScreen.jsx (26e — a entrada real
-// desde o Bloco 12), já com `initialText` preenchido do que foi digitado
-// lá; "Mais opções" nenhuma existe aqui além do próprio formato — é a
-// mesma tela, só chegando com o texto pronto em vez de vazio.
+// CreateStudyScreen.jsx — "Criar estudo" (quadro 22a), fluxo ANTIGO
+// (theme_plans). Hoje só se chega aqui pelo painel do moderador
+// (GroupAdminScreen.jsx); o estudo pessoal com IA é a tela nova,
+// CreateAiStudyScreen.jsx (35d).
 //
-// Um campo de texto livre (é a IA ouvindo, por isso o bloco escuro com
-// losango) em vez do formulário Título+Escopo de antes — a pessoa só
-// descreve o que quer, a IA propõe até o título (ver ThemePassagesSchema
-// em api/_lib/ai.js). Regra Zero, documentada: o quadro diz que o
-// "Formato" é INFERIDO do pedido e só pré-selecionado — isso exigiria uma
-// classificação própria (mais uma chamada de IA só pra adivinhar a
-// intenção). Pra não fingir uma inferência que não existe, o padrão fica
-// sempre "Plano temático" e a pessoa escolhe à mão — o texto already deixa
-// claro que dá pra trocar ("a pessoa corrige se a IA errou" vira "a
-// pessoa escolhe").
+// Só dois formatos, os dois montados aqui mesmo, sem IA: Livro (capítulo a
+// capítulo, buildBookPlan) e "Para o grupo". Os formatos Temático e
+// Referências cruzadas saíram desta tela (item N8): o servidor exige o
+// número de dias e esta tela nunca mandou, então os dois sempre davam erro.
+// A tela nova já oferece os dois, com a duração. Sem formato com assunto,
+// o campo de texto livre e as sugestões também saíram.
 //
 // "Para o grupo" (22a → 22d) só aparece pra quem modera algum grupo (mesmo
 // gate/simplificação de "Administração do grupo" em GroupAdminScreen.jsx:
 // trata "o grupo que modero" como singular). Único exemplo do mockup de
 // plano de grupo é formato Livro (ver src/groups/groupBookPlan.js) — então
-// escolher "Para o grupo" pula direto pro mesmo seletor de livro do
-// formato Livro, sem campo de texto livre (não tem "assunto" pra pedir pra
-// IA, só o livro).
+// usa o mesmo seletor de livro do formato Livro.
 import { useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
-import { generateThemePlan } from '../themePlans/themePlansStore'
 import { buildBookPlan, allBooksFlat } from '../themePlans/bookPlan'
 import { buildGroupPlan } from '../groups/groupBookPlan'
 
 const FONT = 'var(--font-bento)'
-const MAX_SCOPE_LENGTH = 200
-const SUGGESTION_KEYS = ['sugForgiveness', 'sugPhilippians', 'sugJoseph', 'sugPsalms']
 const FORMATS = [
-  { id: 'thematic', labelKey: 'formatThematicLabel', subKey: 'formatThematicSub' },
   { id: 'book', labelKey: 'formatBookLabel', subKey: 'formatBookSub' },
-  { id: 'crossref', labelKey: 'formatCrossrefLabel', subKey: 'formatCrossrefSub' },
   { id: 'group', labelKey: 'formatGroupLabel', subKey: 'formatGroupSub' },
 ]
 
-export default function CreateStudyScreen({ session, initialText = '', onBack, onGenerated }) {
+export default function CreateStudyScreen({ session, onBack, onGenerated }) {
   const lang = session.lang
   const L = (k, vars) => t(`createStudy.${k}`, vars, lang)
 
   const moderatedGroup = session.myGroups?.find(g => g.myRole === 'moderator')
 
-  const [text, setText] = useState(initialText)
-  const [format, setFormat] = useState('thematic')
-  const [bookPickerOpen, setBookPickerOpen] = useState(false)
+  const [format, setFormat] = useState('book')
   const [selectedBook, setSelectedBook] = useState(null)
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
 
   const books = allBooksFlat(lang)
-  const trimmed = text.trim()
-  const needsBook = format === 'book' || format === 'group'
-  const canSubmit = needsBook ? !!selectedBook : trimmed.length > 0 && trimmed.length <= MAX_SCOPE_LENGTH
-
-  function chooseFormat(id) {
-    setFormat(id)
-    setBookPickerOpen(id === 'book' || id === 'group')
-  }
+  const canSubmit = !!selectedBook
 
   async function handleSubmit() {
     if (!canSubmit || generating) return
@@ -69,19 +48,12 @@ export default function CreateStudyScreen({ session, initialText = '', onBack, o
     try {
       if (format === 'group') {
         onGenerated?.({ ...buildGroupPlan(selectedBook, lang), format, groupId: moderatedGroup.groupId, groupName: moderatedGroup.name })
-      } else if (format === 'book') {
-        onGenerated?.(buildBookPlan(selectedBook, lang))
       } else {
-        const plan = await generateThemePlan(trimmed, 'standard', lang)
-        onGenerated?.({ ...plan, format })
+        onGenerated?.(buildBookPlan(selectedBook, lang))
       }
     } catch (err) {
-      console.error('Failed to generate study', err)
-      setError(
-        err.message === 'ai_budget_reached' ? t('aiChat.budgetReached') : err.message === 'subscription_required' ? L('errorSubscription')
-        : err.message === 'plan_limit_reached' ? L('errorLimit')
-        : L('errorGeneric')
-      )
+      console.error('Failed to build study', err)
+      setError(L('errorGeneric'))
     } finally {
       setGenerating(false)
     }
@@ -100,50 +72,23 @@ export default function CreateStudyScreen({ session, initialText = '', onBack, o
       </div>
 
       <div style={s.body}>
-        {!bookPickerOpen ? (
-          <div style={s.darkCard}>
-            <div style={s.darkLabelRow}>
-              <span style={s.diamond} />
-              <p style={s.darkLabel}>{L('promptLabel')}</p>
-            </div>
-            <textarea
-              style={s.promptInput}
-              value={text}
-              onChange={e => setText(e.target.value.slice(0, MAX_SCOPE_LENGTH))}
-              placeholder={L('promptPlaceholder')}
-              rows={4}
-            />
+        <div style={s.bookPickerCard}>
+          <div style={s.darkLabelRowLight}>
+            <p style={s.bookPickerLabel}>{L('bookPickerLabel')}</p>
+            {selectedBook && <span style={s.bookPickerSelected}>{books.find(b => b.canonicalName === selectedBook)?.displayName}</span>}
           </div>
-        ) : (
-          <div style={s.bookPickerCard}>
-            <div style={s.darkLabelRowLight}>
-              <p style={s.bookPickerLabel}>{L('bookPickerLabel')}</p>
-              {selectedBook && <span style={s.bookPickerSelected}>{books.find(b => b.canonicalName === selectedBook)?.displayName}</span>}
-            </div>
-            <div style={s.bookList}>
-              {books.map(b => (
-                <button
-                  key={`${b.block.id}:${b.canonicalName}`}
-                  style={{ ...s.bookRow, ...(selectedBook === b.canonicalName ? s.bookRowOn : {}) }}
-                  onClick={() => setSelectedBook(b.canonicalName)}
-                >
-                  {b.displayName}
-                </button>
-              ))}
-            </div>
+          <div style={s.bookList}>
+            {books.map(b => (
+              <button
+                key={`${b.block.id}:${b.canonicalName}`}
+                style={{ ...s.bookRow, ...(selectedBook === b.canonicalName ? s.bookRowOn : {}) }}
+                onClick={() => setSelectedBook(b.canonicalName)}
+              >
+                {b.displayName}
+              </button>
+            ))}
           </div>
-        )}
-
-        {!bookPickerOpen && (
-          <div style={s.card}>
-            <p style={s.cardLabel}>{L('suggestionsLabel')}</p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-              {SUGGESTION_KEYS.map(k => (
-                <button key={k} style={s.chip} onClick={() => setText(L(k))}>{L(k)}</button>
-              ))}
-            </div>
-          </div>
-        )}
+        </div>
 
         <div style={s.card}>
           <p style={s.cardLabel}>{L('formatLabel')}</p>
@@ -155,7 +100,7 @@ export default function CreateStudyScreen({ session, initialText = '', onBack, o
               if (f.id === 'group' && !moderatedGroup) return null
               const on = format === f.id
               return (
-                <button key={f.id} style={{ ...s.formatCell, ...(on ? s.formatCellOn : {}) }} onClick={() => chooseFormat(f.id)}>
+                <button key={f.id} style={{ ...s.formatCell, ...(on ? s.formatCellOn : {}) }} onClick={() => setFormat(f.id)}>
                   <span style={{ ...s.formatCellLabel, color: on ? '#fff' : 'var(--bento-ink)' }}>{L(f.labelKey)}</span>
                   <span style={{ ...s.formatCellSub, color: on ? 'rgba(255,255,255,.5)' : 'var(--bento-t4)' }}>{L(f.subKey)}</span>
                 </button>
@@ -188,12 +133,6 @@ const s = {
   headerSub: { fontFamily: FONT, fontSize: 11, fontWeight: 500, color: 'var(--bento-t3)', margin: '3px 0 0' },
   body: { flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '0 20px', display: 'flex', flexDirection: 'column', gap: 10 },
 
-  darkCard: { borderRadius: 28, background: 'var(--bento-ink)', padding: '18px 20px' },
-  darkLabelRow: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 },
-  diamond: { width: 10, height: 10, background: 'var(--bento-accent)', transform: 'rotate(45deg)', borderRadius: 2 },
-  darkLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,.45)', margin: 0 },
-  promptInput: { width: '100%', border: 'none', outline: 'none', background: 'rgba(255,255,255,.06)', borderRadius: 18, padding: '14px 16px', fontFamily: FONT, fontSize: 15.5, fontWeight: 500, lineHeight: 1.5, color: '#fff', resize: 'none', minHeight: 90 },
-
   bookPickerCard: { borderRadius: 24, background: 'var(--bento-card)', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 320 },
   darkLabelRowLight: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
   bookPickerLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: 0 },
@@ -204,7 +143,6 @@ const s = {
 
   card: { borderRadius: 24, background: 'var(--bento-card)', padding: '16px 20px' },
   cardLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 0 12px' },
-  chip: { fontFamily: FONT, fontSize: 12, fontWeight: 600, color: 'var(--bento-ink)', background: 'var(--bento-line)', border: 'none', borderRadius: 99, padding: '9px 13px', cursor: 'pointer' },
 
   formatGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 },
   formatCell: { borderRadius: 16, background: 'var(--bento-line)', border: 'none', padding: '10px 14px', textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 3 },

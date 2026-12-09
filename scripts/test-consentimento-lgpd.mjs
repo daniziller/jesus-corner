@@ -112,6 +112,7 @@ check('caixas começam todas desmarcadas', /EMPTY_CHOICES = \{ adult: false, ter
 check('a dos dados sobre a fé vem destacada', /highlight kicker=\{A\('sensitiveKicker'\)\}/.test(choices), true)
 check('cadastro, política atualizada e Google/Apple usam as mesmas caixas', ['src/screens/SignupScreen.jsx', 'src/screens/ConsentRefreshScreen.jsx', 'src/screens/LoginScreen.jsx'].map(f => /<ConsentChoices /.test(ler(f))), [true, true, true])
 check('Google/Apple: consentimento guardado antes de sair pro provedor', /savePendingConsents\(consentRecords\(consent\)\)\n\s*try \{/.test(ler('src/screens/LoginScreen.jsx')), true)
+check('novo aceite traz as opcionais com a escolha anterior', /ai: !!latest\[PURPOSES\.AI_PROCESSING\]\?\.granted[\s\S]*marketing: !!latest\[PURPOSES\.MARKETING_EMAIL\]\?\.granted/.test(ler('src/screens/ConsentRefreshScreen.jsx')), true)
 check('conta nova que recusa é apagada', /if \(isNewAccount\) \{[\s\S]*deleteMyAccount\(email\)/.test(ler('src/screens/ConsentRefreshScreen.jsx')), true)
 const profile = ler('src/screens/ProfileScreen.jsx')
 check('Privacidade: liga/desliga escrita assistida, resumo por e-mail e novidades', ['PURPOSES.AI_PROCESSING', 'PURPOSES.WEEKLY_EMAIL', 'PURPOSES.MARKETING_EMAIL'].every(p => profile.includes(p)), true)

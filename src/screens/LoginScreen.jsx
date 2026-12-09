@@ -14,7 +14,9 @@ import { t } from '../i18n'
 import { getAppLanguage } from '../i18n/appLanguageStore'
 import { AccountShell, AccountField, AccountPasswordField, AccountPrimaryButton, AccountError, FONT, ui } from './accountUi'
 
-export default function LoginScreen({ onAuthenticated, onBack, onGoSignup, onGoForgot }) {
+// `notice`: aviso opcional no topo (ex: a sessão caiu sozinha e o App
+// trouxe a pessoa de volta pra cá — ver sessionEndedNotice em App.jsx).
+export default function LoginScreen({ onAuthenticated, onBack, onGoSignup, onGoForgot, notice = null }) {
   const lang = getAppLanguage() ?? 'pt'
   const L = (k, vars) => t(`account.${k}`, vars, lang)
   const [email, setEmail] = useState('')
@@ -93,6 +95,7 @@ export default function LoginScreen({ onAuthenticated, onBack, onGoSignup, onGoF
 
   const body = (
     <>
+      {notice && <p role="status" style={styles.notice}>{notice}</p>}
       <p style={styles.title}>{L('loginTitle')}</p>
       <p style={styles.subtitle}>{L('loginSubtitle')}</p>
 
@@ -147,6 +150,7 @@ export default function LoginScreen({ onAuthenticated, onBack, onGoSignup, onGoF
 // Medidas do quadro 13b.
 const styles = {
   title: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-1.3px', color: 'var(--bento-ink)', margin: '0 0 8px' },
+  notice: { fontFamily: FONT, fontSize: 13.5, fontWeight: 600, lineHeight: 1.45, color: 'var(--bento-ink)', background: 'var(--bento-card)', borderRadius: 16, padding: '12px 14px', margin: '0 0 20px' },
   subtitle: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-t3)', margin: '0 0 24px' },
   card: { borderRadius: 24, background: 'var(--bento-card)', padding: 20, margin: '0 0 12px' },
   forgotLink: { display: 'block', border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, lineHeight: 1, color: 'var(--bento-accent)', margin: '16px 0 0', textAlign: 'left' },

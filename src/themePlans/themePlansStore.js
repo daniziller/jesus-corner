@@ -4,6 +4,7 @@
 // withRowLock de src/backend/userDataStore.js.
 import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
 import { supabase } from '../lib/supabaseClient'
+import { apiUrl } from '../lib/apiUrl'
 
 // Chama api/generate-theme-plan.js (mesmo padrão de authorizedPost em
 // src/billing/subscriptionStore.js: pega o token da sessão atual, manda no
@@ -15,7 +16,7 @@ import { supabase } from '../lib/supabaseClient'
 export async function generateThemePlan(scope, paceId, lang, days) {
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
-  const res = await fetch('/api/generate-theme-plan', {
+  const res = await fetch(apiUrl('/api/generate-theme-plan'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ scope, paceId, lang, days }),
@@ -30,7 +31,7 @@ export async function generateThemePlan(scope, paceId, lang, days) {
 export async function regenerateThemePassage(scope, otherPassages, paceId, lang) {
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
-  const res = await fetch('/api/regenerate-theme-passage', {
+  const res = await fetch(apiUrl('/api/regenerate-theme-passage'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ scope, otherPassages, paceId, lang }),

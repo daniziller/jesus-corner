@@ -19,7 +19,7 @@ export { HAS_AUTH_KEY }
 // `initialPendingUser` — quem já abre aqui com sessão (App.jsx, troca de
 // senha forçada na abertura do app): o usuário logado, pra seguir o fluxo
 // depois da troca.
-export default function AuthScreen({ onAuthenticated, initialMode, onBack, planId, initialPendingUser = null }) {
+export default function AuthScreen({ onAuthenticated, initialMode, onBack, planId, initialPendingUser = null, loginNotice = null }) {
   // Abre sempre no login (13b): quem nunca autenticou neste aparelho nem
   // chega aqui — vê as boas-vindas e o onboarding (ver App.jsx). O
   // onboarding antigo (11 páginas + cadastro) saiu com o redesign.
@@ -81,6 +81,7 @@ export default function AuthScreen({ onAuthenticated, initialMode, onBack, planI
         onBack={onBack}
         onGoSignup={() => setMode('signup')}
         onGoForgot={() => setMode('forgot')}
+        notice={loginNotice}
       />
     )
   }

@@ -15,8 +15,11 @@
 // data de volta prevista); "somar" faz as duas acontecerem no mesmo dia.
 import { getThemePlans } from '../themePlans/themePlansStore'
 import { supabase } from '../lib/supabaseClient'
+import { apiUrl } from '../lib/apiUrl'
+import { getSessionUserId } from '../lib/sessionUser'
+import { MAX_STUDIES_PER_MONTH, countCreatedThisMonth, usedThisMonth, quotaState, studyMonth } from './studyGenerationQuota'
 
-export const MAX_STUDIES_PER_MONTH = 4
+export { MAX_STUDIES_PER_MONTH, countCreatedThisMonth }
 
 // Origem de um Estudo pessoal — planos de antes desse campo existir só
 // podiam nascer de "criar", então o default é 'created'.
@@ -24,19 +27,29 @@ export function estudoOrigin(plan) {
   return plan.origin ?? 'created'
 }
 
-// Só *criar* consome cota (regra 4 §3) — seguir do banco/grupo/Jesus
-// Corner é ilimitado. Mesmo mês-calendário do servidor (ver
-// api/generate-theme-plan.js) — computado aqui só pra UI, o servidor
-// reconfere antes de gastar IA de qualquer jeito.
-export function countCreatedThisMonth(plans) {
-  const now = new Date()
-  const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
-  return (plans ?? []).filter(p => estudoOrigin(p) === 'created' && p.createdAt && new Date(p.createdAt).getTime() >= monthStart).length
+// Cota mensal (regra 4 §3), computada aqui só pra UI — o servidor
+// reconfere antes de gastar IA de qualquer jeito. Desde 2026-12-09 cada
+// geração que deu certo gasta uma vaga (studyGenerationQuota.js);
+// `generated` é o total do mês lido por getStudyGenerationsThisMonth. Sem
+// ele (ainda carregando), vale a contagem pelos criados salvos.
+export function studyQuota(plans, generated = 0) {
+  return quotaState(usedThisMonth(generated, plans))
 }
 
-export function studyQuota(plans) {
-  const used = countCreatedThisMonth(plans)
-  return { used, max: MAX_STUDIES_PER_MONTH, remaining: Math.max(0, MAX_STUDIES_PER_MONTH - used), exhausted: used >= MAX_STUDIES_PER_MONTH }
+// Quantas gerações de estudo a pessoa já fez neste mês (Brasília) — a
+// própria linha de study_generations_monthly (migração 0091; a RLS só
+// deixa ler a própria). Falha ou sem linha: 0.
+export async function getStudyGenerationsThisMonth() {
+  const userId = await getSessionUserId()
+  if (!userId) return 0
+  const { data, error } = await supabase
+    .from('study_generations_monthly')
+    .select('generated')
+    .eq('user_id', userId)
+    .eq('month', studyMonth())
+    .maybeSingle()
+  if (error) { console.error('[estudosStore] getStudyGenerationsThisMonth failed:', error.message); return 0 }
+  return data?.generated ?? 0
 }
 
 // "Este é o terceiro de setembro" (41b) — por extenso, só até o teto real
@@ -89,7 +102,7 @@ export function currentDayOf(study) {
 export async function generateStudySynthesisFor(answers, lang) {
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
-  const res = await fetch('/api/generate-study-synthesis', {
+  const res = await fetch(apiUrl('/api/generate-study-synthesis'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ answers, lang }),

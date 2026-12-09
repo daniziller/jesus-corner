@@ -36,7 +36,7 @@ const TYPE_SCREENS = { nota: NotasScreen, marcacao: MarcacoesScreen, reflexao: R
 
 export default function BibliotecaScreen({
   session, api = bibliotecaApi, refreshKey = 0, initialView = null, initialSearch = null, initialNew = false, searchRequest = null,
-  onPastRootChange, onNewNote, onNewVerseNote, onOpenVerseNote, onOpenStudies, onCreateStudy, onOpenSermonNote, onOpenBible,
+  onPastRootChange, onNewNote, onNewVerseNote, onOpenVerseNote, onOpenStudies, onOpenStudy, onCreateStudy, onOpenSermonNote, onOpenBible,
   onEditApplication, onApplicationChanged,
 }) {
   const { lang } = session
@@ -75,15 +75,24 @@ export default function BibliotecaScreen({
   // versículo, na tela da nota (N4); a marcação, na Bíblia, no versículo
   // (com a nota aberta, se houver); a nota de uma sessão de leitura, na
   // Bíblia, no capítulo; reflexão, frase do dia e pergunta, na página de
-  // leitura; um estudo, na tela Estudos.
+  // leitura; um estudo, nele mesmo (onOpenStudy, item N15 — o App decide
+  // a tela pelo formato e se está em andamento).
   function openItem(item) {
     if (item.type === 'pregacao') onOpenSermonNote(item.id, { draft: item.draft })
-    else if (item.type === 'estudo') onOpenStudies()
+    else if (item.type === 'estudo') openStudy(item.id)
     else if (item.type === 'marcacao') onOpenBible(item.book, item.chapter, item.verses[0], item.note ? { noteId: item.id } : undefined)
     else if (item.type === 'nota' && item.id) onOpenVerseNote(item.id)
     else if (item.type === 'nota') onOpenBible(item.book, item.chapter)
     else setView(prev => ({ name: 'leitura', item, back: prev }))
   }
+
+  function openStudy(id) {
+    if (id && onOpenStudy) onOpenStudy(id)
+    else onOpenStudies()
+  }
+  // O cartão Estudos: com um estudo em andamento, abre ele; sem, só
+  // mostra "{n} estudos guardados" e leva à lista.
+  const openStudiesCard = () => openStudy(bib.studies.active?.id ?? null)
 
   // "Editar" no menu leva ao lugar onde aquele tipo já se edita: a
   // anotação longa e a nota, onde abrem; a marcação, na Bíblia com a nota
@@ -172,7 +181,7 @@ export default function BibliotecaScreen({
         <BibliotecaRaiz
           lang={lang} api={api} status={bib.status} items={bib.items} readByDay={bib.readByDay} studies={bib.studies}
           onOpenSearch={() => openSearch()} onNova={onNova} onOpenType={openType} onSeeAll={() => openSearch('all', { browse: true })}
-          onOpenStudies={onOpenStudies} onCreateStudy={onCreateStudy} onOpenItem={openItem}
+          onOpenStudies={openStudiesCard} onCreateStudy={onCreateStudy} onOpenItem={openItem}
         />
       )}
       {novaOpen && (

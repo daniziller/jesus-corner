@@ -9,6 +9,7 @@
 import { supabase } from '../lib/supabaseClient'
 import { authHeaders } from '../lib/authHeaders'
 import { getResponseTone } from './aiPreferencesStore'
+import { apiUrl } from '../lib/apiUrl'
 
 const KEY = 'jc_passage_questions'
 
@@ -69,7 +70,7 @@ export async function reportPassageAnswer({ book, bookEn, chapter, verseStart, v
   removePassageQuestion({ book, chapter, verseStart, verseEnd, question })
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
-  const res = await fetch('/api/report-ai-answer', {
+  const res = await fetch(apiUrl('/api/report-ai-answer'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ book, bookEn, chapter, verseStart, verseEnd, question, answer, lang, tone: getResponseTone() }),
@@ -110,7 +111,7 @@ export function setSaveQuestionsEnabled(enabled) {
 // "usa as três sugestões fixas", nunca como erro visível.
 export async function fetchPassageSuggestions({ book, chapter, verseStart, verseEnd, lang }) {
   const params = new URLSearchParams({ book, chapter: String(chapter), verseStart: String(verseStart), verseEnd: String(verseEnd), lang: lang === 'en' ? 'en' : 'pt' })
-  const res = await fetch(`/api/suggest-passage-questions?${params}`, { headers: await authHeaders() })
+  const res = await fetch(apiUrl(`/api/suggest-passage-questions?${params}`), { headers: await authHeaders() })
   if (!res.ok) throw new Error(`request_failed_${res.status}`)
   const body = await res.json()
   return Array.isArray(body.questions) ? body.questions.slice(0, 3) : []
@@ -119,7 +120,7 @@ export async function fetchPassageSuggestions({ book, chapter, verseStart, verse
 export async function askAboutPassage({ book, bookEn, chapter, verseStart, verseEnd, question, lang }) {
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
-  const res = await fetch('/api/ask-about-passage', {
+  const res = await fetch(apiUrl('/api/ask-about-passage'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
     // tone — Ajustes do assistente (10f, ver aiPreferencesStore.js).

@@ -75,7 +75,7 @@ check('relógio da leitura: 15 min, 3:28 lidos → "11:32"', clockDisplay(900, 2
 const leitura = readFileSync(new URL('../src/screens/ReadingBlockView.jsx', import.meta.url), 'utf8')
 check('a leitura do plano usa o topo e o rodapé da leitura da Bíblia', [(leitura.match(/<LeituraTopo\b/g) ?? []).length, (leitura.match(/<LeituraRodape\b/g) ?? []).length, /StepTimerPill|readerDoneBtn|readerToolsBtn/.test(leitura)], [1, 2, false])
 check('o texto bíblico é o mesmo componente nos dois modos', (leitura.match(/<BibleTextPanel\b/g) ?? []).length, 1)
-check('"Concluir a leitura" chama o caminho de sempre', /<LeituraRodape ref=\{measureFooter\} onTools=\{[^}]*\} onConclude=\{handleConcludePress\} \/>/.test(leitura), true)
+check('"Concluir a leitura" chama o caminho de sempre', /<LeituraRodape ref=\{measureFooter\} onTools=\{[^}]*\} onConclude=\{handleConcludePress\}( above=\{audioMiniPlayer\})? \/>/.test(leitura), true)
 
 // ── S4: a reflexão com perguntas ────────────────────────────────────────
 const fixa = 'Em uma frase: resuma seu estudo de hoje.'

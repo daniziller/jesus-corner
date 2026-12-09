@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from 'react'
 import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { formatToday } from './HomeScreen'
-import { getStepDays, computeStepWeekGoal } from '../routine/stepDaysStore'
+import { getStepDays } from '../routine/stepDaysStore'
 import { getPrayerMethod } from '../prayer/prayerMethodStore'
 import { getReflectionMethod } from '../reflection/reflectionMethodStore'
 import { getAllSessions } from '../metrics/sessionDurationStore'
@@ -27,7 +27,7 @@ import { dayMonthLong } from '../gamification/format'
 import BarraDoDia from '../components/passos/BarraDoDia'
 import {
   computeMeuPlano, resolveMinutes, stepsCountText, barRightText, buttonLabel, nowCardLabel, nowCardMinutes, nowCardAria,
-  doneLine, stepDescription, tomorrowCard, seuPlanoLine, studiesLine, stepName, minLabel, isStudyOnlyDay, doneTitle, weekCountSentence, STEP_ORDER, studyReturnDate, readingPlanName,
+  doneLine, stepDescription, tomorrowCard, seuPlanoLine, studiesLine, stepName, minLabel, isStudyOnlyDay, doneTitle, weekCountSentence, studyReturnDate, readingPlanName,
 } from '../meuPlano/meuPlanoMath'
 import { useConfirmacao } from '../components/FolhaDeConfirmacao'
 import { bookNameFor } from '../utils/progress'
@@ -88,8 +88,10 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
   const planName = readingPlanName({ planBooks: session.planBooks, hasNoPlan }, lang)
   // P3: "{Dia} já conta para a sua semana: {feitos} de {meta} dias" — a
-  // mesma conta de meta semanal que o app já usa (dias com algo marcado).
-  const weekGoal = stepDays ? computeStepWeekGoal(dailyRoutine, stepDays, STEP_ORDER.filter(k => (routineModules ?? []).includes(k)), today) : null
+  // mesma conta da meta semanal do Hoje (dias com leitura ou estudo, contra
+  // a meta escolhida); antes contava só os dias com TODOS os passos feitos
+  // e dava um número diferente do Hoje.
+  const weekGoal = { doneCount: session.weekGoalDaysMet ?? 0, markedCount: session.weeklyGoalDays }
 
   // P5 — cartão de pausa da leitura: só em dia de estudo (estudo no
   // caminho e leitura fora dele), com estudo ativo e plano de leitura.

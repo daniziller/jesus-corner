@@ -6,6 +6,7 @@
 // independente, sem ligação com uma passagem/dia específico do plano).
 import { supabase } from '../lib/supabaseClient'
 import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
+import { apiUrl } from '../lib/apiUrl'
 
 export { sermonOwnWordsText, sermonOwnWordCount } from './sermonText.js'
 
@@ -14,7 +15,7 @@ export { sermonOwnWordsText, sermonOwnWordCount } from './sermonText.js'
 export async function generateSermonSummaryFor(text, lang) {
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
-  const res = await fetch('/api/generate-sermon-summary', {
+  const res = await fetch(apiUrl('/api/generate-sermon-summary'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ text, lang }),

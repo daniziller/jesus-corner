@@ -1,4 +1,5 @@
 import { authHeaders } from '../lib/authHeaders'
+import { apiUrl } from '../lib/apiUrl'
 
 // Contexto antes do capítulo — tela 10c do redesign Bento (ver
 // ADENDO-identidade-e-IA.md). O conteúdo em si vem de api/generate-
@@ -57,7 +58,7 @@ export function markChapterContextSeen(book, chapter, lang) {
 // parede (ver ChapterContextScreen em ReadingBlockView.jsx).
 export async function fetchChapterContext({ book, chapter, lang }) {
   const params = new URLSearchParams({ book, chapter: String(chapter), lang: lang === 'en' ? 'en' : 'pt' })
-  const res = await fetch(`/api/generate-chapter-context?${params}`, { headers: await authHeaders() })
+  const res = await fetch(apiUrl(`/api/generate-chapter-context?${params}`), { headers: await authHeaders() })
   if (!res.ok) throw new Error(`request_failed_${res.status}`)
   const body = await res.json()
   return body.context

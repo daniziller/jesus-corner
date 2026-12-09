@@ -18,3 +18,14 @@ export const DEFAULT_STUDY_DAYS = 7
 // quadro de 39l pede seus próprios 4 chips (5/7/14/21), escritos direto em
 // ThemeAsStudyScreen.jsx — não precisam de uma constante própria aqui.
 export const CREATE_STUDY_DURATION_CHIPS = [3, 7, 14, 21, 30]
+
+// Quantos dias pedir ao servidor quando uma proposta já existente pede
+// outra geração (o "Refazer", "Trocar" e "+" da proposta antiga, 22b): a
+// duração que a própria proposta guardou, se for válida; senão, a mesma
+// duração padrão da tela nova. O servidor recusa pedido sem dias
+// (invalid_days) — antes disso estes botões davam sempre o erro genérico
+// (item N8).
+export function studyDaysOf(plan) {
+  const days = Number(plan?.days)
+  return ALLOWED_STUDY_DAYS.includes(days) ? days : DEFAULT_STUDY_DAYS
+}

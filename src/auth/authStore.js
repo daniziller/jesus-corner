@@ -4,8 +4,9 @@
 // user_data (ver src/backend/userDataStore.js).
 import { supabase } from '../lib/supabaseClient'
 import { getSessionUserId } from '../lib/sessionUser'
-import { isUnderMinAge } from '../privacy/minAge'
 import { getAppLanguage } from '../i18n/appLanguageStore'
+import { isNativeApp } from '../lib/apiUrl'
+export { isConnectionError } from './connectionError.js'
 
 export function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
@@ -96,6 +97,20 @@ export function getCachedUser() {
 
 // Sessão atual (assíncrono — chame no bootstrap do app, não num useState
 // initializer). Retorna null se ninguém estiver logado.
+// Há uma sessão guardada neste aparelho (lida direto do armazenamento, sem
+// ir à rede e sem renovar)? Serve pra distinguir "sem conexão" de "ninguém
+// logado" quando o app abre e não consegue falar com o servidor.
+export function hasStoredSession() {
+  try {
+    if (typeof localStorage === 'undefined') return false
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key && /^sb-.+-auth-token$/.test(key) && localStorage.getItem(key)) return true
+    }
+  } catch { /* armazenamento bloqueado: trata como sem sessão */ }
+  return false
+}
+
 export async function getCurrentUser() {
   const { data, error } = await supabase.auth.getSession()
   if (error || !data.session) return null
@@ -135,38 +150,27 @@ function unexpected(where, error) {
 //
 // Idade mínima (ver src/privacy/minAge.js): a tela de criar conta do redesign
 // (13c, SignupScreen.jsx) não pede mais a idade em número — a pessoa declara
-// "Tenho 18 anos ou mais" na mesma linha do consentimento. Por isso
-// `birthdate` virou opcional quando `ageConfirmed` vem true; a data de
-// nascimento continua podendo ser preenchida depois em Perfil (o gate de
-// idade da Comunidade tolera data ausente, ver isAtLeast em utils/age.js).
-export async function signup({ name, email, password, language, birthdate, isPublic, ageConfirmed }) {
+// "Tenho 18 anos ou mais" na mesma linha do consentimento, e o cadastro não
+// recebe mais data de nascimento: sem essa declaração, recusa (rede de
+// segurança pra quem chamar signup() por outro caminho). A data de
+// nascimento pode ser preenchida depois em Perfil (o gate de idade da
+// Comunidade tolera data ausente, ver isAtLeast em utils/age.js).
+export async function signup({ name, email, password, language, isPublic, ageConfirmed }) {
   await waitForPendingLogout()
   const cleanEmail = normalizeEmail(email)
   if (!name.trim()) throw new Error('name_required')
   if (!isValidEmail(cleanEmail)) throw new Error('invalid_email')
   if (!isValidPassword(password)) throw new Error('weak_password')
-  if (!birthdate && !ageConfirmed) throw new Error('invalid_birthdate')
-  if (birthdate) {
-    const birthDateObj = new Date(birthdate)
-    if (Number.isNaN(birthDateObj.getTime()) || birthDateObj > new Date()) {
-      throw new Error('invalid_birthdate')
-    }
-    // O Jesus' Corner é para maiores de 18 (ver src/privacy/minAge.js). A
-    // tela também checa antes de chegar aqui — esta é a rede de segurança
-    // para quem chamar signup() por outro caminho.
-    if (isUnderMinAge(birthdate)) {
-      throw new Error('under_min_age')
-    }
-  }
+  if (!ageConfirmed) throw new Error('under_min_age')
 
   const { data, error } = await supabase.auth.signUp({
     email: cleanEmail,
     password,
     options: {
       data: {
-        name: name.trim(), language: language ?? 'pt', birthdate: birthdate ?? null, is_public: !!isPublic,
-        // Registro da declaração de idade (quando a tela não pediu a data).
-        ...(ageConfirmed && !birthdate ? { age_confirmed_at: new Date().toISOString() } : {}),
+        name: name.trim(), language: language ?? 'pt', birthdate: null, is_public: !!isPublic,
+        // Registro da declaração de idade (a tela não pede a data).
+        age_confirmed_at: new Date().toISOString(),
       },
     },
   })
@@ -262,10 +266,25 @@ export async function updateLanguage(_email, language) {
 // revoga a sessão guardada, que a essa altura já era a da conta nova).
 let pendingLogout = null
 
+// Saída pedida pela própria pessoa (Sair, excluir a conta, recusar os
+// termos): o App não mostra o aviso de "sessão encerrada" nesses casos —
+// só quando a sessão cai sozinha. Quem chama supabase.auth.signOut() fora
+// de logout() marca antes com noteIntentionalSignOut().
+let intentionalSignOut = false
+export function noteIntentionalSignOut() { intentionalSignOut = true }
+export function takeIntentionalSignOut() {
+  const was = intentionalSignOut
+  intentionalSignOut = false
+  return was
+}
+
 export function logout(beforeSignOut) {
   const run = (async () => {
     try { await beforeSignOut?.() } catch { /* segue pro signOut mesmo assim */ }
-    await supabase.auth.signOut()
+    noteIntentionalSignOut()
+    // scope 'local': sair vale só para este aparelho. O padrão ('global')
+    // encerrava a sessão em todos os aparelhos da conta, sem aviso nenhum.
+    await supabase.auth.signOut({ scope: 'local' })
   })()
   const tracked = run.catch(() => {}).finally(() => {
     if (pendingLogout === tracked) pendingLogout = null
@@ -297,7 +316,16 @@ export function onAuthEvent(callback) {
 // Quais provedores OAuth estão ativados no projeto Supabase — lista separada
 // por vírgula em VITE_OAUTH_PROVIDERS (ex: "google,apple"). Vazio (padrão)
 // esconde os botões da tela de entrar, em vez de mostrar botões que falham.
+//
+// No app nativo de iPhone os botões ficam escondidos sempre (pendência
+// SH4): a volta do provedor viria para window.location.origin, que lá é
+// capacitor://localhost — o login abre no Safari, e o Safari não consegue
+// devolver a sessão para o app. Fazer funcionar exige um deep link próprio
+// (ver docs/ios-passos-no-xcode.md). Esconder os dois juntos também
+// respeita a regra da Apple de oferecer "Entrar com a Apple" sempre que
+// houver Google. E-mail e senha seguem funcionando normalmente no app.
 export function enabledOAuthProviders() {
+  if (isNativeApp()) return []
   return String(import.meta.env.VITE_OAUTH_PROVIDERS ?? '')
     .split(',')
     .map(p => p.trim().toLowerCase())

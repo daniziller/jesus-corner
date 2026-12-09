@@ -36,7 +36,7 @@ import { formatCopyText } from '../bible/formatCopyText'
 import { renderVerseCardImage, shareVerseCardImage, downloadVerseCardImage, VERSE_CARD_STYLES, VERSE_CARD_FORMATS } from '../bible/verseCardImage'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
-import BibleAudioPlayer from '../components/BibleAudioPlayer'
+import BibleAudioPlayer, { useBibleAudio } from '../components/BibleAudioPlayer'
 import ToolsSheet from '../components/ToolsSheet'
 import ChapterPickerSheet from '../components/ChapterPickerSheet'
 import StartPickerSheet from '../components/StartPickerSheet'
@@ -1026,6 +1026,22 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     setGroupMarksVisible(next)
   }
 
+  // Áudio do capítulo (item R9): o estado mora aqui, na tela de leitura, e
+  // não dentro da folha de Ferramentas — fechar a folha (ou a seta de
+  // voltar dela) não para mais o áudio, e o mini-player acima do rodapé dá
+  // tocar/pausar/fechar. Sair da leitura desmonta a tela e para o áudio;
+  // trocar de capítulo tocando segue no capítulo novo (chapterChangeAction).
+  // Mesmas condições da linha das Ferramentas: na leitura do plano sempre,
+  // na leitura livre só pra quem está num grupo (como já era), e nunca na
+  // reflexão de fechamento de livro.
+  const audioAvailable = (!freeReading || !!myGroup) && heroSession.type !== 'reflection'
+  const chapterAudio = useBibleAudio({ session: heroSession, lang, allowPremiumVoice: hasPremium, enabled: audioAvailable })
+  const audioMiniPlayer = chapterAudio.visible ? <BibleAudioPlayer audio={chapterAudio} lang={lang} /> : null
+  function openChapterAudio() {
+    setToolsOpen(false)
+    chapterAudio.startFromShortcut()
+  }
+
   // heroSession já é sempre "o que a pessoa está lendo agora" mesmo em modo
   // 'browse' (o capítulo aberto vira a sessão em destaque — ver
   // featureSession), então não precisa rastrear
@@ -1307,13 +1323,14 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
               onUnmark={handleUnmarkFreeChapter}
               onCloseCard={() => setMarkedChapter(null)}
               onNext={goToFreeChapter}
+              above={audioMiniPlayer}
             />
           ) : (
             // Leitura do plano (S3): o lápis abre Ferramentas — onde ficam
             // também o áudio do capítulo e, pra quem está num grupo, a
             // chave das marcações e a sala do capítulo — e o botão laranja
             // conclui a leitura (handleConcludePress, o caminho de sempre).
-            <LeituraRodape ref={measureFooter} onTools={() => setToolsOpen(true)} onConclude={handleConcludePress} />
+            <LeituraRodape ref={measureFooter} onTools={() => setToolsOpen(true)} onConclude={handleConcludePress} above={audioMiniPlayer} />
           ),
           document.body,
         )}
@@ -1337,12 +1354,13 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             ref: `${heroBookDisplayName} ${heroSession.chStart}${heroSession.chStart !== heroSession.chEnd ? `–${heroSession.chEnd}` : ''}`,
           }, lang)}
           items={[
-            // O áudio do capítulo: na leitura do plano mora aqui (S3 tirou
-            // o player do rodapé); na leitura livre, pra quem está num
-            // grupo, como já era. Fora do quadro 5e (que só desenha os 4
-            // cards fixos) — vira linha cheia abaixo da grade.
-            ...((!freeReading || myGroup) && heroSession.type !== 'reflection' ? [
-              { key: 'audio', icon: 'AudioLines', label: t('bibleAudio.listenChapter', undefined, lang), node: <BibleAudioPlayer session={heroSession} lang={lang} allowPremiumVoice={hasPremium} /> },
+            // O áudio do capítulo: na leitura do plano sempre; na leitura
+            // livre, pra quem está num grupo, como já era. Fora do quadro 5e
+            // (que só desenha os 4 cards fixos) — vira linha cheia abaixo da
+            // grade. É só um atalho (R9): começa a tocar (ou, já tocando,
+            // só fecha a folha) e quem controla é o mini-player do rodapé.
+            ...(audioAvailable ? [
+              { key: 'audio', icon: 'AudioLines', label: t('bibleAudio.listenChapter', undefined, lang), sub: chapterAudio.isBusy ? chapterAudio.title : t('bibleAudio.toolsSub', undefined, lang), onPress: openChapterAudio },
             ] : []),
             // Leitura do plano, pra quem está num grupo: a sala do capítulo
             // (17a), que era o botão "Grupo" do cabeçalho antigo.

@@ -41,10 +41,11 @@ import { getCompletedStudySessions, isStudySessionDone } from '../studies/studie
 import { getStepDays } from '../routine/stepDaysStore'
 import { WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
 import { deriveThemeTexts } from '../themePlans/themeTexts'
-import { countCreatedThisMonth, getThemePlans, MAX_STUDIES_PER_MONTH } from '../studies/estudosStore'
+import { getThemePlans, getStudyGenerationsThisMonth, MAX_STUDIES_PER_MONTH } from '../studies/estudosStore'
+import { usedThisMonth } from '../studies/studyGenerationQuota'
 import { STUDIES } from '../data/studies'
 import { meusEstudosApi } from '../studies/meusEstudosApi'
-import { savedStudyEntries, removalOf, progressLine, publishedLine, inviteRow, matchesStudyQuery } from '../studies/meusEstudosMath'
+import { savedStudyEntries, savedStudyPreview, removalOf, progressLine, publishedLine, inviteRow, matchesStudyQuery } from '../studies/meusEstudosMath'
 import CabecalhoDoPasso from '../components/passos/CabecalhoDoPasso'
 import { BotaoDaLupa } from '../components/biblioteca/TelaDeTipo'
 import { useConfirmacao } from '../components/FolhaDeConfirmacao'
@@ -102,7 +103,7 @@ export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, 
   }, [query])
 
   function loadMine() {
-    return Promise.all([getAiStudies(), getInductiveStudies(), getCompletedStudySessions(), getThemePlans()]).then(([ai, inductive, doneSet, themePlans]) => {
+    return Promise.all([getAiStudies(), getInductiveStudies(), getCompletedStudySessions(), getThemePlans(), getStudyGenerationsThisMonth()]).then(([ai, inductive, doneSet, themePlans, generated]) => {
       const mine = [...ai, ...inductive]
       // Salvos: os meus (fora o que está em andamento) e, do catálogo
       // pronto, os que já comecei.
@@ -121,13 +122,14 @@ export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, 
       } else {
         setActiveStudy(null)
       }
-      // Cota mensal (regra 4 §3, HANDOFF-41): 4 CRIADOS por mês-calendário,
-      // zerando dia 1º — exata desde o Bloco 2 (origin:'created' gravado
-      // em App.jsx na hora de salvar; adotar do banco/grupo/Jesus Corner
-      // grava outro origin e não conta aqui). Mesmas listas que o servidor
-      // soma (api/generate-theme-plan.js): ai_studies + theme_plans — os
-      // estudos indutivos não gastam cota.
-      setQuotaUsed(countCreatedThisMonth([...ai, ...themePlans]))
+      // Cota mensal (regra 4 §3, HANDOFF-41): 4 por mês, zerando dia 1º
+      // (Brasília). Desde 2026-12-09 conta cada geração que deu certo
+      // (study_generations_monthly, a mesma conta do servidor em
+      // api/_lib/studyQuota.js), não só o que ficou salvo: apagar um
+      // estudo não devolve a vaga. Os criados salvos (ai_studies +
+      // theme_plans, origin 'created') ficam só de piso na virada; adotar
+      // do banco/grupo/Jesus Corner e os estudos indutivos não gastam.
+      setQuotaUsed(usedThisMonth(generated, [...ai, ...themePlans]))
     }).catch(err => console.error('Failed to load my studies', err))
   }
   useEffect(() => { loadMine() }, [activeStudyId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -180,9 +182,8 @@ export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, 
   function openSaved(entry) {
     const { study } = entry
     if (entry.kind === 'catalog') { onOpenCatalogStudy?.(study.id); return }
-    // format do próprio estudo: a prévia regrava o registro com este
-    // objeto, e 'thematic' fixo transformava um estudo de livro em temático.
-    onOpenPreview?.({ title: study.title, overview: study.overview, format: study.format ?? 'thematic', scope: study.scope ?? null, sessions: study.sessions, sourceStudyId: study.id, origin: study.origin ?? 'created', createdAt: study.createdAt })
+    // O mesmo rascunho que a Biblioteca abre (savedStudyPreview).
+    onOpenPreview?.(savedStudyPreview(study))
   }
 
   const q = query.trim().toLowerCase()

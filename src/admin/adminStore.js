@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient'
+import { apiUrl } from '../lib/apiUrl'
 
 // Mesmo helper de src/billing/subscriptionStore.js — Bearer do access_token
 // da sessão atual, sem duplicar lógica de auth no client (o servidor
@@ -6,7 +7,7 @@ import { supabase } from '../lib/supabaseClient'
 async function authorizedPost(path, body) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('not_authenticated')
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method: 'POST',
     headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body ?? {}),

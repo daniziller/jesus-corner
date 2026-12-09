@@ -72,7 +72,9 @@ import UpgradeScreen from './screens/UpgradeScreen'
 import AdminScreen from './screens/AdminScreen'
 import AdminMfaGate from './admin/AdminMfaGate'
 import HandsFreeScreen from './screens/HandsFreeScreen'
-import { getCurrentUser, logout, waitForPendingLogout, updateLanguage, needsPasswordChange, onAuthEvent, ensureAccountLanguage } from './auth/authStore'
+import OfflineScreen from './screens/OfflineScreen'
+import NotificationBell from './components/NotificationBell'
+import { getCurrentUser, logout, waitForPendingLogout, updateLanguage, needsPasswordChange, onAuthEvent, ensureAccountLanguage, takeIntentionalSignOut, hasStoredSession, isConnectionError } from './auth/authStore'
 import { getCompletedSet, markKeysDone, markKeysUndone } from './progress/progressStore'
 import { restartReading } from './reading/reiniciarStore'
 import { markChaptersManually, unmarkChaptersManually } from './bible/manualChapterMarks'
@@ -92,7 +94,7 @@ import {
 import { planQueue, splitPointsFor, findPlanSession, sessionAt, planTotals, resolveNextChapter } from './reading/bibleOrderMath'
 import { getStepDays, setStepDays as persistStepDays, stepsScheduledForWeekday, nextScheduledWeekday } from './routine/stepDaysStore'
 import { getStudyFinishPrefs } from './studies/studyFinishPrefsStore'
-import { WEEKDAY_FULL } from './routine/weeklyDaysMath'
+import { WEEKDAY_FULL, goalWeekDays, sameWeekDays, countTrue } from './routine/weeklyDaysMath'
 import { STEP_ORDER } from './routine/planTodayRows'
 import { dateKey } from './utils/dateKey'
 import { getSelectedPlanId, setSelectedPlanId } from './plan/planStore'
@@ -103,7 +105,11 @@ import { getWeeklyDays, setWeeklyDays as persistWeeklyDays } from './routine/wee
 import { getThemePlans, saveThemePlan, generateThemePlan, regenerateThemePassage } from './themePlans/themePlansStore'
 import { publishStudy, recordStudyUse } from './studies/publicStudiesStore'
 import { saveAiStudy, getAiStudies } from './studies/aiStudiesStore'
-import { studyQuota, currentDayOf } from './studies/estudosStore'
+import { getInductiveStudies } from './studies/inductiveStudiesStore'
+import { libraryStudyDestination } from './studies/meusEstudosMath'
+import { STUDIES } from './data/studies'
+import { studyQuota, currentDayOf, getStudyGenerationsThisMonth } from './studies/estudosStore'
+import { studyDaysOf } from './studies/studyDurationOptions'
 import StudyDayScreen from './screens/StudyDayScreen'
 import StudyDayCompleteScreen from './screens/StudyDayCompleteScreen'
 import StudyDetailScreen from './screens/StudyDetailScreen'
@@ -452,6 +458,12 @@ export default function App() {
   // Botão de voltar do login (13b) num dispositivo que já autenticou antes:
   // em vez de cair de novo no login, mostra as boas-vindas de novo.
   const [loginDismissed, setLoginDismissed] = useState(false)
+  // A sessão caiu sem a pessoa tocar em "Sair" (token revogado, saiu em
+  // outra aba deste aparelho): a tela de entrar explica o que aconteceu.
+  const [sessionEndedNotice, setSessionEndedNotice] = useState(false)
+  // Abriu sem conseguir falar com o servidor e há uma conta salva neste
+  // aparelho: mostra "Sem conexão" em vez da tela de entrar (ver OfflineScreen).
+  const [offlineAtStart, setOfflineAtStart] = useState(false)
   // Boas-vindas (13a) — a capa do app pra quem nunca autenticou neste
   // dispositivo. "Começar a ler" segue pro onboarding de 7 telas
   // (OnboardingFlow, 15a–15e); "Já tenho conta" vai pro login.
@@ -759,6 +771,12 @@ export default function App() {
   // Plano — null significa "sem alternativo", plano ativo é o fixo de
   // sempre (planId acima). Ver resolveActivePlanSessions/buildSession.
   const [activeAltPlan, setActiveAltPlanState] = useState(null)
+  // A ordem cronológica é Premium. Quem a escolheu e não assina (ou a
+  // assinatura acabou) segue na ordem bíblica, sem cair na tela de pagamento
+  // a cada "ler hoje"; a escolha fica guardada e volta a valer se a pessoa
+  // assinar (decisão de 2026-12-09). Use este, não activeAltPlan, para
+  // decidir o que ler.
+  const readingAltPlan = activeAltPlan?.type === 'chrono' && !hasPremium ? null : activeAltPlan
   // Planos por tema salvos — levantado pra cá (em vez de só existir dentro
   // de ThemePlanScreen.jsx) porque buildSession roda de forma síncrona a
   // cada render e precisa saber as sessões do plano por tema ativo sem
@@ -770,6 +788,15 @@ export default function App() {
   // não de themePlans (que é o que api/generate-theme-plan.js já conferia
   // — checagem real mas contra o array errado, nunca disparava).
   const [aiStudies, setAiStudies] = useState([])
+  // Gerações de estudo do mês (study_generations_monthly, migração 0091):
+  // desde 2026-12-09 cada geração que deu certo gasta uma vaga da cota,
+  // mesmo sem salvar (Refazer também). Relido ao abrir as telas que mostram
+  // a cota — voltar da proposta já traz o número novo.
+  const [studyGenerations, setStudyGenerations] = useState(0)
+  useEffect(() => {
+    if (activeTab !== 'themePlan' && activeTab !== 'createAiStudy') return
+    getStudyGenerationsThisMonth().then(setStudyGenerations).catch(() => {})
+  }, [activeTab])
   // Plano recém-gerado em CreateStudyScreen.jsx (22a), ainda não salvo —
   // vive só entre a geração e a decisão em StudyProposalScreen.jsx (22b:
   // "Salvar p/ depois" ou "Começar"). Null fora dessa janela.
@@ -1010,6 +1037,13 @@ export default function App() {
       // aparelho, pra os e-mails do servidor saírem no idioma certo.
       if (user) ensureAccountLanguage().catch(() => {})
       if (cancelled) return
+      if (!user && hasStoredSession() && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        // Conta salva, mas a sessão venceu e não dá pra renovar sem rede:
+        // não é um logout — espera a internet voltar.
+        setOfflineAtStart(true)
+        setBootstrapped(true)
+        return
+      }
       if (!user) {
         // Ninguém logado ainda — se o dispositivo também não tem idioma
         // escolhido, tenta detectar pelo IP (Brasil → pt, resto → en) antes
@@ -1065,7 +1099,7 @@ export default function App() {
       // plano/ordem abaixo — senão a leitura corre em paralelo com essa
       // escrita e pode vencer a corrida, mostrando o default por engano
       // mesmo com o valor certo já salvo um instante depois.
-      await applyPendingOnboardingChoices()
+      await applyPendingOnboardingChoices(user.email)
       if (cancelled) return
 
       const [set, userPlanId, userReadingOrder, userWeeklyGoalDays, userWeeklyDays, userStepMinutes, userStepDays, userActiveAltPlan, userThemePlans, userAiStudies, routine, userRoutineModules, userActiveStudyId, userBibleOrderMode, stats, challenges, pendingSocial, myProfile, mySubscription, adminStatus, inviteApplied, groups, acceptedGroupPlans, pendingGroupPlans, userCustomBookOrder, userPlanPosition] = await Promise.all([
@@ -1123,6 +1157,7 @@ export default function App() {
       setActiveBlockId(defaultBlockIdFor(set, userPlanId, userReadingOrder, userStepMinutes.reading))
       setDailyRoutine(routine)
       setRoutineModulesState(userRoutineModules)
+      syncGoalWithPlan(userStepDays, userRoutineModules, userWeeklyDays)
       setActiveStudyIdState(userActiveStudyId)
       setBibleOrderModeState(userBibleOrderMode)
       setCustomBookOrderState(userCustomBookOrder)
@@ -1152,14 +1187,27 @@ export default function App() {
       console.error('Bootstrap failed', err)
       if (cancelled) return
       setAuthUser(null)
+      // Conta salva no aparelho + falha de conexão (sem rede, ou o servidor
+      // fora do ar): "Sem conexão" com "Tentar de novo", em vez
+      // da tela de entrar, que parecia um logout e também não funciona sem
+      // rede.
+      if (hasStoredSession() && isConnectionError(err)) setOfflineAtStart(true)
       setBootstrapped(true)
     })
     return () => { cancelled = true }
   }, [])
 
-  // A sessão pode cair sem a pessoa tocar em "Sair": saiu em outra aba, saiu
-  // em outro aparelho (o signOut padrão encerra todas as sessões da conta),
-  // token revogado. Antes nada no App percebia — a tela seguia mostrando a
+  // Na tela "Sem conexão", a internet voltar recarrega o app sozinho.
+  useEffect(() => {
+    if (!offlineAtStart) return
+    const onOnline = () => window.location.reload()
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [offlineAtStart])
+
+  // A sessão pode cair sem a pessoa tocar em "Sair": saiu em outra aba deste
+  // aparelho, token revogado ou expirado. ("Sair" vale só para o aparelho
+  // onde a pessoa tocou — ver logout() em authStore.) Antes nada no App percebia — a tela seguia mostrando a
   // conta e tudo o que a pessoa fazia ia parar no armazenamento de
   // convidado, sumindo ou sendo misturado na próxima conta que entrasse.
   // Agora volta pra tela de entrada. Nunca chama logout() daqui: o signOut
@@ -1169,6 +1217,7 @@ export default function App() {
       const current = authUserRef.current
       if (!current) return
       if (event === 'SIGNED_OUT') {
+        if (!takeIntentionalSignOut()) setSessionEndedNotice(true)
         setTimeout(() => resetSessionStateRef.current?.(), 0)
       } else if (event === 'SIGNED_IN' && session?.user?.id && session.user.id !== current.id) {
         // Outra aba entrou numa conta diferente: o estado em memória é da
@@ -1658,6 +1707,19 @@ export default function App() {
   // "Salvar plano" do Ajustar novo: grava só o que mudou, pelas mesmas
   // gravações que 35c já usava (routine_modules, *_minutes, modos,
   // step_days, reading_clock_prefs) — formato intacto, nenhum campo novo.
+  // Acerto da meta semanal ao carregar a conta: contas que mudaram os dias
+  // no Ajustar antes de a meta acompanhar (e contas novas que ficaram com
+  // seg–sex) passam a usar os dias de leitura escolhidos. Só grava quando
+  // está diferente.
+  function syncGoalWithPlan(userStepDays, userRoutineModules, userWeeklyDays) {
+    if (!userStepDays) return
+    const goalDays = goalWeekDays(userStepDays, userRoutineModules, userWeeklyDays)
+    if (sameWeekDays(goalDays, userWeeklyDays)) return
+    setWeeklyDaysState(goalDays)
+    setWeeklyGoalDaysState(countTrue(goalDays))
+    persistWeeklyDays(goalDays).catch(err => console.error('Falha ao acertar a meta semanal', err))
+  }
+
   async function saveAdjustedPlan(saved, draft) {
     if (!authUser) return
     const jobs = []
@@ -1686,6 +1748,17 @@ export default function App() {
       setStepDaysState(prev => (prev ? { ...prev, ...daysPatch } : prev))
       jobs.push(persistStepDays(daysPatch))
     }
+    // A meta semanal acompanha os dias de leitura (ou de estudo, pra quem
+    // só faz estudo) — ver goalWeekDays em weeklyDaysMath.js.
+    if (Object.keys(daysPatch).length || modulesChanged) {
+      const nextModules = modulesChanged ? PLAN_STEP_KEYS.filter(k => draft.enabled[k]) : routineModules
+      const goalDays = goalWeekDays(draft.stepDays, nextModules, weeklyDays)
+      if (!sameWeekDays(goalDays, weeklyDays)) {
+        setWeeklyDaysState(goalDays)
+        setWeeklyGoalDaysState(countTrue(goalDays))
+        jobs.push(persistWeeklyDays(goalDays))
+      }
+    }
     const clockPatch = {}
     for (const c of ['showOnReading', 'warnAtZero', 'askToContinue']) if (saved.clock[c] !== draft.clock[c]) clockPatch[c] = draft.clock[c]
     if (Object.keys(clockPatch).length) jobs.push(persistReadingClockPrefs(clockPatch))
@@ -1711,7 +1784,7 @@ export default function App() {
     // que acabou ou sumiu já devolveu a pessoa ao plano da Bíblia, então
     // não abre a tela de um plano que não tem mais o que ler.
     const todayThemePicks = dailyRoutine[dateKey()]?.themePicks
-    const active = resolveActivePlanSessions(activeAltPlan, themePlans, completedSet, blocks, sessionsByBlock, planId, todayThemePicks, groupPlans, stepMinutes?.reading, planOrder)
+    const active = resolveActivePlanSessions(readingAltPlan, themePlans, completedSet, blocks, sessionsByBlock, planId, todayThemePicks, groupPlans, stepMinutes?.reading, planOrder)
     // "Sem plano" (28d) — não existe "sessão de hoje" pra abrir; manda pra
     // aba Bíblia em modo livre, onde a pessoa lê e marca o que quiser (ver
     // session.hasNoPlan em buildSession).
@@ -1779,7 +1852,7 @@ export default function App() {
   // Atalhos de leitura fora do plano ("Continue sua leitura" na Home,
   // reabrir um passo já feito) continuam em continueToday, sem a pergunta.
   function readingChoiceApplies() {
-    if (activeAltPlan || planId === 'none') return false
+    if (readingAltPlan || planId === 'none') return false
     const ts = sessionRef.current?.todaySession
     return !!ts && !ts.needsThemePick && ts.type !== 'reflection' && ts.chStart != null
   }
@@ -1933,8 +2006,10 @@ export default function App() {
   // assunto, sem sair da tela de revisão. Só existe pra planos com `scope`
   // (formato Livro não tem assunto pra regenerar — o botão nem aparece
   // nesse caso, ver StudyProposalScreen.jsx).
+  // Manda os dias (o servidor recusa sem eles): os que a proposta guardou,
+  // ou a duração padrão da tela nova (studyDaysOf, item N8).
   async function refazerGeneratedStudy(currentPlan) {
-    const fresh = await generateThemePlan(currentPlan.scope, 'standard', session.lang)
+    const fresh = await generateThemePlan(currentPlan.scope, 'standard', session.lang, studyDaysOf(currentPlan))
     setGeneratedStudyPlan({ ...fresh, format: currentPlan.format })
   }
 
@@ -2155,6 +2230,22 @@ export default function App() {
   function handleOpenStudyPreview(study) {
     setAiStudyDraft({ ...study, mode: 'preview' })
     goToTab('studyProposalNew')
+  }
+
+  // Um estudo tocado na Biblioteca (cartão Estudos ou busca) abre ele
+  // mesmo, não a lista (item N15) — destino em libraryStudyDestination,
+  // os mesmos caminhos da tela Estudos. Relê as listas na hora (a busca
+  // inclui os indutivos, que o App não guarda em estado).
+  async function openLibraryStudy(studyId) {
+    const [ai, inductive] = await Promise.all([
+      getAiStudies(authUser?.email).catch(() => aiStudies),
+      getInductiveStudies(authUser?.email).catch(() => []),
+    ])
+    const dest = libraryStudyDestination(studyId, { activeStudyId, ai, inductive, catalog: STUDIES })
+    if (dest.kind === 'detail') { setAiStudies(ai); navigateTo('studyDetail') }
+    else if (dest.kind === 'legacy') { setLibraryOpenStudyId(dest.id); navigateTo('studies') }
+    else if (dest.kind === 'preview') handleOpenStudyPreview(dest.draft)
+    else navigateTo('addStudy')
   }
 
   async function handleStartPreviewStudy() {
@@ -2408,6 +2499,7 @@ export default function App() {
   async function handleAuthenticated(user) {
     await waitForPendingLogout()
     resetSessionGuard()
+    setSessionEndedNotice(false)
     ensureAccountLanguage().catch(() => {})
     // migrateGuestRow() só migra de verdade quando há sessão real — no
     // "login" sintético do convidado (sem sessão nenhuma) não faz nada, é
@@ -2428,7 +2520,7 @@ export default function App() {
     applyPendingReminder()
     // Mesmo motivo do bootstrap acima: aplicar ANTES de ler, pra não correr
     // contra a leitura de plano/ordem logo abaixo.
-    await applyPendingOnboardingChoices()
+    await applyPendingOnboardingChoices(user?.email)
     const [set, userPlanId, userReadingOrder, userWeeklyGoalDays, userWeeklyDays, userStepMinutes, userStepDays, userActiveAltPlan, userThemePlans, userAiStudies, stats, routine, userRoutineModules, userActiveStudyId, userBibleOrderMode, challenges, pendingSocial, myProfile, mySubscription, adminStatus, inviteApplied, groups, acceptedGroupPlans, pendingGroupPlans, userCustomBookOrder, userPlanPosition] = await Promise.all([
       getCompletedSet(user.email),
       getSelectedPlanId(user.email),
@@ -2478,6 +2570,7 @@ export default function App() {
     setPrayerStats(stats)
     setDailyRoutine(routine)
     setRoutineModulesState(userRoutineModules)
+    syncGoalWithPlan(userStepDays, userRoutineModules, userWeeklyDays)
     setActiveStudyIdState(userActiveStudyId)
     setBibleOrderModeState(userBibleOrderMode)
     setCustomBookOrderState(userCustomBookOrder)
@@ -3081,6 +3174,10 @@ export default function App() {
     )
   }
 
+  if (offlineAtStart) {
+    return <OfflineScreen onRetry={() => window.location.reload()} />
+  }
+
   if (!authUser) {
     // Primeira tela do app: escolher o idioma (uma vez por dispositivo) antes
     // de mostrar login/criar conta, que já nascem no idioma escolhido.
@@ -3109,7 +3206,8 @@ export default function App() {
             onAuthenticated={handleAuthenticated}
             initialMode={authScreenForced ? 'login' : undefined}
             planId={planId}
-            onBack={() => { setAuthScreenForced(false); setLoginDismissed(true) }}
+            loginNotice={sessionEndedNotice ? t('account.sessionEndedNotice') : null}
+            onBack={() => { setAuthScreenForced(false); setLoginDismissed(true); setSessionEndedNotice(false) }}
           />
           <Analytics />
         </>
@@ -3176,7 +3274,7 @@ export default function App() {
     )
   }
 
-  const session = buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, completedSet, prayerStats, readingOrder, activeAltPlan, themePlans, routineModules, activeStudyId, lastReadPosition, groupPlans, stepMinutes, planOrder)
+  const session = buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, completedSet, prayerStats, readingOrder, readingAltPlan, themePlans, routineModules, activeStudyId, lastReadPosition, groupPlans, stepMinutes, planOrder)
   // Modo guiado disponível pros componentes (banner + auto-avanço). idx/step
   // derivados aqui pra não repetir a conta em cada tela.
   session.guided = guidedFlow
@@ -3331,6 +3429,7 @@ export default function App() {
       onOpenEstante={() => openEstante()}
       onOpenFamilia={id => { setFamiliaId(id); goToTab('familia') }}
       gamification={gamification}
+      bell={isDesktop ? null : <NotificationBell variant="header" pendingCount={pendingSocialCount} onNavigate={navigateTo} lang={session.lang} />}
     />,
     // Gamificação (handoff-gamificacao-43-46) — Sua Bíblia (G2), aberta
     // pelo cartão SUA BÍBLIA do Hoje. Tela empilhada sem barra de abas,
@@ -3379,7 +3478,7 @@ export default function App() {
     // cartão ESTA SEMANA da Home (Bloco 5, HomeScreen.jsx).
     themePlan: !session.hasAI
       ? <PremiumRequired feature="ai" lang={session.lang} onNavigate={navigateTo} />
-      : <ThemePlanScreen session={session} authUser={authUser} quota={isAdmin ? { ...studyQuota([]), exhausted: false } : studyQuota([...aiStudies, ...themePlans])} completedSet={completedSet} plans={themePlans} isAdmin={isAdmin} onPlansChanged={setThemePlans} autoOpenPlanId={themeAutoOpenId} autoOpenKeys={themeAutoOpenKeys} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onCreateStudy={() => navigateTo('addStudy')} onGoToReflectionFrom={goToReflectionFrom} onBack={goBack} />,
+      : <ThemePlanScreen session={session} authUser={authUser} quota={isAdmin ? { ...studyQuota([]), exhausted: false } : studyQuota([...aiStudies, ...themePlans], studyGenerations)} completedSet={completedSet} plans={themePlans} isAdmin={isAdmin} onPlansChanged={setThemePlans} autoOpenPlanId={themeAutoOpenId} autoOpenKeys={themeAutoOpenKeys} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onCreateStudy={() => navigateTo('addStudy')} onGoToReflectionFrom={goToReflectionFrom} onBack={goBack} />,
     // 26e — entrada real de "Adicionar estudo" (pelo botão "Criar" em Meu
     // Plano/MeuPlanoScreen.jsx): prontos + banco da comunidade não pedem IA
     // nenhuma, só o cartão "Criar com a IA" lá dentro pede session.hasAI —
@@ -3427,7 +3526,7 @@ export default function App() {
     // por mecanismo). Conta admin nunca esgota (mesma isenção do servidor).
     createAiStudy: !session.hasAI
       ? <PremiumRequired feature="ai" lang={session.lang} onNavigate={navigateTo} />
-      : <CreateAiStudyScreen session={session} quota={isAdmin ? { ...studyQuota([]), exhausted: false } : studyQuota([...aiStudies, ...themePlans])} onBack={goBack} onGeneratePersonal={handleGeneratePersonalStudy} onGeneratedGroup={plan => { setGeneratedGroupPlan(plan); goToTab('groupPlanProposal') }} />,
+      : <CreateAiStudyScreen session={session} quota={isAdmin ? { ...studyQuota([]), exhausted: false } : studyQuota([...aiStudies, ...themePlans], studyGenerations)} onBack={goBack} onGeneratePersonal={handleGeneratePersonalStudy} onGeneratedGroup={plan => { setGeneratedGroupPlan(plan); goToTab('groupPlanProposal') }} />,
     studyProposalNew: !aiStudyDraft
       ? null
       : <StudyProposalNewScreen
@@ -3782,7 +3881,7 @@ export default function App() {
                 <BibliotecaScreen
                   session={session} refreshKey={notesRefreshKey} onPastRootChange={setLibraryPastRoot} searchRequest={librarySearchRequest}
                   onNewNote={openNewNote} onNewVerseNote={() => openVerseNote()} onOpenVerseNote={openVerseNote}
-                  onOpenStudies={() => navigateTo('addStudy')} onCreateStudy={() => navigateTo('createAiStudy')}
+                  onOpenStudies={() => navigateTo('addStudy')} onOpenStudy={openLibraryStudy} onCreateStudy={() => navigateTo('createAiStudy')}
                   onOpenSermonNote={editSermonNoteFromLibrary} onOpenBible={openBiblePassage}
                   onEditApplication={() => navigateTo('applicationPhrases')} onApplicationChanged={bumpApplicationRefresh}
                 />

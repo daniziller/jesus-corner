@@ -17,7 +17,8 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
   const [friends, setFriends] = useState(null)
   const [invited, setInvited] = useState([])
   const [busy, setBusy] = useState(null)
-  const [failed, setFailed] = useState(false)
+  // null, ou a chave do texto do erro (community.*).
+  const [failed, setFailed] = useState(null)
   const inviteRef = useRef(null)
 
   useEffect(() => {
@@ -31,12 +32,14 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
 
   async function act(id, action) {
     setBusy(id)
-    setFailed(false)
+    setFailed(null)
     try {
       await action()
     } catch (err) {
       console.error('[grupo] pessoas', err)
-      setFailed(true)
+      // Quem foi removido do grupo só volta por um moderador (migração
+      // 0090): o convite de um membro comum é recusado com essa mensagem.
+      setFailed(String(err?.message ?? '').includes('removed_from_group') ? 'inviteRemovedMember' : 'actionFailed')
     } finally {
       setBusy(null)
     }
@@ -67,7 +70,7 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
             </div>
           ))}
         </section>
-        {failed && <p style={e.error} role="alert">{L('actionFailed')}</p>}
+        {failed && <p style={e.error} role="alert">{L(failed)}</p>}
 
         <h2 style={e.label} ref={inviteRef}>{L('inviteFriendsLabel')}</h2>
         {friends === null ? <Esqueleto heights={[124]} /> : canInvite.length === 0 ? (
