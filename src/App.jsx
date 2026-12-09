@@ -529,6 +529,10 @@ export default function App() {
   // hasAI nas telas + PremiumRequired/PremiumLockCard).
   const entitlement = resolveEntitlement(subscription)
   const hasPremium = entitlement.hasPremium
+  // Lido dentro de timers (runGamificationCheck) — o valor da renderização
+  // em que o timer nasceu pode já estar velho quando ele dispara.
+  const hasPremiumRef = useRef(hasPremium)
+  hasPremiumRef.current = hasPremium
   // Restrição de idade (18+) da Comunidade é independente da assinatura —
   // contas sem data de nascimento (criadas antes desse campo existir) não
   // são restringidas por idade (ver isAtLeast). O cadastro novo já exige
@@ -1691,7 +1695,10 @@ export default function App() {
       evaluateGamification({ completedSet: completedSetRef.current, dailyRoutine: dailyRoutineRef.current, weeklyGoalDays })
         .then(res => {
           setGamification(res.row)
-          if (res.celebration && !pendingCelebrationRef.current) {
+          // Parabéns de parada nova só pra quem tem a trilha (Premium); sem
+          // marcar como visto, ele aparece quando a pessoa assinar.
+          const trailLocked = res.celebration?.kind === 'trilha' && !hasPremiumRef.current
+          if (res.celebration && !trailLocked && !pendingCelebrationRef.current) {
             const celebration = { ...res.celebration, data: res }
             pendingCelebrationRef.current = celebration
             setPendingCelebration(celebration)
@@ -3539,8 +3546,15 @@ export default function App() {
       ? <NovaConquistaScreen celebration={pendingCelebration} data={pendingCelebration.data} userName={session.userName} onContinue={() => finishCelebration('home')} onOpenConquistas={() => finishCelebration('conquistas')} />
       : null,
     // Trilha na montanha: Sua trilha, o mapa e o parabéns de parada nova.
-    trilha: <TrilhaScreen session={session} completedSet={completedSet} gamification={gamification} onBack={goBack} onOpenMap={() => goToTab('mapaTrilha')} />,
-    mapaTrilha: <MapaTrilhaScreen session={session} completedSet={completedSet} gamification={gamification} onBack={goBack} />,
+    // Só Premium (pedido dela, 2026-12-09). A conta da trilha continua
+    // correndo pra todo mundo desde a entrada (ensureJourneyStarted), então
+    // quem assina já encontra os passos que deu — só a tela fica travada.
+    trilha: hasPremium
+      ? <TrilhaScreen session={session} completedSet={completedSet} gamification={gamification} onBack={goBack} onOpenMap={() => goToTab('mapaTrilha')} />
+      : <PremiumRequired feature="trilha" lang={session.lang} onNavigate={navigateTo} />,
+    mapaTrilha: hasPremium
+      ? <MapaTrilhaScreen session={session} completedSet={completedSet} gamification={gamification} onBack={goBack} />
+      : <PremiumRequired feature="trilha" lang={session.lang} onNavigate={navigateTo} />,
     novaParada: pendingCelebration && pendingCelebration.kind === 'trilha'
       ? <NovaParadaScreen celebration={pendingCelebration} data={pendingCelebration.data} onContinue={() => finishCelebration('home')} onOpenTrilha={() => finishCelebration('trilha')} />
       : null,
@@ -3736,7 +3750,10 @@ export default function App() {
     // supersedida por esta tela, e o handoff pede pra apagar qualquer
     // "Progresso"/"Sua caminhada" que ainda existisse.
     metrics: <MetricsScreen session={session} completedSet={completedSet} sessionsByBlock={sessionsByBlock} stepMinutes={stepMinutes} hasWeeklySummary={weeklySummaries.length > 0} onNavigate={navigateTo} onBack={goBack} />,
-    metricsBlocks: <MetricsBlocksScreen session={session} completedSet={completedSet} onBack={goBack} />,
+    // Progresso por bloco e o PDF fazem parte das métricas completas (Premium).
+    metricsBlocks: hasPremium
+      ? <MetricsBlocksScreen session={session} completedSet={completedSet} onBack={goBack} />
+      : <PremiumRequired feature="metrics" lang={session.lang} onNavigate={navigateTo} />,
     // Sala do capítulo (17a) — aberta pelo botão "Grupo" da leitura (17c).
     chapterRoom: chapterRoom
       ? <ChapterRoomScreen
@@ -4083,7 +4100,7 @@ function MinAgeRestricted({ lang }) {
 // `feature` escolhe o texto ('routine' | 'groups' | 'handsFree'), com
 // fallback genérico.
 function PremiumRequired({ feature, lang, onNavigate }) {
-  const key = ['routine', 'groups', 'prayerRequests', 'handsFree', 'ai'].includes(feature) ? feature : 'generic'
+  const key = ['routine', 'groups', 'prayerRequests', 'handsFree', 'ai', 'trilha', 'metrics'].includes(feature) ? feature : 'generic'
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24, textAlign: 'center' }}>
       <AppIcon name={key === 'ai' ? 'Sparkles' : 'Crown'} size={30} color="var(--bento-accent)" />

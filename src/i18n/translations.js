@@ -6,6 +6,10 @@ export const STRINGS = {
   pt: {
     trilhaTx: {
       yourTrail: "Sua trilha",
+      premiumTag: "Premium",
+      premiumTitle: "Seus passos já contam",
+      premiumSub: "Assine para ver até onde você já chegou.",
+      premiumAria: "Sua trilha, recurso Premium. Seus passos já contam — toque para conhecer o Premium.",
       versesTitle: "Para a caminhada",
       levelOf: "nível {n} de 12",
       levelOfCap: "Nível {n} de 12",
@@ -946,6 +950,8 @@ export const STRINGS = {
       period_year: 'Este ano',
       period_all: 'Desde o começo',
       period_custom: 'Escolher período',
+      lockTitle: 'Métricas completas no Premium',
+      lockSub: 'Tempo em oração, leitura e reflexão, projeção de quando você termina, sessão média, horário que mais lê, filtros por período, progresso por bloco e PDF.',
       dateFrom: 'De',
       dateTo: 'Até',
       timeWithGod: 'Tempo com Deus',
@@ -2872,7 +2878,7 @@ export const STRINGS = {
         listen: 'Ouvir o capítulo com a voz do aparelho',
         reflection: 'Reflexão livre depois de cada leitura',
         verse: 'Versículo do dia e lembrete diário',
-        progress: 'Progresso: semanas na meta e % da Bíblia',
+        progress: 'Métricas básicas: capítulos lidos, tempo com Deus e semanas na meta',
         guided: 'Plano diário guiado: oração (ACTS), leitura e reflexão em sequência',
         ask: 'Pergunte sobre o texto e veja o contexto de cada capítulo',
         reflectionQs: 'Reflexão com perguntas sobre o que você leu',
@@ -2881,6 +2887,8 @@ export const STRINGS = {
         community: 'Comunidade: grupos, amigos e pedidos de oração',
         voice: 'Voz natural e modo mãos-livres',
         chrono: 'Leitura em ordem cronológica',
+        metrics: 'Métricas completas: tempo por etapa, projeção, períodos e PDF',
+        trail: 'Trilha na montanha: 12 paradas e 48 desafios',
       },
       missionTitle: 'Nosso propósito',
       missionBody: 'O Jesus\' Corner existe pra te dar acesso a uma plataforma onde você acompanha sua caminhada de leitura da Bíblia — e, principalmente, pra incentivar momentos individuais com Deus e com a Palavra, na sua essência mais pura: a própria Bíblia.',
@@ -2949,6 +2957,14 @@ export const STRINGS = {
         handsFree: {
           title: 'O modo mãos-livres é Premium',
           sub: 'Ouça a rotina do dia inteira em voz natural, sem tocar na tela. No plano Premium.',
+        },
+        trilha: {
+          title: 'A trilha é um recurso Premium',
+          sub: 'Doze paradas, da Partida ao Horizonte, e 48 desafios pela constância. Seus passos já estão contando — assine pra ver até onde chegou.',
+        },
+        metrics: {
+          title: 'Métricas completas são Premium',
+          sub: 'Progresso por bloco da Bíblia, filtros por período, projeção de quando você termina e exportação em PDF fazem parte do plano Premium.',
         },
         ai: {
           title: 'Recurso Premium',
@@ -3861,6 +3877,10 @@ export const STRINGS = {
   en: {
     trilhaTx: {
       yourTrail: "Your trail",
+      premiumTag: "Premium",
+      premiumTitle: "Your steps already count",
+      premiumSub: "Subscribe to see how far you've already come.",
+      premiumAria: "Your trail, a Premium feature. Your steps already count — tap to explore Premium.",
       versesTitle: "For the journey",
       levelOf: "level {n} of 12",
       levelOfCap: "Level {n} of 12",
@@ -4824,6 +4844,8 @@ export const STRINGS = {
       period_year: 'This year',
       period_all: 'Since the beginning',
       period_custom: 'Choose period',
+      lockTitle: 'Full metrics with Premium',
+      lockSub: 'Time praying, reading, and reflecting, a projection of when you finish, average session, when you read most, period filters, progress by section, and PDF.',
       dateFrom: 'From',
       dateTo: 'To',
       timeWithGod: 'Time with God',
@@ -6507,7 +6529,7 @@ export const STRINGS = {
         listen: "Listen to the chapter with your device's voice",
         reflection: 'Free reflection after each reading',
         verse: 'Verse of the day and a daily reminder',
-        progress: 'Progress: weeks on target and % of the Bible',
+        progress: 'Basic metrics: chapters read, time with God, and weeks on target',
         guided: 'Guided daily plan: prayer (ACTS), reading and reflection in sequence',
         ask: 'Ask about the text and see the context of each chapter',
         reflectionQs: 'Reflection with questions about what you read',
@@ -6516,6 +6538,8 @@ export const STRINGS = {
         community: 'Community: groups, friends and prayer requests',
         voice: 'Natural voice and hands-free mode',
         chrono: 'Chronological reading order',
+        metrics: 'Full metrics: time per step, projection, periods, and PDF',
+        trail: 'Mountain trail: 12 stops and 48 challenges',
       },
       missionTitle: 'Our purpose',
       missionBody: "Jesus' Corner exists to give you access to a platform where you can track your Bible reading journey — and, above all, to encourage individual moments with God and His Word in its purest essence: the Bible itself.",
@@ -6583,6 +6607,14 @@ export const STRINGS = {
         handsFree: {
           title: 'Hands-free mode is Premium',
           sub: "Listen to the whole day's routine in a natural voice, without touching the screen. On the Premium plan.",
+        },
+        trilha: {
+          title: 'The trail is a Premium feature',
+          sub: "Twelve stops, from the Trailhead to the Horizon, and 48 challenges for consistency. Your steps are already counting — subscribe to see how far you've come.",
+        },
+        metrics: {
+          title: 'Full metrics are Premium',
+          sub: 'Progress by section of the Bible, period filters, a projection of when you finish, and PDF export are part of the Premium plan.',
         },
         ai: {
           title: 'Premium feature',
