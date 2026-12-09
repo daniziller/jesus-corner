@@ -120,181 +120,32 @@ Antes, desmarcar o último dia de um passo no Ajustar deixava o passo ligado sem
 
 ## 3. Decisões de produto
 
-O código depende de uma escolha sua. Cada item diz o que muda em cada opção.
-
-### Sair num aparelho desconecta todos os outros, sem nenhum aviso (SH10)
-
-Quando a pessoa toca em "Sair" no celular, o app encerra a sessão em todos os aparelhos da conta (computador, outro celular). Depois da correção da varredura, esses outros aparelhos voltam para a tela de entrar na hora, sem mensagem nenhuma explicando o que aconteceu.
-
-**O que fazer:** Decida duas coisas. 1) Sair deve valer só para aquele aparelho? Se sim, em `src/auth/authStore.js` troque `supabase.auth.signOut()` por `supabase.auth.signOut({ scope: 'local' })`. 2) Quer um aviso do tipo "Sua sessão foi encerrada, entre de novo" quando a sessão cai sozinha? Se sim, defina o texto em português e inglês para ele ser mostrado na tela de entrar.
-
-**Arquivos:** `src/auth/authStore.js`, `src/App.jsx`
-
-### Abrir o app instalado sem internet leva para a tela de entrar
-
-Abrir o app instalado sem internet mostra a tela de entrar em vez do app, e entrar também não funciona sem rede. A conta não se perde: com internet, tudo volta ao normal. Antes da varredura, o app abria nesse caso, mas com os dados vazios de convidado, e podia regravar o progresso real a partir deles; isso foi corrigido. Mesmo assim, quem tenta ler offline vê algo que parece um logout.
-
-**O que fazer:** Decida se quer uma tela própria de "Sem conexão, tente de novo" (com um botão para tentar de novo) no lugar da tela de entrar quando o app abre offline. Se quiser, defina o texto; a mudança de código é no `bootstrap().catch` de `src/App.jsx`.
-
-**Arquivos:** `src/App.jsx`, `src/backend/userDataStore.js`
-
-### No celular não existe sino, e vários avisos nunca aparecem (SH8)
-
-O sino de notificações só aparece na barra lateral do computador ou tablet (tela de 768px ou mais). No celular ficam invisíveis os avisos que só existem no sino: incentivo do grupo, mensagem do moderador, decisões de silenciar, remover ou sobre denúncia, acesso liberado, teste estendido e o aviso de conta vista pelo admin. A versão do sino para celular foi removida na limpeza de código.
-
-**O que fazer:** Decidir onde o sino (ou uma lista de avisos) fica no celular: no topo da tela Hoje ou dentro do Perfil. Não pode ficar só na Comunidade, porque ela exige Premium e 18+. Depois disso, o trabalho de código é: mostrar NotificationBell no cabeçalho de Hoje quando não for desktop (recriando um estilo de botão e um painel para cabeçalho, já que a variante antiga foi apagada) ou montar a lista no ProfileSheet com getUnreadNotifications/markNotificationRead. Por fim, conferir o visual em telas de 360-390px.
-
-**Arquivos:** `src/components/NotificationBell.jsx`, `src/components/Sidebar.jsx`, `src/App.jsx`
-
-### O app de iPhone, como está no repositório, não funciona (SH4)
-
-O app nativo de iPhone carrega o site embutido, mas todas as chamadas ao servidor (/api) apontam para o próprio aparelho, então assinatura, IA e o resto falham. Além disso, o módulo de compra da App Store (StoreKitPlugin) existe como arquivo, mas não está no projeto do Xcode nem registrado, então a compra pela loja não funciona.
-
-**O que fazer:** Escolher um caminho. (a) O mais simples: o app de iPhone abre o site hospedado, adicionando "server": { "url": "https://app.jesuscorner.app" } em capacitor.config.json (riscos: revisão da Apple e falta de modo offline). (b) Manter o site embutido e mudar o código para chamar https://app.jesuscorner.app/api, com CORS liberado para capacitor://localhost em todas as funções. Nos dois casos, no Xcode: adicionar StoreKitPlugin.swift ao alvo App, registrar o plugin (subclasse de CAPBridgeViewController no Main.storyboard chamando bridge?.registerPluginInstance(StoreKitPlugin())), ligar a capacidade In-App Purchase e testar uma compra no sandbox da Apple. Talvez seja preciso incluir o endereço do app nativo nas URLs de retorno do Supabase Auth.
-
-**Arquivos:** `capacitor.config.json`, `ios/App/App/StoreKitPlugin.swift`, `ios/App/App/Base.lproj/Main.storyboard`, `ios/App/App.xcodeproj/project.pbxproj`, `src/billing/subscriptionStore.js`
-
-### Botões 'Quem entra' ao criar grupo não fazem nada (X12)
-
-Na tela de criar grupo, os botões 'Só com meu convite' e 'Com o código' mudam de cor, mas não salvam nada: todo grupo funciona do mesmo jeito. Quem escolhe uma opção pode achar que ela está valendo.
-
-**O que fazer:** Decidir entre: (1) trocar os dois botões por um texto fixo explicando como se entra (o texto joinHint já existe) e apagar as chaves createGroup.inviteOnly e createGroup.withCode em pt e en; ou (2) fazer a opção valer de verdade, com uma migração nova que adiciona a regra de entrada em reading_groups e a aplica nas funções de entrar no grupo.
-
-**Arquivos:** `src/components/CreateGroupSheet.jsx`, `src/i18n/translations.js`
-
-### A opção 'Aviso do grupo' salva a preferência de um aviso que nunca é enviado (X13)
-
-Em Configurações da IA, quem está num grupo vê a chave 'Aviso do grupo' ("Seu grupo terminou o capítulo de hoje"). Ligar a chave salva a preferência, mas nenhum servidor envia esse aviso, então a pessoa espera algo que nunca chega.
-
-**O que fazer:** Decidir entre esconder a chave até existir o envio (em `src/screens/AiSettingsScreen.jsx`, linhas 100-102, mantendo a coluna e o store) ou implementar o envio do aviso. Não é recomendado apagar do banco a função group_chapter_room_members nem a coluna muted sem essa decisão.
-
-**Arquivos:** `src/screens/AiSettingsScreen.jsx`, `src/groups/groupNoticeStore.js`
-
-### Áudio do capítulo para quando a pessoa fecha o painel Ferramentas (R9)
-
-Na leitura do plano, o player 'Ouvir capítulo' fica dentro do painel Ferramentas. Quando a pessoa fecha o painel, ou toca a seta de voltar dentro dele, o áudio para. Por isso não dá para ouvir o capítulo enquanto lê o texto na tela. A outra parte do problema já foi corrigida: antes, fechar o player enquanto ele carregava fazia o áudio começar sozinho depois.
-
-**O que fazer:** Decida se o áudio deve continuar tocando com o painel fechado. Se sim, peça a mudança no código: um mini-player fixo na tela de leitura, perto do rodapé, que aparece enquanto o áudio toca. A linha 'áudio' das Ferramentas passaria a ser só um atalho para ele. Tirar apenas a parada ao fechar não serve, porque o áudio continuaria sem nenhum botão para pausar. Se o comportamento atual estiver bom, pode descartar este item.
-
-**Arquivos:** `src/components/BibleAudioPlayer.jsx`, `src/screens/ReadingBlockView.jsx`, `src/components/ToolsSheet.jsx`
-
-### Pedido de amizade por e-mail ainda revela se o e-mail tem conta no app (C4)
-
-Quando alguém pede amizade digitando um e-mail, a resposta é sempre "pedido enviado", mas se o e-mail tem conta o pedido pendente aparece na lista "enviados" de quem pediu, com o nome da pessoa. Assim dá para descobrir se um e-mail está cadastrado no app. Para fechar isso, quem pede deixaria de ver (e de poder cancelar) o pedido feito por e-mail até ele ser aceito. É uma mudança de comportamento que precisa do seu aval.
-
-**O que fazer:** Decidir se aceita essa mudança. Se sim, criar uma nova migração com: `alter table public.friendships add column if not exists hidden_from_requester boolean not null default false;` `drop policy if exists "friendships visiveis pros dois lados" on public.friendships;` `create policy "friendships visiveis pros dois lados" on public.friendships for select using (auth.uid() = addressee_id or (auth.uid() = requester_id and (status = 'accepted' or not hidden_from_requester)));` e copiar o bloco `create or replace function public.request_friend_by_email` de `supabase/migrations/0086_amizade_por_email_sem_enumeracao.sql` (linhas 30-69), trocando só a linha do insert por `insert into public.friendships (requester_id, addressee_id, hidden_from_requester) values (p_caller, v_target, true);` e repetindo as duas linhas de revoke/grant (só service_role).
-
-**Arquivos:** `supabase/migrations/0086_amizade_por_email_sem_enumeracao.sql`, `src/friends/friendsStore.js`, `src/screens/AddFriendsScreen.jsx`
-
-### Decidir se membro removido pode voltar ao grupo por convite de um amigo (C12)
-
-A parte técnica está pronta na 0089: o silêncio continua valendo mesmo se a pessoa sair e for convidada de novo, e quem está silenciado não comenta mais em pedidos de oração do grupo. Falta uma decisão sua: hoje uma pessoa removida do grupo pode voltar se um amigo que é membro a convidar, porque não existe lista de banidos (pelo código de convite ela ainda depende da aprovação de um moderador).
-
-**O que fazer:** Aplicar a 0089 (item C1) e decidir: removido pode ou não ser convidado de novo? Se não puder, é preciso uma nova migração que recrie invite_friend_to_group (hoje a da 0002, linha 407) recusando o convite quando existe em moderation_actions uma linha com action = 'removed_member' para aquele grupo e aquela pessoa. Se puder, nada mais a fazer.
-
-**Arquivos:** `supabase/migrations/0089_varredura_comunidade.sql`, `supabase/migrations/0002_friends_groups_challenges.sql`
-
-### Quem escolhe a ordem cronológica sem pagar fica travado no plano (A-x5)
-
-No cadastro, a pessoa pode escolher a ordem cronológica, marcada como Premium. Se ela não assina, ou se a assinatura acaba, o botão "ler hoje" do plano (na aba Bíblia) leva sempre para a tela de pagamento, e não há como voltar para a ordem bíblica sem pagar. A leitura livre por livro continua funcionando.
-
-**O que fazer:** Decida o comportamento: (a) quem não é Premium segue automaticamente na ordem bíblica, e a escolha cronológica volta a valer se a pessoa assinar (é o que foi proposto); (b) bloquear a opção cronológica no cadastro para quem não paga; ou (c) manter a tela de pagamento, mas com um botão "usar a ordem bíblica". Com a decisão tomada, a mudança é em `src/App.jsx` (buildSession, continueToday e readingChoiceApplies, usando um plano ativo que leva em conta se a pessoa é Premium).
-
-**Arquivos:** `src/App.jsx`, `src/screens/ChooseStartScreen.jsx`
-
-### Aceitar os termos de novo apaga a permissão de IA e de novidades (A-x6)
-
-Quando os termos mudam e o app pede o aceite de novo, as caixas opcionais (escrita assistida por IA e e-mails de novidades) vêm desmarcadas. Quem só aceita os obrigatórios tem essas permissões gravadas como "não", mesmo que antes tivesse dito "sim". A IA pede de novo no próximo uso, mas os e-mails de novidades ficam desligados sem a pessoa perceber. O problema volta a cada nova versão dos termos.
-
-**O que fazer:** Decida, junto com quem cuida da LGPD, uma de duas regras: (a) caixa opcional desmarcada no novo aceite mantém a escolha anterior; ou (b) as caixas já vêm marcadas com o que a pessoa escolheu antes (a tela já lê as escolhas atuais). Depois falta o código: para a regra (a), em `src/privacy/ConsentChoices.jsx`, uma variante de consentRecords que só grava as opcionais quando marcadas, usada em ConsentRefreshScreen.jsx:54 e LoginScreen.jsx:66; nesse caso ajuste também o teste `scripts/test-consentimento-lgpd.mjs:114`.
-
-**Arquivos:** `src/privacy/ConsentChoices.jsx`, `src/screens/ConsentRefreshScreen.jsx`, `src/screens/LoginScreen.jsx`, `scripts/test-consentimento-lgpd.mjs`
-
-### Bloquear uma conta não para a cobrança da assinatura (S9)
-
-O bloqueio de conta já impede bloquear a si mesmo e não grava nada se o bloqueio falhar. Fica uma decisão: quando a equipe bloqueia alguém que paga, a assinatura continua sendo cobrada (no Stripe; nas lojas Apple/Google o servidor nem consegue cancelar).
-
-**O que fazer:** Decidir se bloquear deve cancelar ou pausar a cobrança no Stripe (e se haverá reembolso). Se decidir que sim, isso vira uma alteração em `api/admin/person.js` (blockAccount) e em `api/admin/moderation.js` (decisão 'bloquear conta' de uma denúncia), chamando o Stripe; para assinaturas de loja, a pessoa precisa cancelar pela loja. A parte de 'estender trial' fica junto do item D12.
-
-**Arquivos:** `api/admin/person.js`, `api/admin/moderation.js`
-
-### Validação de data de nascimento no cadastro não é mais usada (D8)
-
-A tela de cadastro só pede a confirmação de 18+ e não envia mais data de nascimento, mas a função de cadastro ainda tem a validação da data. Não afeta quem usa o app; é só código parado que serve de rede de segurança.
-
-**O que fazer:** Decidir se quer remover. Se sim: em `src/auth/authStore.js` (signup), apagar o parâmetro birthdate e a validação das linhas 148-160, manter o erro quando ageConfirmed não vier, manter birthdate: null e o registro age_confirmed_at nos dados do cadastro. isUnderMinAge continua usado em ProfileScreen e ProfileSheet, então não apagar `src/privacy/minAge.js`.
-
-**Arquivos:** `src/auth/authStore.js`, `src/screens/SignupScreen.jsx`
-
-### Painel mostra recursos de 'trial' que o app nunca cria (D12)
-
-O app não oferece período de teste, mas o painel ainda tem o filtro 'Trial vence em 48 h', o número 'Trials estendidos' (sempre 0), o botão de estender trial e o filtro de alertas 'técnico' (nada gera esse tipo de alerta). A limpeza segura já foi feita (indicador de conversão removido, estudo simplificado).
-
-**O que fazer:** Primeiro, no Stripe Dashboard > Assinaturas, filtrar por status 'Trialing' e, no SQL Editor do Supabase, rodar: `select count(*) from subscriptions where status = 'trialing';` — os dois devem dar zero. Depois decidir: remover essas partes do painel (preset em AdminScreen.jsx:707 e `api/admin/broadcast.js:43`, contador em `api/admin/access.js:66` e AdminScreen.jsx:1828, extendTrial em `api/admin/person.js` e o botão em AdminMobileShell.jsx:661-666, pílula 'tecnico' em AdminMobileShell.jsx:212 e :297) ou mantê-las. Não mexer na regra do banco que aceita 'tecnico'.
-
-**Arquivos:** `src/screens/AdminScreen.jsx`, `src/screens/AdminMobileShell.jsx`, `api/admin/access.js`, `api/admin/person.js`, `api/admin/broadcast.js`
-
-### Resumo semanal sem texto quando a IA falha não é refeito depois
-
-Agora, se a IA falhar ao escrever o texto do resumo semanal de um assinante, ele recebe o resumo só com os números. Como a semana fica gravada, uma nova execução no mesmo domingo não tenta escrever o texto de novo (antes, nada era gravado e a nova execução podia gerar o texto).
-
-**O que fazer:** Decidir se isso é aceitável. Se preferir tentar de novo, a mudança seria em `api/send-weekly-digest.js`: na nova execução, não pular quem tem a semana gravada com summary null e é assinante com IA (cuidando para não reenviar o e-mail).
-
-**Arquivos:** `api/send-weekly-digest.js`
-
-### Formatos antigos "Temático" e "Referências cruzadas" sempre dão erro (N8)
-
-Os botões "Salvar" e "Começar" da proposta de estudo já não gravam duas vezes, mostram aviso quando falham, e a proposta na tela troca quando chega uma nova. Falta uma coisa: na tela antiga "Criar estudo", aberta pelo painel do moderador do grupo, os formatos Temático e Referências cruzadas sempre mostram o erro genérico. O motivo é que o servidor exige o número de dias e essa tela não manda. O "Refazer" dessa proposta antiga também falha pelo mesmo motivo.
-
-**O que fazer:** Decida: reativar esses dois formatos (aí o código passa a mandar a duração, como a tela nova de criar estudo já faz) ou tirá-los da tela antiga. Depois da decisão, a mudança é em `src/screens/CreateStudyScreen.jsx` e em refazerGeneratedStudy, em `src/App.jsx`.
-
-**Arquivos:** `src/screens/CreateStudyScreen.jsx`, `src/screens/StudyProposalScreen.jsx`, `api/generate-theme-plan.js`, `src/App.jsx`, `src/screens/GroupAdminScreen.jsx`
-
-### Limite de 4 estudos por mês pode ser burlado apagando e recriando (N14)
-
-O servidor conta os estudos criados no mês olhando a lista salva da própria pessoa. Quem apaga um estudo e cria outro ganha a vaga de volta, então o limite de 4 por mês não segura. O custo de IA continua preso ao teto mensal por pessoa, então o risco fica só na regra do produto.
-
-**O que fazer:** Primeiro decida o que gasta uma vaga: toda geração que deu certo (aí "Refazer" e propostas não salvas também contam) ou só a primeira geração de cada proposta. Depois disso falta código novo: uma migração com uma tabela que conta por pessoa e por mês, no mesmo modelo de `supabase/migrations/0079_limite_ia.sql`. Aí `api/generate-theme-plan.js` e `api/generate-study.js` passam a ler e somar nessa tabela.
-
-**Arquivos:** `api/generate-theme-plan.js`, `api/generate-study.js`, `src/studies/estudosStore.js`, `supabase/migrations/0079_limite_ia.sql`
-
-### Anotações levadas ao grupo antes da correção não saem da sala (N9)
-
-Já corrigido: tirar um grupo de "Quem vê" numa anotação longa agora apaga a publicação da sala, e a nota de versículo só fica marcada para o grupo se a publicação deu certo. Sobra um caso: as anotações longas compartilhadas antes desta versão não guardaram o número da publicação. Se a pessoa tirar o grupo de uma delas, o post antigo continua na sala.
-
-**O que fazer:** Decida entre duas opções. (1) Aceitar como está: o caso some com o tempo e não há nada a fazer. (2) Pedir que o código procure esses posts antigos pelo conteúdo (grupo, livro, capítulo, autor e texto), com o risco de apagar o post errado.
-
-**Arquivos:** `src/anotar/guardadaMath.js`, `src/screens/AnotacaoGuardadaScreen.jsx`, `src/screens/PaginaDeAnotacao.jsx`, `src/anotar/useNotaDeVersiculo.js`
-
-### "Guardadas na Biblioteca" não é verdade, e estudo na Biblioteca abre a lista (N15)
-
-Quase tudo foi corrigido: a lista "Dias 6 e 7", o ditado que para no toque e avisa quando o microfone falha, o aviso quando apagar falha, o formato e o assunto do estudo que não se perdem mais, o "Cancelar" que volta à resposta salva e o tempo anotando que para com o app escondido. Sobram duas escolhas de produto. (1) A tela de estudo concluído diz que as respostas foram "Guardadas na Biblioteca", mas elas não aparecem lá. (2) Na Biblioteca, tocar num estudo (no cartão Estudos ou num resultado da busca) abre a lista geral de estudos, não aquele estudo.
-
-**O que fazer:** Decida (1) se troca o texto studyComplete.savedInLibrary (pt e en, em `src/i18n/translations.js`) por algo verdadeiro, ou se as respostas devem virar itens da Biblioteca. Decida também (2) se tocar num estudo na Biblioteca deve abrir aquele estudo em vez da lista. Com a decisão, a mudança no código é pequena: `src/screens/BibliotecaScreen.jsx` e onOpenStudies em `src/App.jsx`.
-
-**Arquivos:** `src/screens/StudyCompleteScreen.jsx`, `src/i18n/translations.js`, `src/screens/BibliotecaScreen.jsx`, `src/App.jsx`
-
-### Meta da semana no Hoje não acompanha os dias de leitura mudados no Ajustar (T1)
-
-Quando a pessoa muda os dias de leitura em "Ajustar plano", o app só grava os dias de cada passo. A meta semanal antiga (os dias da semana e o número da meta) continua igual. Por isso o Hoje, o resumo semanal, o resumo do mês e o e-mail de domingo podem usar uma meta diferente da que a pessoa escolheu. Além disso, uma conta nova fica com segunda a sexta e meta 5, seja qual for a escolha no cadastro inicial.
-
-**O que fazer:** Antes do código, decida quatro coisas. (1) Qual é a meta com 1 ou 2 dias de leitura: o banco hoje só aceita de 3 a 7, e aceitar de 1 a 7 exige uma migração nova. (2) Qual é a meta de quem desligou a leitura e só faz estudo. (3) Se o "feitos de meta" do Meu Plano (todos os passos) deve bater com o do Hoje (só leitura). (4) Se as escolhas do cadastro inicial devem passar para a conta. Depois, o código muda em saveAdjustedPlan (`src/App.jsx`) e em `src/routine/weeklyDaysStore.js`, com um acerto único para as contas que já estão diferentes.
-
-**Arquivos:** `src/App.jsx`, `src/routine/weeklyDaysStore.js`, `src/routine/stepDaysStore.js`, `supabase/migrations/0043_weekly_goal_days.sql`
-
-### Métricas falam da Bíblia inteira mesmo com plano "Minha ordem" (T7)
-
-A previsão das Métricas já usa os dias de leitura de verdade (os do Ajustar) e bate com o Meu Plano no ritmo. Mas a frase "os N capítulos que faltam levam…" continua contando a Bíblia inteira, mesmo para quem escolheu só alguns livros em "Minha ordem".
-
-**O que fazer:** Opcional: decida se, para quem usa "Minha ordem", essa frase deve falar só dos livros escolhidos. Se sim, a mudança é em `src/screens/MetricsScreen.jsx`: passar os livros do plano para a previsão e usar os capítulos restantes dela. Se a Bíblia inteira estiver bom, não há nada a fazer.
-
-**Arquivos:** `src/screens/MetricsScreen.jsx`
-
-### Cerca de 40 MB de pastas de handoff de design guardadas no repositório
-
-Há 11 pastas handoff-* e mais a design_handoff_jesus_corner na raiz do repositório, somando uns 40 MB. Elas não fazem parte do app publicado, mas deixam o repositório mais pesado para baixar e mais confuso de navegar.
-
-**O que fazer:** Decida se essas pastas ainda servem de referência. Se não servem mais, apague-as (ou mova-as para um Drive ou outro repositório) num commit próprio. Se ainda servem, não precisa fazer nada.
+Todas decididas em 9/12/2026. O que pedia código foi feito no branch `claude/practical-carson-ym5r5g`. As migrações 0090, 0091 e 0092 ainda precisam ser aplicadas em produção.
+
+| Item | Decisão | Situação |
+| --- | --- | --- |
+| Sair desconecta todos os aparelhos (SH10) | "Sair" vale só para o aparelho; quando a sessão cai sozinha, a tela de entrar diz "Sua sessão foi encerrada. Entre de novo para continuar." | Feito |
+| Abrir sem internet leva para a tela de entrar | Tela "Sem conexão" com "Tentar de novo"; recarrega sozinha quando a internet volta | Feito |
+| Sino só no desktop (SH8) | Sino no topo do Hoje no celular | Feito |
+| App de iPhone não funciona (SH4) | Site embutido chamando a API de produção (caminho b) | Código feito (helper da API, CORS em `middleware.js`, `MainViewController.swift`). Falta o Xcode: ver `docs/ios-passos-no-xcode.md` |
+| Botões "Quem entra" (X12) | Texto fixo explicando como se entra | Feito |
+| "Aviso do grupo" sem envio (X13) | Chave escondida até existir o envio | Feito |
+| Áudio para ao fechar Ferramentas (R9) | Mini-player acima do rodapé da leitura | Feito |
+| Amizade por e-mail revela conta (C4) | Quem pede por e-mail só vê o pedido quando for aceito | Feito; migração 0090 |
+| Removido volta por convite de amigo (C12) | Só um moderador traz de volta | Feito; migração 0090 |
+| Ordem cronológica sem pagar (A-x5) | Sem Premium segue na ordem bíblica; a escolha volta a valer ao assinar | Feito |
+| Novo aceite apaga as opcionais (A-x6) | As caixas vêm marcadas com a escolha anterior | Feito (vale confirmar com quem cuida da LGPD) |
+| Bloquear não para a cobrança (S9) | Cancela no Stripe na hora, sem reembolso; loja: o painel avisa que a pessoa cancela pela loja | Feito |
+| Validação de data de nascimento parada (D8) | Removida | Feito |
+| Recursos de trial no painel (D12) | Removidos (nenhuma assinatura 'trialing' no banco) | Feito; falta conferir "Trialing" no Stripe |
+| Resumo semanal sem texto não é refeito | Fica como está | Decidido, nada a fazer |
+| Formatos antigos dão erro (N8) | Saíram da tela antiga de criar estudo; "Refazer" manda a duração | Feito |
+| Limite de 4 estudos burlável (N14) | Toda geração que deu certo gasta uma vaga | Feito; migração 0091 |
+| Anotações antigas não saem da sala (N9) | Fica como está | Decidido, nada a fazer |
+| "Guardadas na Biblioteca" (N15) | Texto novo e o toque abre aquele estudo | Feito |
+| Meta da semana e Ajustar (T1) | Meta = dias de leitura escolhidos (1 a 7); só estudo conta pelos dias de estudo; Hoje e Meu Plano contam igual; escolhas do cadastro inicial passam para a conta | Feito; migração 0092 |
+| Métricas com "Minha ordem" (T7) | A frase fala só dos livros escolhidos | Feito |
+| Pastas de handoff (40 MB) | Apagadas | Feito |
 
 ## 4. Código que ficou para depois
 
