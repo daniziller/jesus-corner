@@ -104,7 +104,7 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
       await recordConsents([
         ...consentRecords(consent),
         { purpose: PURPOSES.PUBLIC_PROFILE, granted: false },
-      ])
+      ], { pendingFor: { email: user.email } })
 
       // Minutos de cada passo (Bloco 8) — mesma condição de plano/ordem
       // logo abaixo: exige sessão de verdade (stepMinutesStore.js), por
@@ -112,7 +112,7 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
       const stepMinutes = { prayer: plan.prayerMinutes, reading: plan.readingMinutes, reflection: plan.reflectionMinutes }
 
       if (user.needsEmailConfirmation) {
-        if (!hadGuestRow) savePendingOnboardingChoices({ planId: plan.id, readingOrder: 'ot_first', stepMinutes })
+        if (!hadGuestRow) savePendingOnboardingChoices(user.email, { planId: plan.id, readingOrder: 'ot_first', stepMinutes })
         // Funil do admin: com a confirmação de e-mail ligada (o padrão), este
         // é o único ponto em que a conta nasce — o trackOnboardingEvent lá de
         // baixo nunca rodava. Sem userId: ainda não há sessão, o servidor

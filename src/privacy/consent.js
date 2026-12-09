@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabaseClient'
 
 import { POLICY_VERSION } from './policyVersion.js'
 import { apiUrl } from '../lib/apiUrl'
+import { normEmail, pendingBelongsTo } from '../auth/pendingForAccount.js'
 export { POLICY_VERSION }
 
 export const PURPOSES = {
@@ -44,28 +45,58 @@ export const REQUIRED_PURPOSES = [PURPOSES.TERMS, PURPOSES.SENSITIVE_DATA, PURPO
 // reconsentimento (varredura 2026-10-25).
 const PENDING_KEY = 'jc_pending_consents'
 
+// As escolhas guardadas ficam presas a quem as fez (src/auth/pendingForAccount.js):
+// o e-mail do cadastro, ou o provedor escolhido antes do Google/Apple. Só são
+// enviadas para essa conta; outra que entrar no mesmo aparelho não herda
+// consentimento nenhum (LGPD). Formato antigo (só a lista, sem dono) é
+// descartado.
+function readPending() {
+  try { return JSON.parse(localStorage.getItem(PENDING_KEY) || 'null') } catch { return null }
+}
+function clearPending() {
+  try { localStorage.removeItem(PENDING_KEY) } catch { /* ignora */ }
+}
+function writePending(consents, owner) {
+  const email = normEmail(owner?.email)
+  const provider = owner?.provider || null
+  if (!email && !provider) return
+  const saved = { consents, savedAt: Date.now(), ...(email ? { email } : { provider }) }
+  try { localStorage.setItem(PENDING_KEY, JSON.stringify(saved)) } catch { /* sem localStorage */ }
+}
+
 // Guarda escolhas para enviar depois — usado antes de entrar com
 // Google/Apple (LoginScreen): a conta pode nascer no retorno do provedor, e
 // o consentimento precisa vir antes disso. flushPendingConsents envia na
-// primeira entrada com sessão.
-export function savePendingConsents(consents) {
-  try { localStorage.setItem(PENDING_KEY, JSON.stringify(consents)) } catch { /* sem localStorage */ }
+// primeira entrada com sessão, se a conta usar esse provedor.
+export function savePendingConsents(consents, { provider } = {}) {
+  writePending(consents, { provider })
 }
 
+// Envia as escolhas guardadas, se forem da conta que está com sessão. Se
+// forem de outra conta (ou de formato antigo), apaga sem enviar. Se o envio
+// falhar, ficam guardadas para a próxima entrada dessa mesma conta.
 export async function flushPendingConsents() {
-  let pending = null
-  try { pending = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null') } catch { /* sem localStorage */ }
-  if (!Array.isArray(pending) || pending.length === 0) return false
-  const ok = await recordConsents(pending)
-  if (ok) { try { localStorage.removeItem(PENDING_KEY) } catch { /* ignora */ } }
+  const saved = readPending()
+  if (!saved) return false
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) return false
+  if (!pendingBelongsTo(saved, session.user) || !Array.isArray(saved.consents) || saved.consents.length === 0) {
+    clearPending()
+    return false
+  }
+  const ok = await recordConsents(saved.consents)
+  if (ok) clearPending()
   return ok
 }
 
-export async function recordConsents(consents, { silent = true } = {}) {
+// `pendingFor: { email }`: sem sessão (cadastro com confirmação de e-mail),
+// as escolhas ficam guardadas presas a esse e-mail. Sem `pendingFor`, nada é
+// guardado.
+export async function recordConsents(consents, { silent = true, pendingFor = null } = {}) {
   try {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session) {
-      try { localStorage.setItem(PENDING_KEY, JSON.stringify(consents)) } catch { /* sem localStorage */ }
+      if (pendingFor) writePending(consents, pendingFor)
       throw new Error('not_authenticated')
     }
 

@@ -60,7 +60,7 @@ export async function getGroupReportDetail(reportId) {
 
   const [memberRow, commentCount, priorReportsCount] = await Promise.all([
     supabase.from('reading_group_members').select('joined_at').eq('group_id', report.group_id).eq('user_id', report.reported_user_id).maybeSingle(),
-    supabase.from('group_comments').select('id', { count: 'exact', head: true }).eq('group_id', report.group_id).eq('user_id', report.reported_user_id),
+    supabase.rpc('count_member_comments', { target_group_id: report.group_id, target_user_id: report.reported_user_id }),
     supabase.from('group_message_reports').select('id', { count: 'exact', head: true }).eq('group_id', report.group_id).eq('reported_user_id', report.reported_user_id).neq('id', reportId),
   ])
 
@@ -78,7 +78,7 @@ export async function getGroupReportDetail(reportId) {
     status: report.status,
     createdAt: report.created_at,
     memberSince: memberRow.data?.joined_at ?? null,
-    messageCount: commentCount.count ?? 0,
+    messageCount: commentCount.data ?? 0,
     priorReportsCount: priorReportsCount.count ?? 0,
   }
 }

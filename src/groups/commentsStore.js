@@ -11,33 +11,28 @@ function getUserId() {
 }
 
 // Comentários de um grupo, mais antigos primeiro — cada um já com nome do
-// autor, contagem de curtidas, e se eu mesmo já curti.
+// autor, contagem de curtidas, e se eu mesmo já curti. Lidos pela função
+// get_group_comments (migration 0093): em post anônimo de outra pessoa o
+// banco já devolve autor e nome nulos — antes o app baixava o nome real e
+// só escondia na tela.
 export async function getComments(groupId) {
-  const userId = await getUserId()
-  const { data, error } = await supabase
-    .from('group_comments')
-    .select('id, user_id, body, created_at, pinned, pinned_at, anonymous, author:profiles!group_comments_user_id_fkey(name), group_comment_likes(user_id)')
-    .eq('group_id', groupId)
-    .order('created_at', { ascending: true })
+  const { data, error } = await supabase.rpc('get_group_comments', { target_group_id: groupId })
   if (error) { console.error('[commentsStore] getComments failed:', error.message); return [] }
-  return (data ?? []).map(c => {
-    const likes = c.group_comment_likes ?? []
-    return {
-      id: c.id,
-      userId: c.user_id,
-      authorName: c.author?.name ?? '',
-      // Anônimo (quem saiu do grupo depois de comentar — leaveGroup em
-      // groupsStore.js/migration 0062) — quem renderiza troca por
-      // "Anônimo", nunca mostra authorName sem checar esta flag antes.
-      anonymous: c.anonymous,
-      body: c.body,
-      createdAt: c.created_at,
-      pinned: c.pinned,
-      pinnedAt: c.pinned_at,
-      likeCount: likes.length,
-      likedByMe: likes.some(l => l.user_id === userId),
-    }
-  })
+  return (data ?? []).map(c => ({
+    id: c.id,
+    userId: c.user_id,
+    authorName: c.author_name ?? '',
+    // Anônimo (quem saiu do grupo depois de comentar — leaveGroup em
+    // groupsStore.js/migration 0062) — quem renderiza troca por "Anônimo".
+    anonymous: c.anonymous,
+    isMine: !!c.is_mine,
+    body: c.body,
+    createdAt: c.created_at,
+    pinned: c.pinned,
+    pinnedAt: c.pinned_at,
+    likeCount: Number(c.like_count ?? 0),
+    likedByMe: !!c.liked_by_me,
+  }))
 }
 
 // Fixa/desafixa um comentário — a RPC decide se você pode (moderador do

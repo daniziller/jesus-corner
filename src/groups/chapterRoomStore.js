@@ -38,31 +38,26 @@ export async function setRoomQuestion(groupId, book, chapter, body) {
   if (error) throw new Error(error.message)
 }
 
-// Respostas da sala (a policy já devolve vazio pra quem não concluiu).
+// Respostas da sala (vazio pra quem não concluiu o capítulo). Lidas pela
+// função get_chapter_room_posts (migration 0093): em post anônimo de outra
+// pessoa o banco já devolve autor e nome nulos.
 export async function getRoomPosts(groupId, book, chapter) {
-  const userId = await getUserId()
-  const { data, error } = await supabase
-    .from('group_chapter_posts')
-    .select('id, user_id, body, quote_text, quote_ref, created_at, anonymous, author:profiles!group_chapter_posts_user_id_fkey(name), group_post_amens(user_id)')
-    .eq('group_id', groupId).eq('book', book).eq('chapter', chapter)
-    .order('created_at', { ascending: false })
+  const { data, error } = await supabase.rpc('get_chapter_room_posts', { target_group_id: groupId, target_book: book, target_chapter: chapter })
   if (error) { console.error('[chapterRoomStore] posts failed:', error.message); return [] }
   return (data ?? []).map(p => ({
     id: p.id,
     userId: p.user_id,
-    authorName: p.author?.name ?? '',
+    authorName: p.author_name ?? '',
     // Anônimo (quem saiu do grupo depois de postar — ver leaveGroup em
-    // groupsStore.js/migration 0062): quem renderiza troca por "Anônimo"
-    // em vez de authorName; authorName continua vindo pra não quebrar
-    // nada que ainda dependa do campo, mas nenhuma tela deve mostrá-lo
-    // direto sem checar esta flag primeiro.
+    // groupsStore.js/migration 0062): quem renderiza troca por "Anônimo".
     anonymous: p.anonymous,
+    isMine: !!p.is_mine,
     body: p.body,
     quoteText: p.quote_text,
     quoteRef: p.quote_ref,
     createdAt: p.created_at,
-    amenCount: (p.group_post_amens ?? []).length,
-    amenByMe: (p.group_post_amens ?? []).some(a => a.user_id === userId),
+    amenCount: Number(p.amen_count ?? 0),
+    amenByMe: !!p.amen_by_me,
   }))
 }
 
@@ -73,13 +68,15 @@ export async function postToRoom(groupId, book, chapter, body, quote = null) {
   if (!clean) return null
   // Devolve o id da publicação: é o que permite desfazer logo depois
   // (deleteRoomPost) — a linha "Compartilhada com {grupo}. Desfazer" da
-  // anotação guardada.
-  const { data, error } = await supabase.from('group_chapter_posts').insert({
-    group_id: groupId, book, chapter, user_id: userId, body: clean,
+  // anotação guardada. O id é gerado aqui, sem pedir a linha de volta ao
+  // banco: a leitura direta da tabela é restrita (migration 0094).
+  const id = crypto.randomUUID()
+  const { error } = await supabase.from('group_chapter_posts').insert({
+    id, group_id: groupId, book, chapter, user_id: userId, body: clean,
     quote_text: quote?.text ?? null, quote_ref: quote?.ref ?? null,
-  }).select('id').maybeSingle()
+  })
   if (error) throw new Error(error.message)
-  return data?.id ?? null
+  return id
 }
 
 export async function deleteRoomPost(postId) {

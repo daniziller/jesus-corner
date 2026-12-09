@@ -110,7 +110,7 @@ check('N5 não tem interruptor de grupo', /toggle|role="switch"/i.test(tela), fa
 const pagina = ler('screens/PaginaDeAnotacao.jsx')
 check('levar ao grupo passa sempre por `groupsToShare` (nada vai sem a pessoa ter escolhido)', /groupsToShare\(/.test(pagina) && /groupsToShare\(/.test(tela), true)
 const sala = ler('groups/chapterRoomStore.js')
-check('publicar devolve o id da publicação, para o "Desfazer"', /\.select\('id'\)/.test(sala) && /return data\?\.id \?\? null/.test(sala), true)
+check('publicar devolve o id da publicação, para o "Desfazer"', /const id = crypto\.randomUUID\(\)/.test(sala) && /\n  return id\n/.test(sala), true)
 
 // ── Em inglês ─────────────────────────────────────────────────────────
 check('en: data longa', [longDate('2026-09-02', em2026, 'en'), longDate('2025-09-02', em2026, 'en')], ['September 2', 'September 2, 2025'])

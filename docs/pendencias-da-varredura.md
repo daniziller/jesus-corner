@@ -46,29 +46,19 @@ As mudanças de login, cadastro, recuperação de senha, mensagens de erro, tela
 
 Consultas e verificações nos painéis (Supabase, Stripe, lojas). Nenhuma impede o deploy, mas algumas podem envolver dinheiro de alguém.
 
-### Convite vitalício por cima de assinatura paga: conferir casos antigos (A1)
+### Convite vitalício por cima de assinatura paga (A1): casos antigos conferidos
 
-Já corrigido no código: quem paga pelo Stripe e resgata um convite gratuito tem a assinatura cancelada na hora. Quem assina pela loja recebe uma mensagem pedindo que cancele lá primeiro, e o convite continua valendo. Avisos atrasados da loja também não desligam mais o vitalício. Faltam duas coisas suas: quem ganhou o vitalício antes da correção pode continuar sendo cobrado, ou pode ter perdido o acesso por causa de um aviso da loja. E o cancelamento no Stripe é imediato, sem devolver o valor do período que ainda não foi usado.
+Conferido em 9/12/2026 no banco de produção: nenhum vitalício com assinatura do Stripe e nenhum vitalício inativo. Fica só uma decisão sua: hoje, quando um convite vitalício cancela uma assinatura do Stripe, o cancelamento é imediato e não devolve o valor do período não usado. Se quiser devolver, é no Stripe: Clientes > a pessoa > pagamento > Reembolsar.
 
-**O que fazer:** Decida se quer devolver ou ratear o valor não usado (no Stripe: Clientes > a pessoa > pagamento > Reembolsar). Depois rode no SQL Editor do Supabase: `SELECT user_id, status, billing_provider, stripe_subscription_id FROM subscriptions WHERE access_type = 'lifetime' AND stripe_subscription_id IS NOT NULL;` procure cada stripe_subscription_id no Stripe (Cobranças > Assinaturas) e cancele as que ainda estiverem ativas. Para achar quem perdeu o vitalício: `SELECT user_id, status, billing_provider FROM subscriptions WHERE access_type = 'lifetime' AND status <> 'active';` e, para cada caso confirmado: `UPDATE subscriptions SET status = 'active', updated_at = now() WHERE user_id = '<user_id>' AND access_type = 'lifetime';`
+**Arquivos:** `api/_lib/invites.js`, `api/redeem-invite-code.js`
 
-**Arquivos:** `api/_lib/invites.js`, `api/redeem-invite-code.js`, `api/apply-pending-invite.js`, `api/google-play-rtdn.js`, `api/apple-server-notifications.js`, `src/screens/UpgradeScreen.jsx`
+### ~~Convites de desconto gastos por checkouts abandonados (A6)~~ Conferido
 
-### Convites de desconto gastos por checkouts abandonados (A6)
+Conferido em 9/12/2026 no banco de produção: nenhum convite de desconto gasto sem pagamento no Stripe.
 
-Já corrigido: o convite de desconto agora só conta como usado quando o pagamento fecha no Stripe. Antes, bastava abrir o checkout e fechar a aba para o desconto sumir do app. Convites gastos assim antes da correção continuam marcados como usados.
+### ~~Cortesias que deveriam ter vencido e continuam valendo (A-x1)~~ Conferido
 
-**O que fazer:** Se quiser devolver esses convites, rode no SQL Editor do Supabase: `SELECT i.id, i.email, i.code, i.claimed_at FROM admin_invites i LEFT JOIN subscriptions s ON s.user_id = i.claimed_by WHERE i.kind = 'discount' AND i.status = 'claimed' AND (s.user_id IS NULL OR s.billing_provider IS DISTINCT FROM 'stripe');` Confira no Stripe que a pessoa nunca pagou e depois reabra cada convite: `UPDATE admin_invites SET status = 'pending', claimed_by = NULL, claimed_at = NULL WHERE id IN ('<id1>', '<id2>');`
-
-**Arquivos:** `api/create-checkout-session.js`, `api/stripe-webhook.js`
-
-### Cortesias que deveriam ter vencido e continuam valendo (A-x1)
-
-Já corrigido: se a reversão de uma cortesia vencida falhava, ela era marcada como encerrada mesmo assim, e a pessoa ficava com o Premium grátis para sempre. Agora a tarefa diária tenta de novo no dia seguinte. Casos que aconteceram antes da correção continuam com acesso.
-
-**O que fazer:** Rode no SQL Editor do Supabase: `SELECT g.id, g.user_id, g.kind, g.expires_at, g.revoked_at FROM access_grants g JOIN subscriptions s ON s.user_id = g.user_id WHERE g.revoked_at IS NOT NULL AND s.access_type = 'free' AND s.status = 'active' AND NOT EXISTS (SELECT 1 FROM access_grants g2 WHERE g2.user_id = g.user_id AND g2.revoked_at IS NULL AND (g2.expires_at IS NULL OR g2.expires_at > now()));` Para cada caso confirmado: `UPDATE subscriptions SET status = 'none', updated_at = now() WHERE user_id = '<user_id>' AND access_type = 'free';`
-
-**Arquivos:** `api/expire-access-grants.js`
+Conferido em 9/12/2026 no banco de produção: nenhum caso.
 
 ### Conferir no Stripe se existe link de pagamento avulso antes de apagar código (D2)
 
@@ -94,33 +84,23 @@ O resumo da leitura e as sugestões de pergunta foram pensados para serem gerado
 
 **Arquivos:** `api/generate-reading-summary.js`, `api/suggest-passage-questions.js`, `src/aiChat/readingSummaryStore.js`, `src/aiChat/passageQuestionStore.js`
 
-### Conferir avisos antigos de 'resumo semanal' não lidos antes de limpar código (X6)
+### Avisos antigos de 'resumo semanal' (X6): conferido, falta só apagar o código
 
-A versão de cabeçalho do sino já foi removida. Ficou de propósito o tratamento do tipo antigo de aviso 'weekly_digest', porque pode haver avisos antigos não lidos em produção. Sem esse código, tocar num deles só o marcaria como lido, sem abrir nada. O app apaga sozinho avisos com mais de 90 dias, e esse tipo não é criado desde antes de outubro de 2026, então a partir de janeiro de 2027 não deve sobrar nenhum.
+Conferido em 9/12/2026 no banco de produção: nenhum aviso 'weekly_digest' não lido. As linhas de weekly_digest em `src/components/NotificationBell.jsx` já podem ser apagadas (trabalho de código, sem passo seu).
 
-**O que fazer:** Rodar no Supabase (SQL Editor): `select count(*) from notifications where type = 'weekly_digest' and read = false;` Se der 0, as linhas de weekly_digest em `src/components/NotificationBell.jsx` (47-49 e o trecho do ícone na linha 97) podem ser apagadas. Se der mais que 0, rodar antes: `update notifications set read = true where type = 'weekly_digest' and read = false;` Alternativa: esperar até janeiro de 2027, quando a limpeza automática de 90 dias já terá apagado essas linhas, e então remover o código.
+**Arquivos:** `src/components/NotificationBell.jsx`
 
-**Arquivos:** `src/components/NotificationBell.jsx`, `api/retention.js`
+### ~~Pedidos de oração antigos ainda guardados por extenso no histórico da IA (T-x5)~~ Conferido
 
-### Pedidos de oração antigos ainda guardados por extenso no histórico da IA (T-x5)
+Conferido em 9/12/2026 no banco de produção: nenhum registro com o texto por extenso.
 
-O app agora guarda só '[pedido de oração]' e '[rascunho]' quando a IA ajuda a escrever um pedido. Registros criados antes da correção ainda têm o texto pessoal completo; eles somem sozinhos em até 60 dias, mas podem ser apagados agora.
+### ~~Passos ligados mas sem nenhum dia, salvos antes da correção~~ Conferido
 
-**O que fazer:** Opcional, depois que a versão nova estiver publicada na Vercel, no SQL Editor do Supabase: `UPDATE text_ai_chats SET content = '[pedido de oração]' WHERE passage_key = 'prayer_request' AND role = 'user' AND content <> '[pedido de oração]';` `UPDATE text_ai_chats SET content = '[rascunho]' WHERE passage_key = 'prayer_request' AND role = 'assistant' AND content <> '[rascunho]';`
-
-**Arquivos:** `api/compose-prayer-request.js`, `api/retention.js`
-
-### Passos ligados mas sem nenhum dia, salvos antes da correção
-
-Antes, desmarcar o último dia de um passo no Ajustar deixava o passo ligado sem nenhum dia, e ele nunca aparecia. Isso já não acontece, porque agora o passo é desligado. Mas quem já tinha salvo assim continua com esse passo "fantasma".
-
-**O que fazer:** Opcional: veja quantas contas têm esse caso rodando no Supabase (SQL Editor): `select d.user_id, e.k as passo from public.user_data d, jsonb_each(d.step_days) as e(k, v) where jsonb_typeof(d.step_days) = 'object' and jsonb_typeof(e.v) = 'array' and d.routine_modules ? e.k and not exists (select 1 from jsonb_array_elements(e.v) x where x = 'true'::jsonb);` Se forem poucas, a própria pessoa resolve no Ajustar. Se forem muitas, peça um acerto único.
-
-**Arquivos:** `src/meuPlano/ajustarMath.js`, `src/routine/stepDaysStore.js`
+Conferido em 9/12/2026 no banco de produção: nenhuma conta com esse caso.
 
 ## 3. Decisões de produto
 
-Todas decididas em 9/12/2026. O que pedia código foi feito no branch `claude/practical-carson-ym5r5g`. As migrações 0090, 0091 e 0092 ainda precisam ser aplicadas em produção.
+Todas decididas em 9/12/2026. O que pedia código foi feito no branch `claude/practical-carson-ym5r5g`. As migrações 0090, 0091 e 0092 foram aplicadas em produção em 9/12/2026 (PR 275).
 
 | Item | Decisão | Situação |
 | --- | --- | --- |
@@ -167,13 +147,9 @@ Quando o cartão de quem assina pela App Store ou pelo Google Play falha, a loja
 
 **Arquivos:** `api/_lib/apple.js`, `api/_lib/googlePlay.js`, `scripts/test-cancelamento.mjs`
 
-### Escolhas e consentimentos de cadastro não confirmado caem na conta de outra pessoa (A5)
+### ~~Escolhas e consentimentos de cadastro não confirmado caem na conta de outra pessoa (A5)~~ Feito
 
-Uma parte já foi corrigida: se alguém tenta cadastrar um e-mail que já tem conta, o app não guarda mais nada no aparelho. Falta o outro caso: alguém começa um cadastro com um e-mail novo, não confirma, e depois entra com outra conta no mesmo aparelho. O plano, a ordem de leitura e os minutos do cadastro abandonado são gravados por cima dessa outra conta, e os consentimentos marcados nele (inclusive IA e e-mails de novidades) são registrados como se fossem dela, o que é um risco de LGPD.
-
-**O que fazer:** Falta código: em `src/onboarding/pendingOnboardingChoices.js`, guardar o e-mail do cadastro junto com as escolhas e só aplicá-las quando o e-mail de quem entrou for o mesmo, limpando sempre. Em `src/App.jsx` (linhas 1068 e 2431), passar o e-mail do usuário para applyPendingOnboardingChoices; em `src/screens/SignupScreen.jsx:107`, passar user.email. Fazer o mesmo com os consentimentos pendentes em `src/privacy/consent.js` (chave jc_pending_consents, enviada em App.jsx:1143 e AuthScreen.jsx:62). Dados pendentes antigos sem e-mail devem ser descartados. Decisão opcional sua: hoje, para não revelar quem tem conta, o app não diz que o e-mail já está cadastrado; se preferir avisar, é uma linha em SignupScreen.
-
-**Arquivos:** `src/onboarding/pendingOnboardingChoices.js`, `src/privacy/consent.js`, `src/App.jsx`, `src/screens/SignupScreen.jsx`, `src/screens/AuthScreen.jsx`
+Feito em 9/12/2026. Consentimentos, plano, ordem e minutos guardados no aparelho ficam presos ao e-mail do cadastro (ou ao Google/Apple escolhido no login, por até 1 hora) e só são gravados nessa conta. Para qualquer outra, são apagados sem gravar. Dados antigos sem dono são descartados. Lógica em `src/auth/pendingForAccount.js`, teste em `scripts/test-pendentes-por-conta.mjs`.
 
 ### Lembretes da conta antiga continuam chegando se a sessão cair sozinha (SH5)
 
@@ -183,13 +159,15 @@ Ao tocar em Sair, o aparelho já para de receber os lembretes da conta, e a pró
 
 **Arquivos:** `src/App.jsx`, `src/notifications/pushStore.js`
 
-### Autor de post anônimo ainda pode ser descoberto lendo as tabelas direto (C2)
+### ~~Autor de post anônimo ainda pode ser descoberto lendo as tabelas direto (C2)~~ Código feito e 0093 aplicada; falta a 0094 depois do deploy
 
-A lista de "pedidos para orar" já esconde quem fez um pedido anônimo (depende da 0089). Continua aberto: quem chama a API do banco direto (fora do app) consegue ler o id real de quem fez um pedido de oração anônimo e de quem escreveu no mural ou na sala do capítulo e depois saiu do grupo (posts que viram "Anônimo"). No mural e na sala, o próprio app ainda baixa o nome real junto e só o esconde na tela.
+Feito em 9/12/2026. O mural, a sala do capítulo e "meus pedidos" passam a ser lidos por funções do banco que devolvem autor e nome nulos em post anônimo de outra pessoa (migração 0093). A 0093 também deixa denunciar post anônimo sem o app saber o autor e refaz a regra do "orei" para não depender da coluna. A 0094 tira do app a leitura direta da coluna user_id das três tabelas. As duas foram testadas no banco de produção numa transação desfeita: post anônimo sem autor, leitura direta negada, e "orei", postar e apagar funcionando.
 
-**O que fazer:** Criar funções no banco (SECURITY DEFINER) para ler o mural e a sala do capítulo devolvendo autor e nome nulos quando o post é anônimo e não é seu, mais um campo is_mine, e trocar getComments em `src/groups/commentsStore.js` (linha 18) e getRoomPosts em `src/groups/chapterRoomStore.js` (linha 45) para elas. Os pedidos de oração de outros já são lidos por função; falta trocar getMyPrayerRequestIds em `src/groups/prayerRequestsStore.js` (linha 175, que filtra por user_id) por uma função. Só depois tirar o acesso à coluna user_id das três tabelas (revoke select (user_id) ... from authenticated), testando antes cada política que consulta essas tabelas ("orei", apagar de moderador, comentários de oração).
+**Ordem obrigatória:** (1) a 0093 já foi aplicada em produção em 9/12/2026, antes do deploy, porque o app novo usa as funções dela; (2) publicar o app; (3) aplicar a 0094 só depois, de preferência um dia depois, para os aparelhos com o app antigo em cache se atualizarem. O app antigo lê user_id direto, e com a 0094 o mural e a sala ficariam vazios para ele.
 
-**Arquivos:** `src/groups/commentsStore.js`, `src/groups/chapterRoomStore.js`, `src/groups/prayerRequestsStore.js`, `supabase/migrations/`
+Ficou de fora: na tela de denúncia do moderador, o nome de quem escreveu continua aparecendo mesmo quando o post denunciado é anônimo (vem da tabela de denúncias, não destas).
+
+**Arquivos:** `supabase/migrations/0093_autor_anonimo_por_funcao.sql`, `supabase/migrations/0094_fecha_coluna_autor.sql`, `src/groups/commentsStore.js`, `src/groups/chapterRoomStore.js`, `src/groups/prayerRequestsStore.js`, `src/groups/reportsStore.js`, `scripts/test-autor-anonimo.mjs`
 
 ### Limite de IA pode ser furado com vários pedidos ao mesmo tempo (S2)
 
