@@ -261,13 +261,9 @@ Código feito em 9/12/2026. Um jeito único de salvar arquivo (`src/utils/saveFi
 
 Resolvido. O rodapé do Ajustar recebe `customPlan` (mesmo critério de Meu Plano e Métricas: `Array.isArray(session.planBooks)`) e, para "Minha ordem", diz "seu plano termina em {data}" / "your plan ends in {date}". Teste em `scripts/test-ajustar.mjs`.
 
-### Mudar "Quem vê" e abrir a Bíblia faz a anotação esquecer a mudança
+### ~~Mudar "Quem vê" e abrir a Bíblia faz a anotação esquecer a mudança~~ Código feito; falta testar no aparelho
 
-Numa anotação já finalizada, a pessoa pode mudar os grupos em "Quem vê", abrir um versículo na Bíblia e depois voltar. Nesse caso, a página da anotação esquece como estava antes. Ao fechar, os grupos acrescentados não recebem a anotação, e um grupo tirado fica com o post na sala, embora a anotação diga que ele não vê mais.
-
-**O que fazer:** Código: em `src/screens/AnotarScreen.jsx` (openInBible), guardar o retrato de como a anotação estava ao abrir (se já estava finalizada e quais grupos tinha) junto com o 4º argumento que já é passado ao abrir a Bíblia. Ao voltar, reaproveitar esse retrato em vez de tirar um novo (`src/screens/AnotarScreen.jsx:74-77` e o caminho de volta em `src/screens/PaginaDeAnotacao.jsx`).
-
-**Arquivos:** `src/screens/AnotarScreen.jsx`, `src/screens/PaginaDeAnotacao.jsx`
+Resolvido. O retrato de como a anotação estava ao abrir (`openedSnapshot`, em `guardadaMath.js`) vai junto ao abrir a Bíblia (`{ noteId, opened }`) e, na volta, a página reaproveita esse retrato em vez de tirar um novo. Assim, grupos acrescentados recebem a anotação e grupos tirados perdem o post. Teste em `scripts/test-guardada.mjs`.
 
 ### Texto da linha "Minha assinatura" duplicado em duas telas
 

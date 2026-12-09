@@ -16,6 +16,7 @@ import {
   untitled, headerSecondLine, noteTypeName, passagesPill, tagsPill, annotatingLabel, topicNumbers, addTopic, topicEnter,
   backspaceAtStart, removeCitation, insertCitation, insertDictation, passageRows, noteHasContent, passageLabel,
 } from '../anotar/anotarMath'
+import { openedSnapshot } from '../anotar/guardadaMath'
 import { useKeyboardInset } from '../passos/useKeyboardInset'
 import { useSpeechToText } from '../utils/useSpeechToText'
 import CampoDeBloco from '../components/anotar/CampoDeBloco'
@@ -74,9 +75,9 @@ export default function AnotarScreen({ lang = 'pt', api = anotarApi, target, gro
   const opened = useRef(null)
   useEffect(() => {
     if (status !== 'ready' || !draft || opened.current) return
-    opened.current = { wasFinalized: !!draft.finalizedAt, sharedGroupIds: draft.sharedGroupIds }
+    opened.current = openedSnapshot(draft, target)
     if (!draft.finalizedAt && !readOnly) focusOn(draft.body[draft.body.length - 1].id)
-  }, [status, draft, focusOn, readOnly])
+  }, [status, draft, focusOn, readOnly, target])
 
   // O ditado entra onde está o cursor; sem cursor, no fim do texto.
   const dictation = useSpeechToText({
@@ -160,7 +161,7 @@ export default function AnotarScreen({ lang = 'pt', api = anotarApi, target, gro
   async function openInBible({ book, chapter, verse }) {
     const saved = readOnly ? null : await persist()
     const stored = saved || (readOnly && target?.noteId)
-    onOpenBiblePassage(book, chapter, verse ?? undefined, stored ? { noteId: draft.id } : null)
+    onOpenBiblePassage(book, chapter, verse ?? undefined, stored ? { noteId: draft.id, opened: opened.current } : null)
   }
 
   // As ferramentas não tiram o cursor do texto (o teclado não fecha).

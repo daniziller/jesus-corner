@@ -17,6 +17,17 @@ const txN = (lang, base, n, vars) => trN(lang, `notasTx.${base}`, n, { n: format
 
 const oneLine = text => String(text ?? '').replace(/\s+/g, ' ').trim()
 
+// ── Como a anotação estava ao abrir ─────────────────────────────────────
+// É o que diz a quem levar ao grupo ao fechar (ver PaginaDeAnotacao.jsx).
+// Abrir a Bíblia desmonta a página e voltar a remonta; o retrato tirado
+// ao abrir pela primeira vez volta junto (`target.opened`), senão o novo
+// retrato já teria os grupos mudados em "Quem vê" e nada iria (ou sairia)
+// do grupo.
+export function openedSnapshot(draft, target) {
+  if (target?.opened) return target.opened
+  return { wasFinalized: !!draft?.finalizedAt, sharedGroupIds: draft?.sharedGroupIds ?? [] }
+}
+
 // ── Cabeçalho ───────────────────────────────────────────────────────────
 
 // "2 de setembro"; de outro ano, "2 de setembro de 2025".
