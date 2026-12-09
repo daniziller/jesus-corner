@@ -1527,6 +1527,8 @@ export const STRINGS = {
       remindersTitle: 'Avisos',
       actionableTitle: 'Pedidos e convites',
       activityTitle: 'Atividade recente',
+      markAllRead: 'Marcar todas como lidas',
+      unread: 'Não lida',
     },
     profile: {
       pageTitle: 'Perfil',
@@ -5329,6 +5331,8 @@ export const STRINGS = {
       remindersTitle: 'Updates',
       actionableTitle: 'Requests and invites',
       activityTitle: 'Recent activity',
+      markAllRead: 'Mark all as read',
+      unread: 'Unread',
     },
     profile: {
       pageTitle: 'Profile',
