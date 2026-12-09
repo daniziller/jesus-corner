@@ -71,7 +71,11 @@ function Scene({ position, theme, labels, arrive, freshFrom }) {
       <circle cx={me.x} cy={me.y} r="4.8" fill={ORANGE} stroke={c.hole} strokeWidth="1.5" />
       {labels && (
         <>
-          <text x={stopPt.x} y={stopPt.y + 13} fontSize="7" fontWeight="800" fontFamily="var(--font-bento)" fill={c.label} textAnchor="middle">{labels.current}</text>
+          {/* Nas primeiras paradas (canto de baixo à esquerda) o nome embaixo
+              e centrado sai do círculo: vai pra cima, à direita do ponto. */}
+          {stopPt.x < 60
+            ? <text x={stopPt.x + 6} y={stopPt.y - 8} fontSize="7" fontWeight="800" fontFamily="var(--font-bento)" fill={c.label} textAnchor="start">{labels.current}</text>
+            : <text x={stopPt.x} y={stopPt.y + 13} fontSize="7" fontWeight="800" fontFamily="var(--font-bento)" fill={c.label} textAnchor="middle">{labels.current}</text>}
           {currentStop < 11 && <text x={top.x - 8} y={top.y - 8} fontSize="7" fontWeight="800" fontFamily="var(--font-bento)" fill={c.labelSoft} textAnchor="end">{labels.horizon}</text>}
         </>
       )}
@@ -92,7 +96,9 @@ export default function MontanhaTrilha({ position = 0, variant = 'ring', theme =
   const r = 100 - stroke - 3
   const circ = 2 * Math.PI * r
   const inner = r - stroke / 2 - 1
-  const sc = (r - stroke / 2 - 2) / 92
+  // Cena um pouco menor que o círculo: a partida (canto de baixo à
+  // esquerda), com o halo do ponto, fica inteira dentro dele.
+  const sc = (r - stroke / 2 - 2) / 102
   const p = Math.max(0, Math.min(1, ringProgress))
   const solid = ringFrom != null ? Math.max(0, Math.min(p, ringFrom)) : p
   return (

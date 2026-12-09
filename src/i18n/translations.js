@@ -6,6 +6,7 @@ export const STRINGS = {
   pt: {
     trilhaTx: {
       yourTrail: "Sua trilha",
+      versesTitle: "Para a caminhada",
       levelOf: "nível {n} de 12",
       levelOfCap: "Nível {n} de 12",
       toNext: "faltam {pts} para {stop}",
@@ -3860,6 +3861,7 @@ export const STRINGS = {
   en: {
     trilhaTx: {
       yourTrail: "Your trail",
+      versesTitle: "For the journey",
       levelOf: "level {n} of 12",
       levelOfCap: "Level {n} of 12",
       toNext: "{pts} to the {stop}",
