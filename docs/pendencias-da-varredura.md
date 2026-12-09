@@ -22,13 +22,9 @@ A correção dos convites de desconto mudou `api/create-checkout-session.js` e `
 
 **Arquivos:** `api/create-checkout-session.js`, `api/stripe-webhook.js`
 
-### Conferir na Vercel se todas as variáveis do .env.example estão preenchidas
+### ~~Conferir na Vercel se todas as variáveis do .env.example estão preenchidas~~ Feito
 
-O arquivo .env.example agora lista todas as variáveis que o servidor usa. Se alguma faltar em produção, a falha não aparece para ninguém. Sem CRON_SECRET, os lembretes de leitura, os lembretes de contribuição e os alertas do painel recusam rodar. Sem as chaves VAPID, as notificações não chegam. Sem os segredos do Stripe ou do Google Play, as compras não são confirmadas.
-
-**O que fazer:** Na Vercel, abra o projeto, vá em Settings > Environment Variables (ambiente Production) e confira se cada nome do .env.example existe e está preenchido. Atenção especial a: CRON_SECRET, VAPID_PRIVATE_KEY, VITE_VAPID_PUBLIC_KEY, VAPID_SUBJECT, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRODUCT_ID, GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, GOOGLE_PLAY_RTDN_SECRET, UNSUBSCRIBE_SECRET, RESEND_API_KEY, SEND_EMAIL_HOOK_SECRET e as APPLE_*. API_BIBLE_KEY não precisa estar lá (só serve para scripts locais), e ADMIN_REQUIRE_MFA pode ficar vazia.
-
-**Arquivos:** `.env.example`, `vercel.json`
+Conferido em 9/12/2026: todas as variáveis do `.env.example` estão preenchidas na Vercel, no ambiente Production.
 
 ### ~~E-mail de confirmação de cadastro: conferir o modelo no Supabase (A14)~~ Feito
 
