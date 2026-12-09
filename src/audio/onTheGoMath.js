@@ -81,3 +81,72 @@ export function minutesLabel(min, lang) {
   if (lang === 'en') return `${n} minute${n === 1 ? '' : 's'}`
   return `${n} minuto${n === 1 ? '' : 's'}`
 }
+
+// ── Tela de começar do mãos-livres: etapas e tempo de cada uma ──────────
+// A pessoa liga/desliga Oração, Leitura e Reflexão e escolhe os minutos de
+// Oração e Reflexão (−/+). A Leitura dura o que a gravação de hoje dura:
+// o tempo dela é uma estimativa pelas palavras dos capítulos, não ajustável.
+export const HANDS_FREE_STEPS = ['prayer', 'reading', 'reflection']
+export const HANDS_FREE_LIMITS = {
+  // Oração ACTS tem 4 etapas e a reflexão 3: no mínimo um minuto pra cada.
+  prayer: { min: 4, max: 60 },
+  reflection: { min: 3, max: 60 },
+}
+// Ritmo da narração da NAA (palavras por minuto), pra estimar a leitura.
+export const NARRATION_WPM = 150
+
+export function clampStepMinutes(step, minutes) {
+  const lim = HANDS_FREE_LIMITS[step]
+  const n = Math.round(Number(minutes))
+  if (!lim) return null
+  if (!Number.isFinite(n)) return lim.min
+  return Math.min(lim.max, Math.max(lim.min, n))
+}
+
+// Minutos estimados da leitura de hoje (null sem leitura pra tocar).
+export function readingEstimateMinutes(session) {
+  if (!session || session.needsThemePick || session.type === 'reflection' || session.chStart == null) return null
+  const words = Number(session.words)
+  if (Number.isFinite(words) && words > 0) return Math.max(1, Math.round(words / NARRATION_WPM))
+  const chapters = Number(session.chEnd ?? session.chStart) - Number(session.chStart) + 1
+  return Math.max(1, (Number.isFinite(chapters) && chapters > 0 ? chapters : 1) * 4)
+}
+
+// As escolhas da tela, a partir do que ficou salvo (JSON ou objeto) e dos
+// padrões do plano: { enabled: {prayer, reading, reflection}, minutes:
+// {prayer, reflection} }. Salvo inválido ou parcial: completa com o padrão.
+export function handsFreeChoices(saved, defaults) {
+  let raw = saved
+  if (typeof raw === 'string') { try { raw = JSON.parse(raw) } catch { raw = null } }
+  if (!raw || typeof raw !== 'object') raw = {}
+  const enabled = {}
+  for (const s of HANDS_FREE_STEPS) {
+    enabled[s] = typeof raw.enabled?.[s] === 'boolean' ? raw.enabled[s] : !!defaults.enabled?.[s]
+  }
+  const minutes = {}
+  for (const s of ['prayer', 'reflection']) {
+    minutes[s] = clampStepMinutes(s, raw.minutes?.[s] ?? defaults.minutes?.[s] ?? HANDS_FREE_LIMITS[s].min)
+  }
+  return { enabled, minutes }
+}
+
+// As etapas que vão tocar, na ordem: ligadas e disponíveis (sem leitura
+// hoje, a Leitura não entra mesmo ligada).
+export function handsFreeSteps(choices, readingMinutes) {
+  return HANDS_FREE_STEPS.filter(s => choices.enabled[s] && (s !== 'reading' || readingMinutes != null))
+}
+
+// O tempo total das etapas que vão tocar, em minutos.
+export function handsFreeTotal(choices, readingMinutes) {
+  return handsFreeSteps(choices, readingMinutes)
+    .reduce((sum, s) => sum + (s === 'reading' ? readingMinutes : choices.minutes[s]), 0)
+}
+
+// "33 min" / "1 h 05 min" — o total em destaque.
+export function totalLabel(minutes) {
+  const m = Math.max(0, Math.round(minutes))
+  if (m < 60) return `${m} min`
+  const h = Math.floor(m / 60)
+  const rest = m % 60
+  return rest ? `${h} h ${String(rest).padStart(2, '0')} min` : `${h} h`
+}

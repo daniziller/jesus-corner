@@ -5,7 +5,10 @@
 import { readFileSync } from 'node:fs'
 import { USFM_CODES, usfmForBook } from '../src/data/usfmCodes.js'
 import { NAA_AUDIO_BIBLE_ID, parseChapterId, audioPayload } from '../api/_lib/bibleAudio.js'
-import { chapterIdsFor, isLinkFresh, chapterProgress, fumsBeaconUrl, stripHtml, phaseGuidance, readingRef, minutesLabel, lastMinuteWarns } from '../src/audio/onTheGoMath.js'
+import {
+  chapterIdsFor, isLinkFresh, chapterProgress, fumsBeaconUrl, stripHtml, phaseGuidance, readingRef, minutesLabel, lastMinuteWarns,
+  clampStepMinutes, readingEstimateMinutes, handsFreeChoices, handsFreeSteps, handsFreeTotal, totalLabel,
+} from '../src/audio/onTheGoMath.js'
 import { REFLECTION_DATA } from '../src/data/reflectionGuide.js'
 import { BIBLE_AUDIO } from '../src/data/bibleVersions.js'
 import { STRINGS } from '../src/i18n/translations.js'
@@ -77,6 +80,21 @@ check('ouvir o capítulo: gravação para todos em português', /recordedAudioFo
 check('ouvir o capítulo: segue pela voz se a gravação falhar', /onError:[\s\S]{0,120}playSpoken\(reqId, session\.chStart \+ i\)/.test(player), true)
 check('ouvir o capítulo: mostra o aviso de direitos', /recordedCredit/.test(player), true)
 check('gravação e voz no mesmo <audio>', /sharedAudioElement/.test(read('src/audio/recordedBible.js')) && /export function sharedAudioElement/.test(read('src/audio/premiumSpeech.js')), true)
+
+// Tela de começar: escolher etapas e minutos, com o total.
+check('minutos: limites de oração (4–60) e reflexão (3–60)', [clampStepMinutes('prayer', 2), clampStepMinutes('prayer', 75), clampStepMinutes('reflection', 1), clampStepMinutes('reflection', 12.4), clampStepMinutes('reading', 5)], [4, 60, 3, 12, null])
+check('leitura: estimativa pelas palavras (150 por minuto)', [readingEstimateMinutes({ chStart: 42, chEnd: 42, words: 900 }), readingEstimateMinutes({ chStart: 1, chEnd: 2, words: 1249 }), readingEstimateMinutes({ chStart: 3, chEnd: 4 })], [6, 8, 8])
+check('leitura: sem leitura hoje → null', [readingEstimateMinutes(null), readingEstimateMinutes({ needsThemePick: true }), readingEstimateMinutes({ type: 'reflection', chStart: 1 }), readingEstimateMinutes({ chStart: null })], [null, null, null, null])
+const defaults = { enabled: { prayer: true, reading: true, reflection: false }, minutes: { prayer: 10, reflection: 8 } }
+check('escolhas: sem nada salvo, o plano', handsFreeChoices(null, defaults), { enabled: { prayer: true, reading: true, reflection: false }, minutes: { prayer: 10, reflection: 8 } })
+check('escolhas: o salvo vence o plano, e é corrigido', handsFreeChoices(JSON.stringify({ enabled: { reflection: true, prayer: false }, minutes: { prayer: 2, reflection: 15 } }), defaults), { enabled: { prayer: false, reading: true, reflection: true }, minutes: { prayer: 4, reflection: 15 } })
+check('escolhas: salvo quebrado → o plano', handsFreeChoices('{oops', defaults).minutes, { prayer: 10, reflection: 8 })
+const all = { enabled: { prayer: true, reading: true, reflection: true }, minutes: { prayer: 10, reflection: 8 } }
+check('etapas na ordem; sem leitura hoje a Leitura sai', [handsFreeSteps(all, 6), handsFreeSteps(all, null)], [['prayer', 'reading', 'reflection'], ['prayer', 'reflection']])
+check('total: soma só as etapas ligadas', [handsFreeTotal(all, 6), handsFreeTotal({ ...all, enabled: { ...all.enabled, prayer: false } }, 6), handsFreeTotal({ ...all, enabled: { prayer: false, reading: false, reflection: false } }, 6)], [24, 14, 0])
+check('total em destaque: min e h', [totalLabel(24), totalLabel(60), totalLabel(65), totalLabel(130)], ['24 min', '1 h', '1 h 05 min', '2 h 10 min'])
+check('mãos-livres: tela de começar com etapas, minutos e total', /role="switch"/.test(hf) && /bumpMinutes\(s, -1\)/.test(hf) && /totalLabel\(total\)/.test(hf) && /jc_hands_free_prefs/.test(hf), true)
+check('textos novos nas duas línguas', ['totalTime', 'stepsMany', 'readingAuto', 'readingNone', 'lessMinute', 'moreMinute', 'pickOne'].every(k => STRINGS.pt.handsFree[k] && STRINGS.en.handsFree[k]), true)
 
 console.log(failures ? `\n${failures} falha(s)` : '\nTudo certo')
 process.exit(failures ? 1 : 0)

@@ -14,12 +14,16 @@
 //
 // - Voz dos avisos: premiumSpeech (voz de audiolivro; sem internet, a voz
 //   do aparelho, src/audio/speech.js).
-// - Só os passos que a pessoa ligou em "Meu Plano" (session.routineModules),
-//   e só prayer/reading/reflection — Estudo guiado/indutivo não entra no
-//   fluxo de áudio nesta versão.
-// - Durações de Oração/Reflexão: as mesmas salvas nas telas dedicadas
-//   (jc_prayer_minutes / jc_reflection_minutes), divididas em etapas pelo
-//   mesmo phaseMinutesFor do ACTS / roteiro de Reflexão.
+// - Na tela de começar a pessoa escolhe as etapas (Oração, Leitura,
+//   Reflexão — Estudo guiado/indutivo não entra no fluxo de áudio) e os
+//   minutos de Oração e Reflexão, com o tempo total em destaque. A Leitura
+//   dura o que a gravação dura (estimativa pelas palavras). Sem escolha
+//   salva, vale o plano: as etapas ligadas em "Meu Plano"
+//   (session.routineModules) e os minutos das telas dedicadas
+//   (jc_prayer_minutes / jc_reflection_minutes). As escolhas ficam salvas
+//   neste aparelho (jc_hands_free_prefs) pra próxima vez.
+// - Os minutos se dividem em etapas pelo mesmo phaseMinutesFor do ACTS /
+//   roteiro de Reflexão.
 // - Reaproveita o padrão de wake lock do PrayerScreen (mantém a tela ligada
 //   enquanto roda).
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
@@ -34,13 +38,16 @@ import { getSpeechVersionId } from '../bible-text/bibleVersionSelection'
 import { ROUTINE_STEP_COLORS } from '../utils/routineColors'
 import { playChime, primeChime } from '../audio/chime'
 import { recordedAudioFor, chapterIdsFor, playRecordedChapters, recordedAvailable } from '../audio/recordedBible'
-import { phaseGuidance, readingRef, minutesLabel, lastMinuteWarns } from '../audio/onTheGoMath'
+import {
+  phaseGuidance, readingRef, minutesLabel, lastMinuteWarns, HANDS_FREE_STEPS, HANDS_FREE_LIMITS,
+  clampStepMinutes, readingEstimateMinutes, handsFreeChoices, handsFreeSteps, handsFreeTotal, totalLabel,
+} from '../audio/onTheGoMath'
 import {
   isSpeechSupported, speakSequence, say, stopSpeaking, primeSpeech, splitIntoChunks,
   pauseSpeech, resumeSpeech,
 } from '../audio/premiumSpeech'
 
-const STEP_ORDER = ['prayer', 'reading', 'reflection']
+const PREFS_KEY = 'jc_hands_free_prefs'
 const STEP_ICON = { prayer: 'HandHeart', reading: 'BookOpen', reflection: 'PenLine' }
 // Pausa curta depois de cada aviso, antes de a etapa começar.
 const AFTER_ANNOUNCE_MS = 800
@@ -71,10 +78,27 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
   const { lang, routineModules, todaySession, plan } = session
   const L = k => t(`handsFree.${k}`, undefined, lang)
 
-  const steps = useMemo(
-    () => STEP_ORDER.filter(s => (routineModules ?? []).includes(s)),
-    [routineModules],
-  )
+  // As escolhas da tela de começar (etapas ligadas e minutos), salvas
+  // neste aparelho; sem escolha salva, o plano.
+  const [choices, setChoices] = useState(() => {
+    let saved = null
+    try { saved = localStorage.getItem(PREFS_KEY) } catch { /* sem storage */ }
+    return handsFreeChoices(saved, {
+      enabled: Object.fromEntries(HANDS_FREE_STEPS.map(s => [s, (routineModules ?? []).includes(s)])),
+      minutes: {
+        prayer: getSavedPrayerMinutes() ?? plan.prayerMinutes ?? 10,
+        reflection: getSavedReflectionMinutes() ?? plan.reflectionMinutes ?? 8,
+      },
+    })
+  })
+  const readingMin = useMemo(() => readingEstimateMinutes(todaySession), [todaySession])
+  const steps = useMemo(() => handsFreeSteps(choices, readingMin), [choices, readingMin])
+  function updateChoices(next) {
+    setChoices(next)
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)) } catch { /* sem storage */ }
+  }
+  const toggleStep = s => updateChoices({ ...choices, enabled: { ...choices.enabled, [s]: !choices.enabled[s] } })
+  const bumpMinutes = (s, delta) => updateChoices({ ...choices, minutes: { ...choices.minutes, [s]: clampStepMinutes(s, choices.minutes[s] + delta) } })
 
   // 'intro' | 'running' | 'done' | 'unsupported'
   const [screen, setScreen] = useState(isSpeechSupported() ? 'intro' : 'unsupported')
@@ -110,8 +134,8 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
   runningRef.current = running
   const currentStep = steps[stepIdx]
 
-  const prayerMinutes = () => getSavedPrayerMinutes() ?? plan.prayerMinutes ?? 10
-  const reflectionMinutes = () => getSavedReflectionMinutes() ?? plan.reflectionMinutes ?? 8
+  const prayerMinutes = () => choices.minutes.prayer
+  const reflectionMinutes = () => choices.minutes.reflection
   // O complemento do aviso de cada passo: quanto tempo, ou o que vai ler.
   function stepDetail(step) {
     if (step === 'prayer') return minutesLabel(prayerMinutes(), lang)
@@ -517,42 +541,73 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
     )
   }
 
-  if (steps.length === 0) {
-    return (
-      <div style={styles.wrap}>
-        <div style={styles.center}>
-          <p style={styles.bigLabel}>{L('noSteps')}</p>
-          <button style={styles.primaryBtn} onClick={() => onNavigate?.('routine')}>{L('openMyPlan')}</button>
-          <button style={styles.exitBtn} onClick={handleExit}>{L('back')}</button>
-        </div>
-      </div>
-    )
-  }
-
   if (screen === 'intro') {
-    const totalMin = steps.reduce((sum, s) => {
-      if (s === 'prayer') return sum + (getSavedPrayerMinutes() ?? plan.prayerMinutes ?? 10)
-      if (s === 'reflection') return sum + (getSavedReflectionMinutes() ?? plan.reflectionMinutes ?? 8)
-      return sum + (plan.readingMinutes ?? 10)
-    }, 0)
+    const total = handsFreeTotal(choices, readingMin)
+    const stepWord = n => (n === 1 ? L('stepsOne') : L('stepsMany').replace('{n}', n))
+    const readingRefText = readingMin != null ? readingRef(todaySession, lang) : ''
     return (
       <div style={styles.wrap}>
-        <div style={styles.center}>
-          <span style={styles.introIcon}><AppIcon name="HandHeart" size={30} color="var(--bento-ink)" /></span>
+        <button style={styles.closeBtn} onClick={handleExit} aria-label={L('back')} data-voltar="">
+          <AppIcon name="X" size={20} color="rgba(255,255,255,.75)" />
+        </button>
+        <div style={{ ...styles.center, justifyContent: 'flex-start', gap: 12 }}>
+          <span style={styles.introIcon}><AppIcon name="AudioLines" size={30} color="var(--bento-ink)" /></span>
           <p style={styles.bigLabel}>{L('introTitle')}</p>
           <p style={styles.sub}>{L('introBody')}</p>
-          <div style={styles.stepPreviewRow}>
-            {steps.map(s => (
-              <span key={s} style={{ ...styles.stepChip, borderColor: ROUTINE_STEP_COLORS[s] }}>
-                <AppIcon name={STEP_ICON[s]} size={14} color="white" /> {L(`step_${s}`)}
-              </span>
-            ))}
+
+          <div style={styles.totalBox} role="status" aria-live="polite">
+            <span style={styles.totalLabel}>{L('totalTime')}</span>
+            <span style={{ ...styles.totalValue, opacity: steps.length ? 1 : 0.35 }}>{totalLabel(total)}</span>
+            <span style={styles.totalSub}>{steps.length ? stepWord(steps.length) : L('pickOne')}</span>
           </div>
-          <p style={styles.est}>{L('estTotal').replace('{min}', totalMin)}</p>
-          <button style={styles.primaryBtn} onClick={handleStart}>
-            <AppIcon name="BookOpen" size={16} color="white" /> {L('start')}
+
+          <div style={styles.pickList} role="group" aria-label={L('chooseSteps')}>
+            {HANDS_FREE_STEPS.map((s, i) => {
+              const available = s !== 'reading' || readingMin != null
+              const on = choices.enabled[s] && available
+              const name = L(`step_${s}`)
+              const timed = s === 'prayer' || s === 'reflection'
+              const lim = HANDS_FREE_LIMITS[s]
+              return (
+                <div key={s} style={{ ...styles.pickRow, borderTop: i ? '1px solid rgba(255,255,255,.08)' : 'none' }}>
+                  <button
+                    type="button" role="switch" aria-checked={on} disabled={!available}
+                    onClick={() => toggleStep(s)}
+                    style={{ ...styles.pickToggle, cursor: available ? 'pointer' : 'default' }}
+                  >
+                    <span aria-hidden="true" style={{ ...styles.pickCheck, background: on ? 'var(--bento-accent)' : 'transparent', boxShadow: on ? 'none' : 'inset 0 0 0 2px rgba(255,255,255,.35)' }}>
+                      {on && <AppIcon name="Check" size={13} strokeWidth={2.6} color="var(--bento-ink)" />}
+                    </span>
+                    <span style={{ ...styles.pickText, opacity: on ? 1 : 0.5 }}>
+                      <span style={styles.pickName}>
+                        <AppIcon name={STEP_ICON[s]} size={15} color="white" /> {name}
+                      </span>
+                      <span style={styles.pickDetail}>
+                        {s === 'reading' ? (available ? `${readingRefText} · ${L('readingAuto')}` : L('readingNone')) : null}
+                      </span>
+                    </span>
+                  </button>
+                  {timed ? (
+                    <div style={{ ...styles.stepper, opacity: on ? 1 : 0.35 }}>
+                      <button type="button" style={styles.stepBtn} disabled={!on || choices.minutes[s] <= lim.min} onClick={() => bumpMinutes(s, -1)} aria-label={L('lessMinute').replace('{step}', name)}>
+                        <AppIcon name="Minus" size={15} strokeWidth={2.4} color="white" />
+                      </button>
+                      <span style={styles.stepValue}>{choices.minutes[s]} min</span>
+                      <button type="button" style={styles.stepBtn} disabled={!on || choices.minutes[s] >= lim.max} onClick={() => bumpMinutes(s, 1)} aria-label={L('moreMinute').replace('{step}', name)}>
+                        <AppIcon name="Plus" size={15} strokeWidth={2.4} color="white" />
+                      </button>
+                    </div>
+                  ) : (
+                    <span style={{ ...styles.stepValue, opacity: on ? 1 : 0.35, minWidth: 0 }}>{available ? `≈ ${readingMin} min` : '—'}</span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          <button style={{ ...styles.primaryBtn, opacity: steps.length ? 1 : 0.4, cursor: steps.length ? 'pointer' : 'default' }} onClick={handleStart} disabled={!steps.length}>
+            <AppIcon name="Play" size={16} color="var(--bento-ink)" /> {L('start')}
           </button>
-          <button style={styles.exitBtn} onClick={handleExit}>{L('back')}</button>
           <p style={styles.tip}>{L('headphonesTip')}</p>
         </div>
       </div>
@@ -638,11 +693,22 @@ const styles = {
   runIcon: { width: 76, height: 76, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   bigLabel: { fontFamily: 'var(--font-bento)', fontSize: 22, fontWeight: 800, letterSpacing: '-0.3px' },
   sub: { fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,.72)', lineHeight: 1.5, maxWidth: 320 },
-  est: { fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,.6)' },
+  totalBox: { width: '100%', maxWidth: 340, borderRadius: 22, background: 'rgba(255,255,255,.07)', padding: '16px 16px 14px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, marginTop: 4 },
+  totalLabel: { fontFamily: 'var(--font-bento)', fontSize: 10, fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,.55)' },
+  totalValue: { fontFamily: 'var(--font-bento)', fontSize: 46, fontWeight: 800, letterSpacing: '-1.5px', lineHeight: 1.05, color: 'var(--bento-accent)', fontVariantNumeric: 'tabular-nums' },
+  totalSub: { fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,.6)' },
+  pickList: { width: '100%', maxWidth: 340, borderRadius: 22, background: 'rgba(255,255,255,.07)', padding: '4px 14px', textAlign: 'left' },
+  pickRow: { display: 'flex', alignItems: 'center', gap: 10, padding: '12px 0', minHeight: 56 },
+  pickToggle: { flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 11, border: 'none', background: 'none', padding: 0, textAlign: 'left', color: 'white', fontFamily: 'var(--font-bento)' },
+  pickCheck: { width: 24, height: 24, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  pickText: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 },
+  pickName: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14.5, fontWeight: 800 },
+  pickDetail: { fontSize: 11.5, fontWeight: 500, color: 'rgba(255,255,255,.6)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+  stepper: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
+  stepBtn: { width: 34, height: 34, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  stepValue: { minWidth: 52, textAlign: 'center', fontFamily: 'var(--font-bento)', fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums', flexShrink: 0 },
   credit: { fontSize: 10, fontWeight: 500, color: 'rgba(255,255,255,.45)', lineHeight: 1.4, maxWidth: 300 },
   tip: { fontSize: 11, fontWeight: 500, color: 'rgba(255,255,255,.5)', lineHeight: 1.5, maxWidth: 300, marginTop: 4 },
-  stepPreviewRow: { display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-  stepChip: { display: 'inline-flex', alignItems: 'center', gap: 6, border: '1.5px solid', borderRadius: 20, padding: '6px 12px', fontSize: 12, fontWeight: 700 },
   stepDots: { display: 'flex', gap: 8, marginBottom: 4 },
   stepDot: { width: 8, height: 8, borderRadius: '50%' },
   runStep: { fontFamily: 'var(--font-bento)', fontSize: 20, fontWeight: 800 },

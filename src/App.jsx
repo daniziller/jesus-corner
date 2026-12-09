@@ -395,6 +395,8 @@ function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, c
         chStart: currentSession.chStart ?? null,
         chEnd: currentSession.chEnd ?? null,
         type: currentSession.type,
+        // Palavras da sessão: a estimativa do tempo da leitura no mãos-livres.
+        words: currentSession.words ?? null,
       },
   }
 }
