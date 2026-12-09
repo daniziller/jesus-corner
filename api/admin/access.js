@@ -58,12 +58,6 @@ async function listAccess(res) {
     lifetimeCount,
     periodCount: periodRows.length,
     periodExpiringSoonCount: expiringSoon,
-    // "Trials estendidos": a ação existe (api/admin/person.js, extendTrial,
-    // registra moderation_actions 'extended_trial'), mas só age sobre
-    // assinatura 'trialing', que o checkout do app não cria — por isso
-    // segue zerado. Contar de moderation_actions ou esconder o número é
-    // decisão de produto pendente.
-    trialsExtendedCount: 0,
     totalAccounts: rows.length,
     abdicatedMonthlyBrl: Math.round(rows.length * PREMIUM_AI_MONTHLY_BRL * 100) / 100,
   })

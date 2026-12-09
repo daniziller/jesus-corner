@@ -22,8 +22,9 @@ import {
   getAdminGroupsList, getAdminGroupDetail, adminGroupAction, getGroupWall,
   getAccessGrants, grantAccess, GRANT_ERRORS, casePerson,
   getMasterAlerts, decideMasterAlert, markAllAlertsSeen,
-  getPersonDetail, extendPersonTrial, enterAsPerson, blockPersonAccount, deletePersonAccount,
+  getPersonDetail, enterAsPerson, blockPersonAccount, deletePersonAccount,
 } from '../admin/masterModerationStore'
+import { blockBillingNote, blockBillingIsWarning } from '../admin/blockBillingNote'
 
 function M(key, vars, lang) { return t(`admin.mobile.${key}`, vars, lang) }
 // Português pluraliza substantivo — "1 grupo" vs "3 grupos" — então onde a
@@ -70,7 +71,6 @@ function describeModerationAction(h, lang) {
   if (action === 'blocked_account') return M('modAction.blockedAccount', { actor: actorName }, lang)
   if (action === 'archived' || action === 'kept_message') return M('modAction.archived', { group: groupName }, lang)
   if (action === 'ended_group') return M('modAction.endedGroup', undefined, lang)
-  if (action === 'extended_trial') return M('modAction.extendedTrial', { detail: reason }, lang)
   if (action === 'viewed_as_user') return M('modAction.viewedAsUser', { actor: actorName }, lang)
   if (action === 'deleted_account_on_request') return M('modAction.deletedAccountOnRequest', { actor: actorName }, lang)
   if (action.startsWith('muted_user')) {
@@ -209,7 +209,7 @@ function OverviewMobile({ lang, session, onOpenAlerts }) {
   if (alerts) {
     const byKind = {}
     for (const a of alerts.open) { (byKind[a.kind] ??= []).push(a) }
-    for (const kind of ['denuncia', 'tecnico', 'crescimento', 'cancelamentos']) {
+    for (const kind of ['denuncia', 'crescimento', 'cancelamentos']) {
       const items = byKind[kind]
       if (!items || items.length === 0) continue
       actionLines.push({ key: kind, label: items.length > 1 ? M(`actionGroup.${kind}`, { n: items.length }, lang) : items[0].title, item: items[0] })
@@ -294,7 +294,9 @@ function OverviewMobile({ lang, session, onOpenAlerts }) {
 }
 
 // ══════════════════════════ 42b — Alertas + 42c — Denúncia ══════════════════════════
-const ALERT_PILLS = ['open', 'denuncia', 'tecnico', 'resolved']
+// Sem pílula 'tecnico' (2026-12-09): nada gera esse tipo de alerta. Se um
+// aparecer (o banco ainda aceita), ele continua em "Abertos".
+const ALERT_PILLS = ['open', 'denuncia', 'resolved']
 const ALERT_BADGE_STYLE = {
   denuncia: { background: 'var(--bento-mark)', color: 'var(--bento-destructive)' },
   tecnico: { background: 'var(--bento-line)', color: 'var(--bento-t2)' },
@@ -414,7 +416,11 @@ function ModerationCaseMobile({ lang, kind, id, onBack, onDecided }) {
     setBusy(true)
     setError('')
     try {
-      await decideModerationCase({ kind, id, decision, reason })
+      const result = await decideModerationCase({ kind, id, decision, reason })
+      // Bloqueio: conta o que houve com a assinatura (cancelada no Stripe,
+      // falha ao cancelar, ou de loja — a pessoa cancela por lá).
+      const note = decision === 'blocked_account' ? blockBillingNote(result) : null
+      if (note) window.alert(t(note.key, note.vars, lang))
       onDecided()
     } catch (err) {
       setError(err.message === 'already_decided' ? t('admin.moderation.alreadyDecidedError', undefined, lang) : err.message)
@@ -568,6 +574,8 @@ function PersonDetailMobile({ lang, userId, onBack }) {
   // rejeitada sem catch) e parecia que nada tinha acontecido.
   const [actionError, setActionError] = useState('')
   const [blockMsg, setBlockMsg] = useState('')
+  // O que aconteceu com a assinatura depois do bloqueio ({ text, warning }).
+  const [billingNote, setBillingNote] = useState(null)
 
   const reload = useCallback(() => { getPersonDetail(userId).then(setPerson).catch(() => {}) }, [userId])
   useEffect(() => { reload() }, [reload])
@@ -586,7 +594,12 @@ function PersonDetailMobile({ lang, userId, onBack }) {
     if (!blockReason.trim()) return
     setBusy(true)
     setBlockMsg('')
-    try { await blockPersonAccount({ userId, reason: blockReason }); setBlockSheetOpen(false); setBlockReason(''); reload() }
+    try {
+      const result = await blockPersonAccount({ userId, reason: blockReason })
+      const note = blockBillingNote(result)
+      setBillingNote(note ? { text: t(note.key, note.vars, lang), warning: blockBillingIsWarning(result) } : null)
+      setBlockSheetOpen(false); setBlockReason(''); reload()
+    }
     catch (err) { setBlockMsg(M(String(err?.message).includes('cannot_block_self') ? 'blockSelfError' : 'actionFailed', undefined, lang)) }
     finally { setBusy(false) }
   }
@@ -607,13 +620,6 @@ function PersonDetailMobile({ lang, userId, onBack }) {
     setBusy(true)
     setActionError('')
     try { await enterAsPerson(userId); setEnterAsMsg(M('enterAsDone', undefined, lang)); reload() }
-    catch { setActionError(M('actionFailed', undefined, lang)) }
-    finally { setBusy(false) }
-  }
-  async function handleExtendTrial() {
-    setBusy(true)
-    setActionError('')
-    try { await extendPersonTrial({ userId, days: 7 }); reload() }
     catch { setActionError(M('actionFailed', undefined, lang)) }
     finally { setBusy(false) }
   }
@@ -648,6 +654,7 @@ function PersonDetailMobile({ lang, userId, onBack }) {
           <StatChip label={M('groupsLabel', undefined, lang)} value={person.groups.length} sub={M('adminInN', { n: adminCount }, lang)} />
         </div>
         {actionError && <p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{actionError}</p>}
+        {billingNote && <p role={billingNote.warning ? 'alert' : 'status'} style={{ ...styles.mutedLine, ...(billingNote.warning ? { color: 'var(--bento-destructive)' } : null) }}>{billingNote.text}</p>}
 
         <div style={styles.whiteCard}>
           <button type="button" style={styles.listRow} onClick={() => setGrantOpen(true)}>
@@ -657,14 +664,6 @@ function PersonDetailMobile({ lang, userId, onBack }) {
             </div>
             <AppIcon name="ChevronRight" size={16} color="var(--bento-t4)" />
           </button>
-          <div style={styles.hairline} />
-          <div style={{ ...styles.listRow, opacity: isTrialing ? 1 : 0.55 }}>
-            <div style={{ flex: 1, textAlign: 'left' }}>
-              <p style={styles.rowTitle}>{M('extendTrialBtn', undefined, lang)}</p>
-              <p style={styles.rowSub}>{isTrialing ? M('extendTrialSubActive', undefined, lang) : M('extendTrialSubDisabled', undefined, lang)}</p>
-            </div>
-            {isTrialing && <button type="button" disabled={busy} onClick={handleExtendTrial} style={styles.smallActionBtn}>+7d</button>}
-          </div>
           <div style={styles.hairline} />
           <div style={styles.listRow}>
             <div style={{ flex: 1, textAlign: 'left' }}>
@@ -1307,7 +1306,6 @@ const styles = {
   listRow: { display: 'flex', alignItems: 'center', gap: 12, padding: '12px 2px', border: 'none', background: 'none', width: '100%' },
   rowTitle: { font: '700 14px/1.3 var(--font-bento)', color: 'var(--bento-ink)', margin: 0 },
   rowSub: { font: '500 12px/1.4 var(--font-bento)', color: 'var(--bento-t3)', margin: '2px 0 0' },
-  smallActionBtn: { background: 'var(--bento-ink)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 12px', font: '700 12px/1 var(--font-bento)' },
 
   historyRow: { display: 'flex', gap: 12, alignItems: 'baseline' },
   historyDate: { font: '700 12px/1 var(--font-bento)', color: 'var(--bento-sand-ink-mid)', flexShrink: 0, width: 40 },
