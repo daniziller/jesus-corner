@@ -111,6 +111,18 @@ junta versículos num texto só (a NTLH faz isso cerca de 300 vezes), o
 arquivo guarda o texto no primeiro número e `spans` diz até onde ele vai, e a
 leitura mostra "9-10".
 
+## Áudio
+
+A leitura em voz alta em português (o "Ouvir o capítulo" e o modo "Prefiro
+só ouvir") toca a gravação da Nova Almeida Atualizada, da API.Bible:
+`api/bible-audio.js` devolve o link temporário do MP3 de cada capítulo (precisa
+de `API_BIBLE_KEY` na Vercel) e `src/audio/recordedBible.js` toca. Em inglês,
+ou se a gravação falhar, o texto é lido pela voz de audiolivro (Premium,
+`api/tts.js`) ou pela voz do aparelho. O modo "Prefiro só ouvir"
+(`HandsFreeScreen.jsx`) conduz oração, leitura e reflexão sem toque: um som
+de aviso (`src/audio/chime.js`) e a voz anunciam cada troca, a voz lê a
+orientação de cada etapa, e os botões do fone e do carro pausam e pulam.
+
 ## Deploy
 
 A Vercel faz o build (`npm run build`) e publica `dist/` junto com as funções

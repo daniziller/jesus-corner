@@ -111,6 +111,20 @@ export const REFLECTION_DATA = [
         'Write a short sentence to remember this throughout the day.',
       ],
     },
+    // O que a voz lê no modo "Prefiro só ouvir" (HandsFreeScreen.jsx): quem
+    // está dirigindo ou caminhando não escreve.
+    audioSteps: {
+      pt: [
+        'Existe algo que você precisa <b>mudar, parar ou começar</b> a fazer?',
+        'Escolha <b>uma aplicação concreta</b> pra hoje, não a lista inteira.',
+        'Guarde uma frase curta pra lembrar disso ao longo do dia.',
+      ],
+      en: [
+        'Is there something you need to <b>change, stop, or start</b> doing?',
+        'Pick <b>one concrete application</b> for today, not the whole list.',
+        'Hold on to one short sentence to remember this throughout the day.',
+      ],
+    },
     verse: {
       pt: '"Sede praticantes da palavra, e não somente ouvintes, enganando-vos a vós mesmos."',
       en: 'Do not merely listen to the word, and so deceive yourselves. Do what it says.',

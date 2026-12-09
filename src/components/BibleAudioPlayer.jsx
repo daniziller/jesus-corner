@@ -9,9 +9,11 @@
 // capítulo" das Ferramentas virou só um atalho (ver bibleAudioMath.js).
 // Sair da leitura desmonta a tela e para o áudio.
 //
-// Voz: premiumSpeech — assinante ouve a voz de audiolivro (OpenAI TTS via
-// /api/tts, cacheada por trecho); usuário grátis cai na voz do aparelho
-// automaticamente (ver src/audio/premiumSpeech.js). O modo "contínuo"
+// Voz: com o app em português, todos ouvem a gravação da Nova Almeida
+// Atualizada (src/audio/recordedBible.js). Sem gravação (inglês) ou se ela
+// falhar, premiumSpeech — assinante ouve a voz de audiolivro (OpenAI TTS
+// via /api/tts, cacheada por trecho); usuário grátis cai na voz do
+// aparelho automaticamente (ver src/audio/premiumSpeech.js). O modo "contínuo"
 // (emendar no próximo capítulo) saiu: nenhuma tela o usava desde que o
 // player foi pra folha de Ferramentas, e o código ficava inalcançável.
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -24,6 +26,7 @@ import {
   pauseSpeech, resumeSpeech,
 } from '../audio/premiumSpeech'
 import { miniPlayerVisible, audioShortcutStarts, chapterChangeAction } from '../audio/bibleAudioMath'
+import { recordedAudioFor, chapterIdsFor, playRecordedChapters } from '../audio/recordedBible'
 
 // `enabled`: falso quando a sessão em destaque não tem capítulo pra ler
 // (a reflexão de fechamento de livro) — aí o áudio para.
@@ -33,6 +36,8 @@ export function useBibleAudio({ session, lang, allowPremiumVoice = true, enabled
   // idle | loading | playing | paused | done | error
   const [status, setStatus] = useState('idle')
   const [progress, setProgress] = useState(0)
+  // Tocando a gravação (e não a voz sintetizada): mostra o aviso de direitos.
+  const [recorded, setRecorded] = useState(false)
 
   const ctlRef = useRef(null)
   const statusRef = useRef('idle')
@@ -55,6 +60,7 @@ export function useBibleAudio({ session, lang, allowPremiumVoice = true, enabled
     stopSpeaking()
     setStatus('idle')
     setProgress(0)
+    setRecorded(false)
   }, [])
 
   // Limpa o áudio ao desmontar a tela.
@@ -64,10 +70,9 @@ export function useBibleAudio({ session, lang, allowPremiumVoice = true, enabled
     stopSpeaking()
   }, [])
 
-  const playCurrent = useCallback(async () => {
-    const reqId = ++reqIdRef.current
-    setStatus('loading')
-    setProgress(0)
+  // A voz sintetizada, do capítulo `fromCh` até o fim da sessão — o caminho
+  // em inglês, e o que segue quando a gravação falha no meio.
+  const playSpoken = useCallback(async (reqId, fromCh) => {
     let chunks = []
     try {
       // A voz fala no idioma do app: uma versão de outro idioma dá lugar
@@ -76,7 +81,7 @@ export function useBibleAudio({ session, lang, allowPremiumVoice = true, enabled
       const bookKey = lang === 'en' ? (session.bookEn || session.book) : session.book
       const chapters = await fetchBookText(versionId, bookKey)
       if (reqId !== reqIdRef.current) return
-      for (let ch = session.chStart; ch <= session.chEnd; ch++) {
+      for (let ch = fromCh; ch <= session.chEnd; ch++) {
         const verses = chapters?.[String(ch)]?.verses ?? {}
         chunks.push(L('chapterLabel', { book: bookName, n: ch }))
         for (const vn of Object.keys(verses).map(Number).sort((a, b) => a - b)) {
@@ -90,16 +95,19 @@ export function useBibleAudio({ session, lang, allowPremiumVoice = true, enabled
     }
     if (chunks.length === 0) { setStatus('error'); return }
 
+    // O que já foi ouvido da gravação conta na barra.
+    const totalChapters = session.chEnd - session.chStart + 1
+    const base = (fromCh - session.chStart) / totalChapters
     const total = chunks.length
     // Para a sequência anterior antes de começar outra — trocar de capítulo
     // com o player tocando/carregando deixava duas rodando ao mesmo tempo
     // (varredura 2026-10-25).
     ctlRef.current?.stop?.()
-    setStatus('playing')
+    if (statusRef.current !== 'paused') setStatus('playing')
     const ctl = speakSequence(chunks, {
       lang,
       deviceOnly: !allowPremiumVoice,
-      onChunk: i => setProgress((i + 1) / total),
+      onChunk: i => setProgress(base + (1 - base) * ((i + 1) / total)),
       onDone: () => {
         if (statusRef.current !== 'playing') return
         setProgress(1)
@@ -109,6 +117,35 @@ export function useBibleAudio({ session, lang, allowPremiumVoice = true, enabled
     ctlRef.current = ctl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.id, lang, bookName, allowPremiumVoice])
+
+  const playCurrent = useCallback(() => {
+    const reqId = ++reqIdRef.current
+    ctlRef.current?.stop?.()
+    ctlRef.current = null
+    setStatus('loading')
+    setProgress(0)
+    setRecorded(false)
+    const ids = recordedAudioFor(lang) ? chapterIdsFor(session) : []
+    if (ids.length === 0) { playSpoken(reqId, session.chStart); return }
+    setRecorded(true)
+    ctlRef.current = playRecordedChapters(ids, {
+      onChapterStart: () => {
+        if (reqId === reqIdRef.current && statusRef.current === 'loading') setStatus('playing')
+      },
+      onProgress: f => { if (reqId === reqIdRef.current) setProgress(f) },
+      onDone: () => {
+        if (reqId !== reqIdRef.current) return
+        setProgress(1)
+        setStatus('done')
+      },
+      onError: (_err, i) => {
+        if (reqId !== reqIdRef.current) return
+        setRecorded(false)
+        playSpoken(reqId, session.chStart + i)
+      },
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.id, lang, playSpoken])
 
   // Troca de capítulo (session.id): se estava tocando/carregando, recomeça
   // no capítulo novo (chapterChangeAction). Só age se já estava tocando —
@@ -178,8 +215,11 @@ export function useBibleAudio({ session, lang, allowPremiumVoice = true, enabled
     : isBusy ? L('nowPlaying', { ref: chapterRef })
     : L('listenChapter')
 
+  // Aviso de direitos da gravação, enquanto ela toca.
+  const credit = recorded && isBusy ? recordedAudioFor(lang)?.attribution ?? null : null
+
   return {
-    status, progress, title, isBusy,
+    status, progress, title, isBusy, credit,
     visible: enabled && miniPlayerVisible(status),
     playPause, stop: stopPlayback, startFromShortcut,
   }
@@ -192,7 +232,7 @@ export function useBibleAudio({ session, lang, allowPremiumVoice = true, enabled
 // a altura dele.
 export default function BibleAudioPlayer({ audio, lang }) {
   const L = (k, vars) => t(`bibleAudio.${k}`, vars, lang)
-  const { status, progress, title, playPause, stop } = audio
+  const { status, progress, title, playPause, stop, credit } = audio
   const playIcon = status === 'playing' ? 'Pause' : status === 'loading' ? 'Hourglass' : 'Play'
 
   return (
@@ -206,6 +246,7 @@ export default function BibleAudioPlayer({ audio, lang }) {
         <div style={styles.compactTrack}>
           <div style={{ ...styles.compactFill, width: `${Math.round(progress * 100)}%` }} />
         </div>
+        {credit && <p style={styles.compactCredit}>{L('recordedCredit', { credit })}</p>}
       </div>
       <button style={styles.compactStopBtn} onClick={stop} aria-label={L('stop')}>
         <AppIcon name="X" size={13} color="rgba(255,255,255,.7)" />
@@ -224,5 +265,6 @@ const styles = {
   compactTitle: { fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 700, lineHeight: 1.2, color: 'white', margin: '0 0 6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   compactTrack: { height: 4, borderRadius: 99, background: 'rgba(255,255,255,.2)', overflow: 'hidden' },
   compactFill: { height: '100%', borderRadius: 99, background: 'var(--bento-accent)', transition: 'width .4s ease' },
+  compactCredit: { fontFamily: 'var(--font-bento)', fontSize: 9.5, fontWeight: 600, lineHeight: 1.2, color: 'rgba(255,255,255,.5)', margin: '5px 0 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   compactStopBtn: { width: 32, height: 32, flexShrink: 0, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
 }

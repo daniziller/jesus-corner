@@ -26,6 +26,7 @@
 import { writeFile, mkdir } from 'node:fs/promises'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
 import { slugify } from '../src/utils/slugify.js'
+import { USFM_CODES } from '../src/data/usfmCodes.js'
 import { extractChapter, missingVerses, cleanVerseText } from './lib/bibleTextParse.mjs'
 
 const OUT_DIR = new URL('../public/bible-text/', import.meta.url)
@@ -38,17 +39,6 @@ const VERSIONS = [
   { key: 'en', folder: 'en-nlt', bibleId: 'd6e14a625393b4da-01', label: 'NLT' },
   { key: 'pt', folder: 'pt-nvt', bibleId: '41a6caa722a21d88-01', label: 'NVT' },
   { key: 'pt', folder: 'pt-ntlh', bibleId: 'acef2bc597c450a1-01', label: 'NTLH' },
-]
-
-// Ordem canônica dos 66 livros — mesma posição de BIBLE_BLOCKS.pt/en.
-const USFM_CODES = [
-  'GEN', 'EXO', 'LEV', 'NUM', 'DEU', 'JOS', 'JDG', 'RUT', '1SA', '2SA', '1KI', '2KI', '1CH', '2CH', 'EZR', 'NEH', 'EST',
-  'JOB', 'PSA', 'PRO', 'ECC', 'SNG',
-  'ISA', 'JER', 'LAM', 'EZK', 'DAN', 'HOS', 'JOL', 'AMO', 'OBA', 'JON', 'MIC', 'NAM', 'HAB', 'ZEP', 'HAG', 'ZEC', 'MAL',
-  'MAT', 'MRK', 'LUK', 'JHN',
-  'ACT',
-  'ROM', '1CO', '2CO', 'GAL', 'EPH', 'PHP', 'COL', '1TH', '2TH', '1TI', '2TI', 'TIT', 'PHM', 'HEB', 'JAS', '1PE', '2PE', '1JN', '2JN', '3JN', 'JUD',
-  'REV',
 ]
 
 function canonicalBooks() {
