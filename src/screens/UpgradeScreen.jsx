@@ -212,6 +212,17 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
       <Cabecalho lang={lang} title={t('billing.pageTitle', undefined, lang)} onBack={onBack} />
       <div style={s.body}>
 
+        {/* Teste grátis de 3 dias (trialStore.js): até quando vale e o
+            convite pra assinar antes de acabar. Fica no alto: é a primeira
+            coisa que a pessoa precisa saber aqui. */}
+        {session.trial && !isLifetime && !isRecurringActive && !isFreeGrant && (
+          <div style={s.statusCard}>
+            <p style={s.statusLabel}>{t('trial.upgradeLabel', undefined, lang)}</p>
+            <p style={s.statusTitle}>{t('trial.upgradeTitle', undefined, lang)}</p>
+            <p style={s.statusSub}>{t('trial.upgradeSub', { date: new Date(session.trial.endsAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'long' }) }, lang)}</p>
+          </div>
+        )}
+
         <div style={s.hero}>
           <span style={s.heroIcon}><AppIcon name="Crown" size={22} color="var(--bento-ink)" /></span>
           <p style={s.heroTitle}>{t('billing.heroTitle', undefined, lang)}</p>

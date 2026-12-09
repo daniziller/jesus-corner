@@ -26,6 +26,7 @@ export const EXPORT_SOURCES = [
   ['conteudo_privado', 'perguntas_sobre_o_texto', 'text_ai_chats', 'passage_key, role, content, created_at', 'user_id', ['id']],
   ['conteudo_privado', 'respostas_que_voce_denunciou', 'ai_answer_reports', 'passage_key, lang, question, answer, reason, status, created_at', 'user_id', ['id']],
   ['assinatura_e_uso', 'assinatura', 'subscriptions', '*', 'user_id', ['user_id']],
+  ['assinatura_e_uso', 'teste_gratis_do_premium', 'premium_trials', 'started_at, ends_at, source', 'user_id', ['user_id']],
   ['assinatura_e_uso', 'uso_mensal_da_escrita_assistida', 'ai_usage_monthly', 'month, calls, input_tokens, output_tokens, cost_micros', 'user_id', ['month']],
   ['assinatura_e_uso', 'trechos_de_voz_gerados_por_dia', 'tts_daily_usage', 'day, generated', 'user_id', ['day']],
   ['assinatura_e_uso', 'estudos_gerados_por_mes', 'study_generations_monthly', 'month, generated', 'user_id', ['month']],

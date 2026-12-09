@@ -23,6 +23,8 @@ import { setReadingOrder } from '../reading/readingOrderStore'
 import { setStepMinutes } from '../plan/stepMinutesStore'
 import { savePendingOnboardingChoices, savePendingAccountSetup, pickOnboardingFields } from '../onboarding/pendingOnboardingChoices'
 import { trackOnboardingEvent } from '../analytics/onboardingEvents'
+import { hasPendingTrial, bindPendingTrialToEmail, clearPendingTrial } from '../billing/trialStore'
+import { TRIAL_DAYS } from '../billing/trialMath'
 import { recordConsents, PURPOSES } from '../privacy/consent'
 import ConsentChoices, { EMPTY_CHOICES, requiredChecked, consentRecords } from '../privacy/ConsentChoices'
 import { migrateGuestRow, hasGuestRow, peekGuestRow, updateRow } from '../backend/userDataStore'
@@ -51,6 +53,8 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [confirmationEmail, setConfirmationEmail] = useState(null)
+  // Escolheu "Começar 3 dias grátis" no fim do onboarding (trialStore.js).
+  const [withTrial] = useState(() => hasPendingTrial())
 
   async function submit(e) {
     e?.preventDefault?.()
@@ -74,6 +78,7 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
       // minutos pendentes seriam aplicados por cima da conta existente no
       // próximo login aqui.
       if (user.alreadyRegistered) {
+        clearPendingTrial()
         setConfirmationEmail(user.email)
         setLoading(false)
         return
@@ -97,6 +102,9 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
       else if (Object.keys(onboardingSetup).length) await updateRow(onboardingSetup).catch(err => console.error('Falha ao gravar as escolhas do onboarding', err))
       clearGuestInviteState()
       markHasAuthenticated()
+      // O teste grátis escolhido no onboarding passa a ser só desta conta
+      // (começa no primeiro carregamento com sessão, ver applyPendingTrialAndLoad).
+      bindPendingTrialToEmail(user.email)
 
       // Registra o consentimento assim que existe sessão, e espera terminar:
       // sem isso, o handleAuthenticated do AuthScreen chamaria
@@ -167,6 +175,12 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
           <span style={styles.sandDot} />
           <p style={styles.sandText}>{plan.minutesPerDay ? L('planBuilt', { min: plan.minutesPerDay }) : L('planBuiltFree')}</p>
         </div>
+        {withTrial && (
+          <div style={styles.sandRow}>
+            <span style={styles.sandDot} />
+            <p style={styles.sandText}>{L('trialGoesToAccount', { n: TRIAL_DAYS })}</p>
+          </div>
+        )}
       </div>
 
       <form onSubmit={submit} style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>

@@ -47,6 +47,7 @@ import { recentSeals } from '../gamification/sealDetails'
 import { bibleFinishedIso, buildPlanCard, paraHojeRows, requestsSummary } from '../hoje/hojeMath'
 import { pedidosApi as realPedidosApi } from '../pedidos/pedidosApi'
 import { bookNameFor } from '../utils/progress'
+import TrialBanner from '../components/TrialBanner'
 
 
 // "Terça, 2 de setembro" / "Tuesday, September 2" — mesmo formato de
@@ -426,6 +427,8 @@ export default function HomeScreen({
       </div>
 
       <div style={styles.body}>
+        {/* Teste grátis de 3 dias (TrialBanner): só enquanto vale. */}
+        <TrialBanner trial={session.trial} lang={lang} onSubscribe={() => onNavigate?.('upgrade')} />
         {/* Bloco 1 — SUA CAMINHADA (handoff-hoje-50 §3): o cartão da Bíblia
             e os três quadrados Semanas · Dias · Selos. */}
         <CartaoBiblia

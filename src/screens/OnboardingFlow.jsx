@@ -30,6 +30,7 @@ import AppIcon from '../icons/AppIcon'
 import OnboardingDemo from './OnboardingDemo'
 import ChooseStartScreen from './ChooseStartScreen'
 import OnboardingPlans from './OnboardingPlans'
+import { trialOffered } from '../billing/trialStore'
 import WeeklyDaysPicker from '../components/WeeklyDaysPicker'
 import { deriveProgress, computeBookChapterCounts } from '../utils/progress'
 import { computeProjection, formatYearsMonths } from '../plan/readingProjection'
@@ -85,6 +86,10 @@ export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null
   // 28d, pergunta extra no fim — onde começar (Gênesis/Mateus/outro
   // livro/sem plano) e em que ordem. null até a pessoa passar por lá.
   const [startChoice, setStartChoice] = useState(initial.startChoice)
+  // "Começar 3 dias grátis" (OnboardingPlans, 2026-12-09): true/false depois
+  // da tela de planos. O teste em si começa quando a conta nasce.
+  const [trialChoice, setTrialChoice] = useState(initial.trial)
+  const [offerTrial] = useState(() => trialOffered())
   const [starting, setStarting] = useState(false)
 
   const step = STEPS[stepIdx]
@@ -137,6 +142,7 @@ export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null
     days: countTrue(weeklyDays),
     startBook: startChoice?.book ?? null,
     startOrder: startChoice?.order ?? 'biblical',
+    trial: offerTrial && trialChoice === true,
   }
 
   async function finish() {
@@ -183,7 +189,7 @@ export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null
   }
 
   if (step === 'plans') {
-    return <OnboardingPlans lang={lang} onContinue={next} onBack={back} />
+    return <OnboardingPlans lang={lang} trial={offerTrial} onContinue={wantsTrial => { setTrialChoice(!!wantsTrial); next() }} onBack={back} />
   }
 
   if (step === 'result') {
@@ -457,6 +463,8 @@ function ResultScreen({ L, lang, answers, blocks, projection, onStart, starting,
   const perDay = Math.max(1, Math.round(projection.chaptersPerDay ?? 0))
 
   const rows = [
+    // Escolheu o teste na tela anterior: é a primeira coisa que ela lê.
+    ...(answers.trial ? [<><strong style={s.strong}>{L('resultTrial')}</strong>{L('resultTrialSuffix')}</>] : []),
     isNoPlan
       ? <>{L('resultNoPlanStart')}</>
       : <>{startA}<strong style={s.strong}>{bookRef} 1</strong>{startB}</>,
@@ -467,7 +475,8 @@ function ResultScreen({ L, lang, answers, blocks, projection, onStart, starting,
     ...(answers.pains.includes('understand') ? [<><strong style={s.strong}>{L('resultAi')}</strong>{L('resultAiSuffix')}</>] : []),
     // Oração e o encadeamento dos passos são do plano guiado, Premium —
     // quem ficou com oração no plano fica sabendo antes de criar a conta.
-    ...(answers.prayerMinutes > 0 ? [<>{L('resultGuidedPrefix')}<strong style={s.strong}>{L('resultGuided')}</strong>{L('resultGuidedSuffix')}</>] : []),
+    // Com o teste escolhido, a linha do teste (no alto) já cobre isso.
+    ...(answers.prayerMinutes > 0 && !answers.trial ? [<>{L('resultGuidedPrefix')}<strong style={s.strong}>{L('resultGuided')}</strong>{L('resultGuidedSuffix')}</>] : []),
     ...(answers.readOnly ? [<><strong style={s.strong}>{L('resultReadOnly')}</strong>{L('resultReadOnlySuffix')}</>] : []),
     // Só ritmo, sem data — decisão da autora: uma data de conclusão logo na
     // primeira sessão pode assustar; a data completa só aparece depois, nas
@@ -502,7 +511,7 @@ function ResultScreen({ L, lang, answers, blocks, projection, onStart, starting,
           <span style={{ fontFamily: FONT, fontSize: 16, fontWeight: 800, lineHeight: 1, color: 'var(--bento-ink)' }}>{isNoPlan ? L('resultBtnNoPlan') : L('resultBtn', { ref: `${bookRef} 1` })}</span>
           <span style={{ fontFamily: FONT, fontSize: 15, fontWeight: 700, lineHeight: 1, color: 'var(--bento-ink)' }}><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
         </button>
-        <p style={s.resultNote}>{L('resultNote')}</p>
+        <p style={s.resultNote}>{L(answers.trial ? 'resultNoteTrial' : 'resultNote')}</p>
       </div>
     </div>
   )
