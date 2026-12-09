@@ -75,10 +75,8 @@ check('mãos-livres: avisa o último minuto', /lastMinute_\$\{kind\}/.test(hf) &
 check('mãos-livres: leitura pela gravação, com a voz de reserva', /playRecordedChapters\(ids/.test(hf) && /onError:[\s\S]{0,200}readSpoken\(/.test(hf), true)
 check('mãos-livres: botões do fone e do carro', ["'play'", "'pause'", "'nexttrack'"].every(a => hf.includes(a)) && /mediaSession/.test(hf), true)
 check('mãos-livres: sem a pausa fixa de 5 s', /TRANSITION_SECONDS/.test(hf), false)
-const player = read('src/components/BibleAudioPlayer.jsx')
-check('ouvir o capítulo: gravação para todos em português', /recordedAudioFor\(lang\) \? chapterIdsFor\(session\)/.test(player) && !/hasPremium[\s\S]{0,40}recordedAudioFor/.test(player), true)
-check('ouvir o capítulo: segue pela voz se a gravação falhar', /onError:[\s\S]{0,120}playSpoken\(reqId, session\.chStart \+ i\)/.test(player), true)
-check('ouvir o capítulo: mostra o aviso de direitos', /recordedCredit/.test(player), true)
+const listenP = read('src/audio/BibleListenProvider.jsx')
+check('Bíblia em áudio: só a gravação, pelo link do servidor, com o aviso de uso', /recordedChapterLink\(id/.test(listenP) && /reportRecordedUse\(link\.fumsToken\)/.test(listenP), true)
 check('gravação e voz no mesmo <audio>', /sharedAudioElement/.test(read('src/audio/recordedBible.js')) && /export function sharedAudioElement/.test(read('src/audio/premiumSpeech.js')), true)
 
 // Tela de começar: escolher etapas e minutos, com o total.

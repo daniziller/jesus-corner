@@ -1,7 +1,8 @@
 // Bíblia gravada — a Nova Almeida Atualizada narrada (BIBLE_AUDIO em
 // src/data/bibleVersions.js), tocada no lugar da voz sintetizada quando o
-// app está em português: no "Ouvir o capítulo" da leitura
-// (BibleAudioPlayer.jsx) e no modo "Prefiro só ouvir" (HandsFreeScreen.jsx).
+// app está em português: na Bíblia em áudio (BibleListenProvider.jsx — a
+// chave Ler | Ouvir da aba Bíblia e o fone da leitura) e no modo "Prefiro
+// só ouvir" (HandsFreeScreen.jsx).
 //
 // O link do MP3 de cada capítulo vem de api/bible-audio.js (a chave da
 // API.Bible fica no servidor) e vale cerca de uma hora; fica guardado na
@@ -23,6 +24,12 @@ export function recordedAudioFor(lang) {
 }
 
 const links = new Map()
+
+// O link (e o token do FUMS) de um capítulo ("GEN.42"), guardado até
+// vencer; `fresh` pede um novo. Rejeita se a API não responder.
+export function recordedChapterLink(id, opts) {
+  return chapterLink(id, opts)
+}
 
 async function chapterLink(id, { fresh = false } = {}) {
   const hit = links.get(id)
@@ -61,6 +68,9 @@ function fumsDevice() {
   } catch {
     return FUMS_SESSION
   }
+}
+export function reportRecordedUse(token) {
+  reportUse(token)
 }
 function reportUse(token) {
   const url = fumsBeaconUrl(token, fumsDevice(), FUMS_SESSION)

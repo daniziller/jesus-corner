@@ -93,7 +93,7 @@ check('leitura mostra o aviso das duas versões', /compareVersion\.attribution/.
 const chip = read('src/components/bible/BibleVersionChip.jsx')
 check('seletor separado por idioma', /bibleLanguagesFor\(/.test(chip) && /BIBLE_LANGUAGE_NAMES/.test(chip), true)
 check('seletor tem "Não comparar"', /compareNone/.test(chip), true)
-for (const f of ['src/components/BibleAudioPlayer.jsx', 'src/screens/HandsFreeScreen.jsx']) {
+for (const f of ['src/screens/HandsFreeScreen.jsx']) {
   check(`${f.split('/').pop()} ouve no idioma do app`, /getSpeechVersionId\(/.test(read(f)), true)
 }
 check('busca no idioma do app', /getVersionIdInLanguage\(/.test(read('src/bible/bibleSearch.js')) && /getVersionIdInLanguage\(/.test(read('src/screens/BuscaScreen.jsx')), true)

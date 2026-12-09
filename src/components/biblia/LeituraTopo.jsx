@@ -10,6 +10,9 @@
 // versão e dos três pontos fica o relógio (`clock`; sem ele, nada); entre
 // o cabeçalho e o fio entra a barra do dia (`daySegments`), e o fio diz
 // "Passo {n} de {total} · {lidos} de {capítulos} lidos".
+//
+// Nas duas, `listen` põe o fone (Bíblia em áudio) antes da versão/relógio:
+// { on, onPress, label } — laranja enquanto este capítulo está tocando.
 import { forwardRef } from 'react'
 import AppIcon from '../../icons/AppIcon'
 import BibleVersionChip from '../bible/BibleVersionChip'
@@ -22,7 +25,7 @@ const FONT = 'var(--font-bento)'
 const LeituraTopo = forwardRef(function LeituraTopo({
   lang, title, hidden, blocoId, thread, lidos, total,
   versionId, compareId = null, onChangeVersion, onChangeCompare, onBack, onOpenPicker, onOpenMenu,
-  plan = false, clock = null, daySegments, dayLabel,
+  plan = false, clock = null, daySegments, dayLabel, listen = null,
 }, ref) {
   return (
     <div ref={ref} style={{ ...s.wrap, transform: hidden ? 'translateY(-100%)' : 'none' }}>
@@ -39,6 +42,11 @@ const LeituraTopo = forwardRef(function LeituraTopo({
           <div style={s.pill}><span style={s.pillText}>{title}</span></div>
         )}
         <div style={{ flex: 1 }} />
+        {listen && (
+          <button type="button" className="biblia-alvo" style={{ ...s.square, ...(listen.on ? s.squareOn : null) }} onClick={listen.onPress} aria-label={listen.label} aria-pressed={listen.on}>
+            <AppIcon name={listen.on ? 'AudioLines' : 'Headphones'} size={17} strokeWidth={2.2} color="var(--bento-ink)" />
+          </button>
+        )}
         {plan ? clock : (
           <>
             <BibleVersionChip lang={lang} versionId={versionId} compareId={compareId} onChange={onChangeVersion} onChangeCompare={onChangeCompare} />
@@ -73,6 +81,7 @@ const s = {
   wrap: { position: 'sticky', top: 0, zIndex: 20, background: 'var(--bento-bg)', paddingBottom: 14, transition: 'transform .2s ease-out' },
   row: { display: 'flex', alignItems: 'center', gap: 8, padding: '20px 20px 0' },
   square: { width: 44, height: 44, flexShrink: 0, borderRadius: 13, border: 'none', background: 'var(--bento-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, cursor: 'pointer' },
+  squareOn: { background: 'var(--bento-accent)' },
   pill: { height: 38, minWidth: 0, borderRadius: 13, border: 'none', background: 'var(--bento-card)', display: 'flex', alignItems: 'center', gap: 7, padding: '0 13px', cursor: 'pointer' },
   pillText: { fontFamily: FONT, fontSize: 13, fontWeight: 800, lineHeight: 1, color: 'var(--bento-ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   dot: { width: 3.5, height: 3.5, borderRadius: 9, background: 'var(--bento-ink)', display: 'block' },
