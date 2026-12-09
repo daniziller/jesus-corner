@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
+import { useBackHandler } from '../navigation/systemBack'
 
 const FONT = 'var(--font-bento)'
 
@@ -14,6 +15,7 @@ const FONT = 'var(--font-bento)'
 const REASONS = ['propaganda', 'cobranca', 'linguagem_agressiva', 'conteudo_improprio', 'outro']
 
 export default function ReportMessageSheet({ lang, reportedUserName, onClose, onSubmit }) {
+  useBackHandler(onClose)
   const [reason, setReason] = useState('propaganda')
   const [detail, setDetail] = useState('')
   const [submitting, setSubmitting] = useState(false)

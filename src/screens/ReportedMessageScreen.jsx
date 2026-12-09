@@ -97,7 +97,7 @@ export default function ReportedMessageScreen({ session, groupId, onBack }) {
   return (
     <div style={s.screen}>
       <div style={s.header}>
-        <button type="button" style={s.backBtn} onClick={onBack} aria-label={L('backAria')}>
+        <button type="button" style={s.backBtn} onClick={onBack} aria-label={L('backAria')} data-voltar="">
           <AppIcon name="ChevronLeft" size={18} color="#fff" strokeWidth={2.2} />
         </button>
         <div>
@@ -129,7 +129,9 @@ export default function ReportedMessageScreen({ session, groupId, onBack }) {
                 <span style={s.avatar}>{firstName(detail.reportedUserName).slice(0, 2).toUpperCase()}</span>
                 <div style={{ minWidth: 0 }}>
                   <p style={s.authorName}>{detail.reportedUserName}</p>
-                  <p style={s.authorSub}>{L('muralLabel', { when: formatWhen(detail.createdAt, lang) })}</p>
+                  <p style={s.authorSub}>{detail.messageCreatedAt
+                    ? L(detail.messageKind === 'chapter_post' ? 'roomLabel' : 'muralLabel', { when: formatWhen(detail.messageCreatedAt, lang) })
+                    : L('reportedAtLabel', { when: formatWhen(detail.createdAt, lang) })}</p>
                 </div>
               </div>
               <p style={s.quoteBlock}>&ldquo;{detail.messageSnapshot}&rdquo;</p>

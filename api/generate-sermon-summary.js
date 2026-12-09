@@ -13,7 +13,7 @@
 // inventou um assunto que não estava lá.
 import { createClient } from '@supabase/supabase-js'
 import { generateSermonSummary } from './_lib/ai.js'
-import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { highlightIsGrounded } from './_lib/summaryCheck.js'
 import { describeAiFailure } from './_lib/aiErrorReport.js'
@@ -54,7 +54,7 @@ export default async function handler(req, res) {
       candidate = await meterAi(userData.user.id, 'sintese-da-pregacao', () => generateSermonSummary({ text: cleanText, lang: cleanLang }))
     } catch (err) {
       console.error('[generate-sermon-summary] AI call failed:', describeAiFailure(err))
-      return res.status(502).json({ error: 'ai_generation_failed' })
+      return aiFailureResponse(res, err)
     }
     if (candidate?.highlight?.trim() && highlightIsGrounded(candidate.highlight, cleanText)) raw = candidate
     else console.error(`[generate-sermon-summary] highlight failed keyword verification (attempt ${attempt})`)

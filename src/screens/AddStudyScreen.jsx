@@ -324,7 +324,7 @@ export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, 
             {filteredGroups.map(study => (
               <StudyCard
                 key={study.id} badge={study.groupName} badgeTone="group"
-                title={study.title} sub={L('authorByGroup', { author: study.authorName, n: study.acceptedCount ?? 1 })} meta={L('cardDaysMeta', { n: study.sessions.length })}
+                title={study.title} sub={(study.acceptedCount ?? 1) === 1 ? L('authorByGroupOne', { author: study.authorName }) : L('authorByGroup', { author: study.authorName, n: study.acceptedCount })} meta={L('cardDaysMeta', { n: study.sessions.length })}
                 onClick={() => onOpenPreview?.({ title: study.title, overview: study.overview, format: 'book', scope: null, sessions: study.sessions, sourceStudyId: study.id, origin: 'group' })}
               />
             ))}

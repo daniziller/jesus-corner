@@ -66,7 +66,7 @@ export default function ToolsSheet({ open, onClose, lang, items = [], extra = nu
         {active ? (
           <>
             <div style={styles.panelHead}>
-              <button style={styles.backBtn} onClick={() => setOpenKey(null)} aria-label={t('a11y.goBack', undefined, lang)}>
+              <button style={styles.backBtn} onClick={() => setOpenKey(null)} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
                 <AppIcon name="ArrowLeft" size={17} color="var(--bento-ink)" />
               </button>
               <span style={styles.panelTitle}>{active.label}</span>

@@ -149,7 +149,7 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
 
 function BackBtn({ onBack, lang }) {
   return (
-    <button style={styles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+    <button style={styles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
       <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="#fff" />
     </button>
   )

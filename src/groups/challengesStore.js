@@ -5,6 +5,7 @@
 // fica por conta de quem chama (ver src/screens/GroupsScreen.jsx), não
 // aqui — este store só busca/grava as chaves cruas.
 import { supabase } from '../lib/supabaseClient'
+import { mergeChallengeKeys } from './challengeKeys'
 import { getSessionUserId } from '../lib/sessionUser'
 
 function getUserId() {
@@ -100,9 +101,10 @@ export async function getChallengeLeaderboard(challengeId) {
   }))
 }
 
-// Soma (union) as chaves recém-concluídas no progresso do desafio — só
-// deve receber chaves que JÁ passaram pelo filtro "virou concluída agora,
-// não já estava" (ver toggleSession/toggleChapter em src/App.jsx).
+// Soma (union) as chaves lidas agora no progresso do desafio — inclusive
+// as que já estavam marcadas e foram relidas (ver
+// recordChallengeProgressForKeys em src/App.jsx). Chave que já está no
+// desafio não muda nada, e aí nem grava.
 export async function recordChallengeProgress(challengeId, newKeys) {
   if (!newKeys || newKeys.length === 0) return
   const userId = await getUserId()
@@ -117,10 +119,11 @@ export async function recordChallengeProgress(challengeId, newKeys) {
   if (fetchError) { console.error('[challengesStore] recordChallengeProgress fetch failed:', fetchError.message); return }
   if (!row) return // não sou participante desse desafio
 
-  const merged = new Set([...(row.completed_keys ?? []), ...newKeys])
+  const merged = mergeChallengeKeys(row.completed_keys, newKeys)
+  if (!merged) return
   const { error } = await supabase
     .from('reading_challenge_progress')
-    .update({ completed_keys: [...merged] })
+    .update({ completed_keys: merged })
     .eq('challenge_id', challengeId)
     .eq('user_id', userId)
   if (error) console.error('[challengesStore] recordChallengeProgress update failed:', error.message)

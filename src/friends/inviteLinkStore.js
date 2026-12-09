@@ -93,18 +93,21 @@ export function savePendingFriendUsername(username) {
   if (trimmed) localStorage.setItem(PENDING_USERNAME_KEY, trimmed)
 }
 
-// Chamado no bootstrap (ver App.jsx), logo depois do Promise.all que roda
-// applyPendingInvite() — tenta mandar o pedido salvo assim que existe
-// sessão de verdade, e sempre limpa a chave depois, sucesso ou não.
-export async function redeemPendingFriendUsername() {
+// Chamado no bootstrap e ao entrar (ver App.jsx), assim que existe sessão
+// de verdade. NÃO manda o pedido sozinho (SH7 da varredura: antes, abrir o
+// link já enviava o pedido sem nada na tela dizer isso) — só descobre de
+// quem é o link, para o app perguntar "Adicionar fulano?" (FriendLinkSheet).
+// Sempre limpa a chave, para a pergunta não voltar a cada abertura.
+// Devolve:
+//   null — nada guardado, ou o link é da própria pessoa;
+//   { status: 'found', username, userId, name, avatarUrl };
+//   { status: 'notFound', username } — o nome do link não existe (mais).
+export async function takePendingFriendLink(myUserId) {
   const username = localStorage.getItem(PENDING_USERNAME_KEY)
-  if (!username) return false
+  if (!username) return null
   localStorage.removeItem(PENDING_USERNAME_KEY)
-  try {
-    await sendFriendRequestByUsername(username)
-    return true
-  } catch (err) {
-    console.error('[inviteLinkStore] failed to redeem pending friend username', err)
-    return false
-  }
+  const target = await resolveUsername(username)
+  if (!target) return { status: 'notFound', username }
+  if (myUserId && target.userId === myUserId) return null
+  return { status: 'found', username, ...target }
 }

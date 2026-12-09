@@ -11,7 +11,7 @@
 // inteira é descartada.
 import { createClient } from '@supabase/supabase-js'
 import { generateStudySynthesis } from './_lib/ai.js'
-import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
@@ -48,7 +48,7 @@ export default async function handler(req, res) {
     raw = await meterAi(userData.user.id, 'sintese-do-estudo', () => generateStudySynthesis({ answers: cleanAnswers, lang: cleanLang }))
   } catch (err) {
     console.error('[generate-study-synthesis] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    return aiFailureResponse(res, err)
   }
 
   // Regra de ouro: a frase em destaque só sai se existir de verdade,

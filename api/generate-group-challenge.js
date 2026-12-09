@@ -9,7 +9,7 @@
 // tempo de leitura — nunca confia na IA pra número de minutos).
 import { createClient } from '@supabase/supabase-js'
 import { generateGroupChallenge } from './_lib/ai.js'
-import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { BIBLE_BLOCKS, WORDS_PER_MINUTE } from '../src/data/bibleBlocks.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
@@ -69,7 +69,7 @@ export default async function handler(req, res) {
     aiResult = await meterAi(caller.id, 'desafio-do-grupo', () => generateGroupChallenge(cleanText, CANONICAL_BOOKS, cleanLang))
   } catch (err) {
     console.error('[generate-group-challenge] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    return aiFailureResponse(res, err)
   }
 
   const candidateDays = (aiResult.days ?? []).filter(d => CANONICAL_BOOKS.includes(d.book))

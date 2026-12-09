@@ -6,7 +6,7 @@
 // quem chama decide se salva (ver src/themePlans/themePlansStore.js).
 import { createClient } from '@supabase/supabase-js'
 import { regenerateThemePassage } from './_lib/ai.js'
-import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { BIBLE_BLOCKS, WORDS_PER_MINUTE, PLANS } from '../src/data/bibleBlocks.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
@@ -74,7 +74,7 @@ export default async function handler(req, res) {
     raw = await meterAi(userData.user.id, 'trocar-passagem', () => regenerateThemePassage(cleanScope, cleanOthers, cleanLang, targetWords, CANONICAL_BOOKS))
   } catch (err) {
     console.error('[regenerate-theme-passage] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    return aiFailureResponse(res, err)
   }
 
   if (!CANONICAL_BOOKS.includes(raw.book)) return res.status(502).json({ error: 'no_valid_passage' })

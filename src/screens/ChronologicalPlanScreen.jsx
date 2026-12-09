@@ -88,7 +88,7 @@ export default function ChronologicalPlanScreen({
   return (
     <div style={styles.screen}>
       <div style={styles.header}>
-        <button style={styles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button style={styles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <div>

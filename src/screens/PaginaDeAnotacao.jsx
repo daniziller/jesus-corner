@@ -77,7 +77,7 @@ export default function PaginaDeAnotacao({ lang = 'pt', api = anotarApi, target,
     <AnotarScreen
       key={`${view.target.noteId ?? 'nova'}-${view.readOnly ? 'ler' : 'escrever'}`}
       lang={lang} api={api} target={view.target} groups={groups} initialDetails={view.details ?? null} readOnly={!!view.readOnly}
-      onOpenBiblePassage={(book, chapter, verse, opened) => openBibleFrom(book, chapter, verse, opened && { ...opened, ...(view.readOnly ? { readOnly: true } : null), ...(view.from ? { from: view.from } : null) })}
+      onOpenBiblePassage={(book, chapter, verse, noteRef) => openBibleFrom(book, chapter, verse, noteRef && { ...noteRef, ...(view.readOnly ? { readOnly: true } : null), ...(view.from ? { from: view.from } : null) })}
       onClose={async (note, opened) => {
         if (view.from !== 'saved') { onClose(); return }
         const notice = view.readOnly || !note ? null : await settle(note, opened, false)

@@ -15,7 +15,54 @@
 // `destaque` marca as quatro de "Passagens mais procuradas". Em ordem
 // canônica. As referências são conferidas contra a tabela de capítulos e
 // versículos em scripts/test-busca.mjs.
-const p = (nome, palavras, livro, capInicio, versInicio, capFim, versFim, destaque = false) => ({ nome, palavras, livro, capInicio, versInicio, capFim, versFim, destaque })
+// Nomes em inglês (N10 da varredura): para quem usa o app em inglês, a
+// lista de destaque mostra `nomeEn` e a busca acha por `nomeEn` e
+// `palavrasEn` (e também pelo nome em português). Também escolhidos a dedo,
+// os nomes pelos quais cada passagem costuma ser procurada em inglês —
+// à espera da mesma revisão da lista em português.
+const EN = {
+  'A criação': ['The Creation', ['in the beginning', 'creation of the world', 'adam and eve']],
+  'A arca de Noé': ["Noah's Ark", ['flood', 'noah', 'noahs ark', 'rainbow']],
+  'A travessia do mar Vermelho': ['Crossing the Red Sea', ['red sea', 'moses parts the sea', 'exodus from egypt']],
+  'Os dez mandamentos': ['The Ten Commandments', ['commandments', 'decalogue', 'tablets of the law']],
+  'Seja forte e corajoso': ['Be Strong and Courageous', ['courage', 'strong and courageous']],
+  'Davi e Golias': ['David and Goliath', ['goliath', 'giant', 'david']],
+  'O Senhor é o meu pastor': ['The Lord Is My Shepherd', ['psalm 23', 'shepherd', 'valley of the shadow of death']],
+  'O abrigo do Altíssimo': ['The Shelter of the Most High', ['psalm 91', 'secret place of the most high', 'protection']],
+  'A mulher virtuosa': ['The Virtuous Woman', ['wife of noble character', 'proverbs 31 woman', 'virtuous']],
+  'Tudo tem o seu tempo': ['A Time for Everything', ['to everything there is a season', 'a time to']],
+  'Renovar as forças': ['Renewed Strength', ['those who hope in the lord', 'wings like eagles', 'weary']],
+  'O servo sofredor': ['The Suffering Servant', ['servant of the lord', 'man of sorrows']],
+  'Daniel na cova dos leões': ["Daniel in the Lions' Den", ["lions' den", 'lions den', 'lions', 'daniel']],
+  'O sermão do monte': ['The Sermon on the Mount', ['sermon on the mount', 'mount']],
+  'As bem-aventuranças': ['The Beatitudes', ['blessed are', 'beatitudes']],
+  'O Pai-nosso': ["The Lord's Prayer", ['our father', 'lords prayer', 'our father in heaven']],
+  'Venham a mim': ['Come to Me', ['weary and burdened', 'rest', 'easy yoke']],
+  'O semeador': ['The Parable of the Sower', ['sower', 'seed', 'soil']],
+  'A última ceia': ['The Last Supper', ["lord's supper", 'communion', 'passover']],
+  'A grande comissão': ['The Great Commission', ['go and make disciples', 'make disciples', 'mission']],
+  'O nascimento de Jesus': ['The Birth of Jesus', ['christmas', 'manger', 'bethlehem']],
+  'O bom samaritano': ['The Good Samaritan', ['samaritan', 'who is my neighbor']],
+  'A ovelha perdida': ['The Lost Sheep', ['hundred sheep', 'sheep', 'parable of the lost sheep']],
+  'O filho pródigo': ['The Prodigal Son', ['lost son', 'prodigal', 'parable of the son']],
+  'Nascer de novo': ['Born Again', ['nicodemus', 'new birth']],
+  'O bom pastor': ['The Good Shepherd', ['shepherd', 'sheep', 'gate for the sheep']],
+  'A ressurreição de Lázaro': ['The Raising of Lazarus', ['lazarus', 'martha and mary']],
+  'A videira verdadeira': ['The True Vine', ['vine', 'branches', 'remain in me']],
+  'Pentecostes': ['Pentecost', ['holy spirit', 'tongues of fire']],
+  'A conversão de Saulo': ['The Conversion of Saul', ['saul', 'paul', 'road to damascus']],
+  'Nada nos separa do amor de Deus': ["Nothing Can Separate Us from God's Love", ['more than conquerors', 'love of god']],
+  'O amor': ['Love', ['love chapter', 'love is patient', 'love']],
+  'O fruto do Espírito': ['The Fruit of the Spirit', ['fruits of the spirit', 'fruit']],
+  'A armadura de Deus': ['The Armor of God', ['armor', 'full armor of god', 'spiritual warfare']],
+  'A paz de Deus': ['The Peace of God', ['anxiety', 'do not be anxious', 'rejoice']],
+  'Os heróis da fé': ['Heroes of Faith', ['hall of faith', 'faith']],
+}
+
+const p = (nome, palavras, livro, capInicio, versInicio, capFim, versFim, destaque = false) => ({
+  nome, palavras, nomeEn: EN[nome]?.[0] ?? null, palavrasEn: EN[nome]?.[1] ?? [],
+  livro, capInicio, versInicio, capFim, versFim, destaque,
+})
 
 export const NAMED_PASSAGES = [
   p('A criação', ['no princípio', 'criação do mundo', 'adão e eva'], 'Gênesis', 1, null, 2, null),

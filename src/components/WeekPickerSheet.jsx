@@ -5,10 +5,12 @@
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { weekRangeLabel } from '../recap/weeklySummaryMath'
+import { useBackHandler } from '../navigation/systemBack'
 
 const FONT = 'var(--font-bento)'
 
 export default function WeekPickerSheet({ lang, summaries, selectedIndex, onSelect, onClose }) {
+  useBackHandler(onClose)
   return createPortal(
     <div style={s.backdrop} onClick={onClose}>
       <div style={s.sheet} onClick={e => e.stopPropagation()}>

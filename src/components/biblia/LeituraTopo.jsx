@@ -27,7 +27,7 @@ const LeituraTopo = forwardRef(function LeituraTopo({
   return (
     <div ref={ref} style={{ ...s.wrap, transform: hidden ? 'translateY(-100%)' : 'none' }}>
       <div style={s.row}>
-        <button type="button" className="biblia-alvo" style={s.square} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button type="button" className="biblia-alvo" style={s.square} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         {onOpenPicker ? (

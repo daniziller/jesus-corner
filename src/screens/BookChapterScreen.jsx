@@ -208,7 +208,7 @@ export default function BookChapterScreen({
   return (
     <div style={s.screen}>
       <div style={s.header}>
-        <button type="button" className="biblia-alvo" style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button type="button" className="biblia-alvo" style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>

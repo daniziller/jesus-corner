@@ -8,7 +8,7 @@
 // (mesma tabela text_ai_chats, mesmo teto de 40/dia).
 import { createClient } from '@supabase/supabase-js'
 import { generateReflectionQuestionPair } from './_lib/ai.js'
-import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
@@ -112,7 +112,7 @@ export default async function handler(req, res) {
     result = await meterAi(caller.id, 'perguntas-da-reflexao', () => generateReflectionQuestionPair({ book, chStart: startNum, chEnd: endNum, chapterText, bookInfo, lang: cleanLang, avoidQuestions: cleanAvoid }))
   } catch (err) {
     console.error('[generate-reflection-question-pair] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    return aiFailureResponse(res, err)
   }
 
   // Log só pra limite diário (mesma tabela/orçamento do chat livre) — o

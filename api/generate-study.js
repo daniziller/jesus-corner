@@ -17,7 +17,7 @@
 // "overview" só, sem tradução).
 import { createClient } from '@supabase/supabase-js'
 import { generateStudy } from './_lib/ai.js'
-import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { isAdminEmail } from './_lib/adminAuth.js'
 import { readStudyQuota, recordStudyGeneration } from './_lib/studyQuota.js'
@@ -91,7 +91,7 @@ export default async function handler(req, res) {
     draft = await meterAi(caller.id, 'estudo', () => generateStudy(cleanScope, CANONICAL_BOOKS, cleanLang))
   } catch (err) {
     console.error('[generate-study] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    return aiFailureResponse(res, err)
   }
 
   // Valida book/chStart/chEnd de cada sessão contra o texto real (mesma

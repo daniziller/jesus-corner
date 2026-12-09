@@ -13,7 +13,7 @@ export default function CabecalhoDoPasso({ title, subtitle, onBack, backLabel = 
   return (
     <div style={s.wrap}>
       <div style={s.row}>
-        <button type="button" className="passo-alvo" style={s.back} onClick={onBack} aria-label={backLabel}>
+        <button type="button" className="passo-alvo" style={s.back} onClick={onBack} aria-label={backLabel} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>

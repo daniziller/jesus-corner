@@ -86,7 +86,10 @@ export default function PrayerRequestDetailScreen({ session, request, onBack }) 
       setBody('')
       reload()
     } catch (err) {
-      setPostError(err.message)
+      // Texto técnico do banco só no console. 42501: a regra recusou —
+      // na prática, membro silenciado pelo moderador (migration 0089).
+      console.error('[pedido] comentário', err)
+      setPostError(Ld(err?.code === '42501' ? 'postBlocked' : 'postFailed'))
     } finally {
       setPosting(false)
     }
@@ -109,7 +112,7 @@ export default function PrayerRequestDetailScreen({ session, request, onBack }) 
   return (
     <div style={styles.screen}>
       <div style={styles.header}>
-        <button style={styles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button style={styles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <p style={styles.title}>{Ld('title')}</p>

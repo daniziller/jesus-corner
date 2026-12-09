@@ -2,6 +2,8 @@
 // quando o toque abre o gerenciamento do provedor (portal do Stripe, página
 // de assinaturas do Play/App Store) e quando leva pra tela de assinar.
 import { isCancelScheduled } from '../billing/subscriptionStore'
+import { formatAmount } from '../billing/formatAmount'
+import { t } from '../i18n'
 
 // Recorrente que ainda tem o que gerenciar: ativa, em teste, ou com
 // pagamento pendente (past_due/unpaid/incomplete — quem precisa trocar o
@@ -16,4 +18,24 @@ export function canManageSubscription(subscription, nowMs = Date.now()) {
   if (!MANAGEABLE_STATUSES.includes(subscription.status)) return false
   if (isCancelScheduled(subscription) && subscription.current_period_end && Date.parse(subscription.current_period_end) <= nowMs) return false
   return true
+}
+
+// O texto embaixo de "Minha assinatura". Ficava copiado nas duas telas e
+// as cópias já divergiram: a folha do celular seguia mostrando o valor
+// mensal de uma assinatura cancelada (2026-11-19).
+export function subscriptionSub(subscription, hasPremium, lang) {
+  if (subscription?.access_type === 'free') return t('billing.subscriptionFreeSub', undefined, lang)
+  if (subscription?.access_type === 'lifetime') return t('billing.subscriptionLifetimeSub', undefined, lang)
+  if (!hasPremium) return t('billing.subscriptionUpgradeSub', undefined, lang)
+  const tierName = t('billing.tiers.premium', undefined, lang)
+  // Cancelada, valendo até o fim do período.
+  if (isCancelScheduled(subscription) && subscription.current_period_end) {
+    const date = new Date(subscription.current_period_end).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'short' })
+    return t('billing.subscriptionCanceledSub', { date }, lang)
+  }
+  if (subscription?.access_type === 'recurring' && subscription.amount_cents != null && subscription.currency) {
+    const key = subscription.plan === 'annual' ? 'billing.subscriptionRecurringAnnualSub' : 'billing.subscriptionRecurringSub'
+    return `${tierName} · ${t(key, { amount: formatAmount(subscription.amount_cents, subscription.currency) }, lang)}`
+  }
+  return `${tierName} · ${t('billing.subscriptionActiveSub', undefined, lang)}`
 }

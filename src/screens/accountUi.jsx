@@ -27,7 +27,7 @@ export function AccountShell({ onBack, body, bodyStyle, footer, footerStyle }) {
     <div style={ui.screen}>
       <div style={ui.header}>
         <div style={{ ...ui.col, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <button type="button" style={ui.backBtn} onClick={onBack} aria-label={t('account.back', undefined, lang)}>
+          <button type="button" style={ui.backBtn} onClick={onBack} aria-label={t('account.back', undefined, lang)} data-voltar="">
             <AppIcon name="ChevronLeft" size={17} strokeWidth={2} color="var(--bento-ink)" />
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>

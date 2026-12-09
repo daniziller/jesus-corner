@@ -402,8 +402,11 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // Fecha o passo de verdade (marca feito, vai pra Reflexão) — quem chama
   // já gravou a amostra de ritmo antes, se for o caso (ver
   // handleConcludePress/handleContinueReading), pra nunca gravar 2x.
+  // Trecho já concluído e lido de novo: não marca nada, mas a releitura
+  // conta nos desafios de grupo ativos (C7, ver toggleSession em App.jsx).
   function goToReflectionAfterReading() {
     if (heroSession.status !== 'done') onToggleSession(heroSession, true)
+    else onToggleSession(heroSession, true, { rereadOnly: true })
     if (onGoToReflection) onGoToReflection(heroSession)
     else onNavigate?.('reflection')
   }
@@ -423,6 +426,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     const next = getNextSessionFor(heroSession)
     if (!next) { goToReflectionAfterReading(); return }
     if (heroSession.status !== 'done') onToggleSession(heroSession, true, { keepReading: true })
+    else onToggleSession(heroSession, true, { rereadOnly: true })
     keepClockOnNextSessionChange.current = true
     featureSession(next)
   }
@@ -1250,7 +1254,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
               <span style={styles.aiChatOverlayIcon}><AppIcon name="HelpCircle" size={15} color="var(--bento-accent)" /></span>
               {t('reading.tagAskAi', undefined, lang)}
             </span>
-            <button type="button" style={styles.aiChatOverlayClose} onClick={() => setAiChatOpen(false)} aria-label={t('aiChat.close', undefined, lang)}>
+            <button type="button" style={styles.aiChatOverlayClose} onClick={() => setAiChatOpen(false)} aria-label={t('aiChat.close', undefined, lang)} data-voltar="">
               <AppIcon name="X" size={16} color="var(--bento-t3)" />
             </button>
           </div>
@@ -1541,7 +1545,7 @@ function VerseShareScreen({ lang, heroBook, heroBookEn, selection, editingHighli
   return (
     <div style={{ height: '100%', background: 'var(--bento-bg)', display: 'flex', flexDirection: 'column' }}>
       <div style={annotateStyles.header}>
-        <button style={annotateStyles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button style={annotateStyles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -1725,7 +1729,7 @@ function VersePerguntarScreen({
   return (
     <div style={{ height: '100%', background: 'var(--bento-bg)', display: 'flex', flexDirection: 'column' }}>
       <div style={annotateStyles.header}>
-        <button style={annotateStyles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button style={annotateStyles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -2238,7 +2242,7 @@ function ChapterContextScreen({ lang, book, chapter, data, onBegin, onSkip }) {
   return (
     <div style={styles.contextScreen}>
       <div style={styles.contextHeader}>
-        <button style={styles.contextBackBtn} onClick={onSkip} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button style={styles.contextBackBtn} onClick={onSkip} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <div>

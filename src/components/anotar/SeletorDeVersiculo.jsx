@@ -62,7 +62,7 @@ export default function SeletorDeVersiculo({ lang, api, onPick, onClose, confirm
   return (
     <div style={s.layer} role="dialog" aria-modal="true" aria-labelledby="anotar-seletor-titulo">
       <div style={s.header}>
-        <button type="button" className="biblioteca-alvo" style={s.back} onClick={back} aria-label={N('back')}>
+        <button type="button" className="biblioteca-alvo" style={s.back} onClick={back} aria-label={N('back')} data-voltar="">
           <Icone name="left" />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>

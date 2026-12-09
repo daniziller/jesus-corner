@@ -7,7 +7,7 @@
 // estruturados em vez de confiar só no texto livre gerado).
 import { createClient } from '@supabase/supabase-js'
 import { answerTextQuestion } from './_lib/ai.js'
-import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
@@ -15,6 +15,14 @@ import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
+
+// Só para claim_chat_question e para desfazer a pergunta se a IA falhar —
+// funções do servidor (migração 0095), fora do alcance do app.
+let admin = null
+function supabaseAdmin() {
+  if (!admin) admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
+  return admin
+}
 
 const MAX_MESSAGE_LENGTH = 500
 const HISTORY_LIMIT = 10
@@ -114,17 +122,8 @@ export default async function handler(req, res) {
   const cleanLang = lang === 'en' ? 'en' : 'pt'
   const passageKey = passageKeyFor(book, chStart, chEnd)
 
-  let todayCount
-  try {
-    todayCount = await countTodayMessages(supabase, caller.id)
-  } catch (err) {
-    console.error('[chat-about-text] failed to count today messages:', err.message)
-    return res.status(500).json({ error: 'internal_error' })
-  }
-  if (todayCount >= MAX_MESSAGES_PER_DAY) {
-    return res.status(429).json({ error: 'daily_limit_reached', used: todayCount, remaining: 0, max: MAX_MESSAGES_PER_DAY })
-  }
-
+  // O histórico é lido antes de gravar a pergunta nova, que vai à parte
+  // em `message`.
   const { data: historyRows, error: historyErr } = await supabase
     .from('text_ai_chats')
     .select('role, content, created_at')
@@ -141,6 +140,34 @@ export default async function handler(req, res) {
   }
   const history = (historyRows ?? []).slice().reverse()
 
+  // Conta as perguntas de hoje e grava esta numa só operação no banco, sob
+  // uma trava por pessoa (claim_chat_question, migração 0095). Antes a
+  // contagem era um select e a gravação só vinha no fim: várias perguntas
+  // disparadas juntas passavam todas pelo limite de 40.
+  const { data: claimRows, error: claimErr } = await supabaseAdmin().rpc('claim_chat_question', {
+    p_user_id: caller.id,
+    p_passage_key: passageKey,
+    p_content: cleanMessage,
+    p_since: startOfTodayIso(),
+    p_max: MAX_MESSAGES_PER_DAY,
+  })
+  const claim = Array.isArray(claimRows) ? claimRows[0] : claimRows
+  if (claimErr || !claim) {
+    console.error('[chat-about-text] failed to claim a daily slot:', claimErr?.message ?? 'empty result')
+    return res.status(500).json({ error: 'internal_error' })
+  }
+  if (!claim.id) {
+    return res.status(429).json({ error: 'daily_limit_reached', used: claim.used, remaining: 0, max: MAX_MESSAGES_PER_DAY })
+  }
+  const userMessage = { id: claim.id, role: 'user', content: cleanMessage, created_at: claim.created_at }
+
+  // Se a resposta não vier, a pergunta sai do histórico e devolve a vaga
+  // do dia (como antes, quando nada era gravado sem resposta).
+  const undoQuestion = async () => {
+    const { error } = await supabaseAdmin().from('text_ai_chats').delete().eq('id', claim.id).eq('user_id', caller.id)
+    if (error) console.error('[chat-about-text] failed to undo the question:', error.message)
+  }
+
   const bookInfoSource = cleanLang === 'en' ? BOOK_INFO_EN : BOOK_INFO
   const bookInfo = bookInfoSource[book] ?? null
 
@@ -149,33 +176,28 @@ export default async function handler(req, res) {
     answer = await meterAi(caller.id, 'pergunta-texto', () => answerTextQuestion({ book, chStart, chEnd, bookInfo, message: cleanMessage, history, lang: cleanLang }))
   } catch (err) {
     console.error('[chat-about-text] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    await undoQuestion()
+    return aiFailureResponse(res, err)
   }
 
   const replyText = answer.sensitiveTopic === 'self_harm'
     ? `${answer.reply}\n\n${cleanLang === 'en' ? CVV_LINE_EN : CVV_LINE_PT}`
     : answer.reply
 
-  const { data: inserted, error: insertErr } = await supabase
+  const { data: assistantMessage, error: insertErr } = await supabase
     .from('text_ai_chats')
-    .insert([
-      { user_id: caller.id, passage_key: passageKey, role: 'user', content: cleanMessage },
-      { user_id: caller.id, passage_key: passageKey, role: 'assistant', content: replyText },
-    ])
+    .insert({ user_id: caller.id, passage_key: passageKey, role: 'assistant', content: replyText })
     .select('id, role, content, created_at')
+    .single()
   if (insertErr) {
-    console.error('[chat-about-text] failed to save messages:', insertErr.message)
+    console.error('[chat-about-text] failed to save the answer:', insertErr.message)
+    await undoQuestion()
     return res.status(500).json({ error: 'internal_error' })
   }
 
-  const userMessage = inserted.find(m => m.role === 'user')
-  const assistantMessage = inserted.find(m => m.role === 'assistant')
-
-  // usedAfter conta esta mensagem que acabou de ser gravada — todayCount
-  // (checado acima) ainda não incluía ela.
-  const usedAfter = todayCount + 1
+  // claim.used já conta esta pergunta.
   return res.status(200).json({
     ok: true, userMessage, assistantMessage,
-    used: usedAfter, remaining: Math.max(0, MAX_MESSAGES_PER_DAY - usedAfter), max: MAX_MESSAGES_PER_DAY,
+    used: claim.used, remaining: Math.max(0, MAX_MESSAGES_PER_DAY - claim.used), max: MAX_MESSAGES_PER_DAY,
   })
 }

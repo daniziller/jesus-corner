@@ -17,10 +17,12 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { avatarInitialsOf } from '../utils/avatarInitials'
+import { useBackHandler } from '../navigation/systemBack'
 
 const FONT = 'var(--font-bento)'
 
 export default function CreateGroupSheet({ lang, onClose, onCreate }) {
+  useBackHandler(onClose)
   const L = (k, vars) => t(`createGroup.${k}`, vars, lang)
   const [name, setName] = useState('')
   const [readingMode, setReadingMode] = useState('individual')

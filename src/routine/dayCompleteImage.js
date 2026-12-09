@@ -6,6 +6,7 @@
 // reduzido do editor da imagem (DayShareScreen.jsx, aberto por
 // "Compartilhar meu dia" no dia concluído — o "painel" É a imagem, não uma
 // versão à parte que depois vira imagem) quanto o arquivo final 1080×1920.
+import { saveBlobAsFile } from '../utils/saveFile'
 import { computeSlices, fillPath, markerAngle, point, MARKER_RADIUS, CENTER } from '../gamification/wheelGeometry.js'
 import { blockById } from '../data/gamificationBlocks.js'
 
@@ -255,17 +256,9 @@ export async function shareDayCompleteImage(blob, { title, text }) {
   return true
 }
 
-// "Salvar imagem" (37c) — sem Web Share, um link com download força o
-// navegador a salvar direto (funciona em qualquer navegador/PWA real,
-// diferente do sandbox de um Artifact publicado).
-export function downloadDayCompleteImage(blob) {
-  if (!blob) return
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'meu-dia.png'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60000)
+// "Salvar imagem" (37c) — download direto; no iPhone/iPad, pela folha de
+// compartilhar do sistema, que tem "Salvar imagem" (T-x3: lá o link com
+// download era ignorado e nada era salvo). Ver src/utils/saveFile.js.
+export function downloadDayCompleteImage(blob, { title } = {}) {
+  return saveBlobAsFile(blob, 'meu-dia.png', { title })
 }

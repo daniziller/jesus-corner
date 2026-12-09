@@ -9,7 +9,7 @@ const FONT = 'var(--font-bento)'
 export default function Cabecalho({ lang, title, sub, onBack, children }) {
   return (
     <header style={s.header}>
-      <button type="button" style={s.back} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+      <button type="button" style={s.back} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
         <AppIcon name="ChevronLeft" size={17} strokeWidth={2.2} color="var(--bento-ink)" />
       </button>
       <div style={{ flex: 1, minWidth: 0 }}>

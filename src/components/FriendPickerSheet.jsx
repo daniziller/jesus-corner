@@ -7,10 +7,12 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { avatarInitialsOf } from '../utils/avatarInitials'
 import { getFriends } from '../friends/friendsStore'
+import { useBackHandler } from '../navigation/systemBack'
 
 const FONT = 'var(--font-bento)'
 
 export default function FriendPickerSheet({ lang, initialSelectedIds = [], onClose, onConfirm }) {
+  useBackHandler(onClose)
   const [friends, setFriends] = useState([])
   const [selected, setSelected] = useState(() => new Set(initialSelectedIds))
 

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react'
 import { Analytics as VercelAnalytics } from '@vercel/analytics/react'
 import AppIcon from './icons/AppIcon'
 import BottomNav from './components/BottomNav'
@@ -69,7 +69,6 @@ import CreateGroupChallengeScreen from './screens/CreateGroupChallengeScreen'
 import GroupChallengeProposalScreen from './screens/GroupChallengeProposalScreen'
 import ReportProblemScreen from './screens/ReportProblemScreen'
 import UpgradeScreen from './screens/UpgradeScreen'
-import AdminScreen from './screens/AdminScreen'
 import AdminMfaGate from './admin/AdminMfaGate'
 import HandsFreeScreen from './screens/HandsFreeScreen'
 import OfflineScreen from './screens/OfflineScreen'
@@ -164,17 +163,25 @@ import {
   sendGroupReadingPlan, respondToGroupReadingPlan,
 } from './groups/groupPlansStore'
 import { setRoomQuestion } from './groups/chapterRoomStore'
-import { getPendingFriendRequestsCount } from './friends/friendsStore'
+import { getPendingFriendRequestsCount, sendFriendRequestByUserId } from './friends/friendsStore'
 import { getMyProfile } from './profile/profileStore'
 import { getMySubscription, isPremiumActive } from './billing/subscriptionStore'
 import { resolveEntitlement } from './billing/entitlement'
 import { checkIsAdmin } from './admin/adminStore'
 import { applyPendingInvite } from './invites/inviteStore'
-import { savePendingFriendUsername, redeemPendingFriendUsername } from './friends/inviteLinkStore'
+import { savePendingFriendUsername, takePendingFriendLink } from './friends/inviteLinkStore'
+import FriendLinkSheet from './components/FriendLinkSheet'
 import { applyPendingOnboardingChoices } from './onboarding/pendingOnboardingChoices'
+import { installSystemBack, rearmSystemBack, shouldTrapSystemBack } from './navigation/systemBack'
 import { logActivity } from './activity/activityStore'
-import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, getMyReminderSchedule } from './notifications/pushStore'
+import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThisDeviceOnly, getMyReminderSchedule } from './notifications/pushStore'
 import { avatarInitialsOf } from './utils/avatarInitials'
+import { keysForChallenge } from './groups/challengeKeys'
+
+// O painel admin (com o AdminMobileShell) tem cerca de 225 KB e só é
+// usado por quem é admin: carregado sob demanda, fica fora do arquivo
+// principal, que tem de caber no limite do modo offline (vite.config.js).
+const AdminScreen = lazy(() => import('./screens/AdminScreen'))
 
 function defaultBlockIdFor(completedSet, planId, readingOrder, readingMinutesPerDay = null) {
   return pickActiveBlock(deriveProgress(completedSet, planId, readingOrder, readingMinutesPerDay).blocks).id
@@ -461,6 +468,9 @@ export default function App() {
   // A sessão caiu sem a pessoa tocar em "Sair" (token revogado, saiu em
   // outra aba deste aparelho): a tela de entrar explica o que aconteceu.
   const [sessionEndedNotice, setSessionEndedNotice] = useState(false)
+  // Link de amigo aberto (/d/usuario): a folha que pergunta antes de mandar
+  // o pedido (SH7, ver FriendLinkSheet e takePendingFriendLink).
+  const [friendLink, setFriendLink] = useState(null)
   // Abriu sem conseguir falar com o servidor e há uma conta salva neste
   // aparelho: mostra "Sem conexão" em vez da tela de entrar (ver OfflineScreen).
   const [offlineAtStart, setOfflineAtStart] = useState(false)
@@ -480,6 +490,9 @@ export default function App() {
   // progresso de verdade já foi salvo na linha local de
   // convidado por finishOnboarding, antes deste estado ser setado.
   const [pendingSignupAnswers, setPendingSignupAnswers] = useState(() => getOnboardingAnswers())
+  // Voltar do cadastro (A-x4): as respostas voltam para o questionário, que
+  // reabre no resultado em vez de recomeçar do zero.
+  const [onboardingDraft, setOnboardingDraft] = useState(null)
   // Perfil como folha (quadro 19a) — sobe por cima da tela atual (com a
   // barra de abas continuando visível/tocável embaixo dela), em vez de
   // navegar pra uma aba própria. Alcançado pelo avatar (Home e AppHeader,
@@ -535,6 +548,23 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('admin-active', activeTab === 'admin')
   }, [activeTab])
+  // Voltar do sistema no Android instalado (SH3, ver navigation/systemBack.js):
+  // fecha a folha aberta, senão faz o que a seta da tela faz, senão vai
+  // para Hoje; em Hoje, sem nada aberto, deixa o app sair.
+  const activeTabRef = useRef(activeTab)
+  activeTabRef.current = activeTab
+  const goToTabRef = useRef(null)
+  useEffect(() => {
+    if (!shouldTrapSystemBack()) return undefined
+    return installSystemBack({
+      fallback: () => {
+        if (activeTabRef.current === 'home') return false
+        goToTabRef.current?.('home')
+        return true
+      },
+    })
+  }, [])
+  useEffect(() => { rearmSystemBack() }, [activeTab])
   // Leitura social (17a–17c): grupos da pessoa (o botão "Grupo" do leitor usa
   // o primeiro), a sala de capítulo aberta e a retrospectiva do mês devida.
   const [myGroups, setMyGroups] = useState([])
@@ -1132,10 +1162,12 @@ export default function App() {
       ])
       if (cancelled) return
       // Username de /d/:username salvo antes de existir sessão (ver
-      // App.jsx mais abaixo e src/friends/inviteLinkStore.js) — mesmo
-      // padrão de applyPendingInvite, só que não afeta assinatura,
-      // por isso fica fora do Promise.all de cima.
-      redeemPendingFriendUsername().catch(() => false)
+      // App.jsx mais abaixo e src/friends/inviteLinkStore.js) — não afeta
+      // assinatura, por isso fica fora do Promise.all de cima. Não manda o
+      // pedido: abre a folha que pergunta (FriendLinkSheet).
+      takePendingFriendLink(user.id)
+        .then(link => { if (link && !cancelled) setFriendLink(link) })
+        .catch(err => console.error('Failed to read the friend link', err))
 
       // Se um convite de acesso grátis acabou de ser aplicado, a assinatura
       // buscada acima (em paralelo) já está desatualizada — busca de novo
@@ -1217,7 +1249,13 @@ export default function App() {
       const current = authUserRef.current
       if (!current) return
       if (event === 'SIGNED_OUT') {
-        if (!takeIntentionalSignOut()) setSessionEndedNotice(true)
+        // Sessão que caiu sozinha: o aparelho para de receber os lembretes
+        // da conta que saiu (o Sair de propósito já cancela, com a sessão
+        // ainda aberta, e apaga a linha no banco).
+        if (!takeIntentionalSignOut()) {
+          setSessionEndedNotice(true)
+          unsubscribeThisDeviceOnly()
+        }
         setTimeout(() => resetSessionStateRef.current?.(), 0)
       } else if (event === 'SIGNED_IN' && session?.user?.id && session.user.id !== current.id) {
         // Outra aba entrou numa conta diferente: o estado em memória é da
@@ -1309,6 +1347,7 @@ export default function App() {
     if (tab !== activeTab) setTabHistory(prev => [...prev.slice(-19), activeTab])
     setActiveTab(tab)
   }
+  goToTabRef.current = goToTab
 
   // Botão "Voltar" global (AppHeader/Sidebar) — desempilha a última aba
   // visitada e volta pra ela, SEM resetar entryMode/auto-open — mesmo
@@ -1561,10 +1600,11 @@ export default function App() {
   // src/friends/inviteLinkStore.js) — o app não tem roteamento de verdade
   // (é tudo estado do React), então quem abre /d/:username cai aqui uma vez
   // no carregamento: guarda o username e limpa a URL na hora, ANTES de
-  // saber se a pessoa já tem sessão ou não. redeemPendingFriendUsername()
-  // (chamada no bootstrap logo abaixo e em handleAuthenticated) é quem de
-  // fato manda o pedido, assim que existir sessão — cobre tanto quem já
-  // estava logado quanto quem precisa criar conta/entrar primeiro.
+  // saber se a pessoa já tem sessão ou não. takePendingFriendLink()
+  // (chamada no bootstrap e em handleAuthenticated), assim que existir
+  // sessão, descobre de quem é o link e abre a folha que pergunta antes de
+  // mandar o pedido (FriendLinkSheet) — cobre tanto quem já estava logado
+  // quanto quem precisa criar conta/entrar primeiro.
   useEffect(() => {
     const match = /^\/d\/([a-z0-9_]{3,20})\/?$/i.exec(window.location.pathname)
     if (!match) return
@@ -2446,6 +2486,17 @@ export default function App() {
     // selectActivePlan) não persistiriam nada; aqui chama a store de baixo
     // nível direto, do mesmo jeito que setSelectedPlanId(null, ...) acima já
     // fazia.
+    // Refazendo o questionário (voltou do cadastro), a escolha anterior não
+    // pode sobrar: quem tinha escolhido a ordem cronológica e agora escolhe
+    // outra não pode continuar com o plano cronológico gravado (A-x4).
+    if (answers.startOrder !== 'chrono') await persistActiveAltPlan(null, null)
+    // Pelo mesmo motivo, o ponto de partida de uma escolha anterior ("Começo
+    // em {livro}") sai quando a nova escolha não tem livro.
+    if (answers.startOrder === 'chrono' || answers.startOrder === 'none' || !answers.startBook) {
+      const position = { start: null, free: null }
+      await persistPlanPosition(position)
+      setPlanPositionState(position)
+    }
     if (answers.startOrder === 'chrono') {
       await persistActiveAltPlan(null, { type: 'chrono', paceId: answers.planId })
     } else if (answers.startOrder === 'none') {
@@ -2549,7 +2600,9 @@ export default function App() {
       getCustomBookOrder(),
       getPlanPosition(),
     ])
-    redeemPendingFriendUsername().catch(() => false)
+    takePendingFriendLink(user.id)
+      .then(link => { if (link) setFriendLink(link) })
+      .catch(err => console.error('Failed to read the friend link', err))
     const finalSubscription = inviteApplied ? await getMySubscription() : mySubscription
     // O AuthScreen só chama onAuthenticated depois de resolver o próprio
     // gate de consentimento, então aqui já está em dia (limpa um eventual
@@ -2835,15 +2888,18 @@ export default function App() {
     setTabHistory([])
   }
 
-  // Grava, nos desafios de grupo ativos, os capítulos que acabaram de virar
-  // concluídos nesta ação — só os que já não estavam marcados antes, e só
-  // os que pertencem ao(s) livro(s) do escopo de cada desafio. É assim que
-  // "só conta o que foi lido depois de entrar no desafio" funciona, sem
+  // Grava, nos desafios de grupo ativos, os capítulos lidos nesta ação que
+  // pertencem ao(s) livro(s) do escopo de cada desafio. É assim que "só
+  // conta o que foi lido depois de entrar no desafio" funciona, sem
   // precisar comparar datas (ver reading_challenge_progress na migração).
-  function recordChallengeProgressForNewlyDoneKeys(newlyDoneKeys) {
-    if (newlyDoneKeys.length === 0 || activeChallenges.length === 0) return
+  // Conta também o capítulo que já estava marcado e foi relido agora (C7
+  // da varredura): quem entra num desafio e relê um livro que já tinha
+  // lido antes precisa ver a releitura contar. Gravar de novo é seguro:
+  // recordChallengeProgress junta sem duplicar.
+  function recordChallengeProgressForKeys(doneKeys) {
+    if (doneKeys.length === 0 || activeChallenges.length === 0) return
     for (const challenge of activeChallenges) {
-      const matching = newlyDoneKeys.filter(k => challenge.books.includes(k.split(':')[0]))
+      const matching = keysForChallenge(doneKeys, challenge.books)
       if (matching.length > 0) {
         recordChallengeProgress(challenge.challengeId, matching).catch(err => {
           console.error('Failed to record challenge progress', err)
@@ -3045,9 +3101,16 @@ export default function App() {
   // — o trecho conta como lido, mas o modo guiado não avança sozinho pro
   // próximo passo (ele avança quando ela concluir de fato, ver
   // goToReflectionFrom).
-  function toggleSession(session, done, { keepReading = false } = {}) {
+  // `rereadOnly`: o trecho já estava concluído e a pessoa leu de novo até o
+  // fim (ReadingBlockView). Nada muda na marcação, na rotina nem no fluxo
+  // guiado — só a releitura conta nos desafios de grupo ativos (C7).
+  function toggleSession(session, done, { keepReading = false, rereadOnly = false } = {}) {
     if (!authUser) return
     const keys = sessionKeys(session)
+    if (rereadOnly) {
+      if (done) recordChallengeProgressForKeys(keys)
+      return
+    }
     // completedSetRef (e não o `completedSet` do render) — varredura
     // 2026-10-25: chamadas em sequência síncrona (applyReadingStartPosition
     // marca livro por livro; offerUnmarkAlreadyRead desmarca vários textos)
@@ -3063,7 +3126,7 @@ export default function App() {
     setCompletedSet(nextSet)
     const persist = done ? markKeysDone(authUser.email, keys) : markKeysUndone(authUser.email, keys)
     persist.catch(err => console.error('Failed to persist session progress', err))
-    recordChallengeProgressForNewlyDoneKeys(newlyDoneKeys)
+    if (done) recordChallengeProgressForKeys(keys)
     // Traço de auditoria com data (chapters_read, origem 'sessao') — sem
     // isso "capítulos lidos" em 30 dias/este ano (métricas, 30b) não tem
     // como filtrar por período (completed_keys não guarda quando cada
@@ -3111,7 +3174,7 @@ export default function App() {
     setCompletedSet(nextSet)
     const persist = done ? markKeysDone(authUser.email, [key]) : markKeysUndone(authUser.email, [key])
     persist.catch(err => console.error('Failed to persist chapter progress', err))
-    recordChallengeProgressForNewlyDoneKeys(newlyDoneKeys)
+    if (done) recordChallengeProgressForKeys([key])
     if (done && newlyDoneKeys.length) logChaptersRead(newlyDoneKeys, 'sessao')
     if (done && newlyDoneKeys.length) scheduleGamificationCheck()
     if (done) {
@@ -3140,7 +3203,7 @@ export default function App() {
     setCompletedSet(nextSet)
     const persist = done ? markChaptersManually(book, chapters) : unmarkChaptersManually(book, chapters)
     persist.catch(err => console.error('Failed to persist manual chapter marks', err))
-    recordChallengeProgressForNewlyDoneKeys(newlyDoneKeys)
+    if (done) recordChallengeProgressForKeys(keys)
     if (done && newlyDoneKeys.length) scheduleGamificationCheck()
   }
 
@@ -3227,7 +3290,7 @@ export default function App() {
           <SignupScreen
             planId={pendingSignupAnswers.planId}
             onAuthenticated={handleAuthenticated}
-            onBack={() => setPendingSignupAnswers(null)}
+            onBack={() => { setOnboardingDraft(pendingSignupAnswers); setPendingSignupAnswers(null) }}
             onGoLogin={() => { setAuthScreenForced(true); setPendingSignupAnswers(null) }}
           />
           <Analytics />
@@ -3236,7 +3299,11 @@ export default function App() {
     }
     return (
       <>
-        <OnboardingFlow onFinish={finishOnboarding} onBack={() => setWelcomeDone(false)} />
+        <OnboardingFlow
+          initialAnswers={onboardingDraft}
+          onFinish={finishOnboarding}
+          onBack={() => { setOnboardingDraft(null); setWelcomeDone(false) }}
+        />
         <Analytics />
       </>
     )
@@ -3779,7 +3846,7 @@ export default function App() {
       : null,
     // Chave só existe pra quem é admin — evita montar (e disparar as
     // buscas de) AdminScreen pra qualquer conta comum.
-    ...(isAdmin ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin}><AdminScreen session={session} onExitAdmin={exitAdmin} /></AdminMfaGate> } : {}),
+    ...(isAdmin ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin}><Suspense fallback={null}><AdminScreen session={session} onExitAdmin={exitAdmin} /></Suspense></AdminMfaGate> } : {}),
     // Notas e Estudos são Premium — pra assinante ficam montadas persistentes
     // (display:contents, mais abaixo); pra grátis caem aqui.
     ...(hasPremium ? {} : {
@@ -3937,6 +4004,14 @@ export default function App() {
         onProfileUpdated={handleProfileUpdated}
       />
       <AiConsentSheet />
+      {friendLink && authUser && (
+        <FriendLinkSheet
+          lang={session.lang}
+          link={friendLink}
+          onSend={() => sendFriendRequestByUserId(friendLink.userId)}
+          onClose={() => setFriendLink(null)}
+        />
+      )}
       <Analytics />
     </div>
     </PlanClockContext.Provider>

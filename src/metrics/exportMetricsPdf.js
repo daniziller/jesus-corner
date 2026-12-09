@@ -3,7 +3,12 @@
 // já traduziu e formatou cada linha (mesma separação de responsabilidade de
 // sessionDurationMath.js/metricsSummary.js — cálculo/texto num lugar,
 // desenho noutro), pra este módulo não duplicar i18n nem regra de negócio.
-import { jsPDF } from 'jspdf'
+// O jsPDF (com o pako que ele traz) tem cerca de 450 KB: carregado só
+// quando a pessoa exporta, fica fora do arquivo principal do app, que tem
+// de caber no limite do modo offline (ver vite.config.js). O pedaço
+// separado também entra no precache, então exportar funciona sem internet.
+
+import { saveBlobAsFile } from '../utils/saveFile'
 
 const MARGIN_X = 14
 const PAGE_BOTTOM = 280
@@ -17,8 +22,9 @@ function ensureSpace(doc, y, needed = 6) {
 
 // `model`: { fileName, title, generatedLabel, sections }
 // section: { heading, lines?: string[], table?: { headers: string[], rows: string[][] } }
-export function exportMetricsPdf(model) {
+export async function exportMetricsPdf(model) {
   const { fileName, title, generatedLabel, sections } = model
+  const { jsPDF } = await import('jspdf')
   const doc = new jsPDF()
 
   let y = 20
@@ -66,5 +72,8 @@ export function exportMetricsPdf(model) {
     y += 6
   }
 
-  doc.save(fileName)
+  // No iPhone/iPad, doc.save() (um link com download) era ignorado e nada
+  // era salvo (T-x3): o arquivo vai pela folha de compartilhar do sistema,
+  // que tem "Salvar em Arquivos". Nos outros aparelhos, download direto.
+  return saveBlobAsFile(doc.output('blob'), fileName, { title })
 }

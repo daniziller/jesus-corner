@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { t, currentLanguage } from '../i18n'
 import { setConsent, PURPOSES } from './consent'
 import { onAiConsentRequired } from './aiConsentGate'
+import { useBackHandler } from '../navigation/systemBack'
 
 const FONT = 'var(--font-bento)'
 
@@ -19,6 +20,7 @@ export default function AiConsentSheet() {
   const L = k => t(`aiConsent.${k}`, undefined, lang)
 
   useEffect(() => onAiConsentRequired(() => { setState('ask'); setOpen(true) }), [])
+  useBackHandler(() => setOpen(false), open)
   if (!open) return null
 
   async function allow() {

@@ -5,9 +5,8 @@ import AppIcon from '../icons/AppIcon'
 import { getMyProfile, updateProfile } from '../profile/profileStore'
 import { getFriendsCount } from '../friends/friendsStore'
 import { termsUrl, privacyUrl } from '../utils/legalLinks'
-import { getManageSubscriptionUrl, isCancelScheduled } from '../billing/subscriptionStore'
-import { formatAmount } from '../billing/formatAmount'
-import { canManageSubscription } from './profileSubscription'
+import { getManageSubscriptionUrl } from '../billing/subscriptionStore'
+import { canManageSubscription, subscriptionSub } from './profileSubscription'
 import { exportMyData, deleteMyAccount } from '../privacy/privacyStore'
 import { getOptionalConsentState, setConsent, PURPOSES } from '../privacy/consent'
 import { isUnderMinAge } from '../privacy/minAge'
@@ -226,25 +225,6 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
     }
   }
 
-  function subscriptionSub() {
-    if (subscription?.access_type === 'free') return t('billing.subscriptionFreeSub', undefined, lang)
-    if (subscription?.access_type === 'lifetime') return t('billing.subscriptionLifetimeSub', undefined, lang)
-    if (session.hasPremium) {
-      const tierName = t('billing.tiers.premium', undefined, lang)
-      // Cancelada, valendo até o fim do período (2026-11-19).
-      if (isCancelScheduled(subscription) && subscription.current_period_end) {
-        const date = new Date(subscription.current_period_end).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'short' })
-        return t('billing.subscriptionCanceledSub', { date }, lang)
-      }
-      if (subscription?.access_type === 'recurring' && subscription.amount_cents != null && subscription.currency) {
-        const key = subscription.plan === 'annual' ? 'billing.subscriptionRecurringAnnualSub' : 'billing.subscriptionRecurringSub'
-        return `${tierName} · ${t(key, { amount: formatAmount(subscription.amount_cents, subscription.currency) }, lang)}`
-      }
-      return `${tierName} · ${t('billing.subscriptionActiveSub', undefined, lang)}`
-    }
-    // Tier grátis — sem assinatura ativa.
-    return t('billing.subscriptionUpgradeSub', undefined, lang)
-  }
 
   const currentLang = LANGUAGES.find(l => l.id === (authUser.language ?? 'pt')) ?? LANGUAGES[0]
   const displayAvatarUrl = profile?.avatarUrl
@@ -324,7 +304,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
             a gaveta "Mais opções" (aqui há espaço de sobra pra mostrar
             tudo de uma vez). */}
         <div style={s.card}>
-          <Row icon="Crown" label={t('billing.mySubscriptionLabel', undefined, lang)} sub={subscriptionSub()} onPress={handleSubscriptionClick} />
+          <Row icon="Crown" label={t('billing.mySubscriptionLabel', undefined, lang)} sub={subscriptionSub(subscription, session.hasPremium, lang)} onPress={handleSubscriptionClick} />
           <Row
             icon="Bell" label={L('remindersLabel')} sub={`${reminderHourLabel()} · ${reminderDaysLabel()}`}
             onPress={() => setRemindersConfigOpen(v => !v)}

@@ -14,7 +14,7 @@
 // — este endpoint não persiste nada, só gera.
 import { createClient } from '@supabase/supabase-js'
 import { findThemePassages } from './_lib/ai.js'
-import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { ALLOWED_STUDY_DAYS } from '../src/studies/studyDurationOptions.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { isAdminEmail } from './_lib/adminAuth.js'
@@ -151,7 +151,7 @@ export default async function handler(req, res) {
     aiTitle = (aiResult.title ?? '').trim().slice(0, MAX_TITLE_LENGTH)
   } catch (err) {
     console.error('[generate-theme-plan] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    return aiFailureResponse(res, err)
   }
 
   // Passagens validadas (livro + faixa de capítulos JÁ dentro do range

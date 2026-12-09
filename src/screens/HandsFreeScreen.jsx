@@ -439,7 +439,7 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
 
   return (
     <div style={styles.wrap}>
-      <button style={styles.closeBtn} onClick={handleExit} aria-label={L('back')}>
+      <button style={styles.closeBtn} onClick={handleExit} aria-label={L('back')} data-voltar="">
         <AppIcon name="X" size={20} color="rgba(255,255,255,.75)" />
       </button>
 

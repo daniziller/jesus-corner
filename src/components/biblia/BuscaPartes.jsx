@@ -13,7 +13,7 @@ const FONT = 'var(--font-bento)'
 export function CabecalhoDeBusca({ value, onChange, onClear, onBack, backLabel = 'Voltar', placeholder, label, inputRef }) {
   return (
     <div style={s.header}>
-      <button type="button" className="biblia-alvo" style={s.back} onClick={onBack} aria-label={backLabel}>
+      <button type="button" className="biblia-alvo" style={s.back} onClick={onBack} aria-label={backLabel} data-voltar="">
         <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
       </button>
       <div style={s.field}>

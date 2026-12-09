@@ -104,7 +104,7 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
     <div style={s.screen}>
       <div style={s.header}>
         <div style={s.headerTop}>
-          <button style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+          <button style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
             <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
           </button>
           <p style={s.title}>{L('title')}</p>

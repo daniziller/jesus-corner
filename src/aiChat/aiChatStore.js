@@ -16,9 +16,9 @@ export async function getMessages(passageKey) {
     .select('id, role, content, created_at')
     .eq('passage_key', passageKey)
     .order('created_at', { ascending: true })
-    // Pergunta e resposta entram num insert só e ganham o mesmo created_at
-    // (now() da transação); sem desempate, às vezes a resposta vinha antes
-    // da pergunta. 'user' > 'assistant': decrescente põe a pergunta primeiro.
+    // Desde a migração 0095 a pergunta é gravada antes da resposta (horário
+    // menor); as conversas antigas têm o par com o mesmo created_at, e aí
+    // 'user' > 'assistant' em ordem decrescente põe a pergunta primeiro.
     .order('role', { ascending: false })
   if (error) throw error
   return data ?? []

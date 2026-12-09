@@ -6,7 +6,7 @@
 // endpoint só gera o rascunho, nunca publica nada sozinho.
 import { createClient } from '@supabase/supabase-js'
 import { composePrayerRequest } from './_lib/ai.js'
-import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
@@ -69,7 +69,7 @@ export default async function handler(req, res) {
     result = await meterAi(caller.id, 'pedido-de-oracao', () => composePrayerRequest({ text: cleanText, lang: cleanLang }))
   } catch (err) {
     console.error('[compose-prayer-request] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    return aiFailureResponse(res, err)
   }
 
   // Log só pra limite diário (conta as linhas role='user'), como em

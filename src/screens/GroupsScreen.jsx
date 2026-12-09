@@ -91,6 +91,9 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
   async function handleCreateGroup(name, readingMode) {
     const created = await createGroup(name, readingMode)
     setCreateSheetOpen(false)
+    // Recarrega a lista antes de abrir: sem o grupo novo nela, a tela
+    // mostraria "grupo indisponível" por um instante.
+    await getMyGroups().then(setMyGroups).catch(() => {})
     reload()
     setOpenGroupId(created.groupId)
   }
@@ -150,7 +153,10 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
             onLeft={() => { setOpenGroupId(null); reload() }}
           />
         ) : (
-          <GroupsEmptyState lang={lang} />
+          // Grupo que não está mais na lista (removida, notificação antiga,
+          // falha ao carregar): no celular esta tela ocupa tudo — precisa
+          // de um jeito de voltar.
+          <GroupsEmptyState lang={lang} onBack={openGroupId ? () => setOpenGroupId(null) : null} />
         )}
       </div>
 
@@ -161,12 +167,18 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
   )
 }
 
-function GroupsEmptyState({ lang }) {
+function GroupsEmptyState({ lang, onBack = null }) {
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, textAlign: 'center' }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, textAlign: 'center', position: 'relative' }}>
+      {onBack && (
+        <button type="button" onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar=""
+          style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 14px)', left: 16, width: 40, height: 40, borderRadius: 12, border: 'none', background: 'var(--bento-card, #fff)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+          <AppIcon name="ChevronLeft" size={20} color="var(--bento-t2)" />
+        </button>
+      )}
       <AppIcon name="Users" size={30} color="var(--bento-t4)" />
-      <p style={{ fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 700, color: 'var(--bento-t3)' }}>{t('groups.emptyStateTitle', undefined, lang)}</p>
-      <p style={{ fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 500, color: 'var(--bento-t4)', maxWidth: 260 }}>{t('groups.emptyStateSub', undefined, lang)}</p>
+      <p style={{ fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 700, color: 'var(--bento-t3)' }}>{t(onBack ? 'groups.groupGoneTitle' : 'groups.emptyStateTitle', undefined, lang)}</p>
+      <p style={{ fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 500, color: 'var(--bento-t4)', maxWidth: 260 }}>{t(onBack ? 'groups.groupGoneSub' : 'groups.emptyStateSub', undefined, lang)}</p>
     </div>
   )
 }

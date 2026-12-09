@@ -53,7 +53,7 @@ export default function ReportProblemScreen({ session, groupId, onBack, onSent }
   return (
     <div style={s.screen}>
       <div style={s.header}>
-        <button type="button" style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button type="button" style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="#fff" />
         </button>
         <p style={s.headerBadge}>{L('headerBadge')}</p>

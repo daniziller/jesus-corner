@@ -24,6 +24,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useKeyboardInset } from '../passos/useKeyboardInset'
+import { useBackHandler } from '../navigation/systemBack'
 
 const DRAG_CLOSE_PX = 80
 const FOCUSABLE = 'button:not([disabled]), textarea, input'
@@ -46,6 +47,8 @@ export default function FolhaInferior({ onClose, labelledBy, fixed = false, form
   // senão um Esc fechava as duas de uma vez.
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  // Voltar do Android fecha a folha (navigation/systemBack.js).
+  useBackHandler(() => onCloseRef.current?.())
   useEffect(() => {
     function onKeyDown(e) {
       if (e.key !== 'Escape' && e.key !== 'Tab') return

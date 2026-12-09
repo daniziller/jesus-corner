@@ -72,23 +72,17 @@ O servidor ainda tem um trecho que libera acesso para compras avulsas (pagamento
 
 O app ainda reconhece os produtos antigos premium_ai porque versões antigas do app de iPhone ainda podem comprá-los. Se esses produtos continuarem à venda na App Store e o código for removido, a pessoa paga e não recebe acesso.
 
-**O que fazer:** No App Store Connect: App > Monetização > Assinaturas, abrir com.jesuscorner.app.premium_ai.monthly e .annual e retirar da venda. No Play Console: Monetizar > Produtos > Assinaturas, desativar os planos básicos premium-ai-monthly e premium-ai-annual. Depois de retirados e sem versões antigas em uso, apagar LEGACY_STORE_TIERS em `src/billing/storeTiers.js` e a linha 31 de `scripts/test-assinatura.mjs`. Enquanto isso, corrigir o comentário em storeTiers.js:49-53 (o motivo real são compras novas de versões antigas do iPhone, não renovações).
+**O que fazer:** No App Store Connect: App > Monetização > Assinaturas, abrir com.jesuscorner.app.premium_ai.monthly e .annual e retirar da venda. No Play Console: Monetizar > Produtos > Assinaturas, desativar os planos básicos premium-ai-monthly e premium-ai-annual. Depois de retirados e sem versões antigas em uso, apagar LEGACY_STORE_TIERS em `src/billing/storeTiers.js` e a linha 31 de `scripts/test-assinatura.mjs`. (O comentário em storeTiers.js já foi corrigido em 9/12/2026: o motivo real são compras novas feitas por versões antigas do app de iPhone, não só renovações.)
 
 **Arquivos:** `src/billing/storeTiers.js`, `scripts/test-assinatura.mjs`
 
-### Resumo da leitura e sugestões de pergunta podem gerar IA paga a cada pedido (R-x1)
+### ~~Resumo da leitura e sugestões de pergunta podem gerar IA paga a cada pedido (R-x1)~~ Resolvido
 
-O resumo da leitura e as sugestões de pergunta foram pensados para serem gerados uma vez por trecho e depois servidos pelo cache da Vercel. Mas o app manda o login da pessoa em cada pedido, e o cache da Vercel pode não guardar respostas a pedidos com login. Nesse caso, cada pessoa que abre o mesmo trecho dispara uma nova chamada de IA paga, que também gasta a cota mensal de IA dela.
+Resolvido em 9/12/2026 pelo S1, sem precisar do teste em produção: o resumo da leitura, as sugestões de pergunta e a pergunta da semana agora ficam no cache compartilhado do banco (`ai_shared_cache`, migração 0096 aplicada), e a resposta sai como `private`.
 
-**O que fazer:** Teste em produção. Abra o app no navegador do computador com uma conta Premium e abra as ferramentas do desenvolvedor, na aba Rede (Network). Abra duas vezes o resumo do mesmo trecho (de preferência com duas contas) e veja o cabeçalho 'x-vercel-cache' da chamada /api/generate-reading-summary. Se a segunda vez mostrar HIT, está certo e o item pode ser descartado. Se mostrar sempre MISS, decida entre duas opções: (a) pedir um cache no banco, com uma migração nova de duas tabelas que só o servidor grava; ou (b) aceitar o custo e trocar o cabeçalho para um cache privado, só no aparelho.
+### ~~Avisos antigos de 'resumo semanal' (X6): conferido, falta só apagar o código~~ Feito
 
-**Arquivos:** `api/generate-reading-summary.js`, `api/suggest-passage-questions.js`, `src/aiChat/readingSummaryStore.js`, `src/aiChat/passageQuestionStore.js`
-
-### Avisos antigos de 'resumo semanal' (X6): conferido, falta só apagar o código
-
-Conferido em 9/12/2026 no banco de produção: nenhum aviso 'weekly_digest' não lido. As linhas de weekly_digest em `src/components/NotificationBell.jsx` já podem ser apagadas (trabalho de código, sem passo seu).
-
-**Arquivos:** `src/components/NotificationBell.jsx`
+Resolvido. Conferido de novo em produção em 9/12/2026: nenhuma linha `weekly_digest`, nem lida nem não lida. As linhas foram apagadas de `NotificationBell.jsx`. Teste em `scripts/test-aviso-antigo-resumo.mjs`.
 
 ### ~~Pedidos de oração antigos ainda guardados por extenso no histórico da IA (T-x5)~~ Conferido
 
@@ -139,115 +133,87 @@ Quando a compra pelo Play for ligada, o servidor grava a assinatura mas nunca av
 
 **Arquivos:** `api/_lib/googlePlay.js`, `api/verify-google-play-purchase.js`, `api/google-play-rtdn.js`, `src/billing/subscriptionStore.js`, `src/screens/UpgradeScreen.jsx`, `android-twa/twa-manifest.json`
 
-### Período de carência da loja tira o Premium antes da hora (A10)
+### ~~Período de carência da loja tira o Premium antes da hora (A10)~~ Feito; vale conferir nas lojas
 
-Quando o cartão de quem assina pela App Store ou pelo Google Play falha, a loja dá alguns dias de carência em que a pessoa deveria continuar com acesso. O app trata esse estado como "pagamento atrasado" e corta o Premium na hora. Só acontece de fato se a carência estiver ligada na loja.
+Feito em 9/12/2026. Na App Store (status 4) e no Google Play (IN_GRACE_PERIOD), a carência agora conta como assinatura ativa: a pessoa continua com Premium enquanto a loja tenta cobrar de novo. Se a cobrança não vier, a loja avisa e o status muda para sem acesso, como antes. A regra do Stripe (atrasado = sem acesso) não mudou. Teste em `scripts/test-cancelamento.mjs`.
 
-**O que fazer:** Falta trocar duas linhas, e a troca é segura mesmo que a carência esteja desligada: em `api/_lib/apple.js`, o status 4 passa a valer 'active'; em `api/_lib/googlePlay.js`, SUBSCRIPTION_STATE_IN_GRACE_PERIOD passa a valer 'active'. Acrescentar esses dois casos em `scripts/test-cancelamento.mjs`. A regra do Stripe (atrasado = sem acesso) continua igual. Para saber se isso já afeta alguém hoje, confira na App Store Connect (App > Assinaturas > Billing Grace Period) e no Play Console (Monetizar > Assinaturas > planos premium-monthly e premium-annual > período de carência).
-
-**Arquivos:** `api/_lib/apple.js`, `api/_lib/googlePlay.js`, `scripts/test-cancelamento.mjs`
+**Para conferir (opcional):** se a carência está ligada na App Store Connect (App > Assinaturas > Billing Grace Period) e no Play Console (Monetizar > Assinaturas > planos premium-monthly e premium-annual > período de carência). Desligada, a mudança simplesmente não entra em ação.
 
 ### ~~Escolhas e consentimentos de cadastro não confirmado caem na conta de outra pessoa (A5)~~ Feito
 
 Feito em 9/12/2026. Consentimentos, plano, ordem e minutos guardados no aparelho ficam presos ao e-mail do cadastro (ou ao Google/Apple escolhido no login, por até 1 hora) e só são gravados nessa conta. Para qualquer outra, são apagados sem gravar. Dados antigos sem dono são descartados. Lógica em `src/auth/pendingForAccount.js`, teste em `scripts/test-pendentes-por-conta.mjs`.
 
-### Lembretes da conta antiga continuam chegando se a sessão cair sozinha (SH5)
+### ~~Lembretes da conta antiga continuam chegando se a sessão cair sozinha (SH5)~~ Feito
 
-Ao tocar em Sair, o aparelho já para de receber os lembretes da conta, e a próxima conta consegue ligar os próprios lembretes mesmo que a anterior tenha deixado a inscrição para trás. Falta um caso: quando a sessão cai sozinha (a pessoa saiu em outro aparelho ou o acesso foi revogado), este aparelho continua recebendo os lembretes e o resumo semanal da conta que saiu, até alguém ligar os lembretes de novo. Mudança de comportamento que já vale: sair desliga os lembretes neste aparelho, e quem entrar de novo precisa religá-los em Perfil.
+Feito em 9/12/2026. Quando a sessão cai sozinha (a pessoa saiu em outro aparelho ou o acesso foi revogado), o app cancela a inscrição de push deste aparelho, com prazo de 3 segundos e sem travar nada se falhar. A linha antiga no banco é apagada pelo próprio envio de lembretes, quando o serviço de push responde 404/410. Quem entrar de novo precisa religar os lembretes em Perfil, como já acontecia depois do Sair.
 
-**O que fazer:** Em `src/App.jsx`, no efeito de onAuthEvent (ramo SIGNED_OUT, linhas 1171-1172), cancelar também a inscrição de push no navegador: navigator.serviceWorker.ready → pushManager.getSubscription() → subscription.unsubscribe(), com limite de tempo e ignorando erros. Não tentar apagar a linha no banco, porque já não há sessão; a linha antiga é apagada pelo envio de lembretes quando o serviço de push responder 404/410.
+**Arquivos:** `src/notifications/pushDevice.js`, `src/App.jsx`, `scripts/test-lembretes-sessao-caiu.mjs`
 
-**Arquivos:** `src/App.jsx`, `src/notifications/pushStore.js`
-
-### ~~Autor de post anônimo ainda pode ser descoberto lendo as tabelas direto (C2)~~ Código feito e 0093 aplicada; falta a 0094 depois do deploy
+### ~~Autor de post anônimo ainda pode ser descoberto lendo as tabelas direto (C2)~~ Feito (0093 e 0094 aplicadas em 9/12/2026)
 
 Feito em 9/12/2026. O mural, a sala do capítulo e "meus pedidos" passam a ser lidos por funções do banco que devolvem autor e nome nulos em post anônimo de outra pessoa (migração 0093). A 0093 também deixa denunciar post anônimo sem o app saber o autor e refaz a regra do "orei" para não depender da coluna. A 0094 tira do app a leitura direta da coluna user_id das três tabelas. As duas foram testadas no banco de produção numa transação desfeita: post anônimo sem autor, leitura direta negada, e "orei", postar e apagar funcionando.
 
-**Ordem obrigatória:** (1) a 0093 já foi aplicada em produção em 9/12/2026, antes do deploy, porque o app novo usa as funções dela; (2) publicar o app; (3) aplicar a 0094 só depois, de preferência um dia depois, para os aparelhos com o app antigo em cache se atualizarem. O app antigo lê user_id direto, e com a 0094 o mural e a sala ficariam vazios para ele.
+**Ordem obrigatória:** (1) a 0093 já foi aplicada em produção em 9/12/2026, antes do deploy, porque o app novo usa as funções dela; (2) publicar o app; (3) a 0094 foi aplicada logo depois do deploy, no mesmo dia, a pedido da dona do app. O app antigo lê user_id direto, e com a 0094 o mural e a sala ficariam vazios para ele.
 
 Ficou de fora: na tela de denúncia do moderador, o nome de quem escreveu continua aparecendo mesmo quando o post denunciado é anônimo (vem da tabela de denúncias, não destas).
 
 **Arquivos:** `supabase/migrations/0093_autor_anonimo_por_funcao.sql`, `supabase/migrations/0094_fecha_coluna_autor.sql`, `src/groups/commentsStore.js`, `src/groups/chapterRoomStore.js`, `src/groups/prayerRequestsStore.js`, `src/groups/reportsStore.js`, `scripts/test-autor-anonimo.mjs`
 
-### Limite de IA pode ser furado com vários pedidos ao mesmo tempo (S2)
+### ~~Limite de IA pode ser furado com vários pedidos ao mesmo tempo (S2)~~ Feito
 
-A validação de entrada já foi feita (livro precisa ser válido, perguntas limitadas a 300 caracteres, nome em inglês vem do mapa do servidor). O que falta: o gasto só é registrado depois que a IA responde, então um assinante que dispare muitos pedidos em paralelo pode passar do limite mensal e do limite de 40 mensagens por dia antes de o contador subir. Risco baixo (exige conta paga e abuso intencional).
+Feito em 9/12/2026. Antes de gerar, o servidor reserva US$0,02 no gasto do mês numa operação única no banco (`reserve_ai_usage`). Se o mês já bateu o teto, recusa com 429 sem chamar a IA. No fim, a reserva é trocada pelo custo real (`settle_ai_usage`). O chat agora conta as perguntas do dia e grava a pergunta na mesma operação (`claim_chat_question`, com uma trava por pessoa). Se a resposta falhar, a pergunta é apagada e a vaga do dia volta. Testado no banco de produção numa transação desfeita: com o teto de US$0,03, a terceira reserva foi recusada; com limite de 2 perguntas, a terceira não foi gravada. Testes em `scripts/test-limite-ia-paralelo.mjs` e `scripts/test-limite-ia.mjs`. O limite de tokens de saída (opcional) não foi feito: um corte no meio quebraria as respostas estruturadas.
 
-**O que fazer:** Criar uma função no banco (nova migração), por exemplo reserve_ai_usage(user, month, est_micros, limit), que reserve o custo estimado de forma atômica e devolva falso se passar do limite; meterAi em `api/_lib/aiBudget.js` passa a reservar antes e acertar o valor real no fim. Para o limite diário de 40 do chat (`api/chat-about-text.js`), contar e inserir na mesma função. Opcional: definir maxOutputTokens no wrapper `api/_lib/ai.js`. Depois, aplicar a migração no Supabase.
+Migração `supabase/migrations/0095_reserva_atomica_ia.sql` aplicada no Supabase em 9/12/2026: as três funções existem e só o servidor pode chamá-las. O código entra em produção quando a branch for mesclada.
 
-**Arquivos:** `api/_lib/aiBudget.js`, `api/chat-about-text.js`, `api/_lib/ai.js`, `supabase/migrations/`
+### ~~Resumo, sugestões e pergunta da semana são gerados e pagos a cada pessoa (S1)~~ Feito
 
-### Resumo, sugestões e pergunta da semana são gerados e pagos a cada pessoa (S1)
+Feito em 9/12/2026. O resumo da leitura, as sugestões de pergunta e a pergunta da semana agora ficam guardados numa tabela só do servidor (`ai_shared_cache`), por tipo, trecho e idioma. A primeira pessoa paga a geração; as próximas recebem de lá, sem gastar o próprio limite de IA (o saldo só é conferido quando precisa gerar). Continua exigindo Premium. Essas três respostas e o contexto do capítulo agora saem como `private`, sem ficar na borda da Vercel. Sem a tabela, ou com o banco fora, os endpoints geram como antes. Para gerar de novo depois de mudar um prompt, basta apagar as linhas daquele tipo. Testado no banco de produção numa transação desfeita: só o servidor lê e grava, e um segundo pedido para o mesmo trecho mantém o primeiro. Lógica em `api/_lib/sharedCache.js`, teste em `scripts/test-cache-ia-compartilhado.mjs`.
 
-O resumo da leitura, as sugestões de pergunta e a pergunta da semana são iguais para todo mundo que lê o mesmo trecho, mas o app gera de novo (e paga a IA de novo) para cada assinante, porque o cache da Vercel não funciona em pedidos com login. Isso aumenta o custo e consome o limite mensal de IA de cada pessoa à toa. Além disso, essas respostas (e o contexto do capítulo) são marcadas como 'públicas' para cache, o que é errado para conteúdo que exige login.
+Migração `supabase/migrations/0096_cache_ia_compartilhado.sql` aplicada no Supabase em 9/12/2026: a tabela existe, com RLS ligado e fechada para o app. O código entra em produção quando a branch for mesclada.
 
-**O que fazer:** Criar uma nova migração com uma tabela de cache só para o servidor (ex.: ai_shared_cache com kind, key, lang, payload e unique(kind, key, lang)), no mesmo modelo de chapter_contexts. Em `api/generate-reading-summary.js`, `api/suggest-passage-questions.js` e `api/suggest-weekly-question.js`: procurar no cache antes de chamar a IA, devolver sem cobrar se achar, e gravar (com await) quando gerar. Nesses três e em `api/generate-chapter-context.js`, trocar o cabeçalho 'public, max-age=0, s-maxage=2592000, ...' por 'private'. Depois, aplicar a migração no Supabase.
+### ~~O arquivo principal do app está perto do limite do modo offline~~ Feito
 
-**Arquivos:** `api/generate-reading-summary.js`, `api/suggest-passage-questions.js`, `api/suggest-weekly-question.js`, `api/generate-chapter-context.js`, `supabase/migrations/`
+Feito em 9/12/2026. O gerador de PDF de "Exportar meu histórico" (cerca de 450 KB) e o painel admin (cerca de 225 KB) agora carregam só quando são usados. O arquivo principal caiu de 3,88 MB para 3,35 MB (3,19 MiB), com folga de cerca de 0,8 MiB até o limite de 4 MiB. Os pedaços separados também entram no precache, então exportar o PDF continua funcionando sem internet. O `npm run build` agora confere o tamanho no fim: avisa acima de 85% do limite e falha se algum arquivo passar dele, em vez de o app instalado deixar de abrir offline sem aviso. Conferido: o PDF é gerado normalmente e o app abre no navegador com o build novo. Teste em `scripts/test-tamanho-do-app.mjs`, conferência em `scripts/check-bundle-size.mjs`.
 
-### O arquivo principal do app está perto do limite do modo offline
+Se o aviso aparecer de novo, os próximos candidatos a carregar sob demanda são os textos de contexto em inglês (`src/data/bookInfo.en.js`, cerca de 190 KB) e os estudos prontos (`src/data/studies.js`, cerca de 220 KB).
 
-O app guarda os arquivos no aparelho para funcionar sem internet, e cada arquivo pode ter no máximo 4 MiB (cerca de 4,19 MB). O arquivo principal do JavaScript já tem cerca de 3,86 MB. Se passar do limite, o build continua saindo, mas esse arquivo deixa de ser guardado e o app instalado para de abrir sem internet.
+### ~~Botão Voltar do Android fecha o app em vez de voltar uma tela (SH3)~~ Código feito; falta testar num Android
 
-**O que fazer:** Dividir o código em partes carregadas sob demanda (por exemplo, com import() nas telas pesadas, como o painel admin) para o arquivo principal encolher. Até lá, conferir o tamanho de dist/assets/index-*.js a cada build. Aumentar o limite em vite.config.js é possível, mas deixa a primeira instalação mais pesada.
+Feito em 9/12/2026, só no Android com o app instalado (tela cheia ou app da Play Store). No navegador comum e no iPhone, nada muda. A cada Voltar do sistema, o app tenta nesta ordem: (1) fechar a última folha aberta; (2) tocar na seta de voltar ou no botão de fechar visível da tela, que fazem o que já faziam (a Reflexão salva a nota, a Oração sai do modo guiado, as subtelas da Bíblia, da Biblioteca e da Comunidade voltam um nível); (3) ir para Hoje. Em Hoje, sem nada aberto, o Voltar fecha o app.
 
-**Arquivos:** `vite.config.js`, `src/App.jsx`
+Conferido num navegador simulando Android instalado, nas telas de entrada e do questionário: o Voltar seguiu a seta de cada tela e, na tela inicial, saiu do app com um toque. As telas de dentro da conta não puderam ser abertas nesse teste (exigem login).
 
-### Botão Voltar do Android fecha o app em vez de voltar uma tela (SH3)
+**O que falta:** testar num aparelho Android de verdade, com o app instalado: abrir e fechar folhas, sair da leitura, voltar de uma subtela da Comunidade e da Biblioteca, voltar da Reflexão (a nota precisa ficar salva) e sair do app pelo Hoje.
 
-No Android (app instalado ou navegador), o botão ou gesto Voltar do sistema não leva à tela anterior do app. Ele fecha o app ou, depois de um pagamento ou de um login com Google, volta para a página externa. O app não registra a navegação interna no histórico do navegador.
+Botões de voltar novos precisam do atributo `data-voltar` (folhas feitas com FolhaInferior já se registram sozinhas). Lógica em `src/navigation/systemBack.js`, teste em `scripts/test-voltar-android.mjs`.
 
-**O que fazer:** Trabalho de código ainda não começado. Em `src/App.jsx`, só no Android instalado: colocar uma entrada no histórico e tratar o evento popstate com uma rotina de voltar (fechar a folha aberta; senão voltar à tela anterior; senão ir para Hoje; senão deixar o app sair). Essa rotina precisa respeitar o que cada tela faz ao voltar: Reflexão salva a nota (ReflectionScreen.jsx:339), Oração sai do modo guiado (PrayerScreen.jsx:168), e há subtelas internas na Jornada, na Biblioteca e na Comunidade. Depois, testar num aparelho Android real, porque esse comportamento não dá para conferir só pelo código.
+### ~~Releitura de capítulo já marcado não conta no desafio do grupo (C7)~~ Feito
 
-**Arquivos:** `src/App.jsx`, `src/screens/ReflectionScreen.jsx`, `src/screens/PrayerScreen.jsx`
+Feito em 9/12/2026. Ao marcar um trecho, um capítulo ou "Marcar lidos", todos os capítulos lidos na ação entram nos desafios ativos dos livros do escopo, não só os que viravam lidos pela primeira vez. Na tela de leitura, concluir (ou "Continuar lendo") um trecho que já estava concluído agora registra a releitura no desafio, sem mexer na marcação, na rotina do dia nem no fluxo guiado. Capítulo que já conta no desafio não é gravado de novo. Teste em `scripts/test-desafio-releitura.mjs`.
 
-### Releitura de capítulo já marcado não conta no desafio do grupo (C7)
+**Para conferir no aparelho:** entrar num desafio de um livro já lido, reler um trecho até o fim e ver o capítulo contar no placar do desafio.
 
-Quem entra num desafio de grupo e relê um capítulo que já tinha marcado como lido antes não vê esse capítulo contar no desafio. O app só registra no desafio os capítulos que viram "lidos" pela primeira vez, e para um capítulo já marcado a tela de leitura não registra nada ao concluir.
+### ~~Abrir link de amigo envia pedido de amizade sem avisar a pessoa (SH7)~~ Feito
 
-**O que fazer:** Em `src/App.jsx`, passar para recordChallengeProgressForNewlyDoneKeys todos os capítulos marcados na ação (não só os novos) em toggleSession (~linha 2965), na marcação de capítulo (~linha 3012) e em markChaptersManuallyFor (~linha 3042); gravar de novo é seguro, porque recordChallengeProgress junta sem duplicar. Em `src/screens/ReadingBlockView.jsx` (linhas 406 e 425, que só chamam onToggleSession se o trecho não estiver concluído), registrar o progresso do desafio também quando o capítulo já estava marcado e faz parte de um desafio ativo.
+Feito em 9/12/2026. Abrir o link /d/usuario não manda mais o pedido sozinho. Assim que existe sessão (já logado ou depois de entrar), o app mostra uma folha "Adicionar fulano?" com "Enviar pedido" e "Agora não". Depois do envio, a folha mostra o resultado: "Pedido enviado", "Já está a caminho" (já são amigos ou já existe pedido) ou, se falhar, um aviso na própria folha para tentar de novo. Link de usuário que não existe mais mostra "Link não encontrado"; o próprio link não pergunta nada. Conferido numa página de teste com os quatro casos. Folha em `src/components/FriendLinkSheet.jsx`, teste em `scripts/test-link-amigo.mjs`.
 
-**Arquivos:** `src/App.jsx`, `src/screens/ReadingBlockView.jsx`, `src/groups/challengesStore.js`
+**Para conferir no aparelho:** abrir o link de outra conta, logado e deslogado (entrando depois), e ver a pergunta aparecer.
 
-### Abrir link de amigo envia pedido de amizade sem avisar a pessoa (SH7)
+### ~~Denúncia mostra a hora errada e ainda há erros técnicos crus em telas do grupo (C15)~~ Feito
 
-Quem abre um link /d/usuario já logado (ou entra logo depois) envia automaticamente um pedido de amizade para o dono do link. Nenhuma mensagem na tela diz que o pedido foi enviado ou que falhou. Assim, a pessoa pode mandar um pedido sem saber.
+Feito em 9/12/2026. A tela de denúncia mostra quando a mensagem foi escrita e onde: "no mural" ou "na sala do capítulo". Se a mensagem já foi apagada, mostra "denunciada {quando}". Se a denúncia não carrega, a tela mostra o aviso em vez de ficar em branco. Comentar num pedido de oração e salvar os dados ou o aviso do grupo mostram mensagens traduzidas; o membro silenciado vê que um moderador limitou a participação dele. O texto técnico fica só no console.
 
-**O que fazer:** Em `src/App.jsx`, nos dois lugares que chamam redeemPendingFriendUsername (linhas 1104 e 2460), usar o resultado. Se deu certo, mostrar 'Pedido enviado.' (o texto já existe em translations.js, addFriends.requestSent) ou abrir Comunidade na seção de amigos. Se falhou, mostrar um aviso curto (texto novo em pt e en). Decisão opcional sua: pedir confirmação antes de enviar ('Adicionar @fulano?').
+### ~~Grupo que não existe mais deixa a tela do celular sem botão de voltar (C-x1)~~ Feito
 
-**Arquivos:** `src/App.jsx`, `src/friends/inviteLinkStore.js`, `src/i18n/translations.js`
+Feito em 9/12/2026. Um grupo que não está mais na lista da pessoa abre a tela "Grupo indisponível", com botão de voltar. Criar um grupo agora recarrega a lista antes de abri-lo, para essa tela não aparecer por engano.
 
-### Denúncia mostra a hora errada e ainda há erros técnicos crus em telas do grupo (C15)
+### ~~Cartão do plano do grupo diz "1 pessoas fazendo" (plural errado) (C14)~~ Feito
 
-Já corrigido: frases prontas do desafio traduzidas, plurais ("1 mensagem", "Quer te acompanhar"), fim do desafio às 23:59 e erros traduzidos em membros e denúncias. Falta: na tela de denúncia, a linha "no mural · {quando}" mostra a hora da denúncia, não da mensagem, e diz "mural" mesmo quando a mensagem é da sala do capítulo; se a denúncia não carrega, a tela fica em branco. E três pontos ainda mostram o texto técnico do banco, inclusive para o membro silenciado que tenta comentar num pedido de oração depois da 0089.
+Feito em 9/12/2026: com uma pessoa só, o cartão diz "1 pessoa fazendo" / "1 person doing it". Teste em `scripts/test-comunidade-textos.mjs` (cobre também C15 e C-x1).
 
-**O que fazer:** Em `src/screens/ReportedMessageScreen.jsx:132`, trocar o rótulo para "denunciada {quando}" (ou buscar o created_at da mensagem em getGroupReportDetail pelo message_kind/message_id) e escolher o texto pelo message_kind. Em `src/groups/reportsStore.js:58`, lançar o erro em vez de devolver null, para a tela mostrar groupReport.loadError. Em `src/screens/PrayerRequestDetailScreen.jsx:89` e `src/screens/GroupAdminScreen.jsx:135` e :155, mostrar uma mensagem traduzida e deixar err.message só no console.error.
+### ~~Voltar do cadastro faz a pessoa refazer todo o questionário inicial (A-x4)~~ Feito
 
-**Arquivos:** `src/screens/ReportedMessageScreen.jsx`, `src/groups/reportsStore.js`, `src/screens/PrayerRequestDetailScreen.jsx`, `src/screens/GroupAdminScreen.jsx`
-
-### Grupo que não existe mais deixa a tela do celular sem botão de voltar (C-x1)
-
-O "tem certeza?" antes de tornar alguém admin já foi feito. Falta: se o app tenta abrir um grupo que não está mais na lista da pessoa (foi removida, abriu por uma notificação antiga ou o carregamento falhou), no celular aparece só a tela vazia "nenhum grupo", sem botão de voltar.
-
-**O que fazer:** Em `src/screens/GroupsScreen.jsx`, perto da linha 76, adicionar um efeito que limpa o grupo aberto quando a lista já carregou e o grupo não está nela, por exemplo useEffect(() => { if (loaded && openGroupId && !openGroup) setOpenGroupId(null) }, [loaded, openGroupId, openGroup]). Cuidado: loaded não volta a false no reload, então é preciso não fechar o grupo recém-criado (handleCreateGroup, linha 91) antes do recarregamento terminar; a alternativa mais simples é passar onBack={() => setOpenGroupId(null)} para GroupsEmptyState (linha 154) com um botão de voltar visível no celular.
-
-**Arquivos:** `src/screens/GroupsScreen.jsx`, `src/screens/GroupMembersScreen.jsx`
-
-### Cartão do plano do grupo diz "1 pessoas fazendo" (plural errado) (C14)
-
-A contagem real de quem aceitou o plano do grupo já está pronta (passa a valer com a 0089; até lá a tela mostra 1 sem quebrar). Falta o ajuste de texto: quando só uma pessoa aceitou, o cartão mostra "1 pessoas fazendo" / "1 people doing it", o que acontece sempre antes da 0089 e com frequência depois.
-
-**O que fazer:** Em `src/i18n/translations.js`, criar authorByGroupOne ('{author} · 1 pessoa fazendo' / '{author} · 1 person doing it') ao lado de authorByGroup (linhas 2306 e 5847), e em `src/screens/AddStudyScreen.jsx:326` usar a versão One quando acceptedCount for 1.
-
-**Arquivos:** `src/i18n/translations.js`, `src/screens/AddStudyScreen.jsx`, `src/groups/groupPlansStore.js`
-
-### Voltar do cadastro faz a pessoa refazer todo o questionário inicial (A-x4)
-
-Se a pessoa chega ao cadastro e toca em Voltar, o questionário inicial recomeça do zero e todas as respostas se perdem. E se ela tinha escolhido a ordem cronológica e, refazendo, escolhe a bíblica, o plano cronológico antigo continua gravado.
-
-**O que fazer:** Falta código: em `src/App.jsx`, guardar as respostas ao voltar do cadastro e passá-las para o OnboardingFlow como respostas iniciais. Em `src/screens/OnboardingFlow.jsx`, começar cada pergunta com a resposta guardada e abrir direto no último passo. Em finishOnboarding (`src/App.jsx`), chamar persistActiveAltPlan(null, null) quando a escolha não for cronológica.
-
-**Arquivos:** `src/App.jsx`, `src/screens/OnboardingFlow.jsx`
+Feito em 9/12/2026. Voltar no cadastro agora reabre o questionário direto na tela "Seu plano está pronto", com todas as respostas guardadas. Essa tela ganhou um botão de voltar, que refaz o caminho pergunta por pergunta com cada resposta já marcada. Ao concluir de novo, uma escolha anterior não sobra: sem ordem cronológica, o plano cronológico gravado sai; sem livro de início, o ponto de partida antigo também sai. Conferido no navegador: questionário com lembrete às 21:30 → cadastro → Voltar → resultado com 21:30, e Voltar dali passa pelas perguntas. Teste em `scripts/test-voltar-do-cadastro.mjs`, lógica em `src/onboarding/onboardingDraft.js`.
 
 ### Bíblia em inglês (NLT): 22 versículos faltando e tabelas de Números embaralhadas (R6)
 
@@ -257,82 +223,47 @@ Quem lê em inglês não vê 22 versículos, porque o texto deles não está no 
 
 **Arquivos:** `scripts/build-bible-text.mjs`, `scripts/build-bible-search-index.mjs`, `public/bible-text/en-nlt/numbers.json`, `src/sw.js`
 
-### Resumo semanal: falta agendar novas tentativas no domingo (S4)
+### ~~Resumo semanal: falta agendar novas tentativas no domingo (S4)~~ Feito
 
-O envio do resumo semanal já lê todo mundo em ordem estável, não joga fora a semana se o texto escrito falhar e para sozinho antes do limite de tempo. Mas, se parar no meio (muita gente), quem ficou para trás só recebe se a função rodar de novo no mesmo domingo, e hoje existe um único horário agendado (23:00 UTC).
+Feito em 9/12/2026. O `vercel.json` agenda quatro rodadas do resumo semanal no domingo (23:00, 23:10, 23:20 e 23:30 UTC). Cada rodada para sozinha antes de 5 minutos, então nunca se sobrepõem, e quem já recebeu é pulado. Quem ficou para trás numa rodada recebe na seguinte. Teste em `scripts/test-resumo-semanal-rodadas.mjs`. Entra em ação quando a branch for publicada.
 
-**O que fazer:** Em vercel.json, dentro de "crons", acrescentar três entradas para o mesmo endereço, com 10 minutos de distância (nunca sobrepostas): {"path": "/api/send-weekly-digest", "schedule": "10 23 * * 0"}, {"path": "/api/send-weekly-digest", "schedule": "20 23 * * 0"} e {"path": "/api/send-weekly-digest", "schedule": "30 23 * * 0"}. Quem já recebeu é pulado automaticamente. Depois, publicar na Vercel.
+### ~~Aviso enviado pelo painel: falha ao carregar aparelhos não aparece na tela (S5)~~ Feito
 
-**Arquivos:** `vercel.json`, `api/send-weekly-digest.js`
+Feito em 9/12/2026. Quando o servidor não consegue carregar os aparelhos de parte das pessoas, o painel (no computador e no celular) mostra "Alguns aparelhos não puderam ser carregados: parte das notificações pode não ter saído", além dos números.
 
-### Aviso enviado pelo painel: falha ao carregar aparelhos não aparece na tela (S5)
+### ~~Exportar registro de moderação corta em 1.000 linhas (S6)~~ Feito
 
-O cálculo de leitura dos grupos grandes e o envio de push em massa já foram corrigidos, e a tela de grupos mostra '—' quando a leitura não carrega. Falta um detalhe: quando o servidor não consegue carregar a lista de aparelhos de parte dos destinatários, ele avisa (pushError), mas o painel ignora o aviso e mostra só os números, como se tudo tivesse dado certo.
+Feito em 9/12/2026. A exportação lê o registro inteiro em páginas e mantém a ação mais recente no topo do arquivo.
 
-**O que fazer:** Em `src/screens/AdminScreen.jsx`, no resultado do envio (perto da linha 990), mostrar uma linha de alerta quando result.pushError for verdadeiro (ex.: 'Alguns aparelhos não puderam ser carregados; parte das notificações pode não ter saído'). Na tela de envio do celular (AdminMobileShell.jsx, função submit perto da linha 1135), guardar o retorno de sendBroadcast e mostrar o mesmo alerta em vez de só 'enviado'.
+### ~~Painel admin carrega as duas versões (computador e celular) ao mesmo tempo (S15)~~ Feito
 
-**Arquivos:** `src/screens/AdminScreen.jsx`, `src/screens/AdminMobileShell.jsx`, `api/admin/broadcast.js`
+Feito em 9/12/2026. O painel monta só a versão do tamanho de tela atual: as métricas são buscadas uma vez e cada abertura entra uma vez só no registro de acesso. Ficou de fora o opcional de mostrar o custo real de IA do mês ao lado do estimado do dia. Teste em `scripts/test-painel-admin.mjs` (cobre também S5 e S6).
 
-### Exportar registro de moderação corta em 1.000 linhas (S6)
+### ~~Documento de LGPD não cita as conversas com a IA~~ Feito
 
-As listas grandes do painel, dos lembretes e dos alertas já são lidas por inteiro. Sobrou o botão 'Exportar registro de moderação': ele traz no máximo as 1.000 ações mais recentes, embora o código diga que é o registro completo. O registro fica guardado por 24 meses, então esse número pode ser passado com o tempo e o arquivo sai incompleto sem aviso.
+Feito em 9/12/2026. Em `docs/lgpd.md`: `text_ai_chats` entrou na tabela de dados sensíveis, com o que é guardado em cada caso, os 60 dias de `api/retention.js`, a exportação e a exclusão junto com a conta. Na seção 6, `ai_conversations`/`ai_messages` (que não existem) viraram `text_ai_chats`. A linha da Anthropic nos operadores deixou de dizer "futuro": hoje ela recebe, pelo Vercel AI Gateway, o texto da escrita assistida, só com o consentimento `ai_processing`.
 
-**O que fazer:** Em `api/admin/moderation.js`, na função exportLog, trocar a consulta com .limit(1000) por fetchAllPaged (de `api/_lib/paged.js`) com order ['created_at', 'id'] e inverter a lista no fim (para manter a mais recente primeiro). Se preferir manter o corte, mudar o texto do botão para 'últimas 1.000 ações'.
+### ~~Passagens famosas da busca aparecem em português para quem usa em inglês (N10)~~ Feito
 
-**Arquivos:** `api/admin/moderation.js`, `src/i18n/translations.js`
+Feito em 9/12/2026. Cada passagem de `src/data/passagensComNome.js` ganhou nome e palavras em inglês (ex.: "The Prodigal Son", "Daniel in the Lions' Den"). Em inglês, "Passagens mais procuradas" e os resultados mostram o nome em inglês, e a busca acha pelo inglês e também pelo português. Em português nada muda. Teste em `scripts/test-passagens-em-ingles.mjs`.
 
-### Painel admin carrega as duas versões (computador e celular) ao mesmo tempo (S15)
+**Para revisar:** os nomes em inglês foram escolhidos a dedo, como os em português; vale a mesma revisão da lista (`src/data/passagensComNome.js`).
 
-Já foi feito: a lista de pagamentos pendentes aparece na visão geral, 'grupos ativos' virou 'total de grupos' e o custo de IA do dia está marcado como estimado. Falta: o painel monta a versão de computador e a de celular juntas (só esconde uma pelo visual), então as métricas são buscadas duas vezes e cada abertura do painel aparece duplicada no registro de acesso do admin.
+### ~~No iPhone, "Salvar imagem" do dia e PDF das Métricas não salvam (T-x3)~~ Código feito; falta testar no iPhone
 
-**O que fazer:** Em `src/screens/AdminScreen.jsx`, montar só uma das duas versões, escolhida por um matchMedia com o mesmo ponto de quebra do index.css (classes hide-on-mobile/hide-on-desktop), em vez de renderizar as duas e esconder por CSS. Opcional: em `api/admin/metrics.js`, somar ai_usage_monthly.cost_micros do mês atual para mostrar o custo real do mês ao lado do estimado do dia.
+Código feito em 9/12/2026. Um jeito único de salvar arquivo (`src/utils/saveFile.js`): no iPhone e no iPad (app ou navegador), a imagem do dia e o PDF das Métricas vão pela folha de compartilhar do sistema, que tem "Salvar imagem" e "Salvar em Arquivos". Se a folha não abrir, o arquivo abre numa aba, e a visualização do sistema tem o botão de salvar. Nos outros aparelhos continua o download direto. A tela de Métricas já carrega o gerador de PDF ao abrir, para a folha sair logo depois do toque. Conferido no navegador: no computador, os dois arquivos baixam; num iPhone simulado, os dois vão para a folha de compartilhar. Teste em `scripts/test-salvar-no-iphone.mjs`.
 
-**Arquivos:** `src/screens/AdminScreen.jsx`, `src/screens/AdminMobileShell.jsx`, `api/admin/metrics.js`
+**Falta:** testar num iPhone de verdade, no app e no Safari: "Salvar imagem" na tela de dia concluído e "Exportar meu histórico" nas Métricas. Se no app a folha não aparecer, a alternativa nativa (@capacitor/share + @capacitor/filesystem) pede pacotes novos e uma build nova na App Store.
 
-### Documento de LGPD não cita as conversas com a IA
+### ~~Ajustar plano diz "a Bíblia termina em…" para quem usa "Minha ordem"~~ Feito
 
-As conversas com a IA sobre o texto (e os rascunhos de pedido de oração) são conteúdo pessoal guardado por 60 dias, mas o documento de privacidade interno não lista essa tabela; ele ainda fala de tabelas de IA que não existem (ai_conversations e ai_messages).
+Resolvido. O rodapé do Ajustar recebe `customPlan` (mesmo critério de Meu Plano e Métricas: `Array.isArray(session.planBooks)`) e, para "Minha ordem", diz "seu plano termina em {data}" / "your plan ends in {date}". Teste em `scripts/test-ajustar.mjs`.
 
-**O que fazer:** Em `docs/lgpd.md`, acrescentar text_ai_chats na tabela 'Dados sensíveis' (perto da linha 100), com a retenção de 60 dias definida em `api/retention.js`, e na seção 6 trocar ai_conversations/ai_messages por text_ai_chats.
+### ~~Mudar "Quem vê" e abrir a Bíblia faz a anotação esquecer a mudança~~ Código feito; falta testar no aparelho
 
-**Arquivos:** `docs/lgpd.md`
+Resolvido. O retrato de como a anotação estava ao abrir (`openedSnapshot`, em `guardadaMath.js`) vai junto ao abrir a Bíblia (`{ noteId, opened }`) e, na volta, a página reaproveita esse retrato em vez de tirar um novo. Assim, grupos acrescentados recebem a anotação e grupos tirados perdem o post. Teste em `scripts/test-guardada.mjs`.
 
-### Passagens famosas da busca aparecem em português para quem usa em inglês (N10)
+### ~~Texto da linha "Minha assinatura" duplicado em duas telas~~ Feito
 
-Quase tudo deste item já está traduzido: o botão "Abrir…", o tipo da busca recente, o nome do livro nos estudos e o tipo de pregação na busca da Biblioteca. Falta uma parte. A lista "Passagens mais procuradas" e a busca por nome de passagem (ex.: "O filho pródigo") só têm nomes em português. Quem usa o app em inglês vê esses nomes e precisa digitar em português.
+Resolvido. `subscriptionSub(subscription, hasPremium, lang)` agora mora em `src/screens/profileSubscription.js` e as duas telas (ProfileScreen e ProfileSheet) usam essa mesma função. Teste em `scripts/test-assinatura-perfil.mjs`; `test-cancelamento.mjs` passou a olhar o arquivo compartilhado.
 
-**O que fazer:** Código: acrescentar nomeEn e palavrasEn a cada passagem em `src/data/passagensComNome.js`. Depois usar esses campos quando o idioma for inglês, em `src/screens/BuscaScreen.jsx` (lista de destaque) e em searchPassages, em `src/busca/palavra.js`. Os nomes em inglês são escolhidos a dedo, então você precisa revisar a lista (a lista em português também ainda espera a sua revisão).
-
-**Arquivos:** `src/data/passagensComNome.js`, `src/busca/palavra.js`, `src/screens/BuscaScreen.jsx`
-
-### No iPhone, "Salvar imagem" do dia e PDF das Métricas não salvam (T-x3)
-
-No app do iPhone, o botão "Salvar imagem" da tela de dia concluído e a exportação do PDF das Métricas usam um tipo de download que o iOS ignora. Nada é salvo e nenhum aviso aparece.
-
-**O que fazer:** Código: no iOS, mandar a imagem pela folha de compartilhar do sistema (que tem a opção "Salvar imagem"), como o botão Compartilhar já faz, em `src/routine/dayCompleteImage.js`. Fazer o mesmo com o PDF em `src/metrics/exportMetricsPdf.js`. Depois, você testa num iPhone de verdade. A alternativa nativa (@capacitor/share + @capacitor/filesystem) exige pacotes novos, rodar npx cap sync e enviar uma build nova para a App Store.
-
-**Arquivos:** `src/routine/dayCompleteImage.js`, `src/metrics/exportMetricsPdf.js`, `src/screens/DayShareScreen.jsx`
-
-### Ajustar plano diz "a Bíblia termina em…" para quem usa "Minha ordem"
-
-No rodapé de "Ajustar plano", a frase diz "a Bíblia termina em {data}" mesmo quando a pessoa escolheu só alguns livros. A data já é a dos livros escolhidos, mas o texto fala da Bíblia toda.
-
-**O que fazer:** Código: em weekFooter (`src/meuPlano/ajustarMath.js:222-227`), quando houver livros escolhidos, usar um texto como "seu plano termina em {data}". Isso pede uma chave nova em pt e en em `src/i18n/translations.js`, ao lado de ajBibleEnds (linhas 642 e 4384). A informação de que há livros escolhidos (session.planBooks) deve ser passada a partir de `src/screens/AjustarPlanoScreen.jsx:231`.
-
-**Arquivos:** `src/meuPlano/ajustarMath.js`, `src/screens/AjustarPlanoScreen.jsx`, `src/i18n/translations.js`
-
-### Mudar "Quem vê" e abrir a Bíblia faz a anotação esquecer a mudança
-
-Numa anotação já finalizada, a pessoa pode mudar os grupos em "Quem vê", abrir um versículo na Bíblia e depois voltar. Nesse caso, a página da anotação esquece como estava antes. Ao fechar, os grupos acrescentados não recebem a anotação, e um grupo tirado fica com o post na sala, embora a anotação diga que ele não vê mais.
-
-**O que fazer:** Código: em `src/screens/AnotarScreen.jsx` (openInBible), guardar o retrato de como a anotação estava ao abrir (se já estava finalizada e quais grupos tinha) junto com o 4º argumento que já é passado ao abrir a Bíblia. Ao voltar, reaproveitar esse retrato em vez de tirar um novo (`src/screens/AnotarScreen.jsx:74-77` e o caminho de volta em `src/screens/PaginaDeAnotacao.jsx`).
-
-**Arquivos:** `src/screens/AnotarScreen.jsx`, `src/screens/PaginaDeAnotacao.jsx`
-
-### Texto da linha "Minha assinatura" duplicado em duas telas
-
-O texto que descreve a assinatura no Perfil está copiado em dois lugares (celular e computador). Hoje as duas cópias são iguais, mas já divergiram antes, e uma das telas chegou a mostrar o valor mensal de uma assinatura já cancelada.
-
-**O que fazer:** Mudança pequena e sem urgência: mover a função subscriptionSub para `src/screens/profileSubscription.js` e usá-la em ProfileScreen.jsx e ProfileSheet.jsx.
-
-**Arquivos:** `src/screens/ProfileScreen.jsx`, `src/screens/ProfileSheet.jsx`, `src/screens/profileSubscription.js`

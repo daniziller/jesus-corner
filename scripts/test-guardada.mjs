@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import {
   longDate, savedTitle, savedHeaderLine, summaryLabel, summaryNote, wordsFingerprint, summaryPlan, storedSummary, summaryParts,
   savedPoints, savedNumbers, pointsLabel, passagesLabel, markLabel, savedPassages, passagesToMark, markState, readLine,
-  groupPostOfNote, groupsToShare, postsToRemove, nextGroupPosts, sharedLine, shareTextOfNote,
+  groupPostOfNote, groupsToShare, openedSnapshot, postsToRemove, nextGroupPosts, sharedLine, shareTextOfNote,
 } from '../src/anotar/guardadaMath.js'
 import { openNote, notePayload } from '../src/anotar/anotarMath.js'
 
@@ -119,6 +119,17 @@ check('en: três números', savedNumbers(nota, 'en').map(n => `${n.value} ${n.la
 check('en: linha de leitura', readLine(nota, 'en').startsWith(`${palavras} words`), true)
 check('en: confirmação de compartilhar', [sharedLine(grupos, ['g1'], 'en'), sharedLine(grupos, ['g1', 'g2', 'g3'], 'en').startsWith('Shared with Grupo Semente, ')], ['Shared with Grupo Semente.', true])
 check('en: rótulos', [summaryLabel('en'), markLabel('en'), savedTitle({ title: '' }, 'en')], ['What stayed from this note', 'Mark in the Bible', 'Untitled'])
+
+// Abrir a Bíblia e voltar não troca o retrato de como a anotação estava.
+{
+  const depois = { finalizedAt: '2026-01-01', sharedGroupIds: ['g1', 'g2'] }
+  const antes = { wasFinalized: true, sharedGroupIds: ['g1'] }
+  check('retrato: primeira abertura', [openedSnapshot(depois, { noteId: 'n' }), openedSnapshot({ finalizedAt: null }, {})], [{ wasFinalized: true, sharedGroupIds: ['g1', 'g2'] }, { wasFinalized: false, sharedGroupIds: [] }])
+  check('retrato: volta da Bíblia usa o de antes', openedSnapshot(depois, { noteId: 'n', opened: antes }), antes)
+  check('retrato: g2 ainda vai ao grupo depois da volta', groupsToShare({ chosen: depois.sharedGroupIds, wasFinalized: true, finalizedNow: false, sharedBefore: openedSnapshot(depois, { opened: antes }).sharedGroupIds }), ['g2'])
+  const anotar = readFileSync(new URL('../src/screens/AnotarScreen.jsx', import.meta.url), 'utf8')
+  check('AnotarScreen leva o retrato ao abrir a Bíblia', [/opened\.current = openedSnapshot\(draft, target\)/.test(anotar), /\{ noteId: draft\.id, opened: opened\.current \}/.test(anotar)], [true, true])
+}
 
 console.log(failures === 0 ? '\nTudo certo.' : `\n${failures} falha(s).`)
 if (failures) process.exit(1)

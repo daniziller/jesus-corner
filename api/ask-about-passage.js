@@ -16,7 +16,7 @@
 // por dia, de propósito — não tem sentido dar 40+40 perguntas separadas).
 import { createClient } from '@supabase/supabase-js'
 import { answerAboutPassage } from './_lib/ai.js'
-import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
@@ -176,7 +176,7 @@ export default async function handler(req, res) {
     answer = await meterAi(caller.id, 'pergunta-trecho', () => answerAboutPassage({ book, chapter, verseStart, verseEnd, passageText, bookInfo, question: cleanQuestion, lang: cleanLang, tone: cleanTone }))
   } catch (err) {
     console.error('[ask-about-passage] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    return aiFailureResponse(res, err)
   }
 
   // "Quem não cita, não responde": outcome=answer exige as duas citações E
