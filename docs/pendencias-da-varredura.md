@@ -251,13 +251,11 @@ Feito em 9/12/2026. Cada passagem de `src/data/passagensComNome.js` ganhou nome 
 
 **Para revisar:** os nomes em inglês foram escolhidos a dedo, como os em português; vale a mesma revisão da lista (`src/data/passagensComNome.js`).
 
-### No iPhone, "Salvar imagem" do dia e PDF das Métricas não salvam (T-x3)
+### ~~No iPhone, "Salvar imagem" do dia e PDF das Métricas não salvam (T-x3)~~ Código feito; falta testar no iPhone
 
-No app do iPhone, o botão "Salvar imagem" da tela de dia concluído e a exportação do PDF das Métricas usam um tipo de download que o iOS ignora. Nada é salvo e nenhum aviso aparece.
+Código feito em 9/12/2026. Um jeito único de salvar arquivo (`src/utils/saveFile.js`): no iPhone e no iPad (app ou navegador), a imagem do dia e o PDF das Métricas vão pela folha de compartilhar do sistema, que tem "Salvar imagem" e "Salvar em Arquivos". Se a folha não abrir, o arquivo abre numa aba, e a visualização do sistema tem o botão de salvar. Nos outros aparelhos continua o download direto. A tela de Métricas já carrega o gerador de PDF ao abrir, para a folha sair logo depois do toque. Conferido no navegador: no computador, os dois arquivos baixam; num iPhone simulado, os dois vão para a folha de compartilhar. Teste em `scripts/test-salvar-no-iphone.mjs`.
 
-**O que fazer:** Código: no iOS, mandar a imagem pela folha de compartilhar do sistema (que tem a opção "Salvar imagem"), como o botão Compartilhar já faz, em `src/routine/dayCompleteImage.js`. Fazer o mesmo com o PDF em `src/metrics/exportMetricsPdf.js`. Depois, você testa num iPhone de verdade. A alternativa nativa (@capacitor/share + @capacitor/filesystem) exige pacotes novos, rodar npx cap sync e enviar uma build nova para a App Store.
-
-**Arquivos:** `src/routine/dayCompleteImage.js`, `src/metrics/exportMetricsPdf.js`, `src/screens/DayShareScreen.jsx`
+**Falta:** testar num iPhone de verdade, no app e no Safari: "Salvar imagem" na tela de dia concluído e "Exportar meu histórico" nas Métricas. Se no app a folha não aparecer, a alternativa nativa (@capacitor/share + @capacitor/filesystem) pede pacotes novos e uma build nova na App Store.
 
 ### Ajustar plano diz "a Bíblia termina em…" para quem usa "Minha ordem"
 

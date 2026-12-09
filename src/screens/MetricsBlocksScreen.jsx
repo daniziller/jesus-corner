@@ -14,7 +14,7 @@
 // "Exportar meu histórico" gera um PDF de verdade (exportMetricsPdf.js,
 // jsPDF) com os mesmos números desta tela e de 30b — nada é fingido: quem
 // não tem nenhum capítulo lido ainda recebe um PDF real, só que com zeros.
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { BOOK_EN, computeMetricsBlocks, computeTestamentTotals, computeMetricsBlockBooks } from '../data/metricsBlocks'
@@ -24,6 +24,9 @@ export default function MetricsBlocksScreen({ session, completedSet, onBack }) {
   const { lang } = session
   const L = (k, vars) => t(`metrics.${k}`, vars, lang)
   const [openBlockId, setOpenBlockId] = useState(null)
+  // Já carrega o gerador de PDF ao abrir a tela: no iPhone a folha de
+  // compartilhar precisa abrir logo depois do toque em exportar (T-x3).
+  useEffect(() => { import('jspdf').catch(() => {}) }, [])
 
   const metricsBlocks = computeMetricsBlocks(completedSet)
   const { ot, nt } = computeTestamentTotals(metricsBlocks)

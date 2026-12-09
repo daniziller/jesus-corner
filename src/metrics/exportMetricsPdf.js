@@ -8,6 +8,8 @@
 // de caber no limite do modo offline (ver vite.config.js). O pedaço
 // separado também entra no precache, então exportar funciona sem internet.
 
+import { saveBlobAsFile } from '../utils/saveFile'
+
 const MARGIN_X = 14
 const PAGE_BOTTOM = 280
 const COL_X = [MARGIN_X, 120, 155, 182]
@@ -70,5 +72,8 @@ export async function exportMetricsPdf(model) {
     y += 6
   }
 
-  doc.save(fileName)
+  // No iPhone/iPad, doc.save() (um link com download) era ignorado e nada
+  // era salvo (T-x3): o arquivo vai pela folha de compartilhar do sistema,
+  // que tem "Salvar em Arquivos". Nos outros aparelhos, download direto.
+  return saveBlobAsFile(doc.output('blob'), fileName, { title })
 }
