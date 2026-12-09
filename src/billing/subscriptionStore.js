@@ -226,6 +226,37 @@ export async function startIOSPurchase({ productId }) {
   return result
 }
 
+// "Restaurar compras" (exigido pela Apple, diretriz 3.1.1): a App Store
+// devolve as assinaturas ativas desta conta Apple e cada uma é conferida
+// no servidor como uma compra nova (que confere também se a compra é desta
+// conta do app). 'restored' se alguma ficou ativa, 'none' se não havia
+// nada. Lança 'account_mismatch' quando a assinatura é de outra conta do
+// app, e 'restore_failed' em qualquer outra falha.
+export async function restoreIOSPurchases() {
+  if (!isIOSApp()) return 'none'
+  let transactions = []
+  try {
+    ;({ transactions = [] } = await StoreKitPlugin.restorePurchases())
+  } catch {
+    throw new Error('restore_failed')
+  }
+  let restored = false
+  let mismatch = false
+  for (const tx of transactions) {
+    try {
+      const result = await authorizedPost('/api/verify-apple-purchase', { jws: tx.jws, productId: tx.productId })
+      if (result?.active) restored = true
+      await StoreKitPlugin.finishTransaction({ transactionId: tx.transactionId }).catch(() => {})
+    } catch (err) {
+      if (err?.message === 'account_mismatch') mismatch = true
+      else if (err?.message !== 'unknown_product') throw new Error('restore_failed')
+    }
+  }
+  if (restored) return 'restored'
+  if (mismatch) throw new Error('account_mismatch')
+  return 'none'
+}
+
 // ─── Gerenciar assinatura — provider-aware ─────────────────────────────────
 //
 // Usado tanto em UpgradeScreen.jsx quanto em ProfileScreen.jsx, pra não

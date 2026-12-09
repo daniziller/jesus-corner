@@ -21,13 +21,14 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import {
   startCheckout, isPremiumActive, isCancelScheduled, getManageSubscriptionUrl,
-  getDigitalGoodsService, getPlaySkuDetails, startPlayBillingPurchase, restorePlayPurchases,
+  getDigitalGoodsService, getPlaySkuDetails, startPlayBillingPurchase, restorePlayPurchases, restoreIOSPurchases,
   isIOSApp, getIOSProducts, startIOSPurchase,
 } from '../billing/subscriptionStore'
 import { PAID_PLANS, GOOGLE_PLAY_PRODUCT_IDS, paidPlanCents, annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
 import { FREE_FEATURES, PREMIUM_FEATURES } from '../billing/planFeatures'
 import { formatAmount } from '../billing/formatAmount'
 import { redeemInviteCode } from '../invites/inviteStore'
+import { termsUrl, privacyUrl } from '../utils/legalLinks'
 import { trackOnboardingEvent } from '../analytics/onboardingEvents'
 import Cabecalho from '../components/comunidade/Cabecalho'
 import { apiUrl } from '../lib/apiUrl'
@@ -55,6 +56,8 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   const [redeeming, setRedeeming] = useState(false)
   const [redeemError, setRedeemError] = useState('')
   const [redeemResult, setRedeemResult] = useState(null)
+  const [restoring, setRestoring] = useState(false)
+  const [restoreMsg, setRestoreMsg] = useState(null) // { key, ok }
   // 'stripe' (web) | 'google_play' (TWA via Play) | 'apple' (app iOS)
   const [storeContext, setStoreContext] = useState('stripe')
   const [storePrices, setStorePrices] = useState({}) // productId -> preço real da loja
@@ -198,6 +201,31 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
       setError(t('billing.managePortalFallbackError', undefined, lang))
       setResubscribing(true)
     }
+  }
+
+  // "Restaurar compras" (Apple 3.1.1): quem já assina pela conta Apple —
+  // outro iPhone, app reinstalado — recupera o Premium sem pagar de novo.
+  async function handleRestore() {
+    if (restoring) return
+    setRestoring(true)
+    setRestoreMsg(null)
+    try {
+      const result = await restoreIOSPurchases()
+      if (result === 'restored') {
+        await Promise.resolve(onSubscriptionRefreshed?.()).catch(() => {})
+        setRestoreMsg({ key: 'billing.restoreDone', ok: true })
+      } else {
+        setRestoreMsg({ key: 'billing.restoreNone', ok: false })
+      }
+    } catch (err) {
+      setRestoreMsg({ key: err?.message === 'account_mismatch' ? 'billing.restoreMismatch' : 'billing.restoreError', ok: false })
+    } finally {
+      setRestoring(false)
+    }
+  }
+
+  function openLegal(url) {
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   async function handleRedeem() {
@@ -362,6 +390,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
               {submitLabel}
             </button>
             <p style={s.cancelNote}>{t('billing.cancelAnytime', undefined, lang)}</p>
+            {isStoreContext && <p style={s.autoRenewNote}>{t(`billing.autoRenewNote.${storeContext}`, undefined, lang)}</p>}
           </>
         )}
 
@@ -372,7 +401,10 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
           <p style={s.missionBody}>{t('billing.missionBody', undefined, lang)}</p>
         </div>
 
-        {!showRedeem ? (
+        {/* Código de convite fica fora do app de iPhone: a Apple não aceita
+            liberar recursos por código próprio dentro do app (3.1.1). Quem
+            resgata no site leva o acesso para o iPhone pela conta. */}
+        {storeContext === 'apple' ? null : !showRedeem ? (
           <button style={s.redeemLink} onClick={() => setShowRedeem(true)}>
             {t('billing.redeemCodeLink', undefined, lang)}
           </button>
@@ -396,7 +428,22 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
           </div>
         )}
 
-        <p style={s.disclaimer}>{t(isStoreContext ? 'billing.storePaymentDisclaimer' : 'billing.securePaymentDisclaimer', undefined, lang)}</p>
+        {storeContext === 'apple' && (
+          <>
+            <button style={s.redeemLink} disabled={restoring} onClick={handleRestore}>
+              {t(restoring ? 'billing.restoring' : 'billing.restoreBtn', undefined, lang)}
+            </button>
+            {restoreMsg && <p style={restoreMsg.ok ? s.redeemSuccess : s.errorMsg}>{t(restoreMsg.key, undefined, lang)}</p>}
+          </>
+        )}
+
+        <p style={s.disclaimer}>{t(isStoreContext ? `billing.storePaymentBy.${storeContext}` : 'billing.securePaymentDisclaimer', undefined, lang)}</p>
+        {/* Termos e privacidade na própria tela de assinatura (Apple 3.1.2). */}
+        <p style={s.legalRow}>
+          <button style={s.legalLink} onClick={() => openLegal(termsUrl(lang))}>{t('billing.termsLink', undefined, lang)}</button>
+          <span aria-hidden="true">·</span>
+          <button style={s.legalLink} onClick={() => openLegal(privacyUrl(lang))}>{t('billing.privacyLink', undefined, lang)}</button>
+        </p>
       </div>
     </div>
   )
@@ -454,6 +501,9 @@ const s = {
 
   errorMsg:    { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'var(--bento-accent)', margin: 0, textAlign: 'center' },
   disclaimer:  { fontFamily: FONT, fontSize: 10, fontWeight: 500, color: 'var(--bento-t4)', textAlign: 'center', lineHeight: 1.5 },
+  autoRenewNote: { fontFamily: FONT, fontSize: 10.5, fontWeight: 500, color: 'var(--bento-t4)', textAlign: 'center', lineHeight: 1.5, margin: '0 8px' },
+  legalRow:    { display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, margin: '-4px 0 0', fontFamily: FONT, fontSize: 11, color: 'var(--bento-t4)' },
+  legalLink:   { border: 'none', background: 'none', padding: 4, fontFamily: FONT, fontSize: 11, fontWeight: 700, color: 'var(--bento-t3)', textDecoration: 'underline', cursor: 'pointer' },
   redeemLink:  { alignSelf: 'center', border: 'none', background: 'none', fontFamily: FONT, fontSize: 12, fontWeight: 700, color: 'var(--bento-t3)', textDecoration: 'underline', cursor: 'pointer', padding: 4 },
   redeemBox:   { display: 'flex', flexDirection: 'column', gap: 8 },
   redeemInput: { flex: 1, border: 'none', borderRadius: 12, padding: '11px 14px', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--bento-ink)', outline: 'none', background: 'var(--bento-line)', boxSizing: 'border-box' },
