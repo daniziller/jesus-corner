@@ -97,7 +97,7 @@ export default function AnotarScreen({ lang = 'pt', api = anotarApi, target, gro
     return (
       <div style={s.screen}>
         <div style={s.header}>
-          <button type="button" className="biblioteca-alvo" style={s.close} onClick={onClose} aria-label={N('close')}>
+          <button type="button" className="biblioteca-alvo" style={s.close} onClick={onClose} aria-label={N('close')} data-voltar="">
             <Icone name="down" />
           </button>
         </div>
@@ -191,7 +191,7 @@ export default function AnotarScreen({ lang = 'pt', api = anotarApi, target, gro
     <div style={{ ...s.screen, paddingBottom: keyboardInset }}>
       <div style={s.page} inert={covered ? '' : undefined}>
         <div style={s.header}>
-          <button type="button" className="biblioteca-alvo" style={s.close} onClick={close} aria-label={readOnly ? N('back') : N('closeNote')}>
+          <button type="button" className="biblioteca-alvo" style={s.close} onClick={close} aria-label={readOnly ? N('back') : N('closeNote')} data-voltar="">
             <Icone name={readOnly ? 'left' : 'down'} />
           </button>
           {readOnly ? (

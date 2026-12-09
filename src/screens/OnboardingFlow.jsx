@@ -347,7 +347,7 @@ function QuestionShell({ L, n, onBack, onSkip, title, sub, subMargin, why, btnLa
   return (
     <div style={s.screen}>
       <div style={s.header}>
-        <button type="button" style={s.backBtn} onClick={onBack} aria-label={L('back')}>
+        <button type="button" style={s.backBtn} onClick={onBack} aria-label={L('back')} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <button type="button" style={s.skip} onClick={onSkip}>{L('skip')}</button>

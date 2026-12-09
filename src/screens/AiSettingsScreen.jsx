@@ -87,7 +87,7 @@ export default function AiSettingsScreen({ session, onBack }) {
           os dois a pessoa ficaria presa aqui. O botão fica (única saída),
           com o mesmo desenho dos outros quadros (34 r12 branco, chevron). */}
       <div style={styles.header}>
-        <button style={styles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button style={styles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <div>

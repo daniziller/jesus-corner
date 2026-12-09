@@ -62,7 +62,7 @@ export default function CreateGroupChallengeScreen({ session, groupId, onBack, o
   return (
     <div style={s.screen}>
       <div style={s.header}>
-        <button type="button" style={s.closeBtn} onClick={onBack} aria-label={t('a11y.close', undefined, lang)}>
+        <button type="button" style={s.closeBtn} onClick={onBack} aria-label={t('a11y.close', undefined, lang)} data-voltar="">
           <AppIcon name="X" size={16} strokeWidth={2.2} color="#fff" />
         </button>
         <p style={s.headerBadge}>{L('headerBadge', { group: groupName })}</p>

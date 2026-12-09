@@ -30,6 +30,7 @@ import { calculateAge, ageToApproxBirthdate } from '../utils/age'
 import { getShowApplicationCard, setShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
 import { PLANS } from '../data/bibleBlocks'
 import ReiniciarLeituraSheet from '../components/biblia/ReiniciarLeituraSheet'
+import { useBackHandler } from '../navigation/systemBack'
 import {
   isSubscribedToPush, subscribeToPush, unsubscribeFromPush, getMyReminderSchedule,
   DEFAULT_REMINDER_HOUR, DEFAULT_REMINDER_MINUTE, DEFAULT_REMINDER_DAYS,
@@ -45,6 +46,7 @@ export default function ProfileSheet({
   open, session, authUser, subscription, isAdmin, fontSizePt,
   onNavigate, onClose, onLogout, onResetProgress, onChangeReadingOrder, onSelectPace, onProfileUpdated,
 }) {
+  useBackHandler(onClose, !!open)
   const [notifications, setNotifications] = useState(false)
   const [remindersBusy, setRemindersBusy] = useState(false)
   const [remindersError, setRemindersError] = useState('')

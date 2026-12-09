@@ -172,6 +172,7 @@ import { checkIsAdmin } from './admin/adminStore'
 import { applyPendingInvite } from './invites/inviteStore'
 import { savePendingFriendUsername, redeemPendingFriendUsername } from './friends/inviteLinkStore'
 import { applyPendingOnboardingChoices } from './onboarding/pendingOnboardingChoices'
+import { installSystemBack, rearmSystemBack, shouldTrapSystemBack } from './navigation/systemBack'
 import { logActivity } from './activity/activityStore'
 import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, getMyReminderSchedule } from './notifications/pushStore'
 import { avatarInitialsOf } from './utils/avatarInitials'
@@ -535,6 +536,23 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('admin-active', activeTab === 'admin')
   }, [activeTab])
+  // Voltar do sistema no Android instalado (SH3, ver navigation/systemBack.js):
+  // fecha a folha aberta, senão faz o que a seta da tela faz, senão vai
+  // para Hoje; em Hoje, sem nada aberto, deixa o app sair.
+  const activeTabRef = useRef(activeTab)
+  activeTabRef.current = activeTab
+  const goToTabRef = useRef(null)
+  useEffect(() => {
+    if (!shouldTrapSystemBack()) return undefined
+    return installSystemBack({
+      fallback: () => {
+        if (activeTabRef.current === 'home') return false
+        goToTabRef.current?.('home')
+        return true
+      },
+    })
+  }, [])
+  useEffect(() => { rearmSystemBack() }, [activeTab])
   // Leitura social (17a–17c): grupos da pessoa (o botão "Grupo" do leitor usa
   // o primeiro), a sala de capítulo aberta e a retrospectiva do mês devida.
   const [myGroups, setMyGroups] = useState([])
@@ -1309,6 +1327,7 @@ export default function App() {
     if (tab !== activeTab) setTabHistory(prev => [...prev.slice(-19), activeTab])
     setActiveTab(tab)
   }
+  goToTabRef.current = goToTab
 
   // Botão "Voltar" global (AppHeader/Sidebar) — desempilha a última aba
   // visitada e volta pra ela, SEM resetar entryMode/auto-open — mesmo

@@ -68,7 +68,7 @@ export default function WeeklySummaryTextScreen({ session, summaries, selectedIn
     <div style={s.screen}>
       <div style={s.header}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)}>
+          <button style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
             <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
           </button>
           <div>

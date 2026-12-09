@@ -52,7 +52,7 @@ export default function DetalhesDaAnotacao({ lang, draft, library, groups, membe
   return (
     <div style={s.layer} role="dialog" aria-modal="true" aria-labelledby="anotar-detalhes-titulo">
       <div style={s.header}>
-        <button type="button" className="biblioteca-alvo" style={s.close} onClick={onClose} aria-label={N('closeDetails')}>
+        <button type="button" className="biblioteca-alvo" style={s.close} onClick={onClose} aria-label={N('closeDetails')} data-voltar="">
           <Icone name="down" />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>

@@ -39,7 +39,7 @@ export default function OnboardingPlans({ lang, onContinue, onBack }) {
   return (
     <div style={s.screen}>
       <div style={s.header}>
-        <button type="button" style={s.backBtn} onClick={onBack} aria-label={L('back')}>
+        <button type="button" style={s.backBtn} onClick={onBack} aria-label={L('back')} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
       </div>

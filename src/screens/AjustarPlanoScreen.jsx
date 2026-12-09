@@ -192,7 +192,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   return (
     <div style={s.screen}>
       <div style={s.header}>
-        <button style={s.backBtn} onClick={back} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button style={s.backBtn} onClick={back} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <p style={s.title}>{P('ajTitle')}</p>

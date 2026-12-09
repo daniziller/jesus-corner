@@ -157,7 +157,7 @@ function DarkHeader({ children }) {
 function BackHeader({ title, subtitle, onBack }) {
   return (
     <DarkHeader>
-      <button type="button" style={styles.backBtn} onClick={onBack}><AppIcon name="ChevronLeft" size={20} color="#fff" /></button>
+      <button type="button" style={styles.backBtn} onClick={onBack} data-voltar=""><AppIcon name="ChevronLeft" size={20} color="#fff" /></button>
       <p style={styles.backHeaderTitle}>{title}</p>
       {subtitle && <p style={styles.backHeaderSub}>{subtitle}</p>}
     </DarkHeader>
@@ -631,7 +631,7 @@ function PersonDetailMobile({ lang, userId, onBack }) {
   return (
     <div style={styles.scrollBody}>
       <DarkHeader>
-        <button type="button" style={styles.backBtn} onClick={onBack}><AppIcon name="ChevronLeft" size={20} color="#fff" /></button>
+        <button type="button" style={styles.backBtn} onClick={onBack} data-voltar=""><AppIcon name="ChevronLeft" size={20} color="#fff" /></button>
         <p style={styles.eyebrowWhite}>{M('personEyebrow', undefined, lang)}</p>
         <div style={styles.personHeadRow}>
           <span style={styles.avatarLg}>{initials(person.name ?? person.email)}</span>

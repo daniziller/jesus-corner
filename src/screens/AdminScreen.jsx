@@ -1763,7 +1763,7 @@ function AdminModal({ title, onClose, children }) {
       <div style={styles.modalPanel} onClick={e => e.stopPropagation()}>
         <div style={styles.modalHeader}>
           <p style={styles.sectionTitle}>{title}</p>
-          <button style={styles.modalCloseBtn} onClick={onClose} aria-label="close">
+          <button style={styles.modalCloseBtn} onClick={onClose} aria-label="close" data-voltar="">
             <AppIcon name="X" size={16} color="var(--bento-t3)" />
           </button>
         </div>

@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
+import { useBackHandler } from '../navigation/systemBack'
 
 export default function ChapterPickerSheet({
   open, onClose, lang, bookDisplayName, totalChapters, currentChapter,
@@ -13,6 +14,7 @@ export default function ChapterPickerSheet({
 }) {
   const L = (k, vars) => t(`chapterPicker.${k}`, vars, lang)
   const gridRef = useRef(null)
+  useBackHandler(onClose, !!open)
 
   // Abre centrada no capítulo atual (nota do quadro: "rola pra cima pra
   // ver os capítulos 1–30") — sem isso, livros grandes (Salmos, 150

@@ -81,7 +81,7 @@ export default function AnotacaoGuardadaScreen({ lang = 'pt', api = anotarApi, n
     return (
       <div style={s.screen}>
         <div style={s.header}>
-          <button type="button" className="biblioteca-alvo" style={s.square} onClick={onBack} aria-label={N('back')}>
+          <button type="button" className="biblioteca-alvo" style={s.square} onClick={onBack} aria-label={N('back')} data-voltar="">
             <Icone name="left" />
           </button>
         </div>
@@ -187,7 +187,7 @@ export default function AnotacaoGuardadaScreen({ lang = 'pt', api = anotarApi, n
     <div style={s.screen}>
       <div style={s.page} inert={details ? '' : undefined}>
         <div style={s.header}>
-          <button type="button" className="biblioteca-alvo" style={s.square} onClick={() => go(onBack)} aria-label={N('back')}>
+          <button type="button" className="biblioteca-alvo" style={s.square} onClick={() => go(onBack)} aria-label={N('back')} data-voltar="">
             <Icone name="left" />
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>

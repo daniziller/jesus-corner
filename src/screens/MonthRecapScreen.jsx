@@ -77,7 +77,7 @@ export default function MonthRecapScreen({ recap, lang, nextBook, bookLabel, onC
   return (
     <div style={s.screen}>
       <div style={s.header}>
-        <button type="button" style={s.iconBtn} onClick={onClose} aria-label={L('close')}>
+        <button type="button" style={s.iconBtn} onClick={onClose} aria-label={L('close')} data-voltar="">
           <AppIcon name="X" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <span style={s.headerLabel}>{L('label')}</span>

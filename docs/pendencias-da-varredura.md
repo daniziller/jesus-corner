@@ -193,13 +193,15 @@ O app guarda os arquivos no aparelho para funcionar sem internet, e cada arquivo
 
 **Arquivos:** `vite.config.js`, `src/App.jsx`
 
-### Botão Voltar do Android fecha o app em vez de voltar uma tela (SH3)
+### ~~Botão Voltar do Android fecha o app em vez de voltar uma tela (SH3)~~ Código feito; falta testar num Android
 
-No Android (app instalado ou navegador), o botão ou gesto Voltar do sistema não leva à tela anterior do app. Ele fecha o app ou, depois de um pagamento ou de um login com Google, volta para a página externa. O app não registra a navegação interna no histórico do navegador.
+Feito em 9/12/2026, só no Android com o app instalado (tela cheia ou app da Play Store). No navegador comum e no iPhone, nada muda. A cada Voltar do sistema, o app tenta nesta ordem: (1) fechar a última folha aberta; (2) tocar na seta de voltar ou no botão de fechar visível da tela, que fazem o que já faziam (a Reflexão salva a nota, a Oração sai do modo guiado, as subtelas da Bíblia, da Biblioteca e da Comunidade voltam um nível); (3) ir para Hoje. Em Hoje, sem nada aberto, o Voltar fecha o app.
 
-**O que fazer:** Trabalho de código ainda não começado. Em `src/App.jsx`, só no Android instalado: colocar uma entrada no histórico e tratar o evento popstate com uma rotina de voltar (fechar a folha aberta; senão voltar à tela anterior; senão ir para Hoje; senão deixar o app sair). Essa rotina precisa respeitar o que cada tela faz ao voltar: Reflexão salva a nota (ReflectionScreen.jsx:339), Oração sai do modo guiado (PrayerScreen.jsx:168), e há subtelas internas na Jornada, na Biblioteca e na Comunidade. Depois, testar num aparelho Android real, porque esse comportamento não dá para conferir só pelo código.
+Conferido num navegador simulando Android instalado, nas telas de entrada e do questionário: o Voltar seguiu a seta de cada tela e, na tela inicial, saiu do app com um toque. As telas de dentro da conta não puderam ser abertas nesse teste (exigem login).
 
-**Arquivos:** `src/App.jsx`, `src/screens/ReflectionScreen.jsx`, `src/screens/PrayerScreen.jsx`
+**O que falta:** testar num aparelho Android de verdade, com o app instalado: abrir e fechar folhas, sair da leitura, voltar de uma subtela da Comunidade e da Biblioteca, voltar da Reflexão (a nota precisa ficar salva) e sair do app pelo Hoje.
+
+Botões de voltar novos precisam do atributo `data-voltar` (folhas feitas com FolhaInferior já se registram sozinhas). Lógica em `src/navigation/systemBack.js`, teste em `scripts/test-voltar-android.mjs`.
 
 ### Releitura de capítulo já marcado não conta no desafio do grupo (C7)
 

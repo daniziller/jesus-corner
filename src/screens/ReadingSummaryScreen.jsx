@@ -91,7 +91,7 @@ export default function ReadingSummaryScreen({ session, authUser, descriptor, on
   return (
     <div style={styles.screen}>
       <div style={styles.header}>
-        <button style={styles.backBtn} onClick={onBackToReading} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button style={styles.backBtn} onClick={onBackToReading} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>

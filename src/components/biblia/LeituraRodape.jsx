@@ -43,7 +43,7 @@ const LeituraRodape = forwardRef(function LeituraRodape({ card, blocoId, done, o
               <p style={s.cardTitle}>{card.title}</p>
               <p style={s.cardSub}>{card.sub}</p>
             </div>
-            <button type="button" style={s.cardClose} onClick={onCloseCard} aria-label={t('bibliaTx.close')}>
+            <button type="button" style={s.cardClose} onClick={onCloseCard} aria-label={t('bibliaTx.close')} data-voltar="">
               <AppIcon name="X" size={16} strokeWidth={1.8} absoluteStrokeWidth color="rgba(255,255,255,.5)" />
             </button>
           </div>

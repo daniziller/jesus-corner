@@ -295,7 +295,7 @@ function StudyDetail({ study, lang, completedSet, onOpenSession, onBack }) {
   return (
     <div style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 83, height: '100%' }}>
       <div style={styles.detailHeader}>
-        <button onClick={onBack} style={styles.backBtn} aria-label="back">
+        <button onClick={onBack} style={styles.backBtn} aria-label="back" data-voltar="">
           <AppIcon name="ArrowLeft" size={19} color="var(--bento-ink)" />
         </button>
         <h1 style={styles.detailTitle}>{title}</h1>
@@ -335,7 +335,7 @@ function SessionView({ study, studySession, lang, isDone, onToggleDone, onBack }
   return (
     <div style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 83, height: '100%' }}>
       <div style={styles.detailHeader}>
-        <button onClick={onBack} style={styles.backBtn} aria-label="back">
+        <button onClick={onBack} style={styles.backBtn} aria-label="back" data-voltar="">
           <AppIcon name="ArrowLeft" size={19} color="var(--bento-ink)" />
         </button>
         <h1 style={styles.detailTitle}>{title}</h1>

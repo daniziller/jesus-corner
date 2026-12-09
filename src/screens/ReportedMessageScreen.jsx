@@ -97,7 +97,7 @@ export default function ReportedMessageScreen({ session, groupId, onBack }) {
   return (
     <div style={s.screen}>
       <div style={s.header}>
-        <button type="button" style={s.backBtn} onClick={onBack} aria-label={L('backAria')}>
+        <button type="button" style={s.backBtn} onClick={onBack} aria-label={L('backAria')} data-voltar="">
           <AppIcon name="ChevronLeft" size={18} color="#fff" strokeWidth={2.2} />
         </button>
         <div>

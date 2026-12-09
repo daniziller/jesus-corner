@@ -88,7 +88,7 @@ function Nota({ lang, api, reference, highlight, highlightId, groups = NO_GROUPS
     return (
       <div style={s.screen}>
         <div style={s.header}>
-          <button type="button" className="biblioteca-alvo" style={s.back} onClick={onClose} aria-label={N('back')}>
+          <button type="button" className="biblioteca-alvo" style={s.back} onClick={onClose} aria-label={N('back')} data-voltar="">
             <Icone name="left" />
           </button>
         </div>
@@ -117,7 +117,7 @@ function Nota({ lang, api, reference, highlight, highlightId, groups = NO_GROUPS
     <div style={{ ...s.screen, paddingBottom: keyboardInset }}>
       <div style={s.page} inert={extending ? '' : undefined}>
         <div style={s.header}>
-          <button type="button" className="biblioteca-alvo" style={s.back} onClick={() => close(false)} aria-label={N('back')}>
+          <button type="button" className="biblioteca-alvo" style={s.back} onClick={() => close(false)} aria-label={N('back')} data-voltar="">
             <Icone name="left" />
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>

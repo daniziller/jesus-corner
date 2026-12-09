@@ -420,7 +420,7 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   return (
     <div style={styles.screen}>
       <div style={styles.header}>
-        <button style={styles.backBtn} onClick={handleBack} aria-label={t('a11y.goBack', undefined, lang)}>
+        <button style={styles.backBtn} onClick={handleBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
