@@ -58,7 +58,7 @@ export default function MetricsBlocksScreen({ session, completedSet, onBack }) {
           },
         },
       ],
-    })
+    }).catch(err => console.error('[metrics] exportar PDF falhou:', err))
   }
 
   return (

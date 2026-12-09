@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react'
 import { Analytics as VercelAnalytics } from '@vercel/analytics/react'
 import AppIcon from './icons/AppIcon'
 import BottomNav from './components/BottomNav'
@@ -69,7 +69,6 @@ import CreateGroupChallengeScreen from './screens/CreateGroupChallengeScreen'
 import GroupChallengeProposalScreen from './screens/GroupChallengeProposalScreen'
 import ReportProblemScreen from './screens/ReportProblemScreen'
 import UpgradeScreen from './screens/UpgradeScreen'
-import AdminScreen from './screens/AdminScreen'
 import AdminMfaGate from './admin/AdminMfaGate'
 import HandsFreeScreen from './screens/HandsFreeScreen'
 import OfflineScreen from './screens/OfflineScreen'
@@ -176,6 +175,11 @@ import { installSystemBack, rearmSystemBack, shouldTrapSystemBack } from './navi
 import { logActivity } from './activity/activityStore'
 import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThisDeviceOnly, getMyReminderSchedule } from './notifications/pushStore'
 import { avatarInitialsOf } from './utils/avatarInitials'
+
+// O painel admin (com o AdminMobileShell) tem cerca de 225 KB e só é
+// usado por quem é admin: carregado sob demanda, fica fora do arquivo
+// principal, que tem de caber no limite do modo offline (vite.config.js).
+const AdminScreen = lazy(() => import('./screens/AdminScreen'))
 
 function defaultBlockIdFor(completedSet, planId, readingOrder, readingMinutesPerDay = null) {
   return pickActiveBlock(deriveProgress(completedSet, planId, readingOrder, readingMinutesPerDay).blocks).id
@@ -3804,7 +3808,7 @@ export default function App() {
       : null,
     // Chave só existe pra quem é admin — evita montar (e disparar as
     // buscas de) AdminScreen pra qualquer conta comum.
-    ...(isAdmin ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin}><AdminScreen session={session} onExitAdmin={exitAdmin} /></AdminMfaGate> } : {}),
+    ...(isAdmin ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin}><Suspense fallback={null}><AdminScreen session={session} onExitAdmin={exitAdmin} /></Suspense></AdminMfaGate> } : {}),
     // Notas e Estudos são Premium — pra assinante ficam montadas persistentes
     // (display:contents, mais abaixo); pra grátis caem aqui.
     ...(hasPremium ? {} : {

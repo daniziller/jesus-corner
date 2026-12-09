@@ -28,7 +28,7 @@ check('só o /check passa sem a segunda etapa (é ele que avisa que falta)', /re
 const outros = readdirSync(new URL('../api/admin/', import.meta.url)).filter(f => f !== 'check.js' && f.endsWith('.js'))
 check('nenhum outro endpoint do painel dispensa a segunda etapa', outros.filter(f => /allowWithoutMfa/.test(ler(`api/admin/${f}`))), [])
 check('nenhum endpoint do painel fica sem requireAdmin', outros.filter(f => !/await requireAdmin\(req, res/.test(ler(`api/admin/${f}`))), [])
-check('o painel fica atrás da tela da segunda etapa', /<AdminMfaGate lang=\{session\.lang\} onExit=\{exitAdmin\}><AdminScreen /.test(ler('src/App.jsx')), true)
+check('o painel fica atrás da tela da segunda etapa', /<AdminMfaGate lang=\{session\.lang\} onExit=\{exitAdmin\}><Suspense fallback=\{null\}><AdminScreen /.test(ler('src/App.jsx')), true)
 check('registro de acesso guardado 24 meses', /table: 'admin_access_log',\n\s*days: 730/.test(ler('api/retention.js')), true)
 
 if (failures) { console.log(`\n${failures} teste(s) falharam.`); process.exit(1) }

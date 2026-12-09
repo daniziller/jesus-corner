@@ -177,13 +177,11 @@ Feito em 9/12/2026. O resumo da leitura, as sugestões de pergunta e a pergunta 
 
 Migração `supabase/migrations/0096_cache_ia_compartilhado.sql` aplicada no Supabase em 9/12/2026: a tabela existe, com RLS ligado e fechada para o app. O código entra em produção quando a branch for mesclada.
 
-### O arquivo principal do app está perto do limite do modo offline
+### ~~O arquivo principal do app está perto do limite do modo offline~~ Feito
 
-O app guarda os arquivos no aparelho para funcionar sem internet, e cada arquivo pode ter no máximo 4 MiB (cerca de 4,19 MB). O arquivo principal do JavaScript já tem cerca de 3,86 MB. Se passar do limite, o build continua saindo, mas esse arquivo deixa de ser guardado e o app instalado para de abrir sem internet.
+Feito em 9/12/2026. O gerador de PDF de "Exportar meu histórico" (cerca de 450 KB) e o painel admin (cerca de 225 KB) agora carregam só quando são usados. O arquivo principal caiu de 3,88 MB para 3,35 MB (3,19 MiB), com folga de cerca de 0,8 MiB até o limite de 4 MiB. Os pedaços separados também entram no precache, então exportar o PDF continua funcionando sem internet. O `npm run build` agora confere o tamanho no fim: avisa acima de 85% do limite e falha se algum arquivo passar dele, em vez de o app instalado deixar de abrir offline sem aviso. Conferido: o PDF é gerado normalmente e o app abre no navegador com o build novo. Teste em `scripts/test-tamanho-do-app.mjs`, conferência em `scripts/check-bundle-size.mjs`.
 
-**O que fazer:** Dividir o código em partes carregadas sob demanda (por exemplo, com import() nas telas pesadas, como o painel admin) para o arquivo principal encolher. Até lá, conferir o tamanho de dist/assets/index-*.js a cada build. Aumentar o limite em vite.config.js é possível, mas deixa a primeira instalação mais pesada.
-
-**Arquivos:** `vite.config.js`, `src/App.jsx`
+Se o aviso aparecer de novo, os próximos candidatos a carregar sob demanda são os textos de contexto em inglês (`src/data/bookInfo.en.js`, cerca de 190 KB) e os estudos prontos (`src/data/studies.js`, cerca de 220 KB).
 
 ### ~~Botão Voltar do Android fecha o app em vez de voltar uma tela (SH3)~~ Código feito; falta testar num Android
 
