@@ -21,6 +21,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
+import PremiumLockCard from '../components/PremiumLockCard'
 import { getAllSessions } from '../metrics/sessionDurationStore'
 import { totalsByStep, averageSessionSeconds } from '../metrics/sessionDurationMath'
 import { getAllChapterReadRows } from '../bible/chapterReadLog'
@@ -36,10 +37,18 @@ import { computeCompletedBooks } from '../utils/progress'
 // abre os dois campos de data (De/Até) em vez de um período fixo.
 const PERIODS = ['week', '30d', 'year', 'all', 'custom']
 
+// Grátis × Premium (pedido dela, 2026-12-09): no grátis ficam as métricas
+// básicas — tempo com Deus no total, capítulos lidos (quanto falta e a %)
+// e livros concluídos, sempre "desde o começo". O resto (períodos, tempo
+// por etapa, projeção, sessão média, horário, progresso por bloco e PDF)
+// é Premium e aparece resumido num cartão de desbloqueio.
+
 export default function MetricsScreen({ session, completedSet, sessionsByBlock, stepMinutes, hasWeeklySummary, onNavigate, onBack }) {
   const { lang } = session
+  const full = !!session.hasPremium
   const L = (k, vars) => t(`metrics.${k}`, vars, lang)
-  const [period, setPeriod] = useState('all')
+  const [periodChoice, setPeriod] = useState('all')
+  const period = full ? periodChoice : 'all'
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
   const [sessionRows, setSessionRows] = useState([])
@@ -109,13 +118,13 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
           </button>
           <p style={s.title}>{L('title')}</p>
         </div>
-        <div style={s.periodRow}>
+        {full && <div style={s.periodRow}>
           {PERIODS.map(p => (
             <button key={p} style={{ ...s.periodBtn, ...(period === p ? s.periodBtnOn : {}) }} onClick={() => setPeriod(p)}>
               {L(`period_${p}`)}
             </button>
           ))}
-        </div>
+        </div>}
 
         {/* "Escolher período" (pedido dela, 2026-09-12: "filtro de data de
             início e fim") — o mesmo par De/Até do período da busca da
@@ -141,6 +150,7 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
         <div style={s.heroCard}>
           <p style={s.heroLabel}>{L('timeWithGod')}</p>
           <p style={s.heroValue}>{L('heroValue', { h: totalHM.h, m: totalHM.m })}</p>
+          {full && <>
           <div style={s.heroBar}>
             <div style={{ ...s.heroSeg, width: `${pct(totals.prayer)}%`, background: 'var(--bento-accent)' }} />
             <div style={{ ...s.heroSeg, width: `${pct(totals.reading)}%`, background: 'var(--bento-sand)' }} />
@@ -151,9 +161,10 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
             <span style={s.legendItem}><span style={{ ...s.legendDot, background: 'var(--bento-sand)' }} />{L('legendReading')}</span>
             <span style={s.legendItem}><span style={{ ...s.legendDot, background: 'rgba(255,255,255,.3)' }} />{L('legendReflecting')}</span>
           </div>
+          </>}
         </div>
 
-        <div style={s.statsRow}>
+        {full && <div style={s.statsRow}>
           <div style={s.statCard}>
             <p style={s.statValue}>{prayingHM.h}<span style={s.statUnit}>h</span>{prayingHM.m}</p>
             <p style={s.statSub}>{L('statPrayingLine1')}<br />{L('statPrayingLine2')}</p>
@@ -166,7 +177,7 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
             <p style={s.statValue}>{reflectingHM.h}<span style={s.statUnit}>h</span>{reflectingHM.m}</p>
             <p style={s.statSub}>{L('statReflectingLine1')}<br />{L(reflectionCount === 1 ? 'statReflectingAnswerOne' : 'statReflectingAnswersMany', { n: reflectionCount })}</p>
           </div>
-        </div>
+        </div>}
 
         <div style={s.chaptersCard}>
           <div style={s.chaptersTopRow}>
@@ -178,12 +189,13 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
             <p style={s.chaptersOf}>{L('chaptersReadRemaining', { n: chaptersRemaining })}</p>
           </div>
           <div style={s.chaptersBarTrack}><div style={{ ...s.chaptersBarFill, width: `${chaptersPercent}%` }} /></div>
-          {projection?.monthsRemaining != null && projection.chaptersRemaining > 0 && (
+          {full && projection?.monthsRemaining != null && projection.chaptersRemaining > 0 && (
             <p style={s.projectionText}>{L(planBooks ? 'projectionTextPlan' : 'projectionText', { n: projection.chaptersRemaining, time: formatYearsMonths(projection.monthsRemaining, lang) })}</p>
           )}
         </div>
 
         <div style={s.listCard}>
+          {full && <>
           <div style={s.listRow}>
             <span style={s.listLabel}>{L('avgSessionLabel')}</span>
             <span style={s.listValue}>{avgSeconds > 0 ? L('avgSessionValue', { n: Math.round(avgSeconds / 60) }) : '—'}</span>
@@ -192,11 +204,14 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
             <span style={s.listLabel}>{L('commonHourLabel')}</span>
             <span style={s.listValue}>{hourRangeLabel(commonHour) ?? '—'}</span>
           </div>
+          </>}
           <div style={{ ...s.listRow, borderBottom: 'none' }}>
             <span style={s.listLabel}>{L('booksCompletedLabel')}</span>
             <span style={s.listValue}>{L('booksCompletedValue', { n: completedBooks })}</span>
           </div>
         </div>
+
+        {!full && <PremiumLockCard lang={lang} onNavigate={onNavigate} title={L('lockTitle')} sub={L('lockSub')} />}
 
         {/* Resumo semanal (31a-c, Bloco 13) — só aparece depois do primeiro
             resumo (domingo à noite); antes disso não tem pra onde levar. */}
@@ -208,12 +223,12 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
         )}
       </div>
 
-      <div style={s.footer}>
+      {full && <div style={s.footer}>
         <button style={s.blocksBtn} onClick={() => onNavigate?.('metricsBlocks')}>
           <span>{L('seeBlocksBtn')}</span>
           <span style={{ color: 'var(--bento-accent)', fontWeight: 700 }}><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
         </button>
-      </div>
+      </div>}
     </div>
   )
 }

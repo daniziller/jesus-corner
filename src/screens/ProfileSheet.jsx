@@ -262,7 +262,7 @@ export default function ProfileSheet({
           <div style={s.card}>
             <Row icon="BarChart3" label={L('metricsLabel')} sub={L('metricsSub')} onPress={() => go('metrics')} />
             {/* Trilha na montanha: o nível e quem pode vê-lo. */}
-            <TrilhaPerfil session={session} completedSet={completedSet} gamification={gamification} onOpen={() => go('trilha')} onToggleVisibility={onToggleTrailVisibility} Row={Row} Switch={Switch} />
+            {session.hasPremium && <TrilhaPerfil session={session} completedSet={completedSet} gamification={gamification} onOpen={() => go('trilha')} onToggleVisibility={onToggleTrailVisibility} Row={Row} Switch={Switch} />}
             {/* Gamificação (handoff-gamificacao-43-46): G5 também pelo Perfil. */}
             <Row icon="Award" label={L('achievementsLabel')} sub={L('achievementsSub')} onPress={() => go('conquistas')} last />
           </div>

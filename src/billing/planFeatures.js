@@ -15,5 +15,6 @@
 // leitura para qualquer conta.
 export const FREE_FEATURES = ['read', 'listen', 'reflection', 'verse', 'progress']
 
-// Premium: tudo do grátis e mais isto.
-export const PREMIUM_FEATURES = ['guided', 'ask', 'reflectionQs', 'studies', 'library', 'community', 'voice', 'chrono']
+// Premium: tudo do grátis e mais isto. Desde 2026-12-09 a trilha e as
+// métricas completas também (no grátis ficam as métricas básicas).
+export const PREMIUM_FEATURES = ['guided', 'ask', 'reflectionQs', 'studies', 'library', 'community', 'voice', 'chrono', 'metrics', 'trail']

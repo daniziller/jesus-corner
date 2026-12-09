@@ -298,7 +298,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
         <div style={s.card}>
           <Row icon="BarChart3" label={t('profile.metricsLabel', undefined, lang)} sub={t('profile.metricsSub', undefined, lang)} onPress={() => onNavigate('metrics')} />
           {/* Trilha na montanha: o nível e quem pode vê-lo. */}
-          <TrilhaPerfil session={session} completedSet={completedSet} gamification={gamification} onOpen={() => onNavigate('trilha')} onToggleVisibility={onToggleTrailVisibility} Row={Row} Switch={Switch} />
+          {session.hasPremium && <TrilhaPerfil session={session} completedSet={completedSet} gamification={gamification} onOpen={() => onNavigate('trilha')} onToggleVisibility={onToggleTrailVisibility} Row={Row} Switch={Switch} />}
           {/* Gamificação (handoff-gamificacao-43-46): G5 também pelo Perfil. */}
           <Row icon="Award" label={t('profile.achievementsLabel', undefined, lang)} sub={t('profile.achievementsSub', undefined, lang)} onPress={() => onNavigate('conquistas')} last />
         </div>

@@ -446,7 +446,9 @@ export default function HomeScreen({
         {/* Bloco 3 — SUA TRILHA, com esqueleto enquanto a carga não vem. */}
         {!gami
           ? <div className="rb-context-skeleton" style={{ ...styles.skeletonBlock, height: 84 }} />
-          : trilha && <CartaoTrilha trilha={trilha} lang={lang} onOpen={onOpenTrilha} />}
+          : trilha && (session.hasPremium
+            ? <CartaoTrilha trilha={trilha} lang={lang} onOpen={onOpenTrilha} />
+            : <CartaoTrilha trilha={trilha} lang={lang} locked onOpen={() => onNavigate?.('upgrade')} />)}
 
         {/* Bloco 4 — PARA HOJE (handoff-hoje-50 §6). */}
         <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
