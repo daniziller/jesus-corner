@@ -217,29 +217,17 @@ Quem abre um link /d/usuario já logado (ou entra logo depois) envia automaticam
 
 **Arquivos:** `src/App.jsx`, `src/friends/inviteLinkStore.js`, `src/i18n/translations.js`
 
-### Denúncia mostra a hora errada e ainda há erros técnicos crus em telas do grupo (C15)
+### ~~Denúncia mostra a hora errada e ainda há erros técnicos crus em telas do grupo (C15)~~ Feito
 
-Já corrigido: frases prontas do desafio traduzidas, plurais ("1 mensagem", "Quer te acompanhar"), fim do desafio às 23:59 e erros traduzidos em membros e denúncias. Falta: na tela de denúncia, a linha "no mural · {quando}" mostra a hora da denúncia, não da mensagem, e diz "mural" mesmo quando a mensagem é da sala do capítulo; se a denúncia não carrega, a tela fica em branco. E três pontos ainda mostram o texto técnico do banco, inclusive para o membro silenciado que tenta comentar num pedido de oração depois da 0089.
+Feito em 9/12/2026. A tela de denúncia mostra quando a mensagem foi escrita e onde: "no mural" ou "na sala do capítulo". Se a mensagem já foi apagada, mostra "denunciada {quando}". Se a denúncia não carrega, a tela mostra o aviso em vez de ficar em branco. Comentar num pedido de oração e salvar os dados ou o aviso do grupo mostram mensagens traduzidas; o membro silenciado vê que um moderador limitou a participação dele. O texto técnico fica só no console.
 
-**O que fazer:** Em `src/screens/ReportedMessageScreen.jsx:132`, trocar o rótulo para "denunciada {quando}" (ou buscar o created_at da mensagem em getGroupReportDetail pelo message_kind/message_id) e escolher o texto pelo message_kind. Em `src/groups/reportsStore.js:58`, lançar o erro em vez de devolver null, para a tela mostrar groupReport.loadError. Em `src/screens/PrayerRequestDetailScreen.jsx:89` e `src/screens/GroupAdminScreen.jsx:135` e :155, mostrar uma mensagem traduzida e deixar err.message só no console.error.
+### ~~Grupo que não existe mais deixa a tela do celular sem botão de voltar (C-x1)~~ Feito
 
-**Arquivos:** `src/screens/ReportedMessageScreen.jsx`, `src/groups/reportsStore.js`, `src/screens/PrayerRequestDetailScreen.jsx`, `src/screens/GroupAdminScreen.jsx`
+Feito em 9/12/2026. Um grupo que não está mais na lista da pessoa abre a tela "Grupo indisponível", com botão de voltar. Criar um grupo agora recarrega a lista antes de abri-lo, para essa tela não aparecer por engano.
 
-### Grupo que não existe mais deixa a tela do celular sem botão de voltar (C-x1)
+### ~~Cartão do plano do grupo diz "1 pessoas fazendo" (plural errado) (C14)~~ Feito
 
-O "tem certeza?" antes de tornar alguém admin já foi feito. Falta: se o app tenta abrir um grupo que não está mais na lista da pessoa (foi removida, abriu por uma notificação antiga ou o carregamento falhou), no celular aparece só a tela vazia "nenhum grupo", sem botão de voltar.
-
-**O que fazer:** Em `src/screens/GroupsScreen.jsx`, perto da linha 76, adicionar um efeito que limpa o grupo aberto quando a lista já carregou e o grupo não está nela, por exemplo useEffect(() => { if (loaded && openGroupId && !openGroup) setOpenGroupId(null) }, [loaded, openGroupId, openGroup]). Cuidado: loaded não volta a false no reload, então é preciso não fechar o grupo recém-criado (handleCreateGroup, linha 91) antes do recarregamento terminar; a alternativa mais simples é passar onBack={() => setOpenGroupId(null)} para GroupsEmptyState (linha 154) com um botão de voltar visível no celular.
-
-**Arquivos:** `src/screens/GroupsScreen.jsx`, `src/screens/GroupMembersScreen.jsx`
-
-### Cartão do plano do grupo diz "1 pessoas fazendo" (plural errado) (C14)
-
-A contagem real de quem aceitou o plano do grupo já está pronta (passa a valer com a 0089; até lá a tela mostra 1 sem quebrar). Falta o ajuste de texto: quando só uma pessoa aceitou, o cartão mostra "1 pessoas fazendo" / "1 people doing it", o que acontece sempre antes da 0089 e com frequência depois.
-
-**O que fazer:** Em `src/i18n/translations.js`, criar authorByGroupOne ('{author} · 1 pessoa fazendo' / '{author} · 1 person doing it') ao lado de authorByGroup (linhas 2306 e 5847), e em `src/screens/AddStudyScreen.jsx:326` usar a versão One quando acceptedCount for 1.
-
-**Arquivos:** `src/i18n/translations.js`, `src/screens/AddStudyScreen.jsx`, `src/groups/groupPlansStore.js`
+Feito em 9/12/2026: com uma pessoa só, o cartão diz "1 pessoa fazendo" / "1 person doing it". Teste em `scripts/test-comunidade-textos.mjs` (cobre também C15 e C-x1).
 
 ### Voltar do cadastro faz a pessoa refazer todo o questionário inicial (A-x4)
 

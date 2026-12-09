@@ -252,7 +252,7 @@ export async function addPrayerRequestComment(requestId, body) {
   const { error } = await supabase
     .from('group_prayer_comments')
     .insert({ prayer_request_id: requestId, user_id: userId, body: trimmed })
-  if (error) throw new Error(error.message)
+  if (error) { const e = new Error(error.message); e.code = error.code; throw e }
 }
 
 // A RLS decide se pode (autor do comentário, ou moderador do grupo

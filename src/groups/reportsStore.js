@@ -55,13 +55,20 @@ export async function getGroupReportDetail(reportId) {
     `)
     .eq('id', reportId)
     .maybeSingle()
-  if (error) { console.error('[reportsStore] getGroupReportDetail failed:', error.message); return null }
+  // Lança (não devolve null): a tela mostra "não deu para abrir esta
+  // denúncia" em vez de ficar em branco.
+  if (error) throw new Error(`getGroupReportDetail failed: ${error.message}`)
   if (!report) return null
 
-  const [memberRow, commentCount, priorReportsCount] = await Promise.all([
+  // Quando a mensagem foi escrita (a linha da denúncia tem só a hora da
+  // denúncia). Se ela já foi apagada, ou é da sala de um capítulo que o
+  // moderador ainda não leu, fica sem — a tela mostra a hora da denúncia.
+  const messageTable = report.message_kind === 'chapter_post' ? 'group_chapter_posts' : 'group_comments'
+  const [memberRow, commentCount, priorReportsCount, messageRow] = await Promise.all([
     supabase.from('reading_group_members').select('joined_at').eq('group_id', report.group_id).eq('user_id', report.reported_user_id).maybeSingle(),
     supabase.rpc('count_member_comments', { target_group_id: report.group_id, target_user_id: report.reported_user_id }),
     supabase.from('group_message_reports').select('id', { count: 'exact', head: true }).eq('group_id', report.group_id).eq('reported_user_id', report.reported_user_id).neq('id', reportId),
+    supabase.from(messageTable).select('created_at').eq('id', report.message_id).maybeSingle(),
   ])
 
   return {
@@ -77,6 +84,7 @@ export async function getGroupReportDetail(reportId) {
     reasonDetail: report.reason_detail,
     status: report.status,
     createdAt: report.created_at,
+    messageCreatedAt: messageRow.data?.created_at ?? null,
     memberSince: memberRow.data?.joined_at ?? null,
     messageCount: commentCount.data ?? 0,
     priorReportsCount: priorReportsCount.count ?? 0,

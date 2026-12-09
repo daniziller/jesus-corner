@@ -132,7 +132,8 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
       setGroup(g => ({ ...g, name: editName.trim(), description: editDescription.trim() || null }))
       setEditOpen(false)
     } catch (err) {
-      setSaveError(err.message)
+      console.error('[painel do grupo] salvar dados', err)
+      setSaveError(L('saveFailed'))
     } finally {
       setSavingInfo(false)
     }
@@ -152,7 +153,8 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
       setGroup(g => ({ ...g, pinnedNotice: noticeText.trim() || null }))
       setNoticeOpen(false)
     } catch (err) {
-      setNoticeError(err.message)
+      console.error('[painel do grupo] salvar aviso', err)
+      setNoticeError(L('saveFailed'))
     } finally {
       setSavingNotice(false)
     }
