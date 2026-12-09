@@ -74,7 +74,7 @@ function weekdayIndexMonday(date) {
 
 export default function HomeScreen({
   session, authUser, completedSet, stepMinutes,
-  onStartGuided, onNavigate, onOpenProfile,
+  onNavigate, onOpenProfile,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
   applicationRefreshKey, onOpenSuaBiblia, onOpenEstante, onOpenFamilia, gamification,
   bell = null,
@@ -291,8 +291,8 @@ export default function HomeScreen({
   // O botão do cartão: 'start' é a MESMA função do botão do Meu Plano
   // (abre o passo de agora e emenda os seguintes); as outras só navegam.
   function handlePlanAction(action) {
-    if (action === 'start') onStartGuided?.()
-    else if (action === 'plan') onNavigate?.('routine')
+    if (action === 'plan') onNavigate?.('routine')
+    else if (action === 'listen') onNavigate?.('handsFree')
     else if (action === 'read') onNavigate?.(hasNoPlan ? 'adjustPlan' : 'journey')
     else if (action === 'adjust') onNavigate?.('adjustPlan')
     else if (action === 'retry') loadStepDays()

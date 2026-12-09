@@ -3486,7 +3486,7 @@ export default function App() {
     // conflito entre as duas decisões, só uma sequência.
     home: <HomeScreen
       session={session} authUser={authUser} completedSet={completedSet} stepMinutes={stepMinutes}
-      weeklySummaries={weeklySummaries} onStartGuided={startGuidedRoutine} onNavigate={navigateTo}
+      weeklySummaries={weeklySummaries} onNavigate={navigateTo}
       onOpenProfile={() => setProfileOpen(true)}
       onOpenWeeklySummary={openWeeklySummaryFromHome}
       onOpenBiblePassage={openBiblePassage} onOpenSermonNote={openSermonNoteFromHome}

@@ -7,7 +7,7 @@ import { recentSeals } from '../src/gamification/sealDetails.js'
 import { computeMeuPlano, stepShortDetail, tomorrowCard } from '../src/meuPlano/meuPlanoMath.js'
 import {
   chaptersLine, bibleBookLine, bibleFinishedIso, bibleCardAria, weeksAria, daysAria, sealsAria, dayDotKind,
-  buildPlanCard, planCardKind, nextAchievement, paraHojeRows, verseShortRef, requestsSummary, requestsLine,
+  buildPlanCard, planButton, planCardKind, nextAchievement, paraHojeRows, verseShortRef, requestsSummary, requestsLine,
 } from '../src/hoje/hojeMath.js'
 import { messagesBadgeText, communityTabLabel, totalUnreadMessages } from '../src/groups/messagesBadge.js'
 import { FAMILIES } from '../src/data/achievements.js'
@@ -100,12 +100,14 @@ function card(dayEntry, opts = {}) {
 
 const nada = card({})
 check('nada feito: estado, título e direita', [nada.kind, nada.title, nada.right], ['before', 'Gênesis 42', ['3 passos', '33 min']])
-check('nada feito: botão laranja "Começar meu plano"', nada.button, { label: 'Começar meu plano', primary: true, arrow: true, action: 'start' })
+check('nada feito: botão laranja "Abrir meu plano" → Meu Plano, com "Prefiro só ouvir" embaixo', nada.button, { label: 'Abrir meu plano', primary: true, arrow: true, action: 'plan', listen: { label: 'Prefiro só ouvir', action: 'listen' } })
+check('em inglês: "Open my plan" / "I\'d rather just listen"', [planButton('before', 'en').label, planButton('before', 'en').listen.label], ['Open my plan', "I'd rather just listen"])
 check('nada feito: três linhas abertas, minutos à direita', nada.steps.map(s => [s.name, s.detail, s.done, s.right]), [['Oração', 'ACTS', false, '10 min'], ['Leitura', 'Gênesis 42', false, '15 min'], ['Reflexão', 'com perguntas', false, '8 min']])
 
 const meio = card({ prayer: true, prayerAt: at(6, 42) })
 check('no meio (H1): "1 de 3 passos" / "faltam 23 min"', [meio.kind, meio.right], ['during', ['1 de 3 passos', 'faltam 23 min']])
-check('no meio: "Continuar meu plano"', [meio.button.label, meio.button.primary, meio.button.action], ['Continuar meu plano', true, 'start'])
+check('no meio: "Continuar meu plano"', [meio.button.label, meio.button.primary, meio.button.action], ['Continuar meu plano', true, 'plan'])
+check('no meio: também oferece "Prefiro só ouvir"', meio.button.listen, { label: 'Prefiro só ouvir', action: 'listen' })
 check('no meio: oração "feita", as outras a fazer', meio.steps.map(s => [s.done, s.right]), [[true, 'feita'], [false, '15 min'], [false, '8 min']])
 check('cada passo anuncia nome, minutos e feito/a fazer', meio.steps.map(s => s.aria), ['Oração, 10 minutos, feita', 'Leitura, 15 minutos, a fazer', 'Reflexão, 8 minutos, a fazer'])
 
@@ -116,7 +118,7 @@ check('interrompido no primeiro passo: "0 de 3 passos" e "Continuar meu plano"',
 
 const tudo3 = card({ prayer: true, reading: true, reflection: true })
 check('tudo feito: "Plano completo" / soma, todos feitos', [tudo3.kind, tudo3.right, tudo3.steps.every(s => s.done)], ['done', ['Plano completo', '33 min'], true])
-check('tudo feito: botão secundário "Ver meu plano", sem seta', tudo3.button, { label: 'Ver meu plano', primary: false, arrow: false, action: 'plan' })
+check('tudo feito: botão secundário "Ver meu plano", sem seta e sem "só ouvir"', tudo3.button, { label: 'Ver meu plano', primary: false, arrow: false, action: 'plan' })
 
 const semHoje = todos.map((_, i) => i !== TUE)
 const descanso = card({}, { stepDays: { prayer: semHoje, reading: semHoje, study: nenhum, reflection: semHoje } })
