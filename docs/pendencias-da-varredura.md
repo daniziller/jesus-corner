@@ -26,13 +26,14 @@ Conferido em 9/12/2026: todas as variáveis do `.env.example` estão preenchidas
 
 Conferido em 8/12/2026: o "Send Email Hook" está ligado no Supabase, então o e-mail sai pelo servidor do app, já corrigido. Não precisa colar o modelo reserva.
 
-### Testar entrada, cadastro e consentimento num aparelho de verdade
+### ~~Testar entrada, cadastro e consentimento num aparelho de verdade~~ Feito (testado no aparelho)
 
-As mudanças de login, cadastro, recuperação de senha, mensagens de erro, tela de aceite dos termos e privacidade no Perfil do celular foram verificadas só com testes automáticos. Ninguém abriu o app para conferir.
-
-**O que fazer:** Depois do deploy, no celular: crie uma conta nova e confirme pelo e-mail (deve vir só o botão); tente cadastrar um e-mail que já tem conta (deve aparecer a tela "confirme seu e-mail", sem erro); erre a senha no login (mensagem no idioma certo); abra Perfil > Privacidade e ligue e desligue cada opção; peça a redefinição de senha e use o código.
-
-**Arquivos:** `src/screens/LoginScreen.jsx`, `src/screens/SignupScreen.jsx`, `src/screens/ForgotPasswordScreen.jsx`, `src/screens/ConsentRefreshScreen.jsx`, `src/screens/ProfileSheet.jsx`
+Testado num aparelho de verdade em 9/12/2026, e deu tudo certo:
+- criar conta e confirmar pelo e-mail;
+- cadastrar um e-mail que já tem conta;
+- errar a senha no login;
+- ligar e desligar as opções de Perfil > Privacidade;
+- redefinir a senha com o código.
 
 ## 2. Conferências e limpezas em produção
 
@@ -159,13 +160,13 @@ Feito em 9/12/2026. O gerador de PDF de "Exportar meu histórico" (cerca de 450 
 
 Se o aviso aparecer de novo, os próximos candidatos a carregar sob demanda são os textos de contexto em inglês (`src/data/bookInfo.en.js`, cerca de 190 KB) e os estudos prontos (`src/data/studies.js`, cerca de 220 KB).
 
-### ~~Botão Voltar do Android fecha o app em vez de voltar uma tela (SH3)~~ Código feito; falta testar num Android
+### ~~Botão Voltar do Android fecha o app em vez de voltar uma tela (SH3)~~ Feito (testado no aparelho)
 
 Feito em 9/12/2026, só no Android com o app instalado (tela cheia ou app da Play Store). No navegador comum e no iPhone, nada muda. A cada Voltar do sistema, o app tenta nesta ordem: (1) fechar a última folha aberta; (2) tocar na seta de voltar ou no botão de fechar visível da tela, que fazem o que já faziam (a Reflexão salva a nota, a Oração sai do modo guiado, as subtelas da Bíblia, da Biblioteca e da Comunidade voltam um nível); (3) ir para Hoje. Em Hoje, sem nada aberto, o Voltar fecha o app.
 
 Conferido num navegador simulando Android instalado, nas telas de entrada e do questionário: o Voltar seguiu a seta de cada tela e, na tela inicial, saiu do app com um toque. As telas de dentro da conta não puderam ser abertas nesse teste (exigem login).
 
-**O que falta:** testar num aparelho Android de verdade, com o app instalado: abrir e fechar folhas, sair da leitura, voltar de uma subtela da Comunidade e da Biblioteca, voltar da Reflexão (a nota precisa ficar salva) e sair do app pelo Hoje.
+**Testado no aparelho em 9/12/2026:** deu tudo certo.
 
 Botões de voltar novos precisam do atributo `data-voltar` (folhas feitas com FolhaInferior já se registram sozinhas). Lógica em `src/navigation/systemBack.js`, teste em `scripts/test-voltar-android.mjs`.
 
@@ -173,13 +174,13 @@ Botões de voltar novos precisam do atributo `data-voltar` (folhas feitas com Fo
 
 Feito em 9/12/2026. Ao marcar um trecho, um capítulo ou "Marcar lidos", todos os capítulos lidos na ação entram nos desafios ativos dos livros do escopo, não só os que viravam lidos pela primeira vez. Na tela de leitura, concluir (ou "Continuar lendo") um trecho que já estava concluído agora registra a releitura no desafio, sem mexer na marcação, na rotina do dia nem no fluxo guiado. Capítulo que já conta no desafio não é gravado de novo. Teste em `scripts/test-desafio-releitura.mjs`.
 
-**Para conferir no aparelho:** entrar num desafio de um livro já lido, reler um trecho até o fim e ver o capítulo contar no placar do desafio.
+**Testado no aparelho em 9/12/2026:** deu tudo certo.
 
 ### ~~Abrir link de amigo envia pedido de amizade sem avisar a pessoa (SH7)~~ Feito
 
 Feito em 9/12/2026. Abrir o link /d/usuario não manda mais o pedido sozinho. Assim que existe sessão (já logado ou depois de entrar), o app mostra uma folha "Adicionar fulano?" com "Enviar pedido" e "Agora não". Depois do envio, a folha mostra o resultado: "Pedido enviado", "Já está a caminho" (já são amigos ou já existe pedido) ou, se falhar, um aviso na própria folha para tentar de novo. Link de usuário que não existe mais mostra "Link não encontrado"; o próprio link não pergunta nada. Conferido numa página de teste com os quatro casos. Folha em `src/components/FriendLinkSheet.jsx`, teste em `scripts/test-link-amigo.mjs`.
 
-**Para conferir no aparelho:** abrir o link de outra conta, logado e deslogado (entrando depois), e ver a pergunta aparecer.
+**Testado no aparelho em 9/12/2026:** deu tudo certo.
 
 ### ~~Denúncia mostra a hora errada e ainda há erros técnicos crus em telas do grupo (C15)~~ Feito
 
@@ -196,6 +197,8 @@ Feito em 9/12/2026: com uma pessoa só, o cartão diz "1 pessoa fazendo" / "1 pe
 ### ~~Voltar do cadastro faz a pessoa refazer todo o questionário inicial (A-x4)~~ Feito
 
 Feito em 9/12/2026. Voltar no cadastro agora reabre o questionário direto na tela "Seu plano está pronto", com todas as respostas guardadas. Essa tela ganhou um botão de voltar, que refaz o caminho pergunta por pergunta com cada resposta já marcada. Ao concluir de novo, uma escolha anterior não sobra: sem ordem cronológica, o plano cronológico gravado sai; sem livro de início, o ponto de partida antigo também sai. Conferido no navegador: questionário com lembrete às 21:30 → cadastro → Voltar → resultado com 21:30, e Voltar dali passa pelas perguntas. Teste em `scripts/test-voltar-do-cadastro.mjs`, lógica em `src/onboarding/onboardingDraft.js`.
+
+**Testado no aparelho em 9/12/2026:** deu tudo certo.
 
 ### Bíblia em inglês (NLT): 22 versículos faltando e tabelas de Números embaralhadas (R6)
 
@@ -231,19 +234,21 @@ Feito em 9/12/2026. Cada passagem de `src/data/passagensComNome.js` ganhou nome 
 
 **Para revisar:** os nomes em inglês foram escolhidos a dedo, como os em português; vale a mesma revisão da lista (`src/data/passagensComNome.js`).
 
-### ~~No iPhone, "Salvar imagem" do dia e PDF das Métricas não salvam (T-x3)~~ Código feito; falta testar no iPhone
+### ~~No iPhone, "Salvar imagem" do dia e PDF das Métricas não salvam (T-x3)~~ Feito (testado no aparelho)
 
 Código feito em 9/12/2026. Um jeito único de salvar arquivo (`src/utils/saveFile.js`): no iPhone e no iPad (app ou navegador), a imagem do dia e o PDF das Métricas vão pela folha de compartilhar do sistema, que tem "Salvar imagem" e "Salvar em Arquivos". Se a folha não abrir, o arquivo abre numa aba, e a visualização do sistema tem o botão de salvar. Nos outros aparelhos continua o download direto. A tela de Métricas já carrega o gerador de PDF ao abrir, para a folha sair logo depois do toque. Conferido no navegador: no computador, os dois arquivos baixam; num iPhone simulado, os dois vão para a folha de compartilhar. Teste em `scripts/test-salvar-no-iphone.mjs`.
 
-**Falta:** testar num iPhone de verdade, no app e no Safari: "Salvar imagem" na tela de dia concluído e "Exportar meu histórico" nas Métricas. Se no app a folha não aparecer, a alternativa nativa (@capacitor/share + @capacitor/filesystem) pede pacotes novos e uma build nova na App Store.
+**Testado no aparelho em 9/12/2026:** deu tudo certo.
 
 ### ~~Ajustar plano diz "a Bíblia termina em…" para quem usa "Minha ordem"~~ Feito
 
 Resolvido. O rodapé do Ajustar recebe `customPlan` (mesmo critério de Meu Plano e Métricas: `Array.isArray(session.planBooks)`) e, para "Minha ordem", diz "seu plano termina em {data}" / "your plan ends in {date}". Teste em `scripts/test-ajustar.mjs`.
 
-### ~~Mudar "Quem vê" e abrir a Bíblia faz a anotação esquecer a mudança~~ Código feito; falta testar no aparelho
+### ~~Mudar "Quem vê" e abrir a Bíblia faz a anotação esquecer a mudança~~ Feito (testado no aparelho)
 
 Resolvido. O retrato de como a anotação estava ao abrir (`openedSnapshot`, em `guardadaMath.js`) vai junto ao abrir a Bíblia (`{ noteId, opened }`) e, na volta, a página reaproveita esse retrato em vez de tirar um novo. Assim, grupos acrescentados recebem a anotação e grupos tirados perdem o post. Teste em `scripts/test-guardada.mjs`.
+
+**Testado no aparelho em 9/12/2026:** deu tudo certo.
 
 ### ~~Texto da linha "Minha assinatura" duplicado em duas telas~~ Feito
 
