@@ -5,7 +5,8 @@
 // nos trechos a destacar. A busca em si — comparação, grupos, contagens —
 // mora em src/busca/.
 import { BIBLE_BLOCKS } from '../data/bibleBlocks'
-import { BIBLE_VERSIONS } from '../data/bibleVersions'
+import { findBibleVersion } from '../data/bibleVersions'
+import { getVersionIdInLanguage } from '../bible-text/bibleVersionSelection'
 import { normalizeForSearch } from './searchNormalize'
 
 // bookEn/testamento a partir do nome canônico (pt) — evita duplicar esses
@@ -30,8 +31,10 @@ export function testamentForBook(book) {
 // bibleTextStore.js.
 const indexCache = new Map()
 
+// O índice da versão escolhida, se for do idioma do app (a pessoa busca no
+// idioma do app); senão, o da versão padrão desse idioma.
 export function loadSearchIndex(lang) {
-  const folder = (BIBLE_VERSIONS[lang] ?? BIBLE_VERSIONS.pt)[0].folder
+  const folder = findBibleVersion(getVersionIdInLanguage(lang))?.folder ?? 'pt-nvt'
   if (indexCache.has(folder)) return indexCache.get(folder)
   const promise = fetch(`/bible-text/search-index/${folder}.json`)
     .then(res => {

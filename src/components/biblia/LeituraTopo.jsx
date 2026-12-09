@@ -21,7 +21,7 @@ const FONT = 'var(--font-bento)'
 
 const LeituraTopo = forwardRef(function LeituraTopo({
   lang, title, hidden, blocoId, thread, lidos, total,
-  versionId, onChangeVersion, onBack, onOpenPicker, onOpenMenu,
+  versionId, compareId = null, onChangeVersion, onChangeCompare, onBack, onOpenPicker, onOpenMenu,
   plan = false, clock = null, daySegments, dayLabel,
 }, ref) {
   return (
@@ -41,7 +41,7 @@ const LeituraTopo = forwardRef(function LeituraTopo({
         <div style={{ flex: 1 }} />
         {plan ? clock : (
           <>
-            <BibleVersionChip lang={lang} versionId={versionId} onChange={onChangeVersion} />
+            <BibleVersionChip lang={lang} versionId={versionId} compareId={compareId} onChange={onChangeVersion} onChangeCompare={onChangeCompare} />
             <button type="button" className="biblia-alvo" style={{ ...s.square, flexDirection: 'column', gap: 3 }} onClick={onOpenMenu} aria-label={t('bibliaTx.moreOptions', undefined, lang)}>
               <span style={s.dot} /><span style={s.dot} /><span style={s.dot} />
             </button>

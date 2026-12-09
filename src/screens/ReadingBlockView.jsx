@@ -10,7 +10,9 @@ import { askAboutPassage, fetchPassageSuggestions, reportPassageAnswer } from '.
 import { getChapterContextEnabled, isChapterContextSeen, markChapterContextSeen, fetchChapterContext } from '../aiChat/chapterContextStore'
 import { getAskEnabled } from '../aiChat/aiPreferencesStore'
 import { fetchBookText, groupIntoParagraphs } from '../bible-text/bibleTextStore'
-import { getSelectedVersionId, setSelectedVersionId } from '../bible-text/bibleVersionSelection'
+import { getSelectedVersionId, setSelectedVersionId, getCompareVersionId } from '../bible-text/bibleVersionSelection'
+import { compareSegments, extraCompareVerses, verseLabel } from '../bible-text/versionChoice'
+import BibleVersionChip from '../components/bible/BibleVersionChip'
 import { computeBookChapterCounts, bookNameFor } from '../utils/progress'
 import { BIBLE_VERSIONS, findBibleVersion } from '../data/bibleVersions'
 import { setLastReadPosition } from '../reading/lastReadPositionStore'
@@ -67,11 +69,15 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // (nenhum tem o chip hoje, só 1 versão por idioma existe) o painel segue
   // se virando sozinho — ver versionId/onChangeVersion opcionais em
   // BibleTextPanel.
+  // A segunda versão, para comparar (nula: sem comparação) — vale nos dois
+  // modos; na leitura do plano o seletor fica em cima do texto.
   const [versionId, setVersionId] = useState(() => getSelectedVersionId(lang))
-  useEffect(() => { setVersionId(getSelectedVersionId(lang)) }, [lang])
+  const [compareId, setCompareId] = useState(() => getCompareVersionId(lang))
+  useEffect(() => { setVersionId(getSelectedVersionId(lang)); setCompareId(getCompareVersionId(lang)) }, [lang])
   function handleChangeVersion(id) {
     setSelectedVersionId(lang, id)
     setVersionId(id)
+    setCompareId(getCompareVersionId(lang))
   }
   const autoHeroSession = sessions.find(s => s.status === 'current') ?? sessions.find(s => s.status !== 'done') ?? sessions[0]
   const bookInfoSource = lang === 'en' ? BOOK_INFO_EN : BOOK_INFO
@@ -1111,7 +1117,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
         onBack={onBack}
         onOpenPicker={heroSession.type === 'reflection' ? null : () => setChapterPickerOpen(true)}
         {...(freeReading ? {
-          versionId, onChangeVersion: handleChangeVersion, onOpenMenu: () => setToolsOpen(true),
+          versionId, compareId, onChangeVersion: handleChangeVersion, onChangeCompare: setCompareId, onOpenMenu: () => setToolsOpen(true),
         } : {
           plan: true,
           clock: showReadingClock
@@ -1147,8 +1153,11 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
               onVerseNumberClick={handleHighlightVerseClick}
               onTextSelectionRange={handleHighlightTextRange}
               groupMarks={myGroup && groupLayerOn ? groupMarks : null}
-              versionId={freeReading ? versionId : undefined}
-              onChangeVersion={freeReading ? handleChangeVersion : undefined}
+              versionId={versionId}
+              compareId={compareId}
+              onChangeVersion={handleChangeVersion}
+              onChangeCompare={setCompareId}
+              showVersionChip={!freeReading}
               chapterLabelFor={freeReading ? ch => chapterLabel(heroSession.book, ch, lang) : undefined}
             />
           </div>
@@ -1973,43 +1982,44 @@ function InfoPanel({ type, books, chStart, chEnd, lang }) {
 // chapter.breaks) mora em bibleTextStore.js — turno 41, StudyDayScreen.jsx
 // passou a precisar da mesma divisão, então saiu daqui pra não duplicar.
 
-function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVerseRequest, onVerseNumberClick, onTextSelectionRange, groupMarks = null, versionId: versionIdProp, onChangeVersion: onChangeVersionProp, chapterLabelFor }) {
+function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVerseRequest, onVerseNumberClick, onTextSelectionRange, groupMarks = null, versionId, compareId = null, onChangeVersion, onChangeCompare, showVersionChip = false, chapterLabelFor }) {
   // Chip da camada do grupo aberto (mostra nomes/notas de quem compartilhou).
   const [openMark, setOpenMark] = useState(null)
+  // O nome no idioma do app; fetchBookText troca pelo do idioma da versão.
   const bookKey = lang === 'en' ? session.bookEn : session.book
-  const availableVersions = BIBLE_VERSIONS[lang] ?? []
-  // Turno 39, Bloco 2: versionId/onChangeVersion agora podem vir de FORA
-  // (39d controla pelo seletor do cabeçalho) — sem eles, o painel continua
-  // se virando sozinho, como sempre (ninguém mais passa esses props hoje).
-  const [internalVersionId, setInternalVersionId] = useState(() => getSelectedVersionId(lang))
-  const versionId = versionIdProp ?? internalVersionId
-  const version = findBibleVersion(versionId) ?? availableVersions[0]
+  // Versão e comparação vêm de quem monta o painel (ReadingBlockView): na
+  // leitura livre o seletor fica no cabeçalho; na do plano, em cima do
+  // texto (showVersionChip).
+  const version = findBibleVersion(versionId) ?? BIBLE_VERSIONS[lang]?.[0] ?? BIBLE_VERSIONS.pt[0]
+  const compareVersion = compareId && compareId !== version.id ? findBibleVersion(compareId) : null
   const [state, setState] = useState({ status: 'loading', chapters: null })
+  // O texto da versão de comparação. Se ela falhar, a leitura segue só com
+  // a primeira e um aviso curto no lugar da comparação.
+  const [compareState, setCompareState] = useState({ status: 'idle', chapters: null })
   // Tentar de novo depois de um erro (sem rede, por exemplo): antes o erro
   // dizia "tente de novo" mas não havia como — só trocando de livro/versão
   // ou saindo da leitura. Voltar a rede também tenta sozinho.
   const [retryKey, setRetryKey] = useState(0)
   const textRef = useRef(null)
 
-  // Reidrata a versão escolhida quando o idioma muda (ex: pessoa troca de
-  // idioma do app enquanto está com esse painel montado em outra sessão) —
-  // só quando ninguém de fora está controlando a versão.
-  useEffect(() => { if (versionIdProp == null) setInternalVersionId(getSelectedVersionId(lang)) }, [lang, versionIdProp])
-
-  function handleChangeVersion(id) {
-    setSelectedVersionId(lang, id)
-    if (onChangeVersionProp) onChangeVersionProp(id)
-    else setInternalVersionId(id)
-  }
-
   useEffect(() => {
     let cancelled = false
     setState({ status: 'loading', chapters: null })
-    fetchBookText(versionId, bookKey)
+    fetchBookText(version.id, bookKey)
       .then(chapters => { if (!cancelled) setState({ status: 'ready', chapters }) })
       .catch(() => { if (!cancelled) setState({ status: 'error', chapters: null }) })
     return () => { cancelled = true }
-  }, [versionId, bookKey, retryKey])
+  }, [version.id, bookKey, retryKey])
+
+  useEffect(() => {
+    if (!compareVersion) { setCompareState({ status: 'idle', chapters: null }); return undefined }
+    let cancelled = false
+    setCompareState({ status: 'loading', chapters: null })
+    fetchBookText(compareVersion.id, bookKey)
+      .then(chapters => { if (!cancelled) setCompareState({ status: 'ready', chapters }) })
+      .catch(() => { if (!cancelled) setCompareState({ status: 'error', chapters: null }) })
+    return () => { cancelled = true }
+  }, [compareVersion?.id, bookKey, retryKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (state.status !== 'error') return undefined
@@ -2094,18 +2104,13 @@ function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVe
     // Sem cartão próprio: o cartão branco vem do wrapper de fora (ver
     // readerTextCard).
     <div ref={textRef}>
-      {availableVersions.length > 1 && (
+      {showVersionChip && (
         <div style={styles.bibleTextVersionRow}>
-          {availableVersions.map(v => (
-            <button
-              key={v.id}
-              style={{ ...styles.bibleTextVersionBtn, ...(v.id === versionId ? styles.bibleTextVersionBtnActive : {}) }}
-              onClick={() => handleChangeVersion(v.id)}
-            >
-              {v.label}
-            </button>
-          ))}
+          <BibleVersionChip lang={lang} versionId={version.id} compareId={compareVersion?.id ?? null} onChange={onChangeVersion} onChangeCompare={onChangeCompare} />
         </div>
+      )}
+      {compareVersion && compareState.status === 'error' && (
+        <p style={styles.bibleCompareNote}>{t('bibleVersionsTx.compareError', { version: compareVersion.short }, lang)}</p>
       )}
 
       {state.status === 'loading' && <p style={styles.panelText}>{t('reading.textLoading', undefined, lang)}</p>}
@@ -2121,6 +2126,8 @@ function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVe
       {state.status === 'ready' && chapterNumbers.map(ch => {
         const chapter = state.chapters[String(ch)] ?? { verses: {}, breaks: {} }
         const paragraphs = groupIntoParagraphs(chapter)
+        const compareChapter = compareState.status === 'ready' ? (compareState.chapters[String(ch)] ?? { verses: {} }) : null
+        const compareExtras = compareChapter ? extraCompareVerses(paragraphs, compareChapter) : null
         return (
           <div key={ch} data-chapter={ch} style={styles.bibleTextChapterBento}>
             <p style={styles.bibleTextChapterLabelBento}>{chapterLabelFor ? chapterLabelFor(ch) : `${chLabel} ${ch}`}</p>
@@ -2175,7 +2182,7 @@ function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVe
                       onClick={handleVerseTap}
                     >
                       {vIdx > 0 && chapter.breaks[String(v)] === 'L' && <br />}
-                      <sup style={{ ...styles.bibleTextVerseNumBento, margin: vIdx === 0 ? '0 4px 0 0' : '0 4px 0 6px' }}>{v}</sup>
+                      <sup style={{ ...styles.bibleTextVerseNumBento, margin: vIdx === 0 ? '0 4px 0 0' : '0 4px 0 6px' }}>{verseLabel(v, chapter)}</sup>
                       {chapter.verses[String(v)].split('\n').map((line, lIdx, arr) => (
                         <span key={lIdx}>
                           {line}
@@ -2186,6 +2193,25 @@ function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVe
                   )
                 })}
               </p>
+              {compareChapter && (() => {
+                const segs = compareSegments([...verseNums, ...compareExtras[pIdx]].sort((a, b) => a - b), compareChapter)
+                if (segs.length === 0) return null
+                return (
+                  <div style={styles.bibleCompareBlock} lang={compareVersion.lang}>
+                    <span style={styles.bibleCompareTag}>{compareVersion.short}</span>
+                    <p style={styles.bibleCompareText}>
+                      {segs.map(({ verse, text }) => (
+                        <span key={verse}>
+                          <sup style={styles.bibleCompareVerseNum}>{verseLabel(verse, compareChapter)}</sup>
+                          {text.split('\n').map((line, lIdx, arr) => (
+                            <span key={lIdx}>{line}{lIdx < arr.length - 1 && <br />}</span>
+                          ))}{' '}
+                        </span>
+                      ))}
+                    </p>
+                  </div>
+                )
+              })()}
               {/* Chips da camada do grupo (17c): um por versículo marcado por
                   outros, logo depois do parágrafo em que ele está. Tocar
                   abre nomes e notas de quem compartilhou (perfil público). */}
@@ -2223,7 +2249,10 @@ function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVe
       })}
 
       {state.status === 'ready' && (
-        <p style={styles.bibleTextAttributionBento}>{version.attribution ?? t('reading.textSourceEn', undefined, lang)}</p>
+        <>
+          <p style={styles.bibleTextAttributionBento}>{version.attribution ?? t('reading.textSourceEn', undefined, lang)}</p>
+          {compareVersion && compareState.status === 'ready' && <p style={styles.bibleTextAttributionBento}>{compareVersion.attribution}</p>}
+        </>
       )}
     </div>
   )
@@ -2908,9 +2937,14 @@ const styles = {
   notesSaveBtn:{ width: '100%', background: 'var(--bento-accent)', border: 'none', borderRadius: 12, padding: 11, fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
   reflectionTip:  { background: 'var(--bento-sand)', borderRadius: 11, padding: 11, fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 500, color: 'var(--bento-sand-ink)', lineHeight: 1.5 },
   reflectionNumber:{ width: 20, height: 20, borderRadius: '50%', background: ROUTINE_STEP_COLORS.reflection, color: '#fff', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1 },
-  bibleTextVersionRow:  { display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' },
-  bibleTextVersionBtn:  { border: 'none', background: 'var(--bento-line)', borderRadius: 20, padding: '6px 12px', fontFamily: 'var(--font-bento)', fontSize: 10.5, fontWeight: 700, color: 'var(--bento-t3)', cursor: 'pointer' },
-  bibleTextVersionBtnActive: { background: 'var(--bento-ink)', color: '#fff', fontWeight: 800 },
+  bibleTextVersionRow:  { display: 'flex', justifyContent: 'flex-end', marginBottom: 10 },
+  // Comparação de versões: o texto da segunda versão embaixo de cada
+  // parágrafo da primeira, menor e num fundo areia, com a sigla em cima.
+  bibleCompareBlock: { margin: '-2px 0 14px', padding: '10px 12px 10px', background: 'var(--bento-sand)', borderRadius: 12 },
+  bibleCompareTag: { display: 'inline-block', marginBottom: 4, fontFamily: 'var(--font-bento)', fontSize: 10, fontWeight: 800, letterSpacing: '.06em', color: 'var(--bento-sand-icon)' },
+  bibleCompareText: { margin: 0, fontFamily: 'var(--font-bento)', fontSize: 14, fontWeight: 500, lineHeight: 1.6, color: 'var(--bento-t2)' },
+  bibleCompareVerseNum: { fontSize: 9, fontWeight: 800, color: 'var(--bento-t4)', margin: '0 3px 0 0' },
+  bibleCompareNote: { margin: '0 0 10px', fontFamily: 'var(--font-bento)', fontSize: 12, fontWeight: 600, color: 'var(--bento-t3)' },
   // ── Variantes usadas só pela leitura imersiva (mesmos tokens Bento dos 4
   // estilos acima — a diferença entre elas é só de layout/margem, não mais
   // de paleta; ver comentário em cada uma). Valores extraídos do bloco

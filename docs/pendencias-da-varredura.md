@@ -200,13 +200,23 @@ Feito em 9/12/2026. Voltar no cadastro agora reabre o questionário direto na te
 
 **Testado no aparelho em 9/12/2026:** deu tudo certo.
 
-### Bíblia em inglês (NLT): 22 versículos faltando e tabelas de Números embaralhadas (R6)
+### ~~Bíblia em inglês (NLT): 22 versículos faltando e tabelas de Números embaralhadas (R6)~~ Feito
 
-Quem lê em inglês não vê 22 versículos, porque o texto deles não está no arquivo. Em Números 1 e 2, o texto das tabelas de tribos aparece grudado ou no número de versículo errado. Exemplo: Números 1:6 mostra 'Tribe LeaderReuben Elizur son of Shedeur...'. O português (NVT) está completo. Nada disso mudou desde a varredura.
+Feito em 9/12/2026. O script `scripts/build-bible-text.mjs` foi corrigido; a leitura da API ficou em `scripts/lib/bibleTextParse.mjs`, com teste em `scripts/test-texto-biblico-nlt.mjs`. Depois, a NLT foi gerada de novo com a chave da conta (licença comercial da NLT no api.bible).
 
-**O que fazer:** Falta corrigir o script `scripts/build-bible-text.mjs` (função walkBlockItems) em três pontos: guardar o texto de faixas como '20-21' no primeiro versículo, separar as células das tabelas, e avisar em vez de descartar sem aviso texto que vem sem número de versículo. Depois é preciso rodar o script de novo, rodar também o `scripts/build-bible-search-index.mjs`, e trocar em `src/sw.js` o nome do cache de 'bible-text-cache-v2' para 'bible-text-cache-v3', para os aparelhos baixarem os arquivos novos. Para rodar o script, você precisa fornecer a chave API_BIBLE_KEY (conta em api.bible com licença da NLT) e uma máquina com acesso a rest.api.bible.
+O que mudou:
+- **Versículos agrupados** (verseId "NUM.1.20-NUM.1.21"): o texto vai para o primeiro número. São 24 grupos, todos em Números 1 e 2.
+- **Tabelas:** sem cabeçalho, células separadas por " — " e uma fileira por linha. Afeta Números, Esdras, Neemias, 1 Crônicas e Apocalipse 7.
+- **Texto sem verseId:** vai para o versículo do último marcador. Os rótulos de quem fala em Cântico dos Cânticos ("Young Woman") continuam de fora.
 
-**Arquivos:** `scripts/build-bible-text.mjs`, `scripts/build-bible-search-index.mjs`, `public/bible-text/en-nlt/numbers.json`, `src/sw.js`
+Resultado comparado com os arquivos antigos:
+- 30.887 versículos iguais, 131 corrigidos e 46 que voltaram.
+- Voltaram, entre outros, Gênesis 1:27, 2 Crônicas 6:41-42, Daniel 4:3/15-17/35, Daniel 6:27 e Apocalipse 2:27.
+- Ficaram faltando só os 16 versículos que a própria NLT omite, como Mateus 17:21 e Atos 8:37.
+
+O índice de busca em inglês foi gerado de novo, e o cache do texto bíblico em `src/sw.js` passou para 'bible-text-cache-v3', para os aparelhos baixarem os arquivos novos.
+
+Para gerar de novo no futuro: `node --env-file=.env scripts/build-bible-text.mjs --only=en`. A opção `--books=NUM,SNG` refaz só alguns livros. Num ambiente com proxy, acrescente `NODE_USE_ENV_PROXY=1`.
 
 ### ~~Resumo semanal: falta agendar novas tentativas no domingo (S4)~~ Feito
 

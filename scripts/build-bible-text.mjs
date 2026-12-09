@@ -21,11 +21,12 @@
 // caractere "\n" literal no próprio texto do versículo — ver
 // src/screens/ReadingBlockView.jsx (BibleTextPanel) pra como isso é lido.
 //
-// node scripts/build-bible-text.mjs
+// node scripts/build-bible-text.mjs [--only=en|pt|<pasta>] [--books=SNG,NUM]
 
 import { writeFile, mkdir } from 'node:fs/promises'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
 import { slugify } from '../src/utils/slugify.js'
+import { extractChapter, missingVerses, cleanVerseText } from './lib/bibleTextParse.mjs'
 
 const OUT_DIR = new URL('../public/bible-text/', import.meta.url)
 const EXPECTED_TOTAL_VERSES = 31102
@@ -36,6 +37,7 @@ const REQUEST_DELAY_MS = 150
 const VERSIONS = [
   { key: 'en', folder: 'en-nlt', bibleId: 'd6e14a625393b4da-01', label: 'NLT' },
   { key: 'pt', folder: 'pt-nvt', bibleId: '41a6caa722a21d88-01', label: 'NVT' },
+  { key: 'pt', folder: 'pt-ntlh', bibleId: 'acef2bc597c450a1-01', label: 'NTLH' },
 ]
 
 // Ordem canônica dos 66 livros — mesma posição de BIBLE_BLOCKS.pt/en.
@@ -80,74 +82,8 @@ async function apiGet(path, attempt = 1) {
   return res.json()
 }
 
-// Estilos de bloco que representam poesia/fala poética (linha nova dentro
-// do mesmo parágrafo, não um parágrafo novo): "q", "q1", "q2", "q3" (versos
-// indentados) e "qm"/"qm1"/"qm2" (poesia citada dentro de prosa) começam
-// com "q"; "sp" é rótulo de interlocutor (usado em Cântico dos Cânticos,
-// intercalado com os versos). Qualquer outro estilo com texto de
-// versículo (m, p, pm, li1, li2, ms1 etc.) conta como parágrafo novo.
-function isLineBreakStyle(style) {
-  return typeof style === 'string' && (style.startsWith('q') || style === 'sp')
-}
-
-// O conteúdo vem em blocos de nível superior (parágrafos/linhas de poesia)
-// — cada um com uma lista de items que podem ser texto puro, o marcador de
-// número de versículo (tag "verse", só um rótulo "1"/"2", não é texto de
-// verdade — pulado inteiro), ou um tag de estilo de caractere (ex: "char"
-// com style "sc" pra versaletes em "SENHOR") que embrulha MAIS texto do
-// mesmo versículo.
-//
-// Dentro de um bloco, dois fragmentos "colados sem espaço" podem aparecer:
-//   1. Versaletes: "O temor do S" + <char sc>"enhor"</char> — mesma
-//      palavra partida só por estilo visual, sem espaço entre si.
-//   2. (Não acontece dentro do MESMO bloco na prática — só entre blocos.)
-// Por isso só a PRIMEIRA peça de texto de cada bloco passa pela checagem
-// de separador (espaço, pra prosa; "\n", pra poesia que continua o mesmo
-// versículo); fragmentos seguintes dentro do bloco colam crus.
-function extractVerses(topLevelBlocks, chapterNum, chapters, breaks) {
-  for (const block of topLevelBlocks) {
-    if (!block.items) continue
-    const poetry = isLineBreakStyle(block.attrs?.style)
-    const state = { isFirstInBlock: true, firstVerseOfBlock: null }
-    walkBlockItems(block.items, chapterNum, chapters, state, poetry)
-    if (state.firstVerseOfBlock != null) {
-      breaks[chapterNum] ??= {}
-      breaks[chapterNum][state.firstVerseOfBlock] = poetry ? 'L' : 'P'
-    }
-  }
-}
-
-function walkBlockItems(items, chapterNum, chapters, state, poetry) {
-  for (const item of items) {
-    if (item.type === 'tag' && item.name === 'verse') continue
-    if (item.type === 'text') {
-      const verseId = item.attrs?.verseId
-      if (!verseId) continue // texto sem verseId = título de seção, pula
-      const verseNum = verseId.split('.').pop()
-      chapters[chapterNum] ??= {}
-      const existing = chapters[chapterNum][verseNum] ?? ''
-      let addition = item.text
-      if (state.isFirstInBlock) {
-        state.isFirstInBlock = false
-        state.firstVerseOfBlock = verseNum
-        if (existing.length > 0) {
-          if (poetry) {
-            addition = '\n' + addition
-          } else {
-            const needsSpace = !/\s$/.test(existing) && !/^[\s.,;:!?)'"]/.test(addition)
-            if (needsSpace) addition = ' ' + addition
-          }
-        }
-      }
-      chapters[chapterNum][verseNum] = existing + addition
-      continue
-    }
-    if (item.items) walkBlockItems(item.items, chapterNum, chapters, state, poetry)
-  }
-}
-
 function countVerses(chapters) {
-  return Object.values(chapters).reduce((sum, verses) => sum + Object.keys(verses).length, 0)
+  return Object.values(chapters).reduce((sum, ch) => sum + Object.keys(ch.verses).length, 0)
 }
 
 async function fetchBookChapters(bibleId, bookId) {
@@ -157,13 +93,12 @@ async function fetchBookChapters(bibleId, bookId) {
     .filter(n => n !== 'intro')
 
   const chapters = {}
-  const breaks = {}
   for (const num of chapterNumbers) {
     const chData = await apiGet(`/bibles/${bibleId}/chapters/${bookId}.${num}?content-type=json`)
-    extractVerses(chData.data.content, num, chapters, breaks)
+    chapters[num] = extractChapter(chData.data.content)
     await sleep(REQUEST_DELAY_MS)
   }
-  return { chapters, breaks }
+  return chapters
 }
 
 async function main() {
@@ -171,41 +106,69 @@ async function main() {
   const { pt, en } = canonicalBooks()
   const namesByLang = { pt, en }
 
-  for (const version of VERSIONS) {
+  // `--only=en` gera só as versões em inglês; `--only=pt-ntlh` (o nome da
+  // pasta) gera só aquela versão.
+  const only = process.argv.find(a => a.startsWith('--only='))?.split('=')[1]
+  // `--books=SNG,NUM` refaz só esses livros (códigos USFM) e pula a
+  // conferência do total da Bíblia.
+  const onlyBooks = process.argv.find(a => a.startsWith('--books='))?.split('=')[1]?.split(',')
+  for (const version of VERSIONS.filter(v => !only || v.key === only || v.folder === only)) {
     await mkdir(new URL(`${version.folder}/`, OUT_DIR), { recursive: true })
     const names = namesByLang[version.key]
 
     console.log(`Baixando ${version.label} (${version.folder}), livro por livro...`)
     let total = 0
+    let files = 0
+    const report = { missing: [], spans: [], warnings: [] }
     for (let i = 0; i < 66; i++) {
       const usfm = USFM_CODES[i]
-      const { chapters, breaks } = await fetchBookChapters(version.bibleId, usfm)
+      if (onlyBooks && !onlyBooks.includes(usfm)) continue
+      const chapters = await fetchBookChapters(version.bibleId, usfm)
       const n = countVerses(chapters)
       if (n === 0) throw new Error(`Capítulo vazio detectado em ${version.folder}: ${usfm} (${names[i]})`)
       total += n
 
-      // Colapsa espaços/tabs em sequência (fragmentos concatenados podem
-      // deixar espaço duplo) sem mexer nos "\n" de quebra de linha
-      // internos (poesia), que são intencionais.
+      // Texto limpo por versículo. Versículos agrupados ("20-21") ficam no
+      // primeiro número; o segundo não existe no arquivo, e `spans` guarda
+      // até onde vai o agrupado ({ "20": 21 }) para a leitura mostrar
+      // "20-21". Só aparece no capítulo que tem agrupados.
       const out = {}
       for (const ch of Object.keys(chapters)) {
         const verses = {}
-        for (const vs of Object.keys(chapters[ch])) {
-          verses[vs] = chapters[ch][vs]
-            .replace(/[ \t]+/g, ' ')
-            .replace(/ *\n */g, '\n')
-            .trim()
-        }
-        out[ch] = { verses, breaks: breaks[ch] ?? {} }
+        for (const vs of Object.keys(chapters[ch].verses)) verses[vs] = cleanVerseText(chapters[ch].verses[vs])
+        out[ch] = { verses, breaks: chapters[ch].breaks }
+        const spans = Object.entries(chapters[ch].spans)
+        if (spans.length) out[ch].spans = Object.fromEntries(spans.map(([first, last]) => [first, Number(last)]))
+        const ref = `${usfm} ${ch}`
+        for (const v of missingVerses(chapters[ch])) report.missing.push(`${ref}:${v}`)
+        for (const [first, last] of Object.entries(chapters[ch].spans)) report.spans.push(`${ref}:${first}-${last}`)
+        for (const w of chapters[ch].warnings) report.warnings.push(`${ref}${w.verse ? ':' + w.verse : ''} ${w.kind} "${w.text}"`)
       }
 
       const slug = slugify(names[i])
       await writeFile(new URL(`${version.folder}/${slug}.json`, OUT_DIR), JSON.stringify(out))
+      files += 1
       console.log(`  ${i + 1}/66 ${usfm} (${names[i]}) — ${n} versículos`)
     }
-    console.log(`${version.label}: ${total} versículos escritos em 66 arquivos.`)
-    if (Math.abs(total - EXPECTED_TOTAL_VERSES) > 400) {
-      throw new Error(`Contagem de versículos ${version.label} (${total}) muito distante do esperado (${EXPECTED_TOTAL_VERSES})`)
+    console.log(`${version.label}: ${total} versículos escritos em ${files} arquivo(s).`)
+    // Para conferir depois de rodar: o que ainda falta, onde a tradução
+    // agrupa versículos e o texto sem verseId que foi aproveitado ou ficou
+    // de fora. Versículos que a própria tradução omite (ex.: Mateus 17:21
+    // na NLT) aparecem em "faltando" e estão certos.
+    console.log(`  faltando (${report.missing.length}): ${report.missing.join(', ') || 'nenhum'}`)
+    console.log(`  agrupados (${report.spans.length}): ${report.spans.join(', ') || 'nenhum'}`)
+    console.log(`  avisos de texto sem verseId (${report.warnings.length}):`)
+    for (const w of report.warnings) console.log(`    ${w}`)
+    // A conferência conta os versículos cobertos: um agrupado "20-21" vale
+    // dois. A NTLH agrupa muito (297 trechos, 793 versículos) e, sem isso,
+    // parecia estar faltando texto.
+    const inSpans = report.spans.reduce((sum, s) => {
+      const [first, last] = s.split(':')[1].split('-').map(Number)
+      return sum + (last - first)
+    }, 0)
+    const covered = total + inSpans
+    if (!onlyBooks && Math.abs(covered - EXPECTED_TOTAL_VERSES) > 400) {
+      throw new Error(`Contagem de versículos ${version.label} (${covered}, sendo ${inSpans} dentro de agrupados) muito distante do esperado (${EXPECTED_TOTAL_VERSES})`)
     }
   }
 

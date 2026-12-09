@@ -20,7 +20,7 @@ import { REFLECTION_DATA, phaseMinutesFor as reflPhaseMinutes } from '../data/re
 import { getSavedPrayerMinutes } from '../prayer/prayerDurationStore'
 import { getSavedReflectionMinutes } from '../reflection/reflectionDurationStore'
 import { fetchBookText } from '../bible-text/bibleTextStore'
-import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
+import { getSpeechVersionId } from '../bible-text/bibleVersionSelection'
 import { ROUTINE_STEP_COLORS } from '../utils/routineColors'
 import {
   isSpeechSupported, speakSequence, say, stopSpeaking, primeSpeech, splitIntoChunks,
@@ -261,7 +261,7 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
     const bookName = lang === 'en' ? (rs.bookEn || rs.book) : rs.book
     let chunks = []
     try {
-      const versionId = getSelectedVersionId(lang)
+      const versionId = getSpeechVersionId(lang)
       const bookKey = lang === 'en' ? rs.bookEn : rs.book
       const chapters = await fetchBookText(versionId, bookKey)
       if (runId !== runIdRef.current) return

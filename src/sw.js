@@ -13,18 +13,28 @@ precacheAndRoute(self.__WB_MANIFEST)
 
 // Cache offline do texto bíblico (a fonte Manrope é auto-hospedada e já
 // vem no precache — a antiga rota do Google Fonts não servia mais nada).
+// Trocar o número quando os arquivos de public/bible-text/ mudarem (v4:
+// versículos agrupados em `spans`, NTLH); o cache antigo é apagado no
+// activate, abaixo.
+const BIBLE_TEXT_CACHE = 'bible-text-cache-v4'
 registerRoute(
   ({ url }) => /\/bible-text\/.*\.json$/.test(url.pathname),
   new CacheFirst({
-    cacheName: 'bible-text-cache-v2',
+    cacheName: BIBLE_TEXT_CACHE,
     plugins: [new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 365 })],
   })
 )
 
 self.addEventListener('install', () => self.skipWaiting())
-// Apaga o cache da antiga rota do Google Fonts nas instalações antigas.
+// Apaga o cache da antiga rota do Google Fonts e as versões antigas do
+// cache do texto bíblico nas instalações antigas.
 self.addEventListener('activate', event => event.waitUntil(
-  caches.delete('google-fonts-cache').catch(() => {}).then(() => self.clients.claim())
+  caches.keys()
+    .then(keys => Promise.all(keys
+      .filter(k => k === 'google-fonts-cache' || (k.startsWith('bible-text-cache') && k !== BIBLE_TEXT_CACHE))
+      .map(k => caches.delete(k))))
+    .catch(() => {})
+    .then(() => self.clients.claim())
 ))
 
 // Lembrete diário de leitura (api/send-reading-reminders.js) chega aqui.

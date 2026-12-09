@@ -36,7 +36,7 @@ function activate(fn) {
 }
 
 export default function BibliaRaiz({
-  lang, completedSet, versionId, onChangeVersion, sessionTitle, free, currentBook,
+  lang, completedSet, versionId, compareId = null, onChangeVersion, onChangeCompare, sessionTitle, free, currentBook,
   onOpenSearch, onOpenSuaBiblia, onRead, onOpenFree, onOpenBook,
 }) {
   const progress = useMemo(() => computeBibleProgress(completedSet), [completedSet])
@@ -65,7 +65,7 @@ export default function BibliaRaiz({
     <div style={s.screen}>
       <div style={s.header}>
         <p style={s.title}>{B('title')}</p>
-        <BibleVersionChip lang={lang} versionId={versionId} onChange={onChangeVersion} />
+        <BibleVersionChip lang={lang} versionId={versionId} compareId={compareId} onChange={onChangeVersion} onChangeCompare={onChangeCompare} />
       </div>
 
       <div style={s.body}>

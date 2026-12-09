@@ -14,7 +14,7 @@ import { GAMIFICATION_BOOKS } from '../src/data/gamificationBlocks.js'
 
 const INDEX_DIR = new URL('../public/bible-text/search-index/', import.meta.url)
 const OUT = new URL('../src/data/versiculosPorCapitulo.js', import.meta.url)
-const VERSIONS = ['pt-nvt', 'en-nlt']
+const VERSIONS = ['pt-nvt', 'pt-ntlh', 'en-nlt']
 
 const counts = {}
 for (const folder of VERSIONS) {

@@ -24,7 +24,7 @@ import { computeProjection, totalBibleChapters } from '../plan/readingProjection
 import { BIBLE_TOTAL_WORDS } from '../data/bibleBlocks'
 import { getChapterWords } from '../data/chapterWordCounts'
 import { getSelectedVersionId, setSelectedVersionId } from '../bible-text/bibleVersionSelection'
-import { BIBLE_VERSIONS, findBibleVersion } from '../data/bibleVersions'
+import { BIBLE_VERSIONS, findBibleVersion, BIBLE_LANGUAGE_NAMES, bibleLanguagesFor } from '../data/bibleVersions'
 import { bookNameFor } from '../utils/progress'
 import StartPickerSheet from '../components/StartPickerSheet'
 import FilaDeLivros from '../components/leitura/FilaDeLivros'
@@ -97,7 +97,8 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
 
   const versionId = getSelectedVersionId(lang)
   const version = findBibleVersion(versionId)
-  const versions = BIBLE_VERSIONS[lang] ?? []
+  // Todas as versões, o idioma do app primeiro; as de outro idioma dizem qual.
+  const versions = bibleLanguagesFor(lang).flatMap(code => BIBLE_VERSIONS[code])
 
   return (
     <div style={styles.screen}>
@@ -136,7 +137,7 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
               {versions.map(v => (
                 <button key={v.id} style={styles.versionRow} onClick={() => { setSelectedVersionId(lang, v.id); setVersionOpen(false) }}>
                   <span style={{ ...styles.radio, ...(v.id === versionId ? styles.radioOn : {}) }}>{v.id === versionId && <span style={styles.radioDot} />}</span>
-                  <span style={styles.versionLabel}>{v.short} · {v.label}</span>
+                  <span style={styles.versionLabel}>{v.short} · {v.label}{v.lang !== lang ? ` · ${BIBLE_LANGUAGE_NAMES[v.lang]}` : ''}</span>
                 </button>
               ))}
             </div>

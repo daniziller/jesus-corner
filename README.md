@@ -92,11 +92,24 @@ usam a service role e conferem a identidade pelo JWT recebido.
 
 ## Texto bíblico
 
-O texto (NVT em português, NLT em inglês) é gerado por
+O texto (NVT e NTLH em português, NLT em inglês) é gerado por
 `scripts/build-bible-text.mjs` a partir da API.Bible (precisa de
-`API_BIBLE_KEY`) e versionado em `public/bible-text/`. Depois de regenerar,
-rode `scripts/build-bible-search-index.mjs` e `scripts/build-verse-counts.mjs`,
-que só reprocessam o que já está no disco.
+`API_BIBLE_KEY`; `--only=pt-ntlh` refaz uma versão só) e versionado em
+`public/bible-text/`. Depois de regenerar, rode
+`scripts/build-bible-search-index.mjs` e `scripts/build-verse-counts.mjs`,
+que só reprocessam o que já está no disco, e troque o número de
+`BIBLE_TEXT_CACHE` em `src/sw.js` para quem já tem o app aberto receber os
+arquivos novos.
+
+As versões ficam em `src/data/bibleVersions.js`, separadas pelo idioma do
+texto. Qualquer pessoa escolhe qualquer versão, de qualquer idioma, e pode
+comparar duas: a segunda aparece embaixo de cada parágrafo da primeira
+(`BibleVersionChip.jsx` e `BibleTextPanel` em `ReadingBlockView.jsx`). Ouvir
+e buscar usam a versão escolhida só quando ela é do idioma do app; se não
+for, usam a padrão do idioma (`getVersionIdInLanguage`). Quando a tradução
+junta versículos num texto só (a NTLH faz isso cerca de 300 vezes), o
+arquivo guarda o texto no primeiro número e `spans` diz até onde ele vai, e a
+leitura mostra "9-10".
 
 ## Deploy
 
