@@ -86,12 +86,13 @@ export function markAllAlertsSeen() {
 export function getPersonDetail(userId) {
   return authorizedPost('/api/admin/person', { op: 'detail', userId })
 }
-export function extendPersonTrial({ userId, days }) {
-  return authorizedPost('/api/admin/person', { op: 'extend_trial', userId, days })
-}
 export function enterAsPerson(userId) {
   return authorizedPost('/api/admin/person', { op: 'enter_as', userId })
 }
+// Bloquear também cancela a assinatura do Stripe na hora (2026-12-09). A
+// resposta traz `billing` ('stripe_canceled' | 'stripe_cancel_failed' |
+// 'store' | 'none', ver api/_lib/blockBilling.js) — a decisão "bloquear
+// conta" de decideModerationCase devolve o mesmo campo.
 export function blockPersonAccount({ userId, reason }) {
   return authorizedPost('/api/admin/person', { op: 'block_account', userId, reason })
 }

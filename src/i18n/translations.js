@@ -3443,7 +3443,14 @@ export const STRINGS = {
         deleteMessageBtn: 'Remover mensagem',
         mute7Btn: 'Silenciar 7 dias',
         blockAccountBtn: 'Bloquear conta',
-        blockAccountConfirm: 'Bloquear esta conta? A pessoa não consegue mais entrar, e não há como desbloquear pelo app.',
+        blockAccountConfirm: 'Bloquear esta conta? A pessoa não consegue mais entrar, e não há como desbloquear pelo app. Se ela assina pelo Stripe, a assinatura é cancelada na hora, sem reembolso.',
+        // O que aconteceu com a cobrança depois do bloqueio (src/admin/blockBillingNote.js).
+        blockBilling: {
+          stripeCanceled: 'Conta bloqueada. A assinatura no Stripe foi cancelada, sem reembolso.',
+          stripeFailed: 'Conta bloqueada, mas não deu para cancelar a assinatura no Stripe. Cancele à mão no Stripe Dashboard, senão a cobrança continua.',
+          storeApple: 'Conta bloqueada. A assinatura é da Apple: a pessoa precisa cancelar pela App Store, senão a Apple continua cobrando.',
+          storeGoogle: 'Conta bloqueada. A assinatura é do Google Play: a pessoa precisa cancelar pela Play Store, senão o Google continua cobrando.',
+        },
         alreadyDecidedError: 'Este caso já foi decidido.',
         archiveBtn: 'Arquivar',
         decision: {
@@ -6902,7 +6909,13 @@ export const STRINGS = {
         deleteMessageBtn: 'Delete message',
         mute7Btn: 'Mute for 7 days',
         blockAccountBtn: 'Block account',
-        blockAccountConfirm: 'Block this account? The person can no longer sign in, and there is no way to unblock from the app.',
+        blockAccountConfirm: 'Block this account? The person can no longer sign in, and there is no way to unblock from the app. If they subscribe through Stripe, the subscription is canceled right away, with no refund.',
+        blockBilling: {
+          stripeCanceled: 'Account blocked. The Stripe subscription was canceled, with no refund.',
+          stripeFailed: "Account blocked, but the Stripe subscription couldn't be canceled. Cancel it by hand in the Stripe Dashboard, or billing continues.",
+          storeApple: 'Account blocked. The subscription is through Apple: the person needs to cancel it in the App Store, or Apple keeps charging.',
+          storeGoogle: 'Account blocked. The subscription is through Google Play: the person needs to cancel it in the Play Store, or Google keeps charging.',
+        },
         alreadyDecidedError: 'This case has already been decided.',
         archiveBtn: 'Archive',
         decision: {
