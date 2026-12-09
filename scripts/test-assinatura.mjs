@@ -41,7 +41,7 @@ check('servidor: o antigo "Premium" (sem IA) agora tem IA', await ent({ status: 
 check('servidor: assinatura nova, tudo', await ent({ status: 'active', access_type: 'recurring', tier: 'premium' }), [true, true])
 check('servidor: cancelada, nada', await ent({ status: 'canceled', access_type: 'recurring', tier: 'premium_ai' }), [false, false])
 const entCliente = ler('src/billing/entitlement.js')
-check('cliente: assinatura ativa dá Premium e IA juntos', /return \{ tier: 'premium', hasPremium: true, hasAI: true \}/.test(entCliente), true)
+check('cliente: assinatura ativa dá Premium e IA juntos', /return \{ tier: 'premium', hasPremium: true, hasAI: true,/.test(entCliente), true)
 
 // ── O checkout do site cobra o preço da tabela, só mensal ───────────────
 const checkout = ler('api/create-checkout-session.js')

@@ -9,7 +9,7 @@
 // Devolve o estado inicial de cada pergunta.
 export function restoreOnboardingState(answers, defaults, reminders) {
   if (!answers || typeof answers !== 'object') {
-    return { ...defaults, history: null, pains: [], startChoice: null, restored: false }
+    return { ...defaults, history: null, pains: [], startChoice: null, trial: null, restored: false }
   }
   const num = (v, d) => (Number.isFinite(v) ? v : d)
   // O lembrete vai nas respostas como { hour, minute }; a pergunta guarda a
@@ -33,6 +33,8 @@ export function restoreOnboardingState(answers, defaults, reminders) {
     reminderKey,
     weeklyDays: answers.weeklyDays && typeof answers.weeklyDays === 'object' ? answers.weeklyDays : defaults.weeklyDays,
     startChoice,
+    // Teste grátis escolhido no fim (true/false; null = ainda não passou lá).
+    trial: typeof answers.trial === 'boolean' ? answers.trial : null,
     restored: true,
   }
 }

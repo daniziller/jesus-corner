@@ -12,6 +12,11 @@
 // Uso:
 //   const ent = await fetchEntitlement(supabase, caller.id)
 //   if (!ent.hasAI) { res.status(403).json({ error: 'ai_tier_required' }); return }
+//
+// Teste grátis de 3 dias (premium_trials, 2026-12-09): enquanto vale, conta
+// como Premium completo, IA incluída — o mesmo que o app libera
+// (resolveEntitlement). O limite mensal de IA (aiBudget.js) continua valendo.
+import { isTrialActive } from '../../src/billing/trialMath.js'
 
 // Mesma regra de isPremiumActive (src/billing/subscriptionStore.js): free e
 // vitalício não têm ciclo de cobrança, então só valem com status 'active';
@@ -28,13 +33,19 @@ export function isActive(sub, nowMs = Date.now()) {
 }
 
 export async function fetchEntitlement(supabase, userId) {
-  const { data: sub } = await supabase
-    .from('subscriptions')
-    .select('status, access_type, tier, cancel_at_period_end, current_period_end')
-    .eq('user_id', userId)
-    .maybeSingle()
+  const [{ data: sub }, { data: trial }] = await Promise.all([
+    supabase
+      .from('subscriptions')
+      .select('status, access_type, tier, cancel_at_period_end, current_period_end')
+      .eq('user_id', userId)
+      .maybeSingle(),
+    supabase.from('premium_trials').select('ends_at').eq('user_id', userId).maybeSingle(),
+  ])
 
-  if (!isActive(sub)) return { active: false, tier: 'free', hasPremium: false, hasAI: false }
+  if (!isActive(sub)) {
+    if (isTrialActive(trial)) return { active: true, tier: 'premium', hasPremium: true, hasAI: true, trial: true }
+    return { active: false, tier: 'free', hasPremium: false, hasAI: false }
+  }
 
   return { active: true, tier: 'premium', hasPremium: true, hasAI: true }
 }

@@ -26,15 +26,17 @@ const answers = {
 }
 check('cada pergunta volta com a resposta dada', restoreOnboardingState(answers, DEFAULTS, REMINDERS), {
   history: 'stopped', pains: ['rhythm', 'alone'], prayerMinutes: 0, readingMinutes: 30, reflectionMinutes: 10,
-  reminderKey: 'night', weeklyDays: fimDeSemana, startChoice: { book: 'Marcos', order: 'biblical' }, restored: true,
+  reminderKey: 'night', weeklyDays: fimDeSemana, startChoice: { book: 'Marcos', order: 'biblical' }, trial: null, restored: true,
 })
+check('teste grátis escolhido volta escolhido', restoreOnboardingState({ ...answers, trial: true }, DEFAULTS, REMINDERS).trial, true)
+check('"seguir no grátis" volta como grátis', restoreOnboardingState({ ...answers, trial: false }, DEFAULTS, REMINDERS).trial, false)
 check('oração zerada continua zerada (não volta ao padrão)', restoreOnboardingState({ ...answers, prayerMinutes: 0 }, DEFAULTS, REMINDERS).prayerMinutes, 0)
 check('lembrete pulado continua pulado', restoreOnboardingState({ ...answers, reminder: null }, DEFAULTS, REMINDERS).reminderKey, null)
 check('cronológica e "sem plano" voltam escolhidas', [
   restoreOnboardingState({ ...answers, startBook: null, startOrder: 'chrono' }, DEFAULTS, REMINDERS).startChoice,
   restoreOnboardingState({ ...answers, startBook: null, startOrder: 'none' }, DEFAULTS, REMINDERS).startChoice,
 ], [{ book: null, order: 'chrono' }, { book: null, order: 'none' }])
-check('sem respostas: tudo no padrão, abre do começo', restoreOnboardingState(null, DEFAULTS, REMINDERS), { ...DEFAULTS, history: null, pains: [], startChoice: null, restored: false })
+check('sem respostas: tudo no padrão, abre do começo', restoreOnboardingState(null, DEFAULTS, REMINDERS), { ...DEFAULTS, history: null, pains: [], startChoice: null, trial: null, restored: false })
 check('respostas incompletas caem no padrão campo a campo', (r => [r.readingMinutes, r.reminderKey, r.weeklyDays, r.pains])(restoreOnboardingState({ readingMinutes: 'x', reminder: { hour: 3, minute: 0 }, pains: 'x' }, DEFAULTS, REMINDERS)), [15, 'morning', WEEKDAYS, []])
 
 // ── O app guarda as respostas ao voltar e reabre no resultado ───────────

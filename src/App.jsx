@@ -173,10 +173,12 @@ import { getPendingFriendRequestsCount, sendFriendRequestByUserId } from './frie
 import { getMyProfile } from './profile/profileStore'
 import { getMySubscription, isPremiumActive } from './billing/subscriptionStore'
 import { resolveEntitlement } from './billing/entitlement'
+import { applyPendingTrialAndLoad, trialEndSeen, markTrialEndSeen, savePendingTrial, clearPendingTrial } from './billing/trialStore'
 import { checkIsAdmin } from './admin/adminStore'
 import { applyPendingInvite } from './invites/inviteStore'
 import { savePendingFriendUsername, takePendingFriendLink } from './friends/inviteLinkStore'
 import FriendLinkSheet from './components/FriendLinkSheet'
+import TrialEndedScreen from './screens/TrialEndedScreen'
 import { applyPendingOnboardingChoices } from './onboarding/pendingOnboardingChoices'
 import { installSystemBack, rearmSystemBack, shouldTrapSystemBack } from './navigation/systemBack'
 import { logActivity } from './activity/activityStore'
@@ -516,6 +518,15 @@ export default function App() {
   // Status da assinatura (Stripe) — ver src/billing/subscriptionStore.js.
   // null enquanto não carregou ou pra quem nunca assinou.
   const [subscription, setSubscription] = useState(null)
+  // Teste grátis de 3 dias do Premium (premium_trials, 2026-12-09) — a
+  // linha { started_at, ends_at } ou null. resolveEntitlement soma os dois.
+  const [trial, setTrial] = useState(null)
+  // Re-render quando o teste acaba (ver o efeito logo abaixo de entitlement):
+  // resolveEntitlement olha o relógio a cada render, então basta acordar.
+  const [, setTrialClock] = useState(0)
+  // "Seus 3 dias terminaram" já respondida nesta abertura (a marca de vista
+  // fica no aparelho, ver trialEndSeen).
+  const [trialEndDismissed, setTrialEndDismissed] = useState(false)
   // Só true pra quem está na allowlist ADMIN_EMAILS (checado no servidor,
   // ver api/_lib/adminAuth.js) — controla só se a aba Admin aparece; a
   // segurança de verdade é sempre re-checada em cada api/admin/*.js.
@@ -527,8 +538,20 @@ export default function App() {
   // rígido — o tier grátis usa o app, só com menos recursos; cada recurso
   // pago gatea a si mesmo onde é usado (lockedTabs abaixo + session.hasPremium/
   // hasAI nas telas + PremiumRequired/PremiumLockCard).
-  const entitlement = resolveEntitlement(subscription)
+  const entitlement = resolveEntitlement(subscription, trial)
   const hasPremium = entitlement.hasPremium
+  // No instante em que o teste acaba, o app volta pro grátis sozinho (sem
+  // precisar fechar e abrir) — e também ao voltar pro app depois de horas
+  // em segundo plano, quando o timer do navegador pode ter dormido.
+  useEffect(() => {
+    if (!entitlement.onTrial || !entitlement.trialEndsAt) return
+    const wake = () => setTrialClock(n => n + 1)
+    const ms = Math.min(Math.max(Date.parse(entitlement.trialEndsAt) - Date.now() + 1000, 1000), 2 ** 31 - 1)
+    const timer = setTimeout(wake, ms)
+    const onVisible = () => { if (document.visibilityState === 'visible') wake() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible) }
+  }, [entitlement.onTrial, entitlement.trialEndsAt])
   // Lido dentro de timers (runGamificationCheck) — o valor da renderização
   // em que o timer nasceu pode já estar velho quando ele dispara.
   const hasPremiumRef = useRef(hasPremium)
@@ -1149,7 +1172,7 @@ export default function App() {
       await applyPendingOnboardingChoices(user.email)
       if (cancelled) return
 
-      const [set, userPlanId, userReadingOrder, userWeeklyGoalDays, userWeeklyDays, userStepMinutes, userStepDays, userActiveAltPlan, userThemePlans, userAiStudies, routine, userRoutineModules, userActiveStudyId, userBibleOrderMode, stats, challenges, pendingSocial, myProfile, mySubscription, adminStatus, inviteApplied, groups, acceptedGroupPlans, pendingGroupPlans, userCustomBookOrder, userPlanPosition] = await Promise.all([
+      const [set, userPlanId, userReadingOrder, userWeeklyGoalDays, userWeeklyDays, userStepMinutes, userStepDays, userActiveAltPlan, userThemePlans, userAiStudies, routine, userRoutineModules, userActiveStudyId, userBibleOrderMode, stats, challenges, pendingSocial, myProfile, mySubscription, adminStatus, inviteApplied, groups, acceptedGroupPlans, pendingGroupPlans, userCustomBookOrder, userPlanPosition, myTrial] = await Promise.all([
         getCompletedSet(user.email),
         getSelectedPlanId(user.email),
         getReadingOrder(user.email),
@@ -1176,6 +1199,9 @@ export default function App() {
       getMyPendingGroupPlanInvites().catch(() => []),
         getCustomBookOrder(),
         getPlanPosition(),
+        // Teste grátis de 3 dias escolhido no fim do onboarding (ver
+        // src/billing/trialStore.js): começa aqui, já com a conta.
+        applyPendingTrialAndLoad(user).catch(() => null),
       ])
       if (cancelled) return
       // Username de /d/:username salvo antes de existir sessão (ver
@@ -1219,6 +1245,8 @@ export default function App() {
       setGroupPlans(acceptedGroupPlans ?? [])
       setPendingGroupPlanInvites(pendingGroupPlans ?? [])
       setSubscription(finalSubscription)
+    setTrial(myTrial)
+      setTrial(myTrial)
       setIsAdmin(adminStatus)
       // Consentimento em dia? Se a política mudou de versão desde o último
       // "aceito", reapresenta antes de liberar o app (LGPD — não basta
@@ -2550,6 +2578,10 @@ export default function App() {
       setPlanPositionState(position)
     }
     saveOnboardingAnswers(answers)
+    // "Começar 3 dias grátis" (OnboardingPlans): guardado até a conta
+    // existir; quem voltou e trocou para o grátis não leva o teste junto.
+    if (answers.trial) savePendingTrial()
+    else clearPendingTrial()
     // O lembrete (15c) só vira inscrição push com uma conta de verdade —
     // fica pendente até o primeiro login (ver applyPendingReminder).
     savePendingReminder(answers.reminder)
@@ -2609,7 +2641,7 @@ export default function App() {
     // Mesmo motivo do bootstrap acima: aplicar ANTES de ler, pra não correr
     // contra a leitura de plano/ordem logo abaixo.
     await applyPendingOnboardingChoices(user?.email)
-    const [set, userPlanId, userReadingOrder, userWeeklyGoalDays, userWeeklyDays, userStepMinutes, userStepDays, userActiveAltPlan, userThemePlans, userAiStudies, stats, routine, userRoutineModules, userActiveStudyId, userBibleOrderMode, challenges, pendingSocial, myProfile, mySubscription, adminStatus, inviteApplied, groups, acceptedGroupPlans, pendingGroupPlans, userCustomBookOrder, userPlanPosition] = await Promise.all([
+    const [set, userPlanId, userReadingOrder, userWeeklyGoalDays, userWeeklyDays, userStepMinutes, userStepDays, userActiveAltPlan, userThemePlans, userAiStudies, stats, routine, userRoutineModules, userActiveStudyId, userBibleOrderMode, challenges, pendingSocial, myProfile, mySubscription, adminStatus, inviteApplied, groups, acceptedGroupPlans, pendingGroupPlans, userCustomBookOrder, userPlanPosition, myTrial] = await Promise.all([
       getCompletedSet(user.email),
       getSelectedPlanId(user.email),
       getReadingOrder(user.email),
@@ -2636,6 +2668,7 @@ export default function App() {
       getMyPendingGroupPlanInvites().catch(() => []),
       getCustomBookOrder(),
       getPlanPosition(),
+      applyPendingTrialAndLoad(user).catch(() => null),
     ])
     takePendingFriendLink(user.id)
       .then(link => { if (link) setFriendLink(link) })
@@ -2747,6 +2780,7 @@ export default function App() {
     setUnreadMessages(0)
     setMyAvatarUrl(null)
     setSubscription(null)
+    setTrial(null)
     setIsAdmin(false)
     setMyGroups([])
     setGroupPlans([])
@@ -3401,6 +3435,9 @@ export default function App() {
   session.hasPremium = entitlement.hasPremium
   session.myGroups = myGroups
   session.hasAI = entitlement.hasAI
+  // Teste grátis de 3 dias (trialStore.js): a faixa "faltam N dias" no Hoje
+  // e o estado da tela de assinatura. null fora do teste.
+  session.trial = entitlement.onTrial ? { daysLeft: entitlement.trialDaysLeft, endsAt: entitlement.trialEndsAt } : null
   // Constância semanal (redesign, etapa 4) — ver src/routine/routineStreak.js.
   // weekGoalDaysMet: dias já lidos esta semana. weeksInGoal: contador
   // histórico de semanas que bateram a meta (nunca reseta).
@@ -4065,6 +4102,15 @@ export default function App() {
         onToggleTrailVisibility={toggleTrailVisibility}
       />
       <AiConsentSheet />
+      {/* Fim do teste grátis (TrialEndedScreen): uma vez, para quem não
+          assinou. As duas escolhas marcam como vista. */}
+      {authUser && entitlement.trialOver && !trialEndDismissed && !trialEndSeen(authUser.id) && (
+        <TrialEndedScreen
+          lang={session.lang}
+          onSubscribe={() => { markTrialEndSeen(authUser.id); setTrialEndDismissed(true); navigateTo('upgrade') }}
+          onStayFree={() => { markTrialEndSeen(authUser.id); setTrialEndDismissed(true) }}
+        />
+      )}
       {friendLink && authUser && (
         <FriendLinkSheet
           lang={session.lang}

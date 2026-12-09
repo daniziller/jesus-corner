@@ -9,6 +9,13 @@
 // A lista é a mesma da tela de assinatura (billing/planFeatures.js), pra
 // as duas nunca prometerem coisas diferentes. Ninguém assina aqui: a conta
 // ainda não existe; o botão só segue para o resultado.
+//
+// Teste grátis (pedido de 2026-12-09): a tela vira o convite para 3 dias de
+// Premium sem cartão — uma linha do tempo do que acontece (hoje, dia 3,
+// dia 4), o Premium e o grátis. "Começar 3 dias grátis" guarda a escolha
+// (o teste começa quando a conta nasce, ver src/billing/trialStore.js);
+// "Seguir no grátis" segue sem teste. No app de iPhone (trialOffered falso)
+// fica a tela de antes, com um botão só.
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
@@ -16,10 +23,11 @@ import { FREE_FEATURES, PREMIUM_FEATURES } from '../billing/planFeatures'
 import { paidPlanCents, annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
 import { formatAmount } from '../billing/formatAmount'
 import { apiUrl } from '../lib/apiUrl'
+import { TRIAL_DAYS } from '../billing/trialMath'
 
 const FONT = 'var(--font-bento)'
 
-export default function OnboardingPlans({ lang, onContinue, onBack }) {
+export default function OnboardingPlans({ lang, onContinue, onBack, trial = false }) {
   const L = (k, vars) => t(`onb.${k}`, vars, lang)
   const B = (k, vars) => t(`billing.${k}`, vars, lang)
   // Brasil paga em reais; o resto do mundo, em dólar. Até o país chegar,
@@ -35,6 +43,83 @@ export default function OnboardingPlans({ lang, onContinue, onBack }) {
   const price = formatAmount(paidPlanCents(currency, 'month'), currency)
   const annualPrice = formatAmount(paidPlanCents(currency, 'year'), currency)
   const freeMonths = annualFreeMonths(currency)
+  const annualLine = L('plansOrAnnual', { amount: annualPrice, free: B(freeMonths === 1 ? 'freeMonthsOne' : 'freeMonthsMany', { n: freeMonths }) })
+
+  if (trial) {
+    const timeline = [
+      { icon: 'Crown', when: L('trialWhenToday'), text: L('trialStepToday') },
+      { icon: 'Bell', when: L('trialWhenDay', { n: TRIAL_DAYS }), text: L('trialStepReminder') },
+      { icon: 'Check', when: L('trialWhenDay', { n: TRIAL_DAYS + 1 }), text: L('trialStepDecide') },
+    ]
+    return (
+      <div style={s.screen}>
+        <div style={s.header}>
+          <button type="button" style={s.backBtn} onClick={onBack} aria-label={L('back')} data-voltar="">
+            <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
+          </button>
+        </div>
+        <div style={s.body}>
+          <p style={s.kicker}>{L('trialKicker')}</p>
+          <p style={s.title}>{L('trialTitle', { n: TRIAL_DAYS })}</p>
+          <p style={s.sub}>{L('trialSub')}</p>
+
+          {/* O que acontece em cada dia — sem surpresa no fim. */}
+          <section style={s.timeline} aria-label={L('trialTimelineLabel')}>
+            {timeline.map((item, i) => (
+              <div key={i} style={s.tlRow}>
+                <div style={s.tlRail}>
+                  <span style={i === 0 ? s.tlDotOn : s.tlDot} aria-hidden="true">
+                    <AppIcon name={item.icon} size={13} strokeWidth={2.4} color={i === 0 ? 'var(--bento-ink)' : 'var(--bento-t3)'} />
+                  </span>
+                  {i < timeline.length - 1 && <span style={s.tlLine} aria-hidden="true" />}
+                </div>
+                <div style={s.tlText}>
+                  <p style={s.tlWhen}>{item.when}</p>
+                  <p style={s.tlBody}>{item.text}</p>
+                </div>
+              </div>
+            ))}
+          </section>
+
+          <section style={s.premiumCard} aria-labelledby="plano-premium">
+            <div style={s.cardTop}>
+              <p style={s.premiumLabel} id="plano-premium">{L('trialPremiumLabel', { n: TRIAL_DAYS })}</p>
+              <p style={s.trialFree}>{L('trialFreeTag')}</p>
+            </div>
+            <p style={s.premiumLead}>{L('plansPremiumLead')}</p>
+            {PREMIUM_FEATURES.map(key => (
+              <div key={key} style={s.row}>
+                <span style={s.dotPremium} aria-hidden="true"><AppIcon name="Plus" size={11} strokeWidth={3} color="var(--bento-ink)" /></span>
+                <p style={s.rowTextDark}>{B(`features.${key}`)}</p>
+              </div>
+            ))}
+            <p style={s.trialAfter}>{L('trialAfterPrice', { price: `${price}${B('perMonth')}` })} {annualLine}</p>
+          </section>
+
+          <section style={s.freeCard} aria-labelledby="plano-gratis">
+            <div style={s.cardTop}>
+              <p style={s.freeLabel} id="plano-gratis">{L('trialFreeForever')}</p>
+              <p style={s.freePrice}>{L('plansFreePrice')}</p>
+            </div>
+            {FREE_FEATURES.map(key => (
+              <div key={key} style={s.row}>
+                <span style={s.dotFree} aria-hidden="true"><AppIcon name="Check" size={11} strokeWidth={3} color="var(--bento-ink)" /></span>
+                <p style={s.rowText}>{B(`features.${key}`)}</p>
+              </div>
+            ))}
+          </section>
+        </div>
+        <div style={s.footer}>
+          <button type="button" style={s.trialBtn} onClick={() => onContinue(true)}>
+            <AppIcon name="Gift" size={17} strokeWidth={2.3} color="var(--bento-ink)" />
+            <span style={s.trialBtnText}>{L('trialBtn', { n: TRIAL_DAYS })}</span>
+          </button>
+          <p style={s.trialNote}>{L('trialNote')}</p>
+          <button type="button" style={s.skipBtn} onClick={() => onContinue(false)}>{L('trialSkip')}</button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div style={s.screen}>
@@ -66,7 +151,7 @@ export default function OnboardingPlans({ lang, onContinue, onBack }) {
             <p style={s.premiumLabel} id="plano-premium">{B('tiers.premium')}</p>
             <p style={s.premiumPrice}>{price}<span style={s.premiumUnit}>{B('perMonth')}</span></p>
           </div>
-          <p style={s.premiumOr}>{L('plansOrAnnual', { amount: annualPrice, free: B(freeMonths === 1 ? 'freeMonthsOne' : 'freeMonthsMany', { n: freeMonths }) })}</p>
+          <p style={s.premiumOr}>{annualLine}</p>
           <p style={s.premiumLead}>{L('plansPremiumLead')}</p>
           {PREMIUM_FEATURES.map(key => (
             <div key={key} style={s.row}>
@@ -78,7 +163,7 @@ export default function OnboardingPlans({ lang, onContinue, onBack }) {
         <p style={s.note}>{L('plansNote')}</p>
       </div>
       <div style={s.footer}>
-        <button type="button" style={s.btn} onClick={onContinue}>
+        <button type="button" style={s.btn} onClick={() => onContinue(false)}>
           <span style={s.btnText}>{L('plansBtn')}</span>
           <span style={s.btnArrow}><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
         </button>
@@ -120,4 +205,21 @@ const s = {
   btn: { width: '100%', height: 54, borderRadius: 18, border: 'none', background: 'var(--bento-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, cursor: 'pointer', padding: 0 },
   btnText: { fontFamily: FONT, fontSize: 15.5, fontWeight: 800, lineHeight: 1, color: '#fff' },
   btnArrow: { fontFamily: FONT, fontSize: 15, fontWeight: 700, lineHeight: 1, color: 'var(--bento-accent)' },
+
+  // Teste grátis
+  timeline: { flex: 'none', borderRadius: 22, background: 'var(--bento-card)', padding: '16px 18px 6px', display: 'flex', flexDirection: 'column' },
+  tlRow: { display: 'flex', gap: 12, alignItems: 'stretch' },
+  tlRail: { display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 'none', width: 26 },
+  tlDot: { width: 26, height: 26, borderRadius: 9, background: 'var(--bento-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' },
+  tlDotOn: { width: 26, height: 26, borderRadius: 9, background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' },
+  tlLine: { flex: 1, width: 2, minHeight: 10, background: 'var(--bento-line)', margin: '3px 0' },
+  tlText: { flex: 1, minWidth: 0, padding: '3px 0 14px' },
+  tlWhen: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, lineHeight: 1, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-ink)', margin: '0 0 5px' },
+  tlBody: { fontFamily: FONT, fontSize: 13.5, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-t2, var(--bento-ink))', margin: 0, textWrap: 'pretty' },
+  trialFree: { fontFamily: FONT, fontSize: 11, fontWeight: 900, lineHeight: 1, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--bento-ink)', background: 'var(--bento-accent)', borderRadius: 8, padding: '6px 8px', margin: 0 },
+  trialAfter: { fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.45, color: 'rgba(255,255,255,.55)', margin: '8px 0 6px', paddingTop: 10, borderTop: '1px solid rgba(255,255,255,.12)' },
+  trialBtn: { width: '100%', height: 56, borderRadius: 18, border: 'none', background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, cursor: 'pointer', padding: 0, boxShadow: '0 8px 22px rgba(26,23,20,.16)' },
+  trialBtnText: { fontFamily: FONT, fontSize: 16, fontWeight: 900, lineHeight: 1, letterSpacing: '-.2px', color: 'var(--bento-ink)' },
+  trialNote: { fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-t3)', margin: '10px 0 2px', textAlign: 'center' },
+  skipBtn: { display: 'block', width: '100%', minHeight: 44, border: 'none', background: 'none', fontFamily: FONT, fontSize: 14, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3, padding: 0 },
 }
