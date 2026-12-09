@@ -9,7 +9,8 @@
 // não gera nada. No APARELHO: o app guarda o
 // mp3 no Cache Storage e depois toca de graça e offline.
 //
-// Custo: gpt-4o-mini-tts (~centavos por capítulo). Guardas: exige login +
+// Custo: ElevenLabs Multilingual v2, ~US$ 0,08 a cada 1.000 caracteres
+// (~1 minuto de fala), pago uma vez por trecho. Guardas: exige login +
 // assinatura ativa, limita o tamanho por requisição (MAX_CHARS) e limita
 // os trechos NOVOS por pessoa por dia (api/_lib/ttsLimit.js — os já
 // guardados não contam). A voz NÃO entra no
@@ -26,23 +27,23 @@ import { claimTtsGeneration, releaseTtsGeneration } from './_lib/ttsLimit.js'
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
 
-// Sempre checar https://ai-gateway.vercel.sh/v1/models antes de trocar o id
-// (ver skill vercel:ai-sdk / comentário em api/_lib/ai.js). gpt-4o-mini-tts
-// é o melhor custo-benefício pra ler texto longo com voz natural.
-const MODEL = 'openai/gpt-4o-mini-tts'
-// Vozes do OpenAI: alloy, ash, ballad, coral, echo, fable, onyx, nova,
-// sage, shimmer, verse. "sage" e "alloy" ficam bem calmas/neutras em pt.
-const VOICE = 'sage'
+// Sempre checar o catálogo do AI Gateway (tipo "speech") antes de trocar o
+// id. Até 2026-12-09 era openai/gpt-4o-mini-tts, que saiu do catálogo: todo
+// pedido dava "Model not found" e o mãos livres caía na voz do aparelho
+// (robótica). ElevenLabs Multilingual v2 é a voz mais natural em português
+// do Brasil entre as disponíveis.
+const MODEL = 'elevenlabs/eleven-multilingual-v2'
+// Id da voz na ElevenLabs (Bella — calma e acolhedora; é a do exemplo da
+// documentação do AI Gateway). Trocar de voz gera áudios novos (entra na
+// chave do cache).
+const VOICE = 'hpp4J3VqNfWAUOO0d1Us'
 // O app manda trechos de até ~700 caracteres (BATCH_CHARS em
 // src/audio/premiumSpeech.js); 1.500 dá folga e, junto com o limite
 // diário, segura o custo de quem chame a API direto com textos longos.
 const MAX_CHARS = 1500
-// As instruções de narração entram na chave do cache: mudar o texto delas
-// gera áudios novos.
-const INSTRUCTIONS = {
-  en: 'Read calmly and clearly, at a gentle, unhurried pace, like an audiobook narrator for a devotional. Warm and reverent, never dramatic.',
-  pt: 'Leia com calma e clareza, num ritmo suave e sem pressa, como um narrador de audiolivro devocional. Tom acolhedor e reverente, nunca dramático.',
-}
+// O Multilingual v2 detecta o idioma pelo texto: não aceita "language"
+// (a ElevenLabs recusa language_code nesse modelo) nem instruções de
+// narração — o tom vem da própria voz.
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -71,10 +72,9 @@ export default async function handler(req, res) {
   }
   const clean = text.trim().slice(0, MAX_CHARS)
   const cleanLang = lang === 'en' ? 'en' : 'pt'
-  const instructions = INSTRUCTIONS[cleanLang]
 
   // Já guardado no servidor: devolve o link, sem gerar.
-  const cachePath = ttsCachePath({ model: MODEL, voice: VOICE, lang: cleanLang, instructions, text: clean })
+  const cachePath = ttsCachePath({ model: MODEL, voice: VOICE, lang: cleanLang, text: clean })
   const cachedUrl = await findCachedAudio(cachePath)
   if (cachedUrl) {
     res.setHeader('Cache-Control', 'no-store')
@@ -94,9 +94,6 @@ export default async function handler(req, res) {
       text: clean,
       voice: VOICE,
       outputFormat: 'mp3',
-      language: cleanLang,
-      instructions,
-      speed: 1,
     })
     const bytes = Buffer.from(audio.uint8Array)
     // Guarda pra todo mundo antes de responder (a função pode ser encerrada

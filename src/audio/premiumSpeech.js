@@ -1,5 +1,5 @@
 // Voz premium (audiolivro) pro modo mãos-livres — busca o áudio no
-// servidor (api/tts.js, OpenAI gpt-4o-mini-tts via AI Gateway). O servidor
+// servidor (api/tts.js, ElevenLabs Multilingual v2 via AI Gateway). O servidor
 // gera cada trecho uma vez e guarda pra todos (api/_lib/ttsCache.js); o app
 // ainda guarda o mp3 no Cache Storage, pra tocar de graça e offline, e
 // reproduz com um <audio> só, reaproveitado (pra pausar/retomar).
@@ -12,7 +12,17 @@ import { supabase } from '../lib/supabaseClient'
 import * as device from './speech'
 import { apiUrl } from '../lib/apiUrl'
 
-const CACHE_NAME = 'jc-tts-v1'
+// v2 (2026-12-09): a voz passou a ser da ElevenLabs. Trocar o nome deixa
+// pra trás os áudios da voz antiga guardados no aparelho (apagados abaixo),
+// pra não misturar duas vozes na mesma sessão.
+const CACHE_NAME = 'jc-tts-v2'
+const OLD_CACHES = ['jc-tts-v1']
+let oldCachesCleared = false
+function clearOldCaches() {
+  if (oldCachesCleared) return
+  oldCachesCleared = true
+  try { for (const name of OLD_CACHES) caches.delete(name).catch(() => {}) } catch { /* sem Cache Storage */ }
+}
 const BATCH_CHARS = 700
 
 export function isSpeechSupported() {
@@ -40,6 +50,7 @@ async function authToken() {
 // Devolve um Blob de áudio pro texto — do cache, ou gerando no servidor.
 async function getAudioBlob(text, lang) {
   let cache = null
+  clearOldCaches()
   try { cache = await caches.open(CACHE_NAME) } catch { /* sem Cache Storage */ }
 
   const key = keyFor(text, lang)
