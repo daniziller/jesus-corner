@@ -217,13 +217,9 @@ Feito em 9/12/2026. Um grupo que não está mais na lista da pessoa abre a tela 
 
 Feito em 9/12/2026: com uma pessoa só, o cartão diz "1 pessoa fazendo" / "1 person doing it". Teste em `scripts/test-comunidade-textos.mjs` (cobre também C15 e C-x1).
 
-### Voltar do cadastro faz a pessoa refazer todo o questionário inicial (A-x4)
+### ~~Voltar do cadastro faz a pessoa refazer todo o questionário inicial (A-x4)~~ Feito
 
-Se a pessoa chega ao cadastro e toca em Voltar, o questionário inicial recomeça do zero e todas as respostas se perdem. E se ela tinha escolhido a ordem cronológica e, refazendo, escolhe a bíblica, o plano cronológico antigo continua gravado.
-
-**O que fazer:** Falta código: em `src/App.jsx`, guardar as respostas ao voltar do cadastro e passá-las para o OnboardingFlow como respostas iniciais. Em `src/screens/OnboardingFlow.jsx`, começar cada pergunta com a resposta guardada e abrir direto no último passo. Em finishOnboarding (`src/App.jsx`), chamar persistActiveAltPlan(null, null) quando a escolha não for cronológica.
-
-**Arquivos:** `src/App.jsx`, `src/screens/OnboardingFlow.jsx`
+Feito em 9/12/2026. Voltar no cadastro agora reabre o questionário direto na tela "Seu plano está pronto", com todas as respostas guardadas. Essa tela ganhou um botão de voltar, que refaz o caminho pergunta por pergunta com cada resposta já marcada. Ao concluir de novo, uma escolha anterior não sobra: sem ordem cronológica, o plano cronológico gravado sai; sem livro de início, o ponto de partida antigo também sai. Conferido no navegador: questionário com lembrete às 21:30 → cadastro → Voltar → resultado com 21:30, e Voltar dali passa pelas perguntas. Teste em `scripts/test-voltar-do-cadastro.mjs`, lógica em `src/onboarding/onboardingDraft.js`.
 
 ### Bíblia em inglês (NLT): 22 versículos faltando e tabelas de Números embaralhadas (R6)
 

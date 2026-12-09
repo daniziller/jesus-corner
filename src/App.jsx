@@ -490,6 +490,9 @@ export default function App() {
   // progresso de verdade já foi salvo na linha local de
   // convidado por finishOnboarding, antes deste estado ser setado.
   const [pendingSignupAnswers, setPendingSignupAnswers] = useState(() => getOnboardingAnswers())
+  // Voltar do cadastro (A-x4): as respostas voltam para o questionário, que
+  // reabre no resultado em vez de recomeçar do zero.
+  const [onboardingDraft, setOnboardingDraft] = useState(null)
   // Perfil como folha (quadro 19a) — sobe por cima da tela atual (com a
   // barra de abas continuando visível/tocável embaixo dela), em vez de
   // navegar pra uma aba própria. Alcançado pelo avatar (Home e AppHeader,
@@ -2483,6 +2486,17 @@ export default function App() {
     // selectActivePlan) não persistiriam nada; aqui chama a store de baixo
     // nível direto, do mesmo jeito que setSelectedPlanId(null, ...) acima já
     // fazia.
+    // Refazendo o questionário (voltou do cadastro), a escolha anterior não
+    // pode sobrar: quem tinha escolhido a ordem cronológica e agora escolhe
+    // outra não pode continuar com o plano cronológico gravado (A-x4).
+    if (answers.startOrder !== 'chrono') await persistActiveAltPlan(null, null)
+    // Pelo mesmo motivo, o ponto de partida de uma escolha anterior ("Começo
+    // em {livro}") sai quando a nova escolha não tem livro.
+    if (answers.startOrder === 'chrono' || answers.startOrder === 'none' || !answers.startBook) {
+      const position = { start: null, free: null }
+      await persistPlanPosition(position)
+      setPlanPositionState(position)
+    }
     if (answers.startOrder === 'chrono') {
       await persistActiveAltPlan(null, { type: 'chrono', paceId: answers.planId })
     } else if (answers.startOrder === 'none') {
@@ -3276,7 +3290,7 @@ export default function App() {
           <SignupScreen
             planId={pendingSignupAnswers.planId}
             onAuthenticated={handleAuthenticated}
-            onBack={() => setPendingSignupAnswers(null)}
+            onBack={() => { setOnboardingDraft(pendingSignupAnswers); setPendingSignupAnswers(null) }}
             onGoLogin={() => { setAuthScreenForced(true); setPendingSignupAnswers(null) }}
           />
           <Analytics />
@@ -3285,7 +3299,11 @@ export default function App() {
     }
     return (
       <>
-        <OnboardingFlow onFinish={finishOnboarding} onBack={() => setWelcomeDone(false)} />
+        <OnboardingFlow
+          initialAnswers={onboardingDraft}
+          onFinish={finishOnboarding}
+          onBack={() => { setOnboardingDraft(null); setWelcomeDone(false) }}
+        />
         <Analytics />
       </>
     )

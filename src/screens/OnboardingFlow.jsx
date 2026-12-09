@@ -23,7 +23,7 @@
 // número) ou ficar em 5 (27a substitui 15d, já que uma escolha de dias
 // específicos cobre uma contagem de dias sozinha). Ficou em 5 — decisão já
 // tomada antes deste bloco.
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { t } from '../i18n'
 import { getAppLanguage } from '../i18n/appLanguageStore'
 import AppIcon from '../icons/AppIcon'
@@ -35,6 +35,7 @@ import { deriveProgress, computeBookChapterCounts } from '../utils/progress'
 import { computeProjection, formatYearsMonths } from '../plan/readingProjection'
 import { countTrue, WEEKLY_DAYS_PRESETS } from '../routine/weeklyDaysStore'
 import { trackOnboardingEvent } from '../analytics/onboardingEvents'
+import { restoreOnboardingState } from '../onboarding/onboardingDraft'
 import {
   PAINS, REMINDERS, demoFor, planIdFor, formatClock,
   STEP_MINUTES_DEFAULT, STEP_MINUTES_STEP, STEP_MINUTES_MIN, STEP_MINUTES_MAX,
@@ -51,28 +52,39 @@ const STEPS = ['history', 'pains', 'demo', 'minutes', 'days', 'reminder', 'choos
 const TOTAL_QUESTIONS = 5
 const EMPTY_SET = new Set()
 
-export default function OnboardingFlow({ onFinish, onBack }) {
+// `initialAnswers`: as respostas de antes, quando a pessoa volta do
+// cadastro (A-x4) — cada pergunta começa com o que ela já tinha escolhido e
+// o fluxo abre direto no resultado; Voltar dali refaz o caminho com as
+// respostas preservadas.
+export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null }) {
   const lang = getAppLanguage() ?? 'pt'
   const L = (k, vars) => t(`onb.${k}`, vars, lang)
-  const [stepIdx, setStepIdx] = useState(0)
-  const [history, setHistory] = useState(null)
-  const [pains, setPains] = useState([])
+  const [initial] = useState(() => restoreOnboardingState(initialAnswers, {
+    prayerMinutes: STEP_MINUTES_DEFAULT.prayer,
+    readingMinutes: STEP_MINUTES_DEFAULT.reading,
+    reflectionMinutes: STEP_MINUTES_DEFAULT.reflection,
+    reminderKey: 'morning',
+    weeklyDays: WEEKLY_DAYS_PRESETS.weekdays,
+  }, REMINDERS))
+  const [stepIdx, setStepIdx] = useState(initial.restored ? STEPS.indexOf('result') : 0)
+  const [history, setHistory] = useState(initial.history)
+  const [pains, setPains] = useState(initial.pains)
   // 15f — três controles independentes (Oração/Leitura/Reflexão), 5 em 5
   // min. Leitura nunca zera (é a única que define o plano); Oração e
   // Reflexão podem, e zerar equivale a desligar aquele passo.
-  const [prayerMinutes, setPrayerMinutes] = useState(STEP_MINUTES_DEFAULT.prayer)
-  const [readingMinutes, setReadingMinutes] = useState(STEP_MINUTES_DEFAULT.reading)
-  const [reflectionMinutes, setReflectionMinutes] = useState(STEP_MINUTES_DEFAULT.reflection)
-  const [reminder, setReminder] = useState('morning') // 'morning' | 'midday' | 'night' | null
+  const [prayerMinutes, setPrayerMinutes] = useState(initial.prayerMinutes)
+  const [readingMinutes, setReadingMinutes] = useState(initial.readingMinutes)
+  const [reflectionMinutes, setReflectionMinutes] = useState(initial.reflectionMinutes)
+  const [reminder, setReminder] = useState(initial.reminderKey) // 'morning' | 'midday' | 'night' | null
   // 27a — dias específicos da semana, não só uma quantidade (substitui o
   // antigo 15d/"quantos dias", fundido aqui por decisão já tomada). Padrão
   // "dias úteis" — o mesmo default de weekly_days no banco (migration 0049),
   // pra a pré-visualização do onboarding já nascer igual ao que uma conta
   // nova teria de qualquer jeito.
-  const [weeklyDays, setWeeklyDays] = useState(WEEKLY_DAYS_PRESETS.weekdays)
+  const [weeklyDays, setWeeklyDays] = useState(initial.weeklyDays)
   // 28d, pergunta extra no fim — onde começar (Gênesis/Mateus/outro
   // livro/sem plano) e em que ordem. null até a pessoa passar por lá.
-  const [startChoice, setStartChoice] = useState(null)
+  const [startChoice, setStartChoice] = useState(initial.startChoice)
   const [starting, setStarting] = useState(false)
 
   const step = STEPS[stepIdx]
@@ -87,7 +99,12 @@ export default function OnboardingFlow({ onFinish, onBack }) {
   // (nome do passo = chave do evento, ver STEPS acima e o whitelist em
   // api/track-onboarding-event.js) — sessão anônima, best-effort, nunca
   // trava o onboarding.
-  useEffect(() => { trackOnboardingEvent(step) }, [step])
+  // Voltando do cadastro, o resultado já foi contado da primeira vez.
+  const skipFirstTrack = useRef(initial.restored)
+  useEffect(() => {
+    if (skipFirstTrack.current) { skipFirstTrack.current = false; return }
+    trackOnboardingEvent(step)
+  }, [step])
 
   // Estrutura da Bíblia (blocos/livros/capítulos) — dado estrutural, não
   // progresso; completedSet vazio e planId 'standard' aqui não mudam essa
@@ -170,7 +187,7 @@ export default function OnboardingFlow({ onFinish, onBack }) {
   }
 
   if (step === 'result') {
-    return <ResultScreen L={L} lang={lang} answers={answers} blocks={blocks} projection={projection} onStart={finish} starting={starting} />
+    return <ResultScreen L={L} lang={lang} answers={answers} blocks={blocks} projection={projection} onStart={finish} starting={starting} onBack={back} />
   }
 
   if (step === 'history') {
@@ -418,7 +435,7 @@ function bookDisplayName(blocks, book, lang) {
   return book
 }
 
-function ResultScreen({ L, lang, answers, blocks, projection, onStart, starting }) {
+function ResultScreen({ L, lang, answers, blocks, projection, onStart, starting, onBack }) {
   const isNoPlan = answers.startOrder === 'none'
   const bookRef = bookDisplayName(blocks, answers.startBook, lang)
   const rest = 7 - answers.days
@@ -454,6 +471,11 @@ function ResultScreen({ L, lang, answers, blocks, projection, onStart, starting 
   return (
     <div style={{ ...s.screen, background: 'var(--bento-ink)' }}>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '44px 24px 0', display: 'flex', flexDirection: 'column' }}>
+        {/* Voltar para rever as respostas (A-x4: quem volta do cadastro cai
+            aqui, e precisa conseguir mudar alguma escolha). */}
+        <button type="button" style={s.resultBack} onClick={onBack} disabled={starting} aria-label={L('back')} data-voltar="">
+          <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="#fff" />
+        </button>
         <div style={s.resultCheck}><AppIcon name="Check" size={22} strokeWidth={2.8} color="var(--bento-ink)" /></div>
         <p style={s.resultTitle}>{L('resultTitle')}</p>
         <p style={s.resultSub}>{L('resultSub')}</p>
@@ -543,6 +565,7 @@ const s = {
   timeSub: { display: 'block', fontFamily: FONT, fontSize: 12, lineHeight: 1.3, margin: 0 },
   timeCheck: { width: 22, height: 22, borderRadius: 99, background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' },
   // 15e
+  resultBack: { width: 44, height: 44, borderRadius: 14, background: 'rgba(255,255,255,.12)', border: 'none', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', margin: '-24px 0 18px', flex: 'none' },
   resultCheck: { width: 44, height: 44, borderRadius: 15, background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 0 22px', flex: 'none' },
   resultTitle: { fontFamily: FONT, fontSize: 32, fontWeight: 800, lineHeight: 1.12, letterSpacing: '-1.4px', color: '#fff', margin: '0 0 10px', textWrap: 'pretty' },
   resultSub: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.55, color: 'rgba(255,255,255,.5)', margin: '0 0 26px', textWrap: 'pretty' },
