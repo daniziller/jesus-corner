@@ -19,13 +19,12 @@ import { t, LANGUAGES } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { getMyProfile, updateProfile } from '../profile/profileStore'
 import { termsUrl, privacyUrl } from '../utils/legalLinks'
-import { getManageSubscriptionUrl, isCancelScheduled } from '../billing/subscriptionStore'
-import { formatAmount } from '../billing/formatAmount'
+import { getManageSubscriptionUrl } from '../billing/subscriptionStore'
 import { exportMyData, deleteMyAccount } from '../privacy/privacyStore'
 import { setConsent, PURPOSES } from '../privacy/consent'
 import { isUnderMinAge } from '../privacy/minAge'
 import { PrivacyChoices } from './ProfileScreen'
-import { canManageSubscription } from './profileSubscription'
+import { canManageSubscription, subscriptionSub } from './profileSubscription'
 import { calculateAge, ageToApproxBirthdate } from '../utils/age'
 import { getShowApplicationCard, setShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
 import { PLANS } from '../data/bibleBlocks'
@@ -207,25 +206,6 @@ export default function ProfileSheet({
     }
   }
 
-  function subscriptionSub() {
-    if (subscription?.access_type === 'free') return t('billing.subscriptionFreeSub', undefined, lang)
-    if (subscription?.access_type === 'lifetime') return t('billing.subscriptionLifetimeSub', undefined, lang)
-    if (session.hasPremium) {
-      const tierName = t('billing.tiers.premium', undefined, lang)
-      // Cancelada, valendo até o fim do período — igual ao ProfileScreen
-      // (2026-11-19); sem isso a folha seguia mostrando o valor mensal.
-      if (isCancelScheduled(subscription) && subscription.current_period_end) {
-        const date = new Date(subscription.current_period_end).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'short' })
-        return t('billing.subscriptionCanceledSub', { date }, lang)
-      }
-      if (subscription?.access_type === 'recurring' && subscription.amount_cents != null && subscription.currency) {
-        const key = subscription.plan === 'annual' ? 'billing.subscriptionRecurringAnnualSub' : 'billing.subscriptionRecurringSub'
-        return `${tierName} · ${t(key, { amount: formatAmount(subscription.amount_cents, subscription.currency) }, lang)}`
-      }
-      return `${tierName} · ${t('billing.subscriptionActiveSub', undefined, lang)}`
-    }
-    return t('billing.subscriptionUpgradeSub', undefined, lang)
-  }
 
   async function handleExport() {
     setExportState('loading')
@@ -376,7 +356,7 @@ export default function ProfileSheet({
           </button>
           {moreOpen && (
             <div style={s.card}>
-              <Row icon="Crown" label={t('billing.mySubscriptionLabel', undefined, lang)} sub={subscriptionSub()} onPress={handleSubscriptionClick} />
+              <Row icon="Crown" label={t('billing.mySubscriptionLabel', undefined, lang)} sub={subscriptionSub(subscription, session.hasPremium, lang)} onPress={handleSubscriptionClick} />
               {session.hasPremium && <Row icon="StickyNote" label={t('nav.notes', undefined, lang)} sub={L('notesLinkSub')} onPress={() => go('notes')} />}
               {session.hasPremium && <Row icon="GraduationCap" label={t('nav.studies', undefined, lang)} sub={L('studiesLinkSub')} onPress={() => go('addStudy')} />}
               <Row

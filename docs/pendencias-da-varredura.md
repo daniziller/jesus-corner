@@ -265,10 +265,7 @@ Resolvido. O rodapé do Ajustar recebe `customPlan` (mesmo critério de Meu Plan
 
 Resolvido. O retrato de como a anotação estava ao abrir (`openedSnapshot`, em `guardadaMath.js`) vai junto ao abrir a Bíblia (`{ noteId, opened }`) e, na volta, a página reaproveita esse retrato em vez de tirar um novo. Assim, grupos acrescentados recebem a anotação e grupos tirados perdem o post. Teste em `scripts/test-guardada.mjs`.
 
-### Texto da linha "Minha assinatura" duplicado em duas telas
+### ~~Texto da linha "Minha assinatura" duplicado em duas telas~~ Feito
 
-O texto que descreve a assinatura no Perfil está copiado em dois lugares (celular e computador). Hoje as duas cópias são iguais, mas já divergiram antes, e uma das telas chegou a mostrar o valor mensal de uma assinatura já cancelada.
+Resolvido. `subscriptionSub(subscription, hasPremium, lang)` agora mora em `src/screens/profileSubscription.js` e as duas telas (ProfileScreen e ProfileSheet) usam essa mesma função. Teste em `scripts/test-assinatura-perfil.mjs`; `test-cancelamento.mjs` passou a olhar o arquivo compartilhado.
 
-**O que fazer:** Mudança pequena e sem urgência: mover a função subscriptionSub para `src/screens/profileSubscription.js` e usá-la em ProfileScreen.jsx e ProfileSheet.jsx.
-
-**Arquivos:** `src/screens/ProfileScreen.jsx`, `src/screens/ProfileSheet.jsx`, `src/screens/profileSubscription.js`

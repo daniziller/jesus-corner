@@ -53,7 +53,7 @@ check('migração: coluna e função do Stripe com o campo', [/add column if not
 const tela = ler('src/screens/UpgradeScreen.jsx')
 check('tela de assinatura: cartão de cancelada com data e reativar', [/t\('billing\.premiumUntil', \{ date: premiumUntil \}/.test(tela), /t\('billing\.reactivateBtn'/.test(tela)], [true, true])
 check('antes de cancelar: explica o que acontece, por provedor', /t\(`billing\.cancelHow\.\$\{billedBy\}`/.test(tela), true)
-check('Perfil: "Cancelada · Premium até"', /billing\.subscriptionCanceledSub/.test(ler('src/screens/ProfileScreen.jsx')), true)
+check('Perfil: "Cancelada · Premium até" (texto único das duas telas)', [/billing\.subscriptionCanceledSub/.test(ler('src/screens/profileSubscription.js')), /subscriptionSub\(subscription, session\.hasPremium, lang\)/.test(ler('src/screens/ProfileScreen.jsx'))], [true, true])
 
 // Período de carência da loja (A10): continua com acesso; sem cobrança
 // depois dele, sai.
