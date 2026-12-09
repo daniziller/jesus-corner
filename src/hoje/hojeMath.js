@@ -98,12 +98,15 @@ export function planHeaderRight(kind, state, lang = 'pt') {
 }
 
 // O botão do cartão. `primary` = o laranja (um só na tela); `action` diz
-// a quem chama o que fazer: 'start' abre o passo de agora e emenda os
-// seguintes (o mesmo do Meu Plano), 'plan' vai pra aba Meu Plano, 'read'
-// é a leitura livre, 'adjust' abre o Ajustar, 'retry' recarrega os dias.
+// a quem chama o que fazer: 'plan' vai pra aba Meu Plano, 'read' é a
+// leitura livre, 'adjust' abre o Ajustar, 'retry' recarrega os dias.
+// Antes e durante o plano o laranja NÃO começa direto (pedido dela,
+// 2026-12-09): leva ao Meu Plano, onde a pessoa vê/ajusta o dia e escolhe
+// como fazer; `listen` acrescenta embaixo o botão menor "Prefiro só ouvir"
+// (o modo on the go, action 'listen').
 const PLAN_BUTTONS = {
-  before: { labelKey: 'btnStart', primary: true, arrow: true, action: 'start' },
-  during: { labelKey: 'btnContinue', primary: true, arrow: true, action: 'start' },
+  before: { labelKey: 'btnOpen', primary: true, arrow: true, action: 'plan', listen: true },
+  during: { labelKey: 'btnContinue', primary: true, arrow: true, action: 'plan', listen: true },
   done: { labelKey: 'btnSee', primary: false, arrow: false, action: 'plan' },
   rest: { labelKey: 'btnReadAnyway', primary: false, arrow: false, action: 'read' },
   noPlan: { labelKey: 'btnCreate', primary: true, arrow: true, action: 'adjust' },
@@ -112,8 +115,8 @@ const PLAN_BUTTONS = {
 export function planButton(kind, lang = 'pt') {
   const b = PLAN_BUTTONS[kind]
   if (!b) return null
-  const { labelKey, ...rest } = b
-  return { label: tx(lang, labelKey), ...rest }
+  const { labelKey, listen, ...rest } = b
+  return { label: tx(lang, labelKey), ...rest, ...(listen ? { listen: { label: tx(lang, 'btnListen'), action: 'listen' } } : {}) }
 }
 
 // Título: a leitura de hoje ("Gênesis 42" — depois de feita, o que foi

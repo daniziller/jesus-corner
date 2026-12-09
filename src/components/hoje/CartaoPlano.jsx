@@ -7,7 +7,9 @@
 // As linhas não são tocáveis — ninguém pula passo por aqui. O resto do
 // cartão leva à aba Meu Plano (o cabeçalho é o alvo de teclado/leitor de
 // tela pra isso); o botão faz a ação do estado (onAction recebe
-// 'start' | 'plan' | 'read' | 'adjust' | 'retry').
+// 'plan' | 'read' | 'adjust' | 'retry'). Antes e durante o plano, embaixo
+// do laranja, um botão menor "Prefiro só ouvir" (onAction('listen')) leva
+// ao modo on the go.
 //
 // O círculo muda sozinho quando o passo é concluído: ao voltar pro Hoje,
 // um passo que ficou pronto desde a última vez enche em 200ms (classe
@@ -92,6 +94,12 @@ export default function CartaoPlano({ card, onOpenPlan, onAction }) {
           {button.arrow && <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-ink)" />}
         </button>
       )}
+      {button?.listen && (
+        <button type="button" style={s.listen} onClick={e => { e.stopPropagation(); onAction?.(button.listen.action) }}>
+          <AppIcon name="AudioLines" size={14} strokeWidth={2} color="rgba(255,255,255,.7)" />
+          <span>{button.listen.label}</span>
+        </button>
+      )}
     </div>
   )
 }
@@ -115,4 +123,5 @@ const s = {
   rowRight: { flexShrink: 0, fontFamily: FONT, fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,.6)' },
   primary: { ...btn, background: 'var(--bento-accent)', color: 'var(--bento-ink)' },
   secondary: { ...btn, background: 'rgba(255,255,255,.08)', color: '#fff' },
+  listen: { width: '100%', height: 40, margin: '6px 0 -6px', border: 'none', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'rgba(255,255,255,.7)', cursor: 'pointer' },
 }
