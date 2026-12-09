@@ -98,8 +98,13 @@ function batch(chunks) {
   return batches
 }
 
-// <audio> único reaproveitado.
+// <audio> único reaproveitado — também pelo áudio gravado da NAA
+// (src/audio/recordedBible.js), para o mesmo primeSpeech destravar os dois
+// no iOS e pauseSpeech/resumeSpeech/stopSpeaking valerem para os dois.
 let _audio = null
+export function sharedAudioElement() {
+  return audioEl()
+}
 function audioEl() {
   if (!_audio) {
     _audio = typeof Audio !== 'undefined' ? new Audio() : null

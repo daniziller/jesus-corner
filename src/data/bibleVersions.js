@@ -41,6 +41,20 @@ export const BIBLE_VERSIONS = {
   ],
 }
 
+// Bíblia gravada (narrada) por idioma do app — toca no lugar da voz
+// sintetizada na leitura em voz alta (src/audio/recordedBible.js). Só há
+// em português: a Nova Almeida Atualizada em áudio, pela API.Bible
+// (api/bible-audio.js). O aviso de direitos é o do campo "copyright" da API.
+export const BIBLE_AUDIO = {
+  pt: {
+    id: 'pt-naa-audio',
+    lang: 'pt',
+    label: 'Nova Almeida Atualizada (NAA)',
+    short: 'NAA',
+    attribution: '℗ 2023 Sociedade Bíblica do Brasil. Todos os direitos reservados.',
+  },
+}
+
 // O nome de cada idioma escrito nele mesmo — é como a pessoa reconhece a
 // própria língua no seletor, qualquer que seja o idioma do app.
 export const BIBLE_LANGUAGE_NAMES = { pt: 'Português', en: 'English' }

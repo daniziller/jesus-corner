@@ -142,6 +142,12 @@ const ACTS_DATA = [
       pt: 'Comece pelos seus — depois leve os pedidos abaixo, se houver. Um toque marca que você orou.',
       en: 'Start with your own — then bring the requests below, if any. One tap marks that you prayed.',
     },
+    // O que a voz lê no modo "Prefiro só ouvir" (HandsFreeScreen.jsx), onde
+    // não há lista na tela nem toque.
+    audioDescription: {
+      pt: 'Leve a Deus os seus pedidos e os de quem você ama.',
+      en: 'Bring your requests to God, and those of the people you love.',
+    },
     steps: {
       pt: [
         'Comece por <b>outros</b> antes de pedir por si mesmo.',
