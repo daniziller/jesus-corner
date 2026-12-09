@@ -757,3 +757,20 @@ body {
     display: none !important;
   }
 }
+
+/* ── Bíblia em áudio: mini-player preso acima da barra de abas ──
+   (EscutaGlobal.jsx). No celular, logo acima da .bottom-nav e na largura
+   do app; no desktop (sem barra de abas), no canto de baixo. */
+.escuta-mini {
+  bottom: calc(var(--nav-height) + var(--safe-bottom) + 8px);
+  max-width: calc(var(--max-width) - 20px);
+  margin: 0 auto;
+}
+@media (min-width: 768px) {
+  .escuta-mini {
+    bottom: 20px;
+    left: auto !important;
+    right: 20px !important;
+    width: 380px;
+  }
+}

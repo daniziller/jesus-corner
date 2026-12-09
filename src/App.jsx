@@ -3,6 +3,8 @@ import { Analytics as VercelAnalytics } from '@vercel/analytics/react'
 import AppIcon from './icons/AppIcon'
 import BottomNav from './components/BottomNav'
 import Sidebar from './components/Sidebar'
+import { BibleListenProvider } from './audio/BibleListenProvider'
+import EscutaGlobal from './components/escuta/EscutaGlobal'
 import { useIsDesktop } from './utils/useIsDesktop'
 import AuthScreen, { HAS_AUTH_KEY } from './screens/AuthScreen'
 import OnboardingFlow from './screens/OnboardingFlow'
@@ -3908,6 +3910,8 @@ export default function App() {
 
   return (
     <PlanClockContext.Provider value={planLink}>
+    {/* Bíblia em áudio: um player só pro app inteiro (BibleListenProvider.jsx). */}
+    <BibleListenProvider lang={session.lang} hasPremium={hasPremium}>
     <div className="app-shell">
       {/* Navegação lateral — só visível em telas ≥768px (ver index.css) */}
       {isDesktop && !immersiveReading && !isAdminScreen && (
@@ -3968,6 +3972,9 @@ export default function App() {
         {!navHidden && (
           <BottomNav activeTab={activeTab} onNavigate={navigateTo} groupsHasPending={pendingSocialCount > 0} groupsUnread={unreadMessages} disabledTabs={disabledTabs} lang={session.lang} />
         )}
+        {/* Bíblia em áudio: mini-player acima da barra de abas e o player
+            de tela cheia ("Ver texto" abre a leitura no capítulo). */}
+        <EscutaGlobal lang={session.lang} navHidden={navHidden} onOpenText={openBiblePassage} />
       </div>
 
       {floatingTimer && (
@@ -4016,6 +4023,7 @@ export default function App() {
       )}
       <Analytics />
     </div>
+    </BibleListenProvider>
     </PlanClockContext.Provider>
   )
 }

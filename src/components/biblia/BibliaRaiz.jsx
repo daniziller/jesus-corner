@@ -16,7 +16,19 @@
 //
 // `sessionTitle`: undefined enquanto os dias do plano carregam (o cartão
 // preto fica em esqueleto), null sem sessão hoje, ou o trecho.
+//
+// Ler | Ouvir (Bíblia em áudio, 2026-12-09): em português, a chave no topo
+// troca a raiz pro modo Ouvir — no lugar da busca, do progresso e do
+// cartão "continuar" entra o cartão do áudio (Continuar ouvindo / Ouvindo
+// agora / Comece a ouvir; sem Premium, o cadeado) e cada pastilha abre a
+// folha de capítulos para ouvir (EscutaCapitulosSheet). A escolha fica
+// salva no aparelho. Em inglês a chave não aparece (sem gravação
+// autorizada) e a raiz é sempre a de ler.
 import { useMemo, useState } from 'react'
+import { useBibleListen } from '../../audio/BibleListenProvider'
+import { formatClock, listenProgress } from '../../audio/escutaMath'
+import EscutaCapitulosSheet from '../escuta/EscutaCapitulosSheet'
+import PremiumLockCard from '../PremiumLockCard'
 import { bookNameFor } from '../../utils/progress'
 import { t } from '../../i18n'
 import AppIcon from '../../icons/AppIcon'
@@ -37,8 +49,22 @@ function activate(fn) {
 
 export default function BibliaRaiz({
   lang, completedSet, versionId, compareId = null, onChangeVersion, onChangeCompare, sessionTitle, free, currentBook,
-  onOpenSearch, onOpenSuaBiblia, onRead, onOpenFree, onOpenBook,
+  onOpenSearch, onOpenSuaBiblia, onRead, onOpenFree, onOpenBook, onNavigate,
 }) {
+  const listen = useBibleListen()
+  const [modeChoice, setModeChoice] = useState(() => readMode())
+  const listening = listen.available && modeChoice === 'listen'
+  const [sheetBook, setSheetBook] = useState(null)
+  function chooseMode(m) {
+    setModeChoice(m)
+    try { localStorage.setItem(MODE_KEY, m) } catch { /* sem storage */ }
+  }
+  function openBook(nome) {
+    if (!listening) return onOpenBook?.(nome)
+    if (!listen.allowed) return onNavigate?.('upgrade')
+    setSheetBook(nome)
+  }
+  const E = (k, vars) => t(`escuta.${k}`, vars, lang)
   const progress = useMemo(() => computeBibleProgress(completedSet), [completedSet])
   const [testament, setTestament] = useState(() => initialTestament(getTestamentChoice(), currentBook))
   function selectTestament(id) {
@@ -69,6 +95,23 @@ export default function BibliaRaiz({
       </div>
 
       <div style={s.body}>
+        {listen.available && (
+          <div style={s.modes} role="tablist" aria-label={E('modeAria')}>
+            {[['read', 'BookOpen', E('modeRead')], ['listen', 'Headphones', E('modeListen')]].map(([id, icon, text]) => {
+              const on = (id === 'listen') === listening
+              return (
+                <button key={id} type="button" role="tab" aria-selected={on} style={{ ...s.mode, ...(on ? s.modeOn : null) }} onClick={() => chooseMode(id)}>
+                  <AppIcon name={icon} size={15} strokeWidth={2.2} color={on ? '#fff' : 'var(--bento-t3)'} />
+                  {text}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {listening && <ListenCard lang={lang} listen={listen} onNavigate={onNavigate} />}
+
+        {!listening && <>
         <button type="button" style={s.search} onClick={onOpenSearch}>
           <AppIcon name="Search" size={17} strokeWidth={2} color="var(--bento-ink)" style={{ flexShrink: 0 }} />
           <span style={s.searchText}>{B('searchHint')}</span>
@@ -125,6 +168,7 @@ export default function BibliaRaiz({
             )}
           </div>
         )}
+        </>}
 
         <div style={s.testaments} role="tablist" aria-label={B('testament')}>
           {TESTAMENTS.map(t => {
@@ -164,20 +208,73 @@ export default function BibliaRaiz({
                 {bp.lidos > 0 && <div style={{ ...s.blockFill, width: `${(bp.lidos / bp.total) * 100}%`, background: blockColorVar(block.id) }} />}
               </div>
               <div style={s.books}>
-                {books.map(b => <Pastilha key={b.nome} book={b} blockId={block.id} onOpen={onOpenBook} />)}
+                {books.map(b => <Pastilha key={b.nome} book={b} blockId={block.id} onOpen={openBook} listening={listening} playing={listening && listen.current?.book === b.nome} />)}
               </div>
             </div>
           ))}
         </div>
       </div>
+      {sheetBook && <EscutaCapitulosSheet lang={lang} book={sheetBook} onClose={() => setSheetBook(null)} />}
     </div>
+  )
+}
+
+const MODE_KEY = 'jc_biblia_mode'
+function readMode() {
+  try { return localStorage.getItem(MODE_KEY) === 'listen' ? 'listen' : 'read' } catch { return 'read' }
+}
+
+// O cartão preto do modo Ouvir: tocando/pausado agora → "Ouvindo agora" e
+// abrir o player; parado com um ponto salvo → "Continuar ouvindo" de onde
+// parou; nunca ouviu → "Comece a ouvir" em Gênesis 1. Sem Premium, o
+// cadeado (leva à assinatura).
+function ListenCard({ lang, listen, onNavigate }) {
+  const E = (k, vars) => t(`escuta.${k}`, vars, lang)
+  if (!listen.allowed) {
+    return <PremiumLockCard lang={lang} onNavigate={onNavigate} title={E('lockTitle')} sub={E('lockSub')} />
+  }
+  const cur = listen.current
+  const last = listen.last
+  let label, title, line = null, ratio = null, btn, onPress
+  if (cur) {
+    label = E('nowLabel')
+    title = `${bookNameFor(cur.book, lang)} ${cur.chapter}`
+    line = listen.status === 'error' ? E('error') : listen.status === 'loading' ? E('loading') : E('version')
+    ratio = listenProgress(listen.time, listen.duration)
+    btn = E('openPlayer'); onPress = listen.openPlayer
+  } else if (last) {
+    label = E('continueLabel')
+    title = `${bookNameFor(last.book, lang)} ${last.chapter}`
+    line = last.time > 0 ? (last.duration ? E('stoppedAtOf', { time: formatClock(last.time), total: formatClock(last.duration) }) : E('stoppedAt', { time: formatClock(last.time) })) : E('version')
+    ratio = last.duration ? listenProgress(last.time, last.duration) : null
+    btn = E('continueBtn'); onPress = () => listen.resumeLast({ open: true })
+  } else {
+    label = E('startLabel')
+    title = E('startTitle')
+    line = E('version')
+    btn = E('startBtn'); onPress = () => listen.play('Gênesis', 1, { open: true })
+  }
+  return (
+    <>
+      <div style={s.listenCard}>
+        <p style={s.continueLabel}>{label}</p>
+        <p style={s.sessionTitle}>{title}</p>
+        {line && <p style={s.listenLine}>{line}</p>}
+        {ratio != null && <div style={s.listenTrack} aria-hidden="true"><div style={{ ...s.listenFill, width: `${ratio * 100}%` }} /></div>}
+        <button type="button" style={s.listenBtn} onClick={onPress}>
+          <AppIcon name={cur ? 'AudioLines' : 'Play'} size={16} strokeWidth={2.2} color="var(--bento-ink)" fill={cur ? 'none' : 'var(--bento-ink)'} />
+          {btn}
+        </button>
+      </div>
+      <p style={s.listenHint}>{E('listenHint')}</p>
+    </>
   )
 }
 
 // A pastilha de um livro: não começado (neutra), em andamento (borda na
 // cor do bloco e uma faixa no tom, da esquerda, na proporção lida) ou
 // completo (a cor do bloco). Nome sempre por extenso; se precisar, quebra.
-function Pastilha({ book, blockId, onOpen }) {
+function Pastilha({ book, blockId, onOpen, listening = false, playing = false }) {
   const cor = blockColorVar(blockId)
   const done = book.state === 'completo'
   const going = book.state === 'andamento'
@@ -190,6 +287,7 @@ function Pastilha({ book, blockId, onOpen }) {
       <span style={s.tileNameRow}>
         <span style={{ ...s.tileName, color: done ? '#fff' : 'var(--bento-ink)' }}>{book.label}</span>
         {done && <AppIcon name="Check" size={12} strokeWidth={1.7} absoluteStrokeWidth color="#fff" style={{ flexShrink: 0 }} />}
+        {listening && <AppIcon name={playing ? 'AudioLines' : 'Headphones'} size={13} strokeWidth={2.2} color={done ? '#fff' : playing ? 'var(--bento-accent)' : 'var(--bento-t3)'} style={{ flexShrink: 0, marginLeft: 'auto' }} />}
       </span>
       <span style={{ ...s.tileSupport, fontWeight: going ? 700 : 600, color: done ? 'rgba(255,255,255,.75)' : going ? cor : 'var(--bento-t3)' }}>{book.support}</span>
     </button>
@@ -201,7 +299,7 @@ const s = {
   screen: { background: 'var(--bento-bg)', height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch' },
   header: { display: 'flex', alignItems: 'center', gap: 8, padding: '22px 20px 0' },
   title: { flex: 1, fontFamily: FONT, fontSize: 21, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-.7px', color: 'var(--bento-ink)', margin: 0 },
-  body: { padding: '16px 20px calc(var(--nav-height) + 24px)', display: 'flex', flexDirection: 'column', gap: 10 },
+  body: { padding: '16px 20px calc(var(--nav-height) + 24px + var(--escuta-mini-h, 0px))', display: 'flex', flexDirection: 'column', gap: 10 },
   search: { height: 50, borderRadius: 17, border: 'none', background: 'var(--bento-card)', display: 'flex', alignItems: 'center', gap: 10, padding: '0 15px', cursor: 'pointer', textAlign: 'left', flexShrink: 0 },
   searchText: { flex: 1, fontFamily: FONT, fontSize: 14, fontWeight: 600, lineHeight: 1, color: 'var(--bento-t3)' },
   progressCard: { borderRadius: 24, background: 'var(--bento-card)', padding: '16px 18px 17px', cursor: 'pointer' },
@@ -224,6 +322,15 @@ const s = {
   freeAlone: { width: '100%', display: 'flex', alignItems: 'center', gap: 12, border: 'none', background: 'none', padding: '0 0 10px', textAlign: 'left', cursor: 'pointer', minHeight: 44 },
   freeAloneVerse: { display: 'block', fontFamily: FONT, fontSize: 12.5, fontWeight: 600, lineHeight: 1.3, color: 'rgba(255,255,255,.7)', marginTop: 4 },
   testaments: { display: 'flex', gap: 8, marginTop: 6 },
+  modes: { display: 'flex', gap: 4, background: 'var(--bento-card)', borderRadius: 16, padding: 4, flexShrink: 0 },
+  mode: { flex: 1, height: 40, borderRadius: 12, border: 'none', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontFamily: FONT, fontSize: 13.5, fontWeight: 800, color: 'var(--bento-t3)', cursor: 'pointer' },
+  modeOn: { background: 'var(--bento-ink)', color: '#fff' },
+  listenCard: { borderRadius: 24, background: 'var(--bento-ink)', padding: '16px 18px 18px' },
+  listenLine: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, lineHeight: 1.3, color: 'rgba(255,255,255,.6)', margin: '6px 0 0' },
+  listenTrack: { height: 4, borderRadius: 99, background: 'rgba(255,255,255,.14)', overflow: 'hidden', marginTop: 12 },
+  listenFill: { height: '100%', borderRadius: 99, background: 'var(--bento-accent)' },
+  listenBtn: { width: '100%', height: 50, marginTop: 14, borderRadius: 17, border: 'none', background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: FONT, fontSize: 14.5, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
+  listenHint: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t3)', margin: '0 4px' },
   testament: { flex: 1, minWidth: 0, borderRadius: 22, border: 'none', padding: '14px 14px 13px', textAlign: 'left', cursor: 'pointer', display: 'block' },
   testamentName: { display: 'block', fontFamily: FONT, fontSize: 19, fontWeight: 800, lineHeight: 1.08, letterSpacing: '-.6px', marginBottom: 12 },
   testamentPct: { display: 'block', fontFamily: FONT, fontSize: 15, fontWeight: 800, lineHeight: 1, letterSpacing: '-.3px', marginBottom: 8 },

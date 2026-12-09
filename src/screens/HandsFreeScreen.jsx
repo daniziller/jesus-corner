@@ -37,6 +37,7 @@ import { fetchBookText } from '../bible-text/bibleTextStore'
 import { getSpeechVersionId } from '../bible-text/bibleVersionSelection'
 import { ROUTINE_STEP_COLORS } from '../utils/routineColors'
 import { playChime, primeChime } from '../audio/chime'
+import { useBibleListen } from '../audio/BibleListenProvider'
 import { recordedAudioFor, chapterIdsFor, playRecordedChapters, recordedAvailable } from '../audio/recordedBible'
 import {
   phaseGuidance, readingRef, minutesLabel, lastMinuteWarns, HANDS_FREE_STEPS, HANDS_FREE_LIMITS,
@@ -77,6 +78,8 @@ const fmt = s => {
 export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, onFinishReading, onNavigate }) {
   const { lang, routineModules, todaySession, plan } = session
   const L = k => t(`handsFree.${k}`, undefined, lang)
+  // A Bíblia em áudio usa o mesmo <audio>: para ao começar o mãos-livres.
+  const listen = useBibleListen()
 
   // As escolhas da tela de começar (etapas ligadas e minutos), salvas
   // neste aparelho; sem escolha salva, o plano.
@@ -435,6 +438,7 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
 
   // ── controles ──
   function handleStart() {
+    listen.stop()
     primeSpeech() // destrava o áudio no iOS (precisa ser dentro do gesto)
     primeChime()
     runIdRef.current++

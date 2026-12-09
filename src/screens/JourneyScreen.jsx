@@ -345,6 +345,7 @@ export default function JourneyScreen({
         onRead={onContinueSession}
         onOpenFree={openFreeReading}
         onOpenBook={openBookByName}
+        onNavigate={onNavigate}
       />
       <LapisFlutuante lang={lang} authUser={authUser} onOpen={onOpenSermonNote} />
     </>
