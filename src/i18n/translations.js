@@ -3318,6 +3318,7 @@ export const STRINGS = {
         sendBtn: 'Enviar aviso',
         result: '{recipients} usuários notificados · {sent} e-mails enviados · {failed} falharam',
         resultWithPush: '{recipients} usuários notificados · {sent} e-mails ({failed} falharam) · {pushSent} push ({pushFailed} falharam)',
+        pushPartialWarning: 'Alguns aparelhos não puderam ser carregados: parte das notificações pode não ter saído.',
       },
       invites: {
         emailLabel: 'E-mail de quem vai receber',
@@ -6792,6 +6793,7 @@ export const STRINGS = {
         sendBtn: 'Send broadcast',
         result: '{recipients} users notified · {sent} emails sent · {failed} failed',
         resultWithPush: '{recipients} users notified · {sent} emails ({failed} failed) · {pushSent} push ({pushFailed} failed)',
+        pushPartialWarning: "Some devices couldn't be loaded: part of the notifications may not have gone out.",
       },
       invites: {
         emailLabel: 'Recipient email',

@@ -6,7 +6,7 @@
 // não desenha (Assinaturas/Onboarding/Grupos e igrejas/Saúde técnica), que
 // abrem uma tela honesta explicando que ainda não existem nesta leva em vez
 // de um item desabilitado sem explicação. No celular (<768px) esta tela
-// (hide-on-mobile) some e entra AdminMobileShell.jsx (hide-on-desktop) —
+// não monta e entra AdminMobileShell.jsx no lugar (useIsDesktop) —
 // handoff-admin-42, Bloco 5 (42a-42e): "Master mobile é o desktop
 // adaptado" (Regra 6.10), reaproveitando os mesmos endpoints/stores desta
 // tela, não uma versão reduzida do mesmo componente.
@@ -29,6 +29,7 @@ import {
 import AdminMobileShell from './AdminMobileShell'
 import { downloadCsvRows } from '../admin/csv'
 import { blockBillingNote, blockBillingIsWarning } from '../admin/blockBillingNote'
+import { useIsDesktop } from '../utils/useIsDesktop'
 
 // Ordem e rótulo batem com a navegação lateral do mockup (23a-23d) —
 // `built` decide se a seção tem tela de verdade ou a de "ainda não
@@ -68,13 +69,20 @@ export default function AdminScreen({ session, onExitAdmin }) {
   // não dentro de ModerationSection (que só monta quando a seção está
   // ativa).
   const [moderationCount, setModerationCount] = useState(0)
+  // Monta só uma das versões (S15): antes as duas montavam juntas e o CSS
+  // escondia uma — as métricas eram buscadas duas vezes e cada abertura do
+  // painel entrava em dobro no registro de acesso do admin.
+  const isDesktop = useIsDesktop()
   useEffect(() => {
+    if (!isDesktop) return
     getModerationQueue().then(d => setModerationCount(d.queue?.length ?? 0)).catch(() => {})
-  }, [])
+  }, [isDesktop])
+
+  if (!isDesktop) return <AdminMobileShell session={session} onExitAdmin={onExitAdmin} />
 
   return (
     <>
-      <div className="hide-on-mobile" style={styles.shell}>
+      <div style={styles.shell}>
         <aside style={styles.sidebar}>
           <div style={styles.brandRow}>
             <BrandMark size={32} />
@@ -123,8 +131,6 @@ export default function AdminScreen({ session, onExitAdmin }) {
           )}
         </main>
       </div>
-
-      <AdminMobileShell session={session} onExitAdmin={onExitAdmin} />
     </>
   )
 }
@@ -992,6 +998,9 @@ function BroadcastSection({ lang }) {
           <p style={styles.resultMsg}>
             {t('admin.broadcast.resultWithPush', { recipients: result.recipients, sent: result.emailsSent, failed: result.emailsFailed, pushSent: result.pushSent, pushFailed: result.pushFailed }, lang)}
           </p>
+        )}
+        {result?.pushError && (
+          <p role="alert" style={styles.errorMsg}>{t('admin.broadcast.pushPartialWarning', undefined, lang)}</p>
         )}
 
         <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>

@@ -10,6 +10,7 @@ import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../_lib/adminAuth.js'
 import { stopBillingOnBlock } from '../_lib/blockBilling.js'
+import { fetchAllPaged } from '../_lib/paged.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 // Mesmo cliente (e mesma apiVersion) de api/admin/person.js — só para
@@ -278,14 +279,16 @@ async function decideCase(req, res, callerId) {
 // motivo... exportável em 42f". CSV puro, gerado no cliente a partir
 // desta lista (registro completo, não só a fila atual).
 async function exportLog(res) {
-  const { data, error } = await supabaseAdmin
-    .from('moderation_actions')
-    .select('created_at, scope, action, reason, actor:profiles!moderation_actions_actor_id_fkey(name), target:profiles!moderation_actions_target_user_id_fkey(name), group:reading_groups!moderation_actions_group_id_fkey(name)')
-    .order('created_at', { ascending: false })
-    .limit(1000)
+  // O registro inteiro (guardado por 24 meses), em páginas: antes vinham
+  // só as 1.000 ações mais recentes, sem aviso. Lido do mais antigo pro
+  // mais novo (ordem estável entre páginas) e invertido no fim, para o
+  // arquivo começar pela ação mais recente, como antes.
+  const { data, error } = await fetchAllPaged(supabaseAdmin, 'moderation_actions',
+    'id, created_at, scope, action, reason, actor:profiles!moderation_actions_actor_id_fkey(name), target:profiles!moderation_actions_target_user_id_fkey(name), group:reading_groups!moderation_actions_group_id_fkey(name)',
+    { order: ['created_at', 'id'] })
   if (error) return res.status(500).json({ error: 'query_failed' })
   return res.status(200).json({
-    rows: (data ?? []).map(r => ({
+    rows: (data ?? []).reverse().map(r => ({
       createdAt: r.created_at, scope: r.scope, action: r.action, reason: r.reason ?? '',
       actorName: r.actor?.name ?? '', targetName: r.target?.name ?? '', groupName: r.group?.name ?? '',
     })),

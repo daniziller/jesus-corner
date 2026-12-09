@@ -1125,6 +1125,7 @@ function MoreMessagesMobile({ lang, onBack }) {
   const [bodyPt, setBodyPt] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
+  const [pushPartial, setPushPartial] = useState(false)
   const [error, setError] = useState('')
 
   // Só português (o formulário do celular tem um texto só — mandar o mesmo
@@ -1136,11 +1137,14 @@ function MoreMessagesMobile({ lang, onBack }) {
     setBusy(true)
     setError('')
     setDone(false)
+    setPushPartial(false)
     try {
-      await sendBroadcast({ languages: ['pt'], titlePt, titleEn: titlePt, bodyPt, bodyEn: bodyPt, sendPush: true, recipientMode: 'all' })
+      const res = await sendBroadcast({ languages: ['pt'], titlePt, titleEn: titlePt, bodyPt, bodyEn: bodyPt, sendPush: true, recipientMode: 'all' })
       setTitlePt('')
       setBodyPt('')
       setDone(true)
+      // O servidor não conseguiu carregar os aparelhos de parte das pessoas.
+      setPushPartial(!!res?.pushError)
     } catch {
       setError(M('broadcastFailed', undefined, lang))
     } finally {
@@ -1157,6 +1161,7 @@ function MoreMessagesMobile({ lang, onBack }) {
           <textarea style={styles.textArea} placeholder={M('broadcastBodyPlaceholder', undefined, lang)} value={bodyPt} onChange={e => setBodyPt(e.target.value)} />
           <p style={styles.mutedLine}>{M('broadcastPtOnly', undefined, lang)}</p>
           {done && <p style={styles.mutedLine}>{M('broadcastSent', undefined, lang)}</p>}
+          {done && pushPartial && <p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{t('admin.broadcast.pushPartialWarning', undefined, lang)}</p>}
           {error && <p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{error}</p>}
         </div>
       </div>

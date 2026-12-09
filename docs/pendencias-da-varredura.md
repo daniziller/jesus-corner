@@ -253,29 +253,17 @@ O envio do resumo semanal já lê todo mundo em ordem estável, não joga fora a
 
 **Arquivos:** `vercel.json`, `api/send-weekly-digest.js`
 
-### Aviso enviado pelo painel: falha ao carregar aparelhos não aparece na tela (S5)
+### ~~Aviso enviado pelo painel: falha ao carregar aparelhos não aparece na tela (S5)~~ Feito
 
-O cálculo de leitura dos grupos grandes e o envio de push em massa já foram corrigidos, e a tela de grupos mostra '—' quando a leitura não carrega. Falta um detalhe: quando o servidor não consegue carregar a lista de aparelhos de parte dos destinatários, ele avisa (pushError), mas o painel ignora o aviso e mostra só os números, como se tudo tivesse dado certo.
+Feito em 9/12/2026. Quando o servidor não consegue carregar os aparelhos de parte das pessoas, o painel (no computador e no celular) mostra "Alguns aparelhos não puderam ser carregados: parte das notificações pode não ter saído", além dos números.
 
-**O que fazer:** Em `src/screens/AdminScreen.jsx`, no resultado do envio (perto da linha 990), mostrar uma linha de alerta quando result.pushError for verdadeiro (ex.: 'Alguns aparelhos não puderam ser carregados; parte das notificações pode não ter saído'). Na tela de envio do celular (AdminMobileShell.jsx, função submit perto da linha 1135), guardar o retorno de sendBroadcast e mostrar o mesmo alerta em vez de só 'enviado'.
+### ~~Exportar registro de moderação corta em 1.000 linhas (S6)~~ Feito
 
-**Arquivos:** `src/screens/AdminScreen.jsx`, `src/screens/AdminMobileShell.jsx`, `api/admin/broadcast.js`
+Feito em 9/12/2026. A exportação lê o registro inteiro em páginas e mantém a ação mais recente no topo do arquivo.
 
-### Exportar registro de moderação corta em 1.000 linhas (S6)
+### ~~Painel admin carrega as duas versões (computador e celular) ao mesmo tempo (S15)~~ Feito
 
-As listas grandes do painel, dos lembretes e dos alertas já são lidas por inteiro. Sobrou o botão 'Exportar registro de moderação': ele traz no máximo as 1.000 ações mais recentes, embora o código diga que é o registro completo. O registro fica guardado por 24 meses, então esse número pode ser passado com o tempo e o arquivo sai incompleto sem aviso.
-
-**O que fazer:** Em `api/admin/moderation.js`, na função exportLog, trocar a consulta com .limit(1000) por fetchAllPaged (de `api/_lib/paged.js`) com order ['created_at', 'id'] e inverter a lista no fim (para manter a mais recente primeiro). Se preferir manter o corte, mudar o texto do botão para 'últimas 1.000 ações'.
-
-**Arquivos:** `api/admin/moderation.js`, `src/i18n/translations.js`
-
-### Painel admin carrega as duas versões (computador e celular) ao mesmo tempo (S15)
-
-Já foi feito: a lista de pagamentos pendentes aparece na visão geral, 'grupos ativos' virou 'total de grupos' e o custo de IA do dia está marcado como estimado. Falta: o painel monta a versão de computador e a de celular juntas (só esconde uma pelo visual), então as métricas são buscadas duas vezes e cada abertura do painel aparece duplicada no registro de acesso do admin.
-
-**O que fazer:** Em `src/screens/AdminScreen.jsx`, montar só uma das duas versões, escolhida por um matchMedia com o mesmo ponto de quebra do index.css (classes hide-on-mobile/hide-on-desktop), em vez de renderizar as duas e esconder por CSS. Opcional: em `api/admin/metrics.js`, somar ai_usage_monthly.cost_micros do mês atual para mostrar o custo real do mês ao lado do estimado do dia.
-
-**Arquivos:** `src/screens/AdminScreen.jsx`, `src/screens/AdminMobileShell.jsx`, `api/admin/metrics.js`
+Feito em 9/12/2026. O painel monta só a versão do tamanho de tela atual: as métricas são buscadas uma vez e cada abertura entra uma vez só no registro de acesso. Ficou de fora o opcional de mostrar o custo real de IA do mês ao lado do estimado do dia. Teste em `scripts/test-painel-admin.mjs` (cobre também S5 e S6).
 
 ### Documento de LGPD não cita as conversas com a IA
 
