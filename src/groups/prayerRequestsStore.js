@@ -169,15 +169,14 @@ export async function getMyPrayerIntentions() {
   return data ?? []
 }
 
+// Pela função get_my_prayer_request_ids (migration 0093): a coluna user_id
+// da tabela não é mais lida direto pelo app (migration 0094).
 export async function getMyPrayerRequestIds() {
   const userId = await getUserId()
   if (!userId) return new Set()
-  const { data, error } = await supabase
-    .from('group_prayer_requests')
-    .select('id')
-    .eq('user_id', userId)
+  const { data, error } = await supabase.rpc('get_my_prayer_request_ids')
   if (error) throw new Error(`load my prayer request ids failed: ${error.message}`)
-  return new Set((data ?? []).map(r => r.id))
+  return new Set((data ?? []).map(r => (typeof r === 'string' ? r : r?.get_my_prayer_request_ids ?? r?.id)))
 }
 
 function mapMyRequestRow(row) {
