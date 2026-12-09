@@ -64,13 +64,9 @@ Conferido em 9/12/2026 no banco de produção: nenhum caso.
 
 Conferido no Stripe em 9/12/2026: não há link de pagamento avulso. O trecho `upsertFromOneTimeSession` foi apagado de `api/stripe-webhook.js`. Uma compra avulsa inesperada agora só fica registrada no log (`console.error`), sem dar acesso. Teste em `scripts/test-sem-pagamento-avulso.mjs`.
 
-### Planos antigos 'Premium + IA' ainda podem estar à venda nas lojas (D3)
+### ~~Planos antigos 'Premium + IA' ainda podem estar à venda nas lojas (D3)~~ Feito
 
-O app ainda reconhece os produtos antigos premium_ai porque versões antigas do app de iPhone ainda podem comprá-los. Se esses produtos continuarem à venda na App Store e o código for removido, a pessoa paga e não recebe acesso.
-
-**O que fazer:** No App Store Connect: App > Monetização > Assinaturas, abrir com.jesuscorner.app.premium_ai.monthly e .annual e retirar da venda. No Play Console: Monetizar > Produtos > Assinaturas, desativar os planos básicos premium-ai-monthly e premium-ai-annual. Depois de retirados e sem versões antigas em uso, apagar LEGACY_STORE_TIERS em `src/billing/storeTiers.js` e a linha 31 de `scripts/test-assinatura.mjs`. (O comentário em storeTiers.js já foi corrigido em 9/12/2026: o motivo real são compras novas feitas por versões antigas do app de iPhone, não só renovações.)
-
-**Arquivos:** `src/billing/storeTiers.js`, `scripts/test-assinatura.mjs`
+Os produtos foram retirados da venda nas duas lojas. Em 9/12/2026, o banco de produção não tinha nenhuma assinatura pela App Store ou pelo Google Play. `LEGACY_STORE_TIERS` foi apagado de `src/billing/storeTiers.js`, e `scripts/test-assinatura.mjs` agora confere que os produtos antigos não são mais reconhecidos e que os atuais continuam sendo.
 
 ### ~~Resumo da leitura e sugestões de pergunta podem gerar IA paga a cada pedido (R-x1)~~ Resolvido
 

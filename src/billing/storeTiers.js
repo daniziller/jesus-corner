@@ -46,29 +46,9 @@ export const PAID_PLANS = {
 
 export const STORE_TIERS = { premium_monthly: PAID_PLANS.month, premium_annual: PAID_PLANS.year }
 
-// O antigo "Premium + IA". Nenhuma tela do app atual oferece estes
-// produtos, mas versões antigas do app de iPhone ainda podem fazer compras
-// NOVAS deles enquanto estiverem à venda na App Store (e renovações de
-// quem já assinou). As verificações de compra precisam reconhecê-los,
-// senão a pessoa paga e fica sem acesso. Só apagar depois de retirá-los
-// da venda nas duas lojas (D3 em docs/pendencias-da-varredura.md). Os
-// valores são os de quando foram vendidos.
-export const LEGACY_STORE_TIERS = {
-  premium_ai_monthly: {
-    tier: 'premium_ai', interval: 'month',
-    brl: 21.90, usd: 7.99,
-    googlePlayBasePlan: 'premium-ai-monthly',
-    appleProductId: 'com.jesuscorner.app.premium_ai.monthly',
-  },
-  premium_ai_annual: {
-    tier: 'premium_ai', interval: 'year',
-    brl: 199.90, usd: 74.99,
-    googlePlayBasePlan: 'premium-ai-annual',
-    appleProductId: 'com.jesuscorner.app.premium_ai.annual',
-  },
-}
-
-const ALL_TIERS = { ...STORE_TIERS, ...LEGACY_STORE_TIERS }
+// O antigo "Premium + IA" saiu: retirado da venda nas duas lojas e, em
+// 9/12/2026, sem nenhuma assinatura de loja em produção (D3).
+const ALL_TIERS = STORE_TIERS
 
 // O productId único da assinatura no Google Play (todos os base plans vivem
 // dentro dele). Usado na compra via Digital Goods API / PaymentRequest.
