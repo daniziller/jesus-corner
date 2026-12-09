@@ -72,7 +72,7 @@ O servidor ainda tem um trecho que libera acesso para compras avulsas (pagamento
 
 O app ainda reconhece os produtos antigos premium_ai porque versões antigas do app de iPhone ainda podem comprá-los. Se esses produtos continuarem à venda na App Store e o código for removido, a pessoa paga e não recebe acesso.
 
-**O que fazer:** No App Store Connect: App > Monetização > Assinaturas, abrir com.jesuscorner.app.premium_ai.monthly e .annual e retirar da venda. No Play Console: Monetizar > Produtos > Assinaturas, desativar os planos básicos premium-ai-monthly e premium-ai-annual. Depois de retirados e sem versões antigas em uso, apagar LEGACY_STORE_TIERS em `src/billing/storeTiers.js` e a linha 31 de `scripts/test-assinatura.mjs`. Enquanto isso, corrigir o comentário em storeTiers.js:49-53 (o motivo real são compras novas de versões antigas do iPhone, não renovações).
+**O que fazer:** No App Store Connect: App > Monetização > Assinaturas, abrir com.jesuscorner.app.premium_ai.monthly e .annual e retirar da venda. No Play Console: Monetizar > Produtos > Assinaturas, desativar os planos básicos premium-ai-monthly e premium-ai-annual. Depois de retirados e sem versões antigas em uso, apagar LEGACY_STORE_TIERS em `src/billing/storeTiers.js` e a linha 31 de `scripts/test-assinatura.mjs`. (O comentário em storeTiers.js já foi corrigido em 9/12/2026: o motivo real são compras novas feitas por versões antigas do app de iPhone, não só renovações.)
 
 **Arquivos:** `src/billing/storeTiers.js`, `scripts/test-assinatura.mjs`
 

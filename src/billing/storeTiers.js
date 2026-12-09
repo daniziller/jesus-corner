@@ -46,11 +46,13 @@ export const PAID_PLANS = {
 
 export const STORE_TIERS = { premium_monthly: PAID_PLANS.month, premium_annual: PAID_PLANS.year }
 
-// Produtos que não se vendem mais, mas que ainda podem RENOVAR para quem
-// assinou antes (o antigo "Premium + IA"). As verificações de compra
-// precisam reconhecê-los pra não recusar a renovação de quem já paga;
-// nenhuma tela oferece estes produtos. Os valores são os de quando foram
-// vendidos — o que essas pessoas continuam pagando.
+// O antigo "Premium + IA". Nenhuma tela do app atual oferece estes
+// produtos, mas versões antigas do app de iPhone ainda podem fazer compras
+// NOVAS deles enquanto estiverem à venda na App Store (e renovações de
+// quem já assinou). As verificações de compra precisam reconhecê-los,
+// senão a pessoa paga e fica sem acesso. Só apagar depois de retirá-los
+// da venda nas duas lojas (D3 em docs/pendencias-da-varredura.md). Os
+// valores são os de quando foram vendidos.
 export const LEGACY_STORE_TIERS = {
   premium_ai_monthly: {
     tier: 'premium_ai', interval: 'month',
