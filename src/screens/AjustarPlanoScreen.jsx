@@ -239,19 +239,19 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
               const name = stepName(key, lang)
               const summary = stepSummary(key, draft, summaryCtx, lang)
               return (
-                <div key={key} ref={el => { rowRefs.current[key] = el }} style={{ ...s.row, ...(on ? {} : s.rowOff), ...(open ? s.rowOpen : {}) }}>
+                <div key={key} ref={el => { rowRefs.current[key] = el }} style={{ ...s.row, ...(open ? s.rowOpen : {}) }}>
                   <div
                     style={s.rowHead} role="button" tabIndex={on ? 0 : -1} aria-expanded={on ? open : undefined}
                     aria-label={on ? P('ajRowAriaOn', { name, n: draft.minutes[key], state: P(open ? 'ajRowOpen' : 'ajRowClosed') }) : P('ajRowAriaOff', { name })}
                     onClick={() => toggleOpen(key)}
                     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleOpen(key) } }}
                   >
-                    <span style={{ ...s.minBox, ...(on ? {} : s.minBoxOff) }}>
+                    <span style={s.minBox}>
                       {on ? <><span style={s.minNum}>{draft.minutes[key]}</span><span style={s.minUnit}>min</span></> : <span style={s.minDash}>—</span>}
                     </span>
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ ...s.rowName, fontWeight: open ? 800 : 700, color: on ? 'var(--bento-ink)' : 'var(--bento-t4)' }}>{name}</span>
-                      <span style={{ ...s.rowSummary, color: on ? 'var(--bento-t3)' : 'var(--bento-t5)' }}>{summary}</span>
+                      <span style={{ ...s.rowName, fontWeight: open ? 800 : 700, color: 'var(--bento-ink)' }}>{name}</span>
+                      <span style={{ ...s.rowSummary, color: 'var(--bento-t3)' }}>{summary}</span>
                     </span>
                     {on && <AppIcon name={open ? 'ChevronUp' : 'ChevronDown'} size={14} strokeWidth={2} color="var(--bento-t3)" />}
                     <button
@@ -441,14 +441,12 @@ const s = {
   weekFooter: { fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.4, color: 'rgba(255,255,255,.6)', margin: '16px 0 0' },
   sectionLabel: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '6px 2px -2px' },
   row: { borderRadius: 22, background: '#fff', padding: '13px 14px', flexShrink: 0 },
-  rowOff: { background: 'rgba(255,255,255,.55)' },
   rowOpen: { borderRadius: 24, boxShadow: 'inset 0 0 0 2px var(--bento-ink)', padding: '13px 14px 14px' },
   rowHead: { display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', minHeight: 44 },
   minBox: { width: 44, height: 44, borderRadius: 14, background: 'var(--bento-line)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, flexShrink: 0 },
-  minBoxOff: { background: 'none', boxShadow: 'inset 0 0 0 1.5px var(--medalha-glifo-apagado)' },
   minNum: { fontFamily: FONT, fontSize: 15, fontWeight: 800, letterSpacing: '-0.4px', lineHeight: 1, color: 'var(--bento-ink)' },
   minUnit: { fontFamily: FONT, fontSize: 8.5, fontWeight: 700, lineHeight: 1, color: 'var(--bento-t3)' },
-  minDash: { fontFamily: FONT, fontSize: 15, fontWeight: 800, color: 'var(--bento-t5)' },
+  minDash: { fontFamily: FONT, fontSize: 15, fontWeight: 800, color: 'var(--bento-t3)' },
   rowName: { display: 'block', fontFamily: FONT, fontSize: 14.5, letterSpacing: '-0.2px' },
   rowSummary: { display: 'block', fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.25, marginTop: 3 },
   switch: { width: 46, height: 28, borderRadius: 99, border: 'none', padding: 3, display: 'flex', alignItems: 'center', flexShrink: 0, cursor: 'pointer', boxSizing: 'border-box' },
