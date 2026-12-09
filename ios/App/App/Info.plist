@@ -47,5 +47,15 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Para tirar a foto do seu perfil, se você quiser.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Para escolher a foto do seu perfil na sua galeria.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Para você ditar em voz alta o tema de um estudo ou o texto de uma anotação.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Para transformar em texto o que você ditou.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
