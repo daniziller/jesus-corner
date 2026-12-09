@@ -24,9 +24,10 @@ export function isLineBreakStyle(style) {
 
 // Títulos e rótulos que não são texto de versículo (USFM): títulos de seção
 // (s, s1…, ms…, mr, sr), referências (r), sobrescrito de Salmo (d), rótulo
-// de capítulo (cl, cp), créditos (qa) etc. Texto sem verseId nesses blocos
-// é descartado em silêncio, como sempre foi.
-const HEADING_STYLE = /^(s\d*|ms\d*|mr|sr|r|d|cl|cp|qa|mt\d*|mte\d*|imt\d*|is\d*|ip|iot|io\d*|rem|h|toc\d*)$/
+// de capítulo (cl, cp), créditos (qa), quem fala em Cântico dos Cânticos
+// (sp: "Young Woman") etc. Texto sem verseId nesses blocos é descartado em
+// silêncio, como sempre foi.
+const HEADING_STYLE = /^(s\d*|ms\d*|mr|sr|r|d|sp|cl|cp|qa|mt\d*|mte\d*|imt\d*|is\d*|ip|iot|io\d*|rem|h|toc\d*)$/
 
 export function isHeadingStyle(style) {
   return typeof style === 'string' && HEADING_STYLE.test(style)

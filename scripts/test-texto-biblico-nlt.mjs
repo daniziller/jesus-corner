@@ -73,7 +73,11 @@ check('marcador de versículo', [verseFromMarker({ number: '6' }), verseFromMark
   check('sem marcador: não inventa versículo, avisa', [solto.verses, solto.warnings.map(w => w.kind)], [{}, ['noVerseIdDropped']])
 }
 
-check('estilos de título', ['s1', 'ms', 'r', 'd', 'p', 'q1', 'm'].map(isHeadingStyle), [true, true, true, true, false, false, false])
+check('estilos de título (sp = quem fala em Cântico)', ['s1', 'ms', 'r', 'd', 'sp', 'p', 'q1', 'm'].map(isHeadingStyle), [true, true, true, true, true, false, false, false])
+{
+  const ch = extractChapter([para('sp', [t('Young Woman')]), para('q1', [v('2'), t('Kiss me and kiss me again,', 'SNG.1.2')])])
+  check('Cântico: rótulo de quem fala fica de fora, sem aviso', [clean(ch), ch.warnings.length], [{ 2: 'Kiss me and kiss me again,' }, 0])
+}
 
 // O que já funcionava continua: versaletes colam ("S" + "enhor"), prosa
 // que continua noutro parágrafo ganha espaço.
@@ -86,7 +90,7 @@ check('estilos de título', ['s1', 'ms', 'r', 'd', 'p', 'q1', 'm'].map(isHeading
 }
 
 const script = readFileSync(new URL('./build-bible-text.mjs', import.meta.url), 'utf8')
-check('o script usa o leitor novo e não o antigo', [script.includes("from './lib/bibleTextParse.mjs'"), script.includes('function walkBlockItems'), script.includes("--only=")], [true, false, true])
+check('o script usa o leitor novo e não o antigo', [script.includes("from './lib/bibleTextParse.mjs'"), script.includes('function walkBlockItems'), script.includes("--only="), script.includes("--books=")], [true, false, true, true])
 
 console.log(failures === 0 ? '\nTudo certo.' : `\n${failures} falha(s).`)
 if (failures) process.exit(1)

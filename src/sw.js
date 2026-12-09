@@ -16,7 +16,7 @@ precacheAndRoute(self.__WB_MANIFEST)
 registerRoute(
   ({ url }) => /\/bible-text\/.*\.json$/.test(url.pathname),
   new CacheFirst({
-    cacheName: 'bible-text-cache-v2',
+    cacheName: 'bible-text-cache-v3',
     plugins: [new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 365 })],
   })
 )

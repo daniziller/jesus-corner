@@ -21,7 +21,7 @@
 // caractere "\n" literal no próprio texto do versículo — ver
 // src/screens/ReadingBlockView.jsx (BibleTextPanel) pra como isso é lido.
 //
-// node scripts/build-bible-text.mjs [--only=en|pt]
+// node scripts/build-bible-text.mjs [--only=en|pt] [--books=SNG,NUM]
 
 import { writeFile, mkdir } from 'node:fs/promises'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
@@ -108,15 +108,20 @@ async function main() {
   // `--only=en` (ou pt) gera só uma versão — o português (NVT) já está
   // certo, então a correção do R6 só precisa da NLT.
   const only = process.argv.find(a => a.startsWith('--only='))?.split('=')[1]
+  // `--books=SNG,NUM` refaz só esses livros (códigos USFM) e pula a
+  // conferência do total da Bíblia.
+  const onlyBooks = process.argv.find(a => a.startsWith('--books='))?.split('=')[1]?.split(',')
   for (const version of VERSIONS.filter(v => !only || v.key === only)) {
     await mkdir(new URL(`${version.folder}/`, OUT_DIR), { recursive: true })
     const names = namesByLang[version.key]
 
     console.log(`Baixando ${version.label} (${version.folder}), livro por livro...`)
     let total = 0
+    let files = 0
     const report = { missing: [], spans: [], warnings: [] }
     for (let i = 0; i < 66; i++) {
       const usfm = USFM_CODES[i]
+      if (onlyBooks && !onlyBooks.includes(usfm)) continue
       const chapters = await fetchBookChapters(version.bibleId, usfm)
       const n = countVerses(chapters)
       if (n === 0) throw new Error(`Capítulo vazio detectado em ${version.folder}: ${usfm} (${names[i]})`)
@@ -137,9 +142,10 @@ async function main() {
 
       const slug = slugify(names[i])
       await writeFile(new URL(`${version.folder}/${slug}.json`, OUT_DIR), JSON.stringify(out))
+      files += 1
       console.log(`  ${i + 1}/66 ${usfm} (${names[i]}) — ${n} versículos`)
     }
-    console.log(`${version.label}: ${total} versículos escritos em 66 arquivos.`)
+    console.log(`${version.label}: ${total} versículos escritos em ${files} arquivo(s).`)
     // Para conferir depois de rodar: o que ainda falta, onde a tradução
     // agrupa versículos e o texto sem verseId que foi aproveitado ou ficou
     // de fora. Versículos que a própria tradução omite (ex.: Mateus 17:21
@@ -148,7 +154,7 @@ async function main() {
     console.log(`  agrupados (${report.spans.length}): ${report.spans.join(', ') || 'nenhum'}`)
     console.log(`  avisos de texto sem verseId (${report.warnings.length}):`)
     for (const w of report.warnings) console.log(`    ${w}`)
-    if (Math.abs(total - EXPECTED_TOTAL_VERSES) > 400) {
+    if (!onlyBooks && Math.abs(total - EXPECTED_TOTAL_VERSES) > 400) {
       throw new Error(`Contagem de versículos ${version.label} (${total}) muito distante do esperado (${EXPECTED_TOTAL_VERSES})`)
     }
   }
