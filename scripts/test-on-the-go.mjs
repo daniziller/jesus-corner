@@ -57,6 +57,7 @@ check('orientação da etapa começa pelo título e lê os passos', [g.startsWit
 check('orientação em inglês', phaseGuidance(REFLECTION_DATA[0], 'en').startsWith('Recall. '), true)
 const apply = phaseGuidance(REFLECTION_DATA[2], 'pt')
 check('na voz, sem pedir pra escrever', [apply.includes('Escreva'), apply.includes('Guarde uma frase curta')], [false, true])
+check('frase que termina em aspas não ganha ponto extra', phaseGuidance({ title: { pt: 'Súplicas' }, steps: { pt: ['Encerre: "Seja feita a Tua vontade, não a minha."'] } }, 'pt'), 'Súplicas. Encerre: "Seja feita a Tua vontade, não a minha."')
 check('cartão com texto próprio para a voz', phaseGuidance({ title: { pt: 'Súplicas' }, description: { pt: 'Um toque marca.' }, audioDescription: { pt: 'Leve seus pedidos' }, steps: { pt: [] } }, 'pt'), 'Súplicas. Leve seus pedidos.')
 check('Súplicas na voz não fala de toque', /Um toque/.test(read('src/components/acts/ActsCard.jsx').split('audioDescription')[1].slice(0, 200)), false)
 check('falta um minuto', [lastMinuteWarns([0, 60, 120, 180], 240), lastMinuteWarns([0, 120, 240], 480), lastMinuteWarns([0, 60, 120], 180), lastMinuteWarns([0, 60], 120), lastMinuteWarns([0, 180, 360], 600)], [false, true, false, false, true])

@@ -26,7 +26,7 @@ export const REFLECTION_DATA = [
     steps: {
       pt: [
         'O que mais chamou sua atenção na leitura de hoje?',
-        'Relembre o trecho principal, como se contasse pra um amigo.',
+        'Relembre o trecho principal, como se contasse para um amigo.',
         'Não force uma lição ainda — só <b>relembre os fatos</b>.',
       ],
       en: [
@@ -65,7 +65,7 @@ export const REFLECTION_DATA = [
       pt: [
         'O que esse texto mostra sobre <b>quem Deus é</b>?',
         'Há algum mandamento, promessa ou advertência nele?',
-        'O que isso teria significado pra quem ouviu/leu pela primeira vez?',
+        'O que isso teria significado para quem ouviu ou leu pela primeira vez?',
       ],
       en: [
         'What does this text show about <b>who God is</b>?',
@@ -96,14 +96,14 @@ export const REFLECTION_DATA = [
     verseBorder: '#C026D3',
     verseRefColor: '#A21CAF',
     description: {
-      pt: 'Termine trazendo isso pra sua vida real hoje — uma verdade bíblica só transforma quando é vivida.',
+      pt: 'Termine trazendo isso para sua vida real hoje — uma verdade bíblica só transforma quando é vivida.',
       en: "Finish by bringing this into your real life, today — a biblical truth only transforms when it's lived out.",
     },
     steps: {
       pt: [
         'Existe algo que você precisa <b>mudar, parar ou começar</b> a fazer?',
-        'Escolha <b>uma aplicação concreta</b> pra hoje, não a lista inteira.',
-        'Escreva uma frase curta pra lembrar disso ao longo do dia.',
+        'Escolha <b>uma aplicação concreta</b> para hoje, não a lista inteira.',
+        'Escreva uma frase curta para lembrar disso ao longo do dia.',
       ],
       en: [
         'Is there something you need to <b>change, stop, or start</b> doing?',
@@ -116,8 +116,8 @@ export const REFLECTION_DATA = [
     audioSteps: {
       pt: [
         'Existe algo que você precisa <b>mudar, parar ou começar</b> a fazer?',
-        'Escolha <b>uma aplicação concreta</b> pra hoje, não a lista inteira.',
-        'Guarde uma frase curta pra lembrar disso ao longo do dia.',
+        'Escolha <b>uma aplicação concreta</b> para hoje, não a lista inteira.',
+        'Guarde uma frase curta para lembrar disso ao longo do dia.',
       ],
       en: [
         'Is there something you need to <b>change, stop, or start</b> doing?',
