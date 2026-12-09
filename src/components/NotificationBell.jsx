@@ -6,7 +6,9 @@
 // onde dá pra responder), notificações persistidas pelo backend (hoje só o
 // lembrete de contribuição — acionável, leva pra tela de assinatura e
 // marca como lida) e a atividade recente dos amigos (só informativa, não é
-// clicável — "permanece sem ser clicada", como pedido).
+// clicável — "permanece sem ser clicada", como pedido). Não lidos (avisos
+// e atividade nova) levam um pontinho laranja à esquerda; "Marcar todas
+// como lidas" apaga os pontinhos de uma vez (2026-12-09).
 import { useState, useEffect, useRef } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
@@ -14,7 +16,7 @@ import ActivityFeedItem from './ActivityFeedItem'
 import { getPendingRequests } from '../friends/friendsStore'
 import { getPendingGroupInvites } from '../groups/groupsStore'
 import { getFriendsActivity } from '../activity/activityStore'
-import { getUnreadNotifications, markNotificationRead } from '../notifications/notificationsStore'
+import { getRecentNotifications, markNotificationRead, markAllNotificationsRead, getActivitySeenAt, setActivitySeenAt } from '../notifications/notificationsStore'
 import { avatarInitialsOf } from '../utils/avatarInitials'
 
 export default function NotificationBell({ pendingCount, onNavigate, lang, variant = 'sidebar' }) {
@@ -25,26 +27,29 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
   const [invites, setInvites] = useState([])
   const [activity, setActivity] = useState([])
   const [notifications, setNotifications] = useState([])
+  const [activitySeenAt, setActivitySeenAtState] = useState(getActivitySeenAt)
   const wrapRef = useRef(null)
 
   // Busca as notificações persistidas já ao montar (não só ao abrir o
   // painel) pra que o badge do sino reflita o total sem precisar clicar.
   useEffect(() => {
-    getUnreadNotifications().then(setNotifications).catch(err => console.error('Failed to load notifications', err))
+    getRecentNotifications().then(setNotifications).catch(err => console.error('Failed to load notifications', err))
   }, [])
 
   useEffect(() => {
     if (!open) return
     setLoading(true)
-    Promise.all([getPendingRequests(), getPendingGroupInvites(), getFriendsActivity(5), getUnreadNotifications()])
+    Promise.all([getPendingRequests(), getPendingGroupInvites(), getFriendsActivity(5), getRecentNotifications()])
       .then(([r, i, a, n]) => { setRequests(r); setInvites(i); setActivity(a); setNotifications(n) })
       .catch(err => console.error('Failed to load notification preview', err))
       .finally(() => setLoading(false))
   }, [open])
 
   function handleNotificationClick(notif) {
-    setNotifications(prev => prev.filter(n => n.id !== notif.id))
-    markNotificationRead(notif.id)
+    if (!notif.read) {
+      setNotifications(prev => prev.map(n => (n.id === notif.id ? { ...n, read: true } : n)))
+      markNotificationRead(notif.id)
+    }
     setOpen(false)
     if (notif.type === 'contribution_reminder') onNavigate?.('upgrade')
     // Resumo semanal (31a-c, Bloco 13): leva pra 1ª das 3 telas. O antigo
@@ -65,13 +70,23 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
     }
   }, [open])
 
+  function markAllRead() {
+    setNotifications(prev => prev.map(n => ({ ...n, read: true })))
+    markAllNotificationsRead()
+    const newest = activity.reduce((max, a) => (a.createdAt > max ? a.createdAt : max), new Date().toISOString())
+    setActivitySeenAtState(setActivitySeenAt(newest))
+  }
+
   function goToCommunity() {
     setOpen(false)
     onNavigate?.('groups')
   }
 
   const isEmpty = !loading && requests.length === 0 && invites.length === 0 && activity.length === 0 && notifications.length === 0
-  const badgeCount = pendingCount + notifications.length
+  const unreadCount = notifications.filter(n => !n.read).length
+  const isNewActivity = a => !!a.createdAt && a.createdAt > activitySeenAt
+  const hasUnread = unreadCount > 0 || activity.some(isNewActivity)
+  const badgeCount = pendingCount + unreadCount
   // No cabeçalho do Hoje o sino fica no canto direito: o painel abre
   // alinhado à direita e cabe na largura do celular (360–390px).
   const panelStyle = isHeader
@@ -89,7 +104,12 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
 
       {open && (
         <div style={panelStyle}>
-          <p style={styles.panelTitle}>{t('notifications.title', undefined, lang)}</p>
+          <div style={styles.panelHead}>
+            <p style={styles.panelTitle}>{t('notifications.title', undefined, lang)}</p>
+            {hasUnread && (
+              <button style={styles.markAll} onClick={markAllRead}>{t('notifications.markAllRead', undefined, lang)}</button>
+            )}
+          </div>
 
           {loading && <p style={styles.emptyHint}>{t('groups.loading', undefined, lang)}</p>}
 
@@ -99,13 +119,14 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
             <div style={styles.section}>
               <p style={styles.sectionLabel}>{t('notifications.remindersTitle', undefined, lang)}</p>
               {notifications.map(n => (
-                <button key={n.id} style={styles.item} onClick={() => handleNotificationClick(n)}>
+                <button key={n.id} style={styles.item} onClick={() => handleNotificationClick(n)} aria-label={n.read ? undefined : `${t('notifications.unread', undefined, lang)}: ${n.title}`}>
+                  {!n.read && <span style={styles.unreadDot} aria-hidden="true" />}
                   <div style={styles.itemIcon}>
                     <AppIcon name={n.type === 'admin_broadcast' ? 'Megaphone' : n.type === 'weekly_summary' ? 'Sparkles' : 'HandHeart'} size={14} color="var(--bento-accent)" />
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={styles.itemText}>
-                      <strong>{n.title}</strong> — {n.body}
+                    <p style={{ ...styles.itemText, ...(n.read ? styles.itemTextRead : null) }}>
+                      <strong style={n.read ? styles.strongRead : styles.strongUnread}>{n.title}</strong> — {n.body}
                     </p>
                   </div>
                   <AppIcon name="ChevronRight" size={14} color="var(--bento-t4)" />
@@ -153,6 +174,7 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
               <p style={styles.sectionLabel}>{t('notifications.activityTitle', undefined, lang)}</p>
               {activity.map(a => (
                 <div key={a.id} style={styles.infoItem}>
+                  {isNewActivity(a) && <span style={styles.unreadDot} aria-hidden="true" />}
                   <ActivityFeedItem activity={a} lang={lang} />
                 </div>
               ))}
@@ -170,13 +192,20 @@ const styles = {
   headerBtn:  { position: 'relative', width: 38, height: 38, borderRadius: 13, border: 'none', background: 'var(--bento-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, padding: 0 },
   bellBadge:  { position: 'absolute', top: -3, right: -3, minWidth: 16, height: 16, borderRadius: 8, background: 'var(--bento-accent)', color: 'var(--bento-ink)', fontFamily: 'var(--font-bento)', fontSize: 9.5, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 3px', border: '2px solid var(--bento-card)' },
   panel:      { position: 'absolute', width: 320, maxWidth: '85vw', maxHeight: 420, overflowY: 'auto', background: 'var(--bento-card)', borderRadius: 20, padding: 14, zIndex: 50 },
-  panelTitle: { fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 800, color: 'var(--bento-ink)', marginBottom: 8 },
+  panelHead:  { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 24, marginBottom: 8 },
+  panelTitle: { fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 800, color: 'var(--bento-ink)' },
+  markAll:    { border: 'none', background: 'none', padding: '4px 0', cursor: 'pointer', fontFamily: 'var(--font-bento)', fontSize: 11.5, fontWeight: 700, color: 'var(--bento-accent)', whiteSpace: 'nowrap' },
+  // Pontinho dos não lidos, na margem esquerda da linha.
+  unreadDot:  { position: 'absolute', left: -5, top: '50%', marginTop: -3.5, width: 7, height: 7, borderRadius: '50%', background: 'var(--bento-accent)' },
   emptyHint:  { fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 500, color: 'var(--bento-t4)', padding: '10px 2px' },
   section:    { display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 6 },
   sectionLabel: { fontFamily: 'var(--font-bento)', fontSize: 9.5, fontWeight: 800, color: 'var(--bento-t4)', letterSpacing: 0.5, textTransform: 'uppercase', margin: '6px 2px 2px' },
-  item:       { display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', background: 'none', borderRadius: 12, padding: '8px 6px', cursor: 'pointer', fontFamily: 'var(--font-bento)', textAlign: 'left' },
+  item:       { position: 'relative', display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', background: 'none', borderRadius: 12, padding: '8px 6px', cursor: 'pointer', fontFamily: 'var(--font-bento)', textAlign: 'left' },
   itemIcon:   { width: 26, height: 26, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bento-mark)' },
   itemAvatar: { width: 26, height: 26, borderRadius: '50%', flexShrink: 0, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bento-sand)', fontSize: 11, fontWeight: 800, color: 'var(--bento-sand-icon)' },
   itemText:   { fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 500, color: 'var(--bento-t2)', lineHeight: 1.4 },
-  infoItem:   { padding: '8px 6px', cursor: 'default' },
+  itemTextRead: { color: 'var(--bento-t3)' },
+  strongUnread: { color: 'var(--bento-ink)', fontWeight: 800 },
+  strongRead:   { fontWeight: 700 },
+  infoItem:   { position: 'relative', padding: '8px 6px', cursor: 'default' },
 }
