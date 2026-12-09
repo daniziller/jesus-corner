@@ -42,11 +42,9 @@ As mudanças de login, cadastro, recuperação de senha, mensagens de erro, tela
 
 Consultas e verificações nos painéis (Supabase, Stripe, lojas). Nenhuma impede o deploy, mas algumas podem envolver dinheiro de alguém.
 
-### Convite vitalício por cima de assinatura paga (A1): casos antigos conferidos
+### ~~Convite vitalício por cima de assinatura paga (A1): casos antigos conferidos~~ Decidido
 
-Conferido em 9/12/2026 no banco de produção: nenhum vitalício com assinatura do Stripe e nenhum vitalício inativo. Fica só uma decisão sua: hoje, quando um convite vitalício cancela uma assinatura do Stripe, o cancelamento é imediato e não devolve o valor do período não usado. Se quiser devolver, é no Stripe: Clientes > a pessoa > pagamento > Reembolsar.
-
-**Arquivos:** `api/_lib/invites.js`, `api/redeem-invite-code.js`
+Conferido em 9/12/2026 no banco de produção: nenhum vitalício com assinatura do Stripe e nenhum vitalício inativo. Decidido em 9/12/2026: quando um convite vitalício cancela uma assinatura do Stripe, o valor do período não usado não é devolvido. O cancelamento continua imediato, sem reembolso, e o código fica como está.
 
 ### ~~Convites de desconto gastos por checkouts abandonados (A6)~~ Conferido
 
