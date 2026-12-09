@@ -257,13 +257,9 @@ Código feito em 9/12/2026. Um jeito único de salvar arquivo (`src/utils/saveFi
 
 **Falta:** testar num iPhone de verdade, no app e no Safari: "Salvar imagem" na tela de dia concluído e "Exportar meu histórico" nas Métricas. Se no app a folha não aparecer, a alternativa nativa (@capacitor/share + @capacitor/filesystem) pede pacotes novos e uma build nova na App Store.
 
-### Ajustar plano diz "a Bíblia termina em…" para quem usa "Minha ordem"
+### ~~Ajustar plano diz "a Bíblia termina em…" para quem usa "Minha ordem"~~ Feito
 
-No rodapé de "Ajustar plano", a frase diz "a Bíblia termina em {data}" mesmo quando a pessoa escolheu só alguns livros. A data já é a dos livros escolhidos, mas o texto fala da Bíblia toda.
-
-**O que fazer:** Código: em weekFooter (`src/meuPlano/ajustarMath.js:222-227`), quando houver livros escolhidos, usar um texto como "seu plano termina em {data}". Isso pede uma chave nova em pt e en em `src/i18n/translations.js`, ao lado de ajBibleEnds (linhas 642 e 4384). A informação de que há livros escolhidos (session.planBooks) deve ser passada a partir de `src/screens/AjustarPlanoScreen.jsx:231`.
-
-**Arquivos:** `src/meuPlano/ajustarMath.js`, `src/screens/AjustarPlanoScreen.jsx`, `src/i18n/translations.js`
+Resolvido. O rodapé do Ajustar recebe `customPlan` (mesmo critério de Meu Plano e Métricas: `Array.isArray(session.planBooks)`) e, para "Minha ordem", diz "seu plano termina em {data}" / "your plan ends in {date}". Teste em `scripts/test-ajustar.mjs`.
 
 ### Mudar "Quem vê" e abrir a Bíblia faz a anotação esquecer a mudança
 

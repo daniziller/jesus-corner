@@ -228,7 +228,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                   </div>
                 ))}
               </div>
-              <p style={s.weekFooter}>{weekFooter(draft, hasActiveStudy, proj?.finishDateLabel ?? null, lang)}</p>
+              <p style={s.weekFooter}>{weekFooter(draft, hasActiveStudy, proj?.finishDateLabel ?? null, lang, { customPlan: Array.isArray(session.planBooks) })}</p>
             </div>
 
             <p style={s.sectionLabel}>{P('ajStepsLabel')}</p>

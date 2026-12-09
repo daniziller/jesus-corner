@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 // Testa a parte pura de "Ajustar meu plano" (handoff-meu-plano-47, A1–A4):
 // src/meuPlano/ajustarMath.js. Roda com: node scripts/test-ajustar.mjs
 import { buildPlan, weekMinutes, daysWithSomethingCount, weekTotalLabel, barHeight, daysLabel, stepSummary, clockSummary, canDisable, withEnabled, withMinutes, withDayToggled, withMethod, withClock, diffPlans, changesLine, reconcileDraft, weekFooter, clampMinutes, chaptersApprox, stageMinutes, perWeekLabel } from '../src/meuPlano/ajustarMath.js'
@@ -31,6 +32,8 @@ check('altura da barra: 25→30, 30→36, 35→42, 40→48, 60+→72', [barHeigh
 check('estudo ligado sem estudo ativo não entra nos minutos', weekMinutes(saved, false), [15, 30, 15, 30, 15, 30, 0])
 check('rodapé do cartão', [weekFooter(saved, true, 'março de 2029'), weekFooter(withEnabled(saved, 'reading', false), true, 'março de 2029')], ['2 h 45 por semana · a Bíblia termina em março de 2029', '2 h por semana'])
 const nenhum = buildPlan({ routineModules: ['reading'], stepMinutes: {}, plan: {}, stepDays: { reading: [false, false, false, false, false, false, false] }, clockPrefs: {} })
+check('"Minha ordem": o rodapé fala do plano, não da Bíblia', [weekFooter(saved, true, 'março de 2029', 'pt', { customPlan: true }), weekFooter(saved, true, 'March 2029', 'en', { customPlan: true }), weekFooter(saved, true, 'March 2029', 'en')], ['2 h 45 por semana · seu plano termina em março de 2029', '2 h 45 a week · your plan ends in March 2029', '2 h 45 a week · the Bible ends in March 2029'])
+check('Ajustar passa se o plano é "Minha ordem"', /weekFooter\(draft, hasActiveStudy, proj\?\.finishDateLabel \?\? null, lang, \{ customPlan: Array\.isArray\(session\.planBooks\) \}\)/.test(readFileSync(new URL('../src/screens/AjustarPlanoScreen.jsx', import.meta.url), 'utf8')), true)
 check('nenhum dia marcado', [daysWithSomethingCount(nenhum), weekFooter(nenhum, true, 'x')], [0, 'Nenhum dia marcado'])
 
 // ── escrita dos dias e resumos ─────────────────────────────────────────

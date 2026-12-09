@@ -218,13 +218,16 @@ export function reconcileDraft(draft, oldSaved, newSaved) {
 
 // Rodapé do cartão preto: "{total} por semana · a Bíblia termina em
 // {mês} de {ano}" — sem Leitura ligada, só a primeira metade; sem dia
-// marcado, "Nenhum dia marcado".
-export function weekFooter(plan, hasActiveStudy, finishLabel, lang = 'pt') {
+// marcado, "Nenhum dia marcado". `customPlan`: "Minha ordem" — a data é a
+// dos livros escolhidos (session.planBooks, como em Meu Plano e Métricas),
+// então o texto fala do plano, não da Bíblia toda.
+export function weekFooter(plan, hasActiveStudy, finishLabel, lang = 'pt', { customPlan = false } = {}) {
   const mins = weekMinutes(plan, hasActiveStudy)
   const total = mins.reduce((s, m) => s + m, 0)
   if (daysWithSomethingCount(plan) === 0) return tx(lang, 'ajNoDays')
   const left = tx(lang, 'ajPerWeek', { total: weekTotalLabel(total) })
-  return plan.enabled.reading && finishLabel ? `${left} · ${tx(lang, 'ajBibleEnds', { date: finishLabel })}` : left
+  const ends = tx(lang, customPlan ? 'ajPlanEnds' : 'ajBibleEnds', { date: finishLabel })
+  return plan.enabled.reading && finishLabel ? `${left} · ${ends}` : left
 }
 
 // ── Textos do passo aberto (A2/A3) ─────────────────────────────────────
