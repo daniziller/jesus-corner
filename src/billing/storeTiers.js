@@ -8,8 +8,9 @@
 //
 // Pedido dela (2026-11-18): só duas versões do app — a grátis, com recursos
 // limitados, e o Premium, que tem tudo. O Premium se paga por mês (R$27 no
-// Brasil, US$7 no resto do mundo) ou por ano (R$267 / US$57). Acabou o
-// "Premium + IA" separado.
+// Brasil, US$7 no resto do mundo) ou por ano (R$270 / US$70 — preço
+// fechado em 9/12/2026: o anual sai pelo preço de 10 meses, ganha 2).
+// Acabou o "Premium + IA" separado.
 //
 // Os dois planos reaproveitam os IDs que já existiam nas lojas (base plans
 // `premium-monthly` e `premium-annual` no Google Play; produtos
@@ -36,10 +37,10 @@ export const PAID_PLANS = {
   },
   year: {
     tier: 'premium', interval: 'year',
-    brl: 267, usd: 57,
+    brl: 270, usd: 70,
     googlePlayBasePlan: 'premium-annual',
     appleProductId: 'com.jesuscorner.app.premium.annual',
-    appleUsd: 57, appleBrl: 267,
+    appleUsd: 70, appleBrl: 270,
   },
 }
 
@@ -71,8 +72,8 @@ export function paidPlanCents(currency, interval = 'month') {
 
 // Quantos meses do mensal o anual economiza (12 × mensal − anual),
 // arredondando PARA BAIXO — o selo nunca promete mais do que a conta dá:
-// R$27 × 12 = R$324 contra R$267 → 2 meses; US$7 × 12 = US$84 contra
-// US$57 → 3 meses (3,86).
+// R$27 × 12 = R$324 contra R$270 → 2 meses; US$7 × 12 = US$84 contra
+// US$70 → 2 meses.
 export function annualFreeMonths(currency) {
   const monthly = paidPlanCents(currency, 'month')
   return Math.max(0, Math.floor((monthly * 12 - paidPlanCents(currency, 'year')) / monthly))

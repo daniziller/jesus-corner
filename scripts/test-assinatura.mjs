@@ -1,6 +1,6 @@
 // Testes da assinatura (pedido dela, 2026-11-18): só duas versões — grátis
-// e o Premium, por mês (R$27 no Brasil, US$7 fora) ou por ano (R$267 /
-// US$57).
+// e o Premium, por mês (R$27 no Brasil, US$7 fora) ou por ano (R$270 /
+// US$70).
 // node scripts/test-assinatura.mjs
 import { readFileSync } from 'node:fs'
 import { PAID_PLANS, STORE_TIERS, paidPlanCents, annualFreeMonths, normalizeInterval, currencyForCountry, findTierByAppleProductId, findTierByGooglePlayBasePlan } from '../src/billing/storeTiers.js'
@@ -18,9 +18,9 @@ const ler = caminho => readFileSync(new URL(`../${caminho}`, import.meta.url), '
 // ── O preço ─────────────────────────────────────────────────────────────
 check('à venda: o Premium mensal e o anual, um tier só', [Object.keys(STORE_TIERS), Object.values(STORE_TIERS).map(p => [p.tier, p.interval])], [['premium_monthly', 'premium_annual'], [['premium', 'month'], ['premium', 'year']]])
 check('mensal: R$27 no Brasil, US$7 fora', [paidPlanCents('brl'), paidPlanCents('usd'), paidPlanCents('brl', 'month')], [2700, 700, 2700])
-check('anual: R$267 no Brasil, US$57 fora', [paidPlanCents('brl', 'year'), paidPlanCents('usd', 'year'), paidPlanCents('brl', 'annual')], [26700, 5700, 26700])
+check('anual: R$270 no Brasil, US$70 fora', [paidPlanCents('brl', 'year'), paidPlanCents('usd', 'year'), paidPlanCents('brl', 'annual')], [27000, 7000, 27000])
 check('intervalo inválido vira mensal', [normalizeInterval('week'), normalizeInterval(undefined), normalizeInterval('year')], ['month', 'month', 'year'])
-check('selo do anual nunca promete mais do que a conta: 2 meses (R$) e 3 meses (US$, 3,86)', [annualFreeMonths('brl'), annualFreeMonths('usd')], [2, 3])
+check('anual ganha 2 meses nas duas moedas', [annualFreeMonths('brl'), annualFreeMonths('usd')], [2, 2])
 check('o anual reaproveita os IDs anuais que já existiam nas lojas', [PAID_PLANS.year.googlePlayBasePlan, PAID_PLANS.year.appleProductId], ['premium-annual', 'com.jesuscorner.app.premium.annual'])
 check('moeda desconhecida cai em dólar', paidPlanCents('eur'), 700)
 check('Brasil paga em reais; o resto do mundo, em dólar', [currencyForCountry('BR'), currencyForCountry('US'), currencyForCountry('PT'), currencyForCountry('JP', 'pt')], ['brl', 'usd', 'usd', 'usd'])

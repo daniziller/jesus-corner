@@ -1,7 +1,7 @@
 // Cria uma Stripe Checkout Session pra quem já está logado no app — modelo
 // de assinatura com preço fixo: o Premium, mensal ou anual, em BRL ou USD
-// (pedido dela, 2026-11-18: R$27/mês ou R$267/ano no Brasil, US$7/mês ou
-// US$57/ano no resto do mundo). Nunca confia em valor mandado pelo
+// (pedido dela, 2026-11-18: R$27/mês ou R$270/ano no Brasil, US$7/mês ou
+// US$70/ano no resto do mundo). Nunca confia em valor mandado pelo
 // cliente: o preço vem sempre de PAID_PLANS (src/billing/storeTiers.js),
 // calculado aqui no servidor a partir da moeda e do intervalo (essas sim
 // são escolhas legítimas de UI). Contribuição única (pagamento
