@@ -575,10 +575,10 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
                     onClick={() => toggleStep(s)}
                     style={{ ...styles.pickToggle, cursor: available ? 'pointer' : 'default' }}
                   >
-                    <span aria-hidden="true" style={{ ...styles.pickCheck, background: on ? 'var(--bento-accent)' : 'transparent', boxShadow: on ? 'none' : 'inset 0 0 0 2px rgba(255,255,255,.35)' }}>
+                    <span aria-hidden="true" style={{ ...styles.pickCheck, background: on ? 'var(--bento-accent)' : 'transparent', boxShadow: on ? 'none' : 'inset 0 0 0 2px rgba(255,255,255,.55)' }}>
                       {on && <AppIcon name="Check" size={13} strokeWidth={2.6} color="var(--bento-ink)" />}
                     </span>
-                    <span style={{ ...styles.pickText, opacity: on ? 1 : 0.5 }}>
+                    <span style={styles.pickText}>
                       <span style={styles.pickName}>
                         <AppIcon name={STEP_ICON[s]} size={15} color="white" /> {name}
                       </span>
@@ -588,17 +588,17 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
                     </span>
                   </button>
                   {timed ? (
-                    <div style={{ ...styles.stepper, opacity: on ? 1 : 0.35 }}>
-                      <button type="button" style={styles.stepBtn} disabled={!on || choices.minutes[s] <= lim.min} onClick={() => bumpMinutes(s, -1)} aria-label={L('lessMinute').replace('{step}', name)}>
+                    <div style={styles.stepper}>
+                      <button type="button" style={{ ...styles.stepBtn, opacity: choices.minutes[s] <= lim.min ? 0.4 : 1 }} disabled={choices.minutes[s] <= lim.min} onClick={() => bumpMinutes(s, -1)} aria-label={L('lessMinute').replace('{step}', name)}>
                         <AppIcon name="Minus" size={15} strokeWidth={2.4} color="white" />
                       </button>
                       <span style={styles.stepValue}>{choices.minutes[s]} min</span>
-                      <button type="button" style={styles.stepBtn} disabled={!on || choices.minutes[s] >= lim.max} onClick={() => bumpMinutes(s, 1)} aria-label={L('moreMinute').replace('{step}', name)}>
+                      <button type="button" style={{ ...styles.stepBtn, opacity: choices.minutes[s] >= lim.max ? 0.4 : 1 }} disabled={choices.minutes[s] >= lim.max} onClick={() => bumpMinutes(s, 1)} aria-label={L('moreMinute').replace('{step}', name)}>
                         <AppIcon name="Plus" size={15} strokeWidth={2.4} color="white" />
                       </button>
                     </div>
                   ) : (
-                    <span style={{ ...styles.stepValue, opacity: on ? 1 : 0.35, minWidth: 0 }}>{available ? `≈ ${readingMin} min` : '—'}</span>
+                    <span style={{ ...styles.stepValue, minWidth: 0 }}>{available ? `≈ ${readingMin} min` : '—'}</span>
                   )}
                 </div>
               )
