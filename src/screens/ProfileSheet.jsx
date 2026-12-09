@@ -30,6 +30,7 @@ import { getShowApplicationCard, setShowApplicationCard } from '../reflection/ap
 import { PLANS } from '../data/bibleBlocks'
 import ReiniciarLeituraSheet from '../components/biblia/ReiniciarLeituraSheet'
 import { useBackHandler } from '../navigation/systemBack'
+import TrilhaPerfil from '../components/gamificacao/TrilhaPerfil'
 import {
   isSubscribedToPush, subscribeToPush, unsubscribeFromPush, getMyReminderSchedule,
   DEFAULT_REMINDER_HOUR, DEFAULT_REMINDER_MINUTE, DEFAULT_REMINDER_DAYS,
@@ -44,6 +45,7 @@ const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
 export default function ProfileSheet({
   open, session, authUser, subscription, isAdmin, fontSizePt,
   onNavigate, onClose, onLogout, onResetProgress, onChangeReadingOrder, onSelectPace, onProfileUpdated,
+  completedSet, gamification, onToggleTrailVisibility,
 }) {
   useBackHandler(onClose, !!open)
   const [notifications, setNotifications] = useState(false)
@@ -259,6 +261,8 @@ export default function ProfileSheet({
               (Card 1 logo abaixo), como pede o handoff. */}
           <div style={s.card}>
             <Row icon="BarChart3" label={L('metricsLabel')} sub={L('metricsSub')} onPress={() => go('metrics')} />
+            {/* Trilha na montanha: o nível e quem pode vê-lo. */}
+            <TrilhaPerfil session={session} completedSet={completedSet} gamification={gamification} onOpen={() => go('trilha')} onToggleVisibility={onToggleTrailVisibility} Row={Row} Switch={Switch} />
             {/* Gamificação (handoff-gamificacao-43-46): G5 também pelo Perfil. */}
             <Row icon="Award" label={L('achievementsLabel')} sub={L('achievementsSub')} onPress={() => go('conquistas')} last />
           </div>

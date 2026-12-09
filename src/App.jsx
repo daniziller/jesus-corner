@@ -124,6 +124,9 @@ import SuaBibliaScreen from './screens/SuaBibliaScreen'
 import ConquistasScreen from './screens/ConquistasScreen'
 import FamiliaScreen from './screens/FamiliaScreen'
 import NovaConquistaScreen from './screens/NovaConquistaScreen'
+import TrilhaScreen from './screens/TrilhaScreen'
+import MapaTrilhaScreen from './screens/MapaTrilhaScreen'
+import NovaParadaScreen from './screens/NovaParadaScreen'
 import EstanteScreen from './screens/EstanteScreen'
 import SeloScreen from './screens/SeloScreen'
 import LivroCompletoScreen from './screens/LivroCompletoScreen'
@@ -142,6 +145,7 @@ import { setReflectionMethod as persistReflectionMethod } from './reflection/ref
 import { setReadingClockPrefs as persistReadingClockPrefs } from './reading/readingClockPrefsStore'
 import { STEP_KEYS as PLAN_STEP_KEYS } from './routine/stepDaysMath'
 import { evaluateGamification, markAchievementsSeen } from './gamification/evaluate'
+import { ensureJourneyStarted, markLevelCelebrated, setShowToFriends } from './gamification/trilhaStore'
 import { getGamificationRow } from './gamification/achievementsStore'
 import MonthRecapScreen, { monthLabel, recapSummary } from './screens/MonthRecapScreen'
 import { ensureSnapshotAndGetDueRecap, markRecapShown } from './recap/monthlyRecapStore'
@@ -401,6 +405,11 @@ function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, c
         words: currentSession.words ?? null,
       },
   }
+}
+
+// Tela de cada parabéns pendente da gamificação.
+function celebrationTab(c) {
+  return c.kind === 'livro' ? 'livroCompleto' : c.kind === 'trilha' ? 'novaParada' : 'novaConquista'
 }
 
 const DEFAULT_PRAYER_STATS = { requestsAdded: 0, requestsAnswered: 0, timerCompletions: 0 }
@@ -1347,7 +1356,7 @@ export default function App() {
     if (tab !== 'adjustPlan' && adjustOpenStep) setAdjustOpenStep(null)
     // Parabéns pendente da gamificação (ver pendingCelebration): aparece
     // na volta ao Hoje, fora do fluxo guiado — nunca no meio de uma sessão.
-    if (tab === 'home' && pendingCelebrationRef.current && !guidedFlowRef.current) tab = pendingCelebrationRef.current.kind === 'livro' ? 'livroCompleto' : 'novaConquista'
+    if (tab === 'home' && pendingCelebrationRef.current && !guidedFlowRef.current) tab = celebrationTab(pendingCelebrationRef.current)
     if (tab !== activeTab) setTabHistory(prev => [...prev.slice(-19), activeTab])
     setActiveTab(tab)
   }
@@ -1649,7 +1658,12 @@ export default function App() {
   useEffect(() => {
     if (!authUser) return
     let cancelled = false
-    getGamificationRow().then(row => {
+    getGamificationRow().then(async row => {
+      // Trilha na montanha: a primeira abertura depois da atualização marca
+      // a partida — os pontos contam daqui pra frente.
+      if (!row.journey?.startedAt) {
+        try { row = { ...row, journey: await ensureJourneyStarted() } } catch (err) { console.error('[trilha] iniciar', err) }
+      }
       if (cancelled) return
       if (row.migratedAt) { setGamification(row); return }
       return evaluateGamification({ completedSet: completedSetRef.current, dailyRoutine, weeklyGoalDays, silent: true })
@@ -1697,7 +1711,7 @@ export default function App() {
     return new Promise(resolve => {
       runGamificationCheck(celebration => {
         if (!celebration) { resolve(false); return }
-        goToTab(celebration.kind === 'livro' ? 'livroCompleto' : 'novaConquista')
+        goToTab(celebrationTab(celebration))
         resolve(true)
       })
     })
@@ -1810,9 +1824,21 @@ export default function App() {
   }
 
   function finishCelebration(nextTab = 'home') {
+    const done = pendingCelebrationRef.current
+    if (done?.kind === 'trilha') {
+      markLevelCelebrated(done.level)
+        .then(journey => setGamification(g => (g ? { ...g, journey } : g)))
+        .catch(err => console.error('[trilha] parabéns visto', err))
+    }
     setPendingCelebration(null)
     pendingCelebrationRef.current = null
     goToTab(nextTab)
+  }
+
+  // Perfil → "Mostrar meu nível aos amigos".
+  function toggleTrailVisibility(show, level) {
+    return setShowToFriends(show, level)
+      .then(journey => setGamification(g => (g ? { ...g, journey } : g)))
   }
 
   function markGamificationSeen(ids) {
@@ -3498,7 +3524,7 @@ export default function App() {
       active={activeTab === 'home'}
       onOpenSuaBiblia={() => goToTab('suaBiblia')}
       onOpenEstante={() => openEstante()}
-      onOpenFamilia={id => { setFamiliaId(id); goToTab('familia') }}
+      onOpenTrilha={() => goToTab('trilha')}
       gamification={gamification}
       bell={isDesktop ? null : <NotificationBell variant="header" pendingCount={pendingSocialCount} onNavigate={navigateTo} lang={session.lang} />}
     />,
@@ -3509,8 +3535,14 @@ export default function App() {
     // Minhas conquistas (G5), uma família (G6) e o parabéns (G4).
     conquistas: <ConquistasScreen session={session} completedSet={completedSet} gamification={gamification} onBack={goBack} onOpenFamilia={id => { setFamiliaId(id); goToTab('familia') }} onOpenEstante={() => openEstante()} onSeen={markGamificationSeen} />,
     familia: familiaId ? <FamiliaScreen familyId={familiaId} session={session} completedSet={completedSet} gamification={gamification} onBack={goBack} /> : null,
-    novaConquista: pendingCelebration && pendingCelebration.kind !== 'livro'
+    novaConquista: pendingCelebration && pendingCelebration.kind !== 'livro' && pendingCelebration.kind !== 'trilha'
       ? <NovaConquistaScreen celebration={pendingCelebration} data={pendingCelebration.data} userName={session.userName} onContinue={() => finishCelebration('home')} onOpenConquistas={() => finishCelebration('conquistas')} />
+      : null,
+    // Trilha na montanha: Sua trilha, o mapa e o parabéns de parada nova.
+    trilha: <TrilhaScreen session={session} completedSet={completedSet} gamification={gamification} onBack={goBack} onOpenMap={() => goToTab('mapaTrilha')} />,
+    mapaTrilha: <MapaTrilhaScreen session={session} completedSet={completedSet} gamification={gamification} onBack={goBack} />,
+    novaParada: pendingCelebration && pendingCelebration.kind === 'trilha'
+      ? <NovaParadaScreen celebration={pendingCelebration} data={pendingCelebration.data} onContinue={() => finishCelebration('home')} onOpenTrilha={() => finishCelebration('trilha')} />
       : null,
     // Selos: Livro completo (G8), Minha estante (G9) e Um selo (G10).
     livroCompleto: pendingCelebration && pendingCelebration.kind === 'livro'
@@ -3807,7 +3839,7 @@ export default function App() {
     upgrade: <UpgradeScreen session={session} subscription={subscription} onSubscriptionRefreshed={refreshSubscription} onBack={goBack} />,
     // Só alcançada pelo Sidebar (telas ≥768px) — no app (<768px) o avatar
     // abre a folha ProfileSheet (renderizada fora deste mapa, ver abaixo).
-    profile: <ProfileScreen  session={session} authUser={authUser} subscription={subscription} isAdmin={isAdmin} onNavigate={navigateTo} onLogout={handleLogout} onResetProgress={handleResetProgress} onChangeLanguage={changeLanguage} onChangeReadingOrder={selectReadingOrder} onSelectPace={selectPlan} onProfileUpdated={handleProfileUpdated} />,
+    profile: <ProfileScreen  session={session} authUser={authUser} subscription={subscription} isAdmin={isAdmin} onNavigate={navigateTo} onLogout={handleLogout} onResetProgress={handleResetProgress} onChangeLanguage={changeLanguage} onChangeReadingOrder={selectReadingOrder} onSelectPace={selectPlan} onProfileUpdated={handleProfileUpdated} completedSet={completedSet} gamification={gamification} onToggleTrailVisibility={toggleTrailVisibility} />,
     // Bento 19b — Idioma e versão da Bíblia, alcançada pela folha do Perfil.
     language: <LanguageSettingsScreen session={session} authUser={authUser} onBack={goBack} onChangeLanguage={changeLanguage} />,
     // 19a, "Aparência e texto" — só o tamanho do texto é um seletor de
@@ -3883,7 +3915,7 @@ export default function App() {
   // ("barra de abas só em 41a") — só o hub (addStudy) mostra a barra;
   // todas as outras telas de Estudos (41b em diante) ficam empilhadas com
   // voltar, sem barra.
-  const navHidden = immersiveReading || (activeTab === 'notes' && libraryPastRoot) || ['adjustPlan', 'readingOrganize', 'studyOrganize', 'metrics', 'metricsBlocks', 'aiSettings', 'contact', 'applicationPhrases', 'suaBiblia', 'conquistas', 'familia', 'novaConquista', 'livroCompleto', 'estante', 'selo', 'seuPlano', 'chapterRoom', 'sermonNote', 'verseNote', 'monthRecap', 'prayer', 'prayerRequestDetail', 'blessing', 'readingChoice', 'physicalReading', 'readingSummary', 'reflection', 'routineComplete', 'language', 'appearance', 'groupAdmin', 'createStudy', 'studyProposal', 'createAiStudy', 'studyProposalNew', 'groupPlanProposal', 'weeklySummaryNumbers', 'weeklySummaryText', 'weeklySummaryPrayerGroup', 'admin', 'groupMessages', 'publicStudies', 'studyDay', 'studyDayComplete', 'studyDetail', 'studyComplete', 'handsFree'].includes(activeTab)
+  const navHidden = immersiveReading || (activeTab === 'notes' && libraryPastRoot) || ['adjustPlan', 'readingOrganize', 'studyOrganize', 'metrics', 'metricsBlocks', 'aiSettings', 'contact', 'applicationPhrases', 'suaBiblia', 'conquistas', 'familia', 'novaConquista', 'livroCompleto', 'trilha', 'mapaTrilha', 'novaParada', 'estante', 'selo', 'seuPlano', 'chapterRoom', 'sermonNote', 'verseNote', 'monthRecap', 'prayer', 'prayerRequestDetail', 'blessing', 'readingChoice', 'physicalReading', 'readingSummary', 'reflection', 'routineComplete', 'language', 'appearance', 'groupAdmin', 'createStudy', 'studyProposal', 'createAiStudy', 'studyProposalNew', 'groupPlanProposal', 'weeklySummaryNumbers', 'weeklySummaryText', 'weeklySummaryPrayerGroup', 'admin', 'groupMessages', 'publicStudies', 'studyDay', 'studyDayComplete', 'studyDetail', 'studyComplete', 'handsFree'].includes(activeTab)
   const isAdminScreen = activeTab === 'admin'
 
   // Pill flutuante global (pedido dela, 2026-10-22) — qual relógio (se
@@ -4011,6 +4043,9 @@ export default function App() {
         onChangeReadingOrder={selectReadingOrder}
         onSelectPace={selectPlan}
         onProfileUpdated={handleProfileUpdated}
+        completedSet={completedSet}
+        gamification={gamification}
+        onToggleTrailVisibility={toggleTrailVisibility}
       />
       <AiConsentSheet />
       {friendLink && authUser && (

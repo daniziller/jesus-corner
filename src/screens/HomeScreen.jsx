@@ -34,17 +34,17 @@ import { getReflectionMethod } from '../reflection/reflectionMethodStore'
 import { computeMeuPlano, resolveMinutes, tomorrowCard } from '../meuPlano/meuPlanoMath'
 import { loadActiveStudy } from '../meuPlano/activeStudy'
 import CartaoPlano from '../components/hoje/CartaoPlano'
-import ProximaConquista from '../components/hoje/ProximaConquista'
+import CartaoTrilha from '../components/hoje/CartaoTrilha'
 import ParaHoje from '../components/hoje/ParaHoje'
 import FolhaVersiculo from '../components/hoje/FolhaVersiculo'
-import { pickClosest, alignFamiliesWithStore } from '../gamification/achievementsMath'
+import { computeTrilha } from '../gamification/trilhaMath'
 import CartaoBiblia from '../components/hoje/CartaoBiblia'
 import QuadradosCaminhada from '../components/hoje/QuadradosCaminhada'
 import { computeBibleProgress } from '../gamification/bibleProgressMath'
 import { bookInfo } from '../data/gamificationBlocks'
 import { loadGamificationStats } from '../gamification/evaluate'
 import { recentSeals } from '../gamification/sealDetails'
-import { bibleFinishedIso, buildPlanCard, nextAchievement, paraHojeRows, requestsSummary } from '../hoje/hojeMath'
+import { bibleFinishedIso, buildPlanCard, paraHojeRows, requestsSummary } from '../hoje/hojeMath'
 import { pedidosApi as realPedidosApi } from '../pedidos/pedidosApi'
 import { bookNameFor } from '../utils/progress'
 
@@ -76,7 +76,7 @@ export default function HomeScreen({
   session, authUser, completedSet, stepMinutes,
   onNavigate, onOpenProfile,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
-  applicationRefreshKey, onOpenSuaBiblia, onOpenEstante, onOpenFamilia, gamification,
+  applicationRefreshKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
   bell = null,
   active = true, pedidosApi = realPedidosApi,
 }) {
@@ -397,13 +397,12 @@ export default function HomeScreen({
   // avaliação) quando existe; senão a que veio na carga acima.
   const bookSeals = gamification?.bookSeals ?? gami?.row.bookSeals ?? null
   const sealNames = useMemo(() => (bookSeals ? recentSeals(bibleProgress.completos, bookSeals) : null), [bibleProgress, bookSeals])
-  // Bloco 3 — PRÓXIMA CONQUISTA: "a mais perto", a mesma função de
-  // Minhas conquistas, sobre a mesma carga. Null = tudo conquistado (ou a
-  // carga falhou): o cartão não aparece.
-  // Alinhada ao que já foi ganho: desmarcar capítulos não traz de volta
-  // uma medalha já conquistada como "a próxima".
-  const achievementsStore = gamification?.achievements ?? gami?.row?.achievements ?? null
-  const nextConquista = useMemo(() => (gami?.states ? nextAchievement(pickClosest(alignFamiliesWithStore(gami.states.families, achievementsStore)), lang) : null), [gami, achievementsStore, lang])
+  // Bloco 3 — SUA TRILHA (Trilha na montanha, dezembro de 2026): no lugar
+  // da "Próxima conquista", logo depois do plano. Recalculada das mesmas
+  // fontes da gamificação a partir do dia em que a pessoa entrou na trilha
+  // (journey.startedAt, gravado pelo App na primeira abertura).
+  const journey = gamification?.journey ?? gami?.row?.journey ?? null
+  const trilha = useMemo(() => (gami?.stats?.progress && journey?.startedAt ? computeTrilha({ startedAt: journey.startedAt, stats: gami.stats }) : null), [gami, journey?.startedAt])
   const bibleFinishedAt = useMemo(
     () => (bibleProgress.bibliaInteira && gami ? bibleFinishedIso(gami.stats.chapterRows) : null),
     [bibleProgress.bibliaInteira, gami],
@@ -444,11 +443,10 @@ export default function HomeScreen({
             os dias do plano chegam, sem esperar o resto da tela. */}
         <CartaoPlano card={planCard} onOpenPlan={() => onNavigate?.('routine')} onAction={handlePlanAction} />
 
-        {/* Bloco 3 — PRÓXIMA CONQUISTA (handoff-hoje-50 §5). Chega logo
-            depois do plano, com esqueleto enquanto a carga não vem. */}
+        {/* Bloco 3 — SUA TRILHA, com esqueleto enquanto a carga não vem. */}
         {!gami
           ? <div className="rb-context-skeleton" style={{ ...styles.skeletonBlock, height: 84 }} />
-          : nextConquista && <ProximaConquista next={nextConquista} onOpen={onOpenFamilia} />}
+          : trilha && <CartaoTrilha trilha={trilha} lang={lang} onOpen={onOpenTrilha} />}
 
         {/* Bloco 4 — PARA HOJE (handoff-hoje-50 §6). */}
         <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
