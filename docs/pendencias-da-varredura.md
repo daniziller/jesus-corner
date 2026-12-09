@@ -151,13 +151,11 @@ Quando o cartão de quem assina pela App Store ou pelo Google Play falha, a loja
 
 Feito em 9/12/2026. Consentimentos, plano, ordem e minutos guardados no aparelho ficam presos ao e-mail do cadastro (ou ao Google/Apple escolhido no login, por até 1 hora) e só são gravados nessa conta. Para qualquer outra, são apagados sem gravar. Dados antigos sem dono são descartados. Lógica em `src/auth/pendingForAccount.js`, teste em `scripts/test-pendentes-por-conta.mjs`.
 
-### Lembretes da conta antiga continuam chegando se a sessão cair sozinha (SH5)
+### ~~Lembretes da conta antiga continuam chegando se a sessão cair sozinha (SH5)~~ Feito
 
-Ao tocar em Sair, o aparelho já para de receber os lembretes da conta, e a próxima conta consegue ligar os próprios lembretes mesmo que a anterior tenha deixado a inscrição para trás. Falta um caso: quando a sessão cai sozinha (a pessoa saiu em outro aparelho ou o acesso foi revogado), este aparelho continua recebendo os lembretes e o resumo semanal da conta que saiu, até alguém ligar os lembretes de novo. Mudança de comportamento que já vale: sair desliga os lembretes neste aparelho, e quem entrar de novo precisa religá-los em Perfil.
+Feito em 9/12/2026. Quando a sessão cai sozinha (a pessoa saiu em outro aparelho ou o acesso foi revogado), o app cancela a inscrição de push deste aparelho, com prazo de 3 segundos e sem travar nada se falhar. A linha antiga no banco é apagada pelo próprio envio de lembretes, quando o serviço de push responde 404/410. Quem entrar de novo precisa religar os lembretes em Perfil, como já acontecia depois do Sair.
 
-**O que fazer:** Em `src/App.jsx`, no efeito de onAuthEvent (ramo SIGNED_OUT, linhas 1171-1172), cancelar também a inscrição de push no navegador: navigator.serviceWorker.ready → pushManager.getSubscription() → subscription.unsubscribe(), com limite de tempo e ignorando erros. Não tentar apagar a linha no banco, porque já não há sessão; a linha antiga é apagada pelo envio de lembretes quando o serviço de push responder 404/410.
-
-**Arquivos:** `src/App.jsx`, `src/notifications/pushStore.js`
+**Arquivos:** `src/notifications/pushDevice.js`, `src/App.jsx`, `scripts/test-lembretes-sessao-caiu.mjs`
 
 ### ~~Autor de post anônimo ainda pode ser descoberto lendo as tabelas direto (C2)~~ Feito (0093 e 0094 aplicadas em 9/12/2026)
 

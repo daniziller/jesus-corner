@@ -156,3 +156,6 @@ export async function unsubscribeFromPush() {
   await supabase.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint)
   await subscription.unsubscribe()
 }
+
+
+export { unsubscribeThisDeviceOnly } from './pushDevice.js'

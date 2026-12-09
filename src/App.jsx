@@ -174,7 +174,7 @@ import { savePendingFriendUsername, redeemPendingFriendUsername } from './friend
 import { applyPendingOnboardingChoices } from './onboarding/pendingOnboardingChoices'
 import { installSystemBack, rearmSystemBack, shouldTrapSystemBack } from './navigation/systemBack'
 import { logActivity } from './activity/activityStore'
-import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, getMyReminderSchedule } from './notifications/pushStore'
+import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThisDeviceOnly, getMyReminderSchedule } from './notifications/pushStore'
 import { avatarInitialsOf } from './utils/avatarInitials'
 
 function defaultBlockIdFor(completedSet, planId, readingOrder, readingMinutesPerDay = null) {
@@ -1235,7 +1235,13 @@ export default function App() {
       const current = authUserRef.current
       if (!current) return
       if (event === 'SIGNED_OUT') {
-        if (!takeIntentionalSignOut()) setSessionEndedNotice(true)
+        // Sessão que caiu sozinha: o aparelho para de receber os lembretes
+        // da conta que saiu (o Sair de propósito já cancela, com a sessão
+        // ainda aberta, e apaga a linha no banco).
+        if (!takeIntentionalSignOut()) {
+          setSessionEndedNotice(true)
+          unsubscribeThisDeviceOnly()
+        }
         setTimeout(() => resetSessionStateRef.current?.(), 0)
       } else if (event === 'SIGNED_IN' && session?.user?.id && session.user.id !== current.id) {
         // Outra aba entrou numa conta diferente: o estado em memória é da
