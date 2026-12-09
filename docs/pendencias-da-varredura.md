@@ -26,13 +26,14 @@ Conferido em 9/12/2026: todas as variáveis do `.env.example` estão preenchidas
 
 Conferido em 8/12/2026: o "Send Email Hook" está ligado no Supabase, então o e-mail sai pelo servidor do app, já corrigido. Não precisa colar o modelo reserva.
 
-### Testar entrada, cadastro e consentimento num aparelho de verdade
+### ~~Testar entrada, cadastro e consentimento num aparelho de verdade~~ Feito (testado no aparelho)
 
-As mudanças de login, cadastro, recuperação de senha, mensagens de erro, tela de aceite dos termos e privacidade no Perfil do celular foram verificadas só com testes automáticos. Ninguém abriu o app para conferir.
-
-**O que fazer:** Depois do deploy, no celular: crie uma conta nova e confirme pelo e-mail (deve vir só o botão); tente cadastrar um e-mail que já tem conta (deve aparecer a tela "confirme seu e-mail", sem erro); erre a senha no login (mensagem no idioma certo); abra Perfil > Privacidade e ligue e desligue cada opção; peça a redefinição de senha e use o código.
-
-**Arquivos:** `src/screens/LoginScreen.jsx`, `src/screens/SignupScreen.jsx`, `src/screens/ForgotPasswordScreen.jsx`, `src/screens/ConsentRefreshScreen.jsx`, `src/screens/ProfileSheet.jsx`
+Testado num aparelho de verdade em 9/12/2026, e deu tudo certo:
+- criar conta e confirmar pelo e-mail;
+- cadastrar um e-mail que já tem conta;
+- errar a senha no login;
+- ligar e desligar as opções de Perfil > Privacidade;
+- redefinir a senha com o código.
 
 ## 2. Conferências e limpezas em produção
 
