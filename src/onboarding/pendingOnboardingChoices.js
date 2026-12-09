@@ -2,6 +2,7 @@ import { setSelectedPlanId } from '../plan/planStore'
 import { setReadingOrder } from '../reading/readingOrderStore'
 import { setStepMinutes } from '../plan/stepMinutesStore'
 import { updateRow } from '../backend/userDataStore'
+import { normEmail, pendingBelongsTo } from '../auth/pendingForAccount.js'
 
 // Guarda plano de leitura, ordem (AT/NT primeiro) e minutos de cada passo
 // escolhidos no cadastro (SignupScreen.jsx) pra sobreviverem ao desvio de
@@ -18,9 +19,12 @@ import { updateRow } from '../backend/userDataStore'
 // antigas prayerDurationStore/reflectionDurationStore, só localStorage —
 // não precisavam desse mecanismo, mas também não eram a fonte real que
 // Meu Plano/Oração/Reflexão leem desde o Bloco 4, ver stepMinutesStore.js).
-const PENDING_PLAN_KEY = 'jc_pending_plan_id'
-const PENDING_ORDER_KEY = 'jc_pending_reading_order'
-const PENDING_MINUTES_KEY = 'jc_pending_step_minutes'
+//
+// Presas ao e-mail do cadastro (src/auth/pendingForAccount.js): só valem
+// para essa conta. As três chaves soltas antigas (sem e-mail) são apagadas
+// sem aplicar.
+const PENDING_CHOICES_KEY = 'jc_pending_signup_choices'
+const LEGACY_KEYS = ['jc_pending_plan_id', 'jc_pending_reading_order', 'jc_pending_step_minutes']
 const PENDING_SETUP_KEY = 'jc_pending_account_setup'
 
 // Escolhas do onboarding (feito sem conta, gravado na linha de convidado)
@@ -45,11 +49,10 @@ export function pickOnboardingFields(row) {
   return fields
 }
 
-const normEmail = e => (e ?? '').trim().toLowerCase()
 
 export function savePendingAccountSetup(email, fields) {
   if (!email || !fields || Object.keys(fields).length === 0) return
-  try { localStorage.setItem(PENDING_SETUP_KEY, JSON.stringify({ email: normEmail(email), fields })) } catch { /* sem armazenamento */ }
+  try { localStorage.setItem(PENDING_SETUP_KEY, JSON.stringify({ email: normEmail(email), fields, savedAt: Date.now() })) } catch { /* sem armazenamento */ }
 }
 
 // Grava na conta as escolhas guardadas, se forem desta conta. Sempre limpa
@@ -59,15 +62,15 @@ async function applyPendingAccountSetup(email) {
   try { saved = JSON.parse(localStorage.getItem(PENDING_SETUP_KEY) || 'null') } catch { /* corrompido */ }
   if (!saved) return
   try { localStorage.removeItem(PENDING_SETUP_KEY) } catch { /* ignora */ }
-  if (!email || saved.email !== normEmail(email)) return
+  if (!pendingBelongsTo(saved, { email })) return
   const fields = pickOnboardingFields(saved.fields)
   if (Object.keys(fields).length) await updateRow(fields)
 }
 
-export function savePendingOnboardingChoices({ planId, readingOrder, stepMinutes }) {
-  if (planId) localStorage.setItem(PENDING_PLAN_KEY, planId)
-  if (readingOrder) localStorage.setItem(PENDING_ORDER_KEY, readingOrder)
-  if (stepMinutes) localStorage.setItem(PENDING_MINUTES_KEY, JSON.stringify(stepMinutes))
+export function savePendingOnboardingChoices(email, { planId, readingOrder, stepMinutes }) {
+  if (!email || (!planId && !readingOrder && !stepMinutes)) return
+  const saved = { email: normEmail(email), savedAt: Date.now(), planId, readingOrder, stepMinutes }
+  try { localStorage.setItem(PENDING_CHOICES_KEY, JSON.stringify(saved)) } catch { /* sem armazenamento */ }
 }
 
 // Chamado no bootstrap (ver src/App.jsx), ANTES de ler plano/ordem/minutos
@@ -76,17 +79,18 @@ export function savePendingOnboardingChoices({ planId, readingOrder, stepMinutes
 // depois, sucesso ou não, pra não tentar de novo a cada login.
 export async function applyPendingOnboardingChoices(email) {
   await applyPendingAccountSetup(email).catch(err => console.error('[pendingOnboardingChoices] escolhas do onboarding', err))
-  const planId = localStorage.getItem(PENDING_PLAN_KEY)
-  const readingOrder = localStorage.getItem(PENDING_ORDER_KEY)
-  const stepMinutesRaw = localStorage.getItem(PENDING_MINUTES_KEY)
-  if (!planId && !readingOrder && !stepMinutesRaw) return
-  localStorage.removeItem(PENDING_PLAN_KEY)
-  localStorage.removeItem(PENDING_ORDER_KEY)
-  localStorage.removeItem(PENDING_MINUTES_KEY)
+  let saved = null
+  try {
+    saved = JSON.parse(localStorage.getItem(PENDING_CHOICES_KEY) || 'null')
+    localStorage.removeItem(PENDING_CHOICES_KEY)
+    for (const key of LEGACY_KEYS) localStorage.removeItem(key)
+  } catch { /* sem armazenamento */ }
+  if (!pendingBelongsTo(saved, { email })) return
+  const { planId, readingOrder, stepMinutes } = saved
   try {
     if (planId) await setSelectedPlanId(null, planId)
     if (readingOrder) await setReadingOrder(null, readingOrder)
-    if (stepMinutesRaw) await setStepMinutes(JSON.parse(stepMinutesRaw))
+    if (stepMinutes) await setStepMinutes(stepMinutes)
   } catch (err) {
     console.error('[pendingOnboardingChoices] failed to apply', err)
   }

@@ -65,7 +65,7 @@ export default function LoginScreen({ onAuthenticated, onBack, onGoSignup, onGoF
   async function withProvider(provider) {
     setError('')
     if (!requiredChecked(consent)) { setConsentFor(provider); return }
-    savePendingConsents(consentRecords(consent))
+    savePendingConsents(consentRecords(consent), { provider })
     try {
       await loginWithProvider(provider)
     } catch (err) {
