@@ -6,7 +6,7 @@
 import { useState, useEffect } from 'react'
 import { sessionKeys } from '../utils/progress'
 import { getFreeReadingPosition } from '../bible/freeReadingPositionStore'
-import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
+import { getSelectedVersionId, getCompareVersionId } from '../bible-text/bibleVersionSelection'
 import BibliaRaiz from '../components/biblia/BibliaRaiz'
 import LapisFlutuante from '../components/biblia/LapisFlutuante'
 import { useReadingSessionToday } from '../biblia/useReadingSessionToday'
@@ -40,8 +40,9 @@ export default function JourneyScreen({
   const [searchOpen, setSearchOpen] = useState(null)
   const [themeOpenId, setThemeOpenId] = useState(null)
   // Seletor de versão (cabeçalho, regra 3 da aba inteira: "vale pra aba
-  // toda"). Só 1 versão por idioma hoje — ver BibleVersionChip.jsx.
+  // toda"), com a versão de comparação — ver BibleVersionChip.jsx.
   const [versionId, setVersionId] = useState(() => getSelectedVersionId(lang))
+  const [compareId, setCompareId] = useState(() => getCompareVersionId(lang))
 
   // Bloco "aberto" (visão de leitura) — null significa visão geral (mapa de
   // blocos). Quando entryMode é 'reading' (ex: botão "Continuar sessão" na
@@ -337,7 +338,7 @@ export default function JourneyScreen({
   return (
     <>
       <BibliaRaiz
-        lang={lang} completedSet={completedSet} versionId={versionId} onChangeVersion={setVersionId}
+        lang={lang} completedSet={completedSet} versionId={versionId} compareId={compareId} onChangeVersion={id => { setVersionId(id); setCompareId(getCompareVersionId(lang)) }} onChangeCompare={setCompareId}
         sessionTitle={sessionTitle} free={freeReadSession ? freeReadPos : null} currentBook={session.currentBlock?.book}
         onOpenSearch={() => setSearchOpen('')}
         onOpenSuaBiblia={onOpenSuaBiblia}

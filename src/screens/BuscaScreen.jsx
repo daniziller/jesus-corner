@@ -31,7 +31,7 @@ import { findBibleVersion } from '../data/bibleVersions'
 import { GAMIFICATION_BOOKS } from '../data/gamificationBlocks'
 import { getNotes } from '../notes/notesStore'
 import { getHighlights } from '../highlights/highlightsStore'
-import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
+import { getVersionIdInLanguage } from '../bible-text/bibleVersionSelection'
 import { computeBibleProgress } from '../gamification/bibleProgressMath'
 import { NAMED_PASSAGES } from '../data/passagensComNome'
 import { interpretReference, formatReference, openReferenceLabel, referencePreview, referenceKind, wholeChapterRow, bookDisplayName } from '../busca/referencia'
@@ -84,7 +84,9 @@ export default function BuscaScreen({
   const { lang } = session
   const K = (k, vars) => t(`buscaTx.${k}`, vars, lang)
   const email = authUser?.email
-  const versionId = getSelectedVersionId(lang)
+  // A mesma versão do índice de busca (do idioma do app), para o texto do
+  // resultado bater com o que foi achado.
+  const versionId = getVersionIdInLanguage(lang)
   const [query, setQuery] = useState(initialQuery ?? '')
   const [filter, setFilter] = useState('all')
   const [testament, setTestament] = useState('all')

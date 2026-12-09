@@ -29,6 +29,7 @@ const OUT_DIR = new URL('../public/bible-text/search-index/', import.meta.url)
 // (bookKey = session.book pra pt, session.bookEn pra en).
 const VERSIONS = [
   { folder: 'pt-nvt', nameField: 'books' },
+  { folder: 'pt-ntlh', nameField: 'books' },
   { folder: 'en-nlt', nameField: 'booksEn' },
 ]
 

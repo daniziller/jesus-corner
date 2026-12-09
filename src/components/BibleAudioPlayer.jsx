@@ -18,7 +18,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { fetchBookText } from '../bible-text/bibleTextStore'
-import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
+import { getSpeechVersionId } from '../bible-text/bibleVersionSelection'
 import {
   speakSequence, stopSpeaking, primeSpeech, splitIntoChunks,
   pauseSpeech, resumeSpeech,
@@ -70,7 +70,9 @@ export function useBibleAudio({ session, lang, allowPremiumVoice = true, enabled
     setProgress(0)
     let chunks = []
     try {
-      const versionId = getSelectedVersionId(lang)
+      // A voz fala no idioma do app: uma versão de outro idioma dá lugar
+      // à padrão dele (ver getSpeechVersionId).
+      const versionId = getSpeechVersionId(lang)
       const bookKey = lang === 'en' ? (session.bookEn || session.book) : session.book
       const chapters = await fetchBookText(versionId, bookKey)
       if (reqId !== reqIdRef.current) return

@@ -20,6 +20,7 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { fetchBookText, groupIntoParagraphs } from '../bible-text/bibleTextStore'
 import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
+import { verseLabel } from '../bible-text/versionChoice'
 import { generateStudyDayContent, updateStudyDay, saveStudyDayDraft, completeStudyDay } from '../studies/studyDayStore'
 import { saveHighlight } from '../highlights/highlightsStore'
 import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS } from '../data/highlightColors'
@@ -394,7 +395,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
                           onMouseLeave={cancelHold}
                         >
                           {vIdx > 0 && chapter.breaks?.[String(v)] === 'L' && <br />}
-                          <sup style={s.verseNum}>{v}</sup>
+                          <sup style={s.verseNum}>{verseLabel(v, chapter)}</sup>
                           {chapter.verses[String(v)]}{' '}
                         </span>
                       ))}

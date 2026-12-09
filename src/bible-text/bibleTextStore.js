@@ -1,5 +1,8 @@
 import { findBibleVersion } from '../data/bibleVersions'
+import { bookKeyForVersion } from './versionChoice'
 import { slugify } from '../utils/slugify'
+
+export { bookKeyForVersion }
 
 // Cache em memória por "versionId:bookKey" — evita rebuscar o mesmo livro
 // ao trocar de sessão/capítulo (ou de versão e voltar) dentro da mesma
@@ -7,15 +10,18 @@ import { slugify } from '../utils/slugify'
 // por livro basta).
 const cache = new Map()
 
-// bookKey = session.book (pt) ou session.bookEn (en), o mesmo nome já usado
-// em bibleBlocks.js — o slug precisa bater exatamente com o gerado pelo
-// script (ver scripts/build-bible-text.mjs).
+// bookKey = o nome do livro em português OU em inglês (session.book ou
+// session.bookEn, de bibleBlocks.js). Quem chama costuma mandar o nome no
+// idioma do app; aqui ele vira o nome do idioma da versão — a pessoa pode
+// ler a NLT com o app em português.
 export function fetchBookText(versionId, bookKey) {
-  const cacheKey = `${versionId}:${bookKey}`
+  const fileKey = bookKeyForVersion(versionId, bookKey)
+  const cacheKey = `${versionId}:${fileKey}`
   if (cache.has(cacheKey)) return cache.get(cacheKey)
 
   const version = findBibleVersion(versionId)
-  const slug = slugify(bookKey)
+  if (!version) return Promise.reject(new Error(`Unknown Bible version: ${versionId}`))
+  const slug = slugify(fileKey)
   const promise = fetch(`/bible-text/${version.folder}/${slug}.json`)
     .then(res => {
       if (!res.ok) throw new Error(`Bible text not found: ${cacheKey}`)

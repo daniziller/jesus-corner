@@ -567,6 +567,13 @@ export const STRINGS = {
       couldBe: 'TAMBÉM PODE SER', wholeChapter: 'O CAPÍTULO INTEIRO', testament: 'Testamento',
       booksLabel: 'LIVROS', passagesLabel: 'PASSAGENS', versesLabel: 'VERSÍCULOS', themesLabel: 'TEMAS', inNotes: 'NAS SUAS NOTAS',
     },
+    // Seletor de versões da Bíblia (BibleVersionChip.jsx).
+    bibleVersionsTx: {
+      title: 'Versão da Bíblia', chipAria: 'Versão da Bíblia: {label}. Trocar ou comparar',
+      compareTitle: 'Comparar com', compareHint: 'A segunda versão aparece embaixo de cada parágrafo.',
+      compareNone: 'Não comparar', done: 'Pronto',
+      compareError: 'Não deu para carregar a {version}. A leitura segue só com a primeira versão.',
+    },
     bibliaTx: {
       // Cartão "Ir direto" e buscas recentes (busca/referencia.js).
       refOpenVerse: 'Abrir {ref} no versículo {verse}', refOpenChapter: 'Abrir {ref}',
@@ -4343,6 +4350,12 @@ export const STRINGS = {
       whereYouWere: 'WHERE YOU WERE', clear: 'Clear', recent: 'RECENT SEARCHES', popular: 'MOST SEARCHED PASSAGES', go: 'GO STRAIGHT',
       couldBe: 'IT COULD ALSO BE', wholeChapter: 'THE WHOLE CHAPTER', testament: 'Testament',
       booksLabel: 'BOOKS', passagesLabel: 'PASSAGES', versesLabel: 'VERSES', themesLabel: 'THEMES', inNotes: 'IN YOUR NOTES',
+    },
+    bibleVersionsTx: {
+      title: 'Bible version', chipAria: 'Bible version: {label}. Change or compare',
+      compareTitle: 'Compare with', compareHint: 'The second version shows up below each paragraph.',
+      compareNone: "Don't compare", done: 'Done',
+      compareError: "Couldn't load the {version}. Reading continues with the first version only.",
     },
     bibliaTx: {
       refOpenVerse: 'Open {ref} at verse {verse}', refOpenChapter: 'Open {ref}',

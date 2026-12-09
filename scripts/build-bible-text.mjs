@@ -21,7 +21,7 @@
 // caractere "\n" literal no próprio texto do versículo — ver
 // src/screens/ReadingBlockView.jsx (BibleTextPanel) pra como isso é lido.
 //
-// node scripts/build-bible-text.mjs [--only=en|pt] [--books=SNG,NUM]
+// node scripts/build-bible-text.mjs [--only=en|pt|<pasta>] [--books=SNG,NUM]
 
 import { writeFile, mkdir } from 'node:fs/promises'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
@@ -37,6 +37,7 @@ const REQUEST_DELAY_MS = 150
 const VERSIONS = [
   { key: 'en', folder: 'en-nlt', bibleId: 'd6e14a625393b4da-01', label: 'NLT' },
   { key: 'pt', folder: 'pt-nvt', bibleId: '41a6caa722a21d88-01', label: 'NVT' },
+  { key: 'pt', folder: 'pt-ntlh', bibleId: 'acef2bc597c450a1-01', label: 'NTLH' },
 ]
 
 // Ordem canônica dos 66 livros — mesma posição de BIBLE_BLOCKS.pt/en.
@@ -105,13 +106,13 @@ async function main() {
   const { pt, en } = canonicalBooks()
   const namesByLang = { pt, en }
 
-  // `--only=en` (ou pt) gera só uma versão — o português (NVT) já está
-  // certo, então a correção do R6 só precisa da NLT.
+  // `--only=en` gera só as versões em inglês; `--only=pt-ntlh` (o nome da
+  // pasta) gera só aquela versão.
   const only = process.argv.find(a => a.startsWith('--only='))?.split('=')[1]
   // `--books=SNG,NUM` refaz só esses livros (códigos USFM) e pula a
   // conferência do total da Bíblia.
   const onlyBooks = process.argv.find(a => a.startsWith('--books='))?.split('=')[1]?.split(',')
-  for (const version of VERSIONS.filter(v => !only || v.key === only)) {
+  for (const version of VERSIONS.filter(v => !only || v.key === only || v.folder === only)) {
     await mkdir(new URL(`${version.folder}/`, OUT_DIR), { recursive: true })
     const names = namesByLang[version.key]
 
@@ -128,12 +129,16 @@ async function main() {
       total += n
 
       // Texto limpo por versículo. Versículos agrupados ("20-21") ficam no
-      // primeiro número; o segundo não existe no arquivo (ver spans).
+      // primeiro número; o segundo não existe no arquivo, e `spans` guarda
+      // até onde vai o agrupado ({ "20": 21 }) para a leitura mostrar
+      // "20-21". Só aparece no capítulo que tem agrupados.
       const out = {}
       for (const ch of Object.keys(chapters)) {
         const verses = {}
         for (const vs of Object.keys(chapters[ch].verses)) verses[vs] = cleanVerseText(chapters[ch].verses[vs])
         out[ch] = { verses, breaks: chapters[ch].breaks }
+        const spans = Object.entries(chapters[ch].spans)
+        if (spans.length) out[ch].spans = Object.fromEntries(spans.map(([first, last]) => [first, Number(last)]))
         const ref = `${usfm} ${ch}`
         for (const v of missingVerses(chapters[ch])) report.missing.push(`${ref}:${v}`)
         for (const [first, last] of Object.entries(chapters[ch].spans)) report.spans.push(`${ref}:${first}-${last}`)
@@ -154,8 +159,16 @@ async function main() {
     console.log(`  agrupados (${report.spans.length}): ${report.spans.join(', ') || 'nenhum'}`)
     console.log(`  avisos de texto sem verseId (${report.warnings.length}):`)
     for (const w of report.warnings) console.log(`    ${w}`)
-    if (!onlyBooks && Math.abs(total - EXPECTED_TOTAL_VERSES) > 400) {
-      throw new Error(`Contagem de versículos ${version.label} (${total}) muito distante do esperado (${EXPECTED_TOTAL_VERSES})`)
+    // A conferência conta os versículos cobertos: um agrupado "20-21" vale
+    // dois. A NTLH agrupa muito (297 trechos, 793 versículos) e, sem isso,
+    // parecia estar faltando texto.
+    const inSpans = report.spans.reduce((sum, s) => {
+      const [first, last] = s.split(':')[1].split('-').map(Number)
+      return sum + (last - first)
+    }, 0)
+    const covered = total + inSpans
+    if (!onlyBooks && Math.abs(covered - EXPECTED_TOTAL_VERSES) > 400) {
+      throw new Error(`Contagem de versículos ${version.label} (${covered}, sendo ${inSpans} dentro de agrupados) muito distante do esperado (${EXPECTED_TOTAL_VERSES})`)
     }
   }
 
