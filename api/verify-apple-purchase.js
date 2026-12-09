@@ -82,10 +82,23 @@ export default async function handler(req, res) {
 
   const { data: existing } = await supabase
     .from('subscriptions')
-    .select('stripe_subscription_id, status')
+    .select('stripe_subscription_id, status, access_type, apple_original_transaction_id')
     .eq('user_id', caller.id)
     .maybeSingle()
-  if (existing?.stripe_subscription_id && existing.status !== 'canceled') {
+
+  // Vitalício (convite resgatado) não depende de loja: uma compra da Apple
+  // não troca essa linha. E uma compra que já não vale (vencida) só
+  // atualiza a própria linha — importa no "Restaurar compras", que reenvia
+  // o que a conta Apple tem.
+  const keepExisting = existing?.access_type === 'lifetime'
+    || (status !== 'active' && existing && existing.apple_original_transaction_id !== originalTransactionId)
+  if (keepExisting) {
+    return res.status(200).json({ ok: true, active: status === 'active', kept: true })
+  }
+
+  // Quem já tinha assinatura Stripe ativa e comprou pela Apple não deve
+  // continuar sendo cobrado nos dois.
+  if (status === 'active' && existing?.stripe_subscription_id && existing.status !== 'canceled') {
     await stripe.subscriptions.cancel(existing.stripe_subscription_id).catch((err) => {
       console.error('Failed to cancel previous Stripe subscription:', err.message)
     })
@@ -124,5 +137,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'save_failed' })
   }
 
-  return res.status(200).json({ ok: true })
+  return res.status(200).json({ ok: true, active: status === 'active' })
 }

@@ -135,14 +135,30 @@ public class StoreKitPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    // "Restaurar compras" (exigido pela Apple em app com assinatura):
+    // sincroniza com a App Store (pode pedir a senha do Apple ID) e devolve
+    // as assinaturas que valem agora nesta conta Apple — cada uma com o JWS
+    // que o servidor confere em /api/verify-apple-purchase, como numa
+    // compra nova (ver restoreIOSPurchases em subscriptionStore.js).
     @objc func restorePurchases(_ call: CAPPluginCall) {
         Task {
             do {
                 try await AppStore.sync()
-                call.resolve()
             } catch {
                 call.reject("Restore failed: \(error.localizedDescription)")
+                return
             }
+            var restored: [[String: Any]] = []
+            for await verificationResult in Transaction.currentEntitlements {
+                if case .verified(let transaction) = verificationResult, transaction.productType == .autoRenewable {
+                    restored.append([
+                        "transactionId": String(transaction.id),
+                        "productId": transaction.productID,
+                        "jws": verificationResult.jwsRepresentation,
+                    ])
+                }
+            }
+            call.resolve(["transactions": restored])
         }
     }
 }

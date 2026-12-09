@@ -2,11 +2,41 @@
 // ProfileScreen.jsx) de verdade, ao contrário do sino de notificações
 // (notificationsStore.js), que só aparece quando a pessoa já abriu o app.
 // Push chega mesmo com o app fechado, direto do sistema operacional.
+//
+// No app de iPhone não existe Web Push: o mesmo lembrete vira notificação
+// local do aparelho (localReminders.js). Cada função abaixo delega para lá
+// quando está no app iOS, então quem chama (Perfil, onboarding, App.jsx)
+// não precisa saber a diferença.
+import { Capacitor } from '@capacitor/core'
 import { supabase } from '../lib/supabaseClient'
 import { getSessionUserId } from '../lib/sessionUser'
+import {
+  scheduleLocalReminder, cancelLocalReminder, getLocalReminderSchedule,
+  localReminderPermissionGranted, requestLocalReminderPermission,
+} from './localReminders'
+
+function isIOSApp() {
+  return Capacitor.getPlatform() === 'ios'
+}
 
 export function isPushSupported() {
+  if (isIOSApp()) return true
   return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window
+}
+
+// A permissão de notificação já foi dada? (sem perguntar)
+export async function reminderPermissionGranted() {
+  if (isIOSApp()) return localReminderPermissionGranted()
+  return typeof Notification !== 'undefined' && Notification.permission === 'granted'
+}
+
+// Pergunta a permissão se ainda não foi decidida — usado no onboarding,
+// com o motivo na tela. Nunca lança.
+export async function requestReminderPermission() {
+  if (isIOSApp()) return requestLocalReminderPermission()
+  if (typeof Notification === 'undefined') return false
+  if (Notification.permission !== 'default') return Notification.permission === 'granted'
+  try { return (await Notification.requestPermission()) === 'granted' } catch { return false }
 }
 
 // A chave pública do VAPID vem em base64url; a Push API espera um
@@ -29,6 +59,7 @@ export const DEFAULT_REMINDER_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
 // true se ESTE navegador/dispositivo já está inscrito — não é por conta,
 // já que cada aparelho tem sua própria inscrição (ver migration 0027).
 export async function isSubscribedToPush() {
+  if (isIOSApp()) return !!(await getLocalReminderSchedule())
   if (!isPushSupported()) return false
   const registration = await navigator.serviceWorker.ready
   const subscription = await registration.pushManager.getSubscription()
@@ -38,6 +69,7 @@ export async function isSubscribedToPush() {
 // Horário/dias salvos pra ESTE dispositivo, ou null se não estiver
 // inscrito — usado pra pré-preencher o seletor em ProfileScreen.jsx.
 export async function getMyReminderSchedule() {
+  if (isIOSApp()) return getLocalReminderSchedule()
   if (!isPushSupported()) return null
   const registration = await navigator.serviceWorker.ready
   const subscription = await registration.pushManager.getSubscription()
@@ -60,6 +92,7 @@ export async function subscribeToPush({
   minute = DEFAULT_REMINDER_MINUTE,
   days = DEFAULT_REMINDER_DAYS,
 } = {}) {
+  if (isIOSApp()) return scheduleLocalReminder({ hour, minute, days })
   if (!isPushSupported()) {
     throw new Error('Este navegador não tem suporte a notificações push.')
   }
@@ -127,7 +160,8 @@ export async function subscribeToPush({
 // ANTIGO. Chamado no bootstrap do app (fire-and-forget) — só grava se
 // realmente mudou, não pede permissão nem recria a inscrição.
 export async function syncPushTimezone() {
-  if (!isPushSupported()) return
+  // Notificação local segue o relógio do aparelho: nada a sincronizar.
+  if (isIOSApp() || !isPushSupported()) return
   const registration = await navigator.serviceWorker.ready
   const subscription = await registration.pushManager.getSubscription()
   if (!subscription) return
@@ -149,6 +183,7 @@ export async function syncPushTimezone() {
 }
 
 export async function unsubscribeFromPush() {
+  if (isIOSApp()) return cancelLocalReminder()
   if (!isPushSupported()) return
   const registration = await navigator.serviceWorker.ready
   const subscription = await registration.pushManager.getSubscription()

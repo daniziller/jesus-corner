@@ -182,7 +182,7 @@ import TrialEndedScreen from './screens/TrialEndedScreen'
 import { applyPendingOnboardingChoices } from './onboarding/pendingOnboardingChoices'
 import { installSystemBack, rearmSystemBack, shouldTrapSystemBack } from './navigation/systemBack'
 import { logActivity } from './activity/activityStore'
-import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThisDeviceOnly, getMyReminderSchedule } from './notifications/pushStore'
+import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThisDeviceOnly, getMyReminderSchedule, reminderPermissionGranted } from './notifications/pushStore'
 import { avatarInitialsOf } from './utils/avatarInitials'
 import { keysForChallenge } from './groups/challengeKeys'
 
@@ -2600,7 +2600,9 @@ export default function App() {
   async function applyPendingReminder() {
     const pending = getPendingReminder()
     if (!pending) return
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    // Web: Notification.permission; app de iPhone: permissão das
+    // notificações locais (ver pushStore.js).
+    if (!(await reminderPermissionGranted())) return
     try {
       // Já existe lembrete deste aparelho nesta conta (ajustado em Perfil
       // depois): não troca pelo horário antigo do onboarding.

@@ -31,6 +31,7 @@ import OnboardingDemo from './OnboardingDemo'
 import ChooseStartScreen from './ChooseStartScreen'
 import OnboardingPlans from './OnboardingPlans'
 import { trialOffered } from '../billing/trialStore'
+import { requestReminderPermission } from '../notifications/pushStore'
 import WeeklyDaysPicker from '../components/WeeklyDaysPicker'
 import { deriveProgress, computeBookChapterCounts } from '../utils/progress'
 import { computeProjection, formatYearsMonths } from '../plan/readingProjection'
@@ -160,9 +161,8 @@ export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null
   // acabou de escolher o horário) — muito melhor que o alerta do sistema na
   // primeira abertura. Não bloqueia o fluxo: recusar só deixa sem lembrete.
   async function continueFromReminder() {
-    if (reminder && typeof Notification !== 'undefined' && Notification.permission === 'default') {
-      try { await Notification.requestPermission() } catch { /* ignora */ }
-    }
+    // No app de iPhone é a permissão das notificações locais (pushStore.js).
+    if (reminder) await requestReminderPermission()
     next()
   }
 

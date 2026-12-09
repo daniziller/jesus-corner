@@ -22,6 +22,14 @@ servidor, e por isso assinatura, IA e o resto falhavam. Agora:
   (passo 3) e trocar a tela principal (passo 4).
 - **Entrar com Google/Apple**: no app de iPhone esses botões ficam
   escondidos (veja o passo 7). Entrar com e-mail e senha funciona.
+- **Restaurar compras, termos e renovação** (9/12/2026): a tela de
+  assinatura do app de iPhone tem o botão "Restaurar compras", os links de
+  Termos de uso e Política de privacidade e o aviso de que a assinatura
+  renova sozinha. O código de convite fica escondido no iPhone.
+- **Lembretes** (9/12/2026): no app de iPhone o lembrete de leitura vira
+  notificação local do aparelho (plugin `@capacitor/local-notifications`,
+  já incluído no `Package.swift` pelo `npx cap sync ios`). O iPhone pede a
+  permissão na tela do lembrete do questionário ou ao ligar em Perfil.
 
 Os dois arquivos Swift **nunca foram compilados**: não havia Mac onde foram
 escritos. Se o Xcode apontar erro neles, veja "Se der errado" em cada passo.
@@ -295,11 +303,16 @@ tudo bem, o servidor aceita os dois jeitos.
 
 ## Pontos de atenção para a revisão da Apple
 
-- **Restaurar compras:** o plugin já tem `restorePurchases`, mas nenhuma
-  tela usa. A Apple costuma pedir um botão "Restaurar compras" em app com
-  assinatura. Vale pedir esse botão antes de mandar para revisão.
-- **Avisos no celular:** os lembretes usam o Web Push do site, que não
-  funciona dentro do app de iPhone. Para lembretes no app, seria preciso
-  usar notificações nativas (outro trabalho).
+- **Restaurar compras:** feito. Para testar: assine com a conta sandbox,
+  apague o app, instale de novo pelo Xcode, entre com a mesma conta do
+  Jesus' Corner e toque em "Restaurar compras" na tela de assinatura. O
+  Premium deve voltar sem pedir pagamento.
+- **Termos no App Store Connect:** além do link dentro do app, a Apple
+  pede o link dos Termos de uso na descrição do app ou no campo "License
+  Agreement" (App Information). Use https://jesuscorner.app/termos e,
+  em "Privacy Policy URL", https://jesuscorner.app/privacidade.
+- **Lembretes:** para testar, ligue o lembrete em Perfil para daqui a 2
+  minutos, feche o app e espere a notificação. Se o iPhone não perguntar
+  a permissão, confira em Ajustes → Jesus' Corner → Notificações.
 - **Sem internet:** o site embutido abre sem internet, mas tudo que fala
   com o servidor (IA, assinatura) precisa de conexão.
