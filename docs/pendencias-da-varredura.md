@@ -14,13 +14,9 @@ Passos que precisam acontecer no deploy desta versão, ou logo depois dele.
 
 Aplicada em produção em 8/12/2026, pelo conector do Supabase. A conferência (`ok_c1` e `ok_c14`) deu true nas duas colunas.
 
-### Publicar o servidor todo de uma vez
+### ~~Publicar o servidor todo de uma vez~~ Feito (testado em prévia)
 
-A correção dos convites de desconto mudou `api/create-checkout-session.js` e `api/stripe-webhook.js` juntos. Se só um deles for publicado, o convite pode ficar marcado como usado sem a pessoa ter pago, ou o desconto pode não ser aplicado.
-
-**O que fazer:** Publicar o branch inteiro num único deploy da Vercel. Depois do deploy, fazer uma compra de teste com um convite de desconto, em modo de teste do Stripe.
-
-**Arquivos:** `api/create-checkout-session.js`, `api/stripe-webhook.js`
+Publicado num único deploy em 9/12/2026 (PR #277). A compra de teste com convite de desconto deu certo num endereço de prévia da Vercel, no modo de teste do Stripe. O banco de produção não registrou nada, o que é esperado para uma compra de teste. Fica só uma conferência para quando acontecer a primeira compra real com convite de desconto em produção: o convite deve ficar `claimed` e a assinatura deve aparecer em `subscriptions` com o desconto aplicado.
 
 ### ~~Conferir na Vercel se todas as variáveis do .env.example estão preenchidas~~ Feito
 
