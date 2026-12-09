@@ -1,1 +1,1 @@
-devocional,fé cristã,rotina espiritual,estudo bíblico,comunidade,versículos,plano de leitura
+devocional,estudo bíblico,plano de leitura,versículo,áudio,comunidade,fé cristã,rotina espiritual

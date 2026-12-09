@@ -264,7 +264,7 @@ function seedGuestTables(estado) {
         : { prayer: all, reading: all, study: [false, false, false, false, false, false, false], reflection: all }
   // Estudo ativo de exemplo (formato novo, 7 dias, dia 1 feito) pra p5/quatro.
   const estudo = {
-    id: 'est-ansiedade', title: 'Ansiedade', createdAt: day(10),
+    id: 'est-ansiedade', title: params.get('lang') === 'en' ? 'Anxiety' : 'Ansiedade', createdAt: day(10),
     sessions: [[4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4]].map(([a, b], i) => ({ id: i + 1, book: 'Filipenses', chStart: a, chEnd: b, passage: `Filipenses 4:${4 + i}-${6 + i}`, completedAt: i === 0 ? day(2) : (i === 1 && tela === 'dia') ? new Date().toISOString() : undefined })),
   }
   const comEstudo = planoState === 'p5' || planoState === 'quatro' || (tela === 'dia' && params.get('dia') === 'estudo')
@@ -1199,9 +1199,9 @@ function Preview() {
   const livro = params.get('livro') ?? 'Jonas'
   const [draftState, setDraftState] = useState(null)
   if (screen === 'ordem') return <OrdemPreview />
-  if (screen === 'amigos') return <div style={{ height: '100%' }}><AmigosPreview /><BottomNav activeTab="groups" onNavigate={t => alert(`aba: ${t}`)} lang="pt" /></div>
-  if (screen === 'grupo') return <div style={{ height: '100%' }}>{params.get('ver') ? <ParteDoGrupoPreview ver={params.get('ver')} /> : <GrupoPreview />}<BottomNav activeTab="groups" onNavigate={t => alert(`aba: ${t}`)} lang="pt" /></div>
-  if (screen === 'comunidade') return <div style={{ height: '100%', overflowY: 'auto' }}><ComunidadePreview /><BottomNav activeTab="groups" onNavigate={t => alert(`aba: ${t}`)} lang="pt" /></div>
+  if (screen === 'amigos') return <div style={{ height: '100%' }}><AmigosPreview /><BottomNav activeTab="groups" onNavigate={t => alert(`aba: ${t}`)} lang={params.get('lang') === 'en' ? 'en' : 'pt'} /></div>
+  if (screen === 'grupo') return <div style={{ height: '100%' }}>{params.get('ver') ? <ParteDoGrupoPreview ver={params.get('ver')} /> : <GrupoPreview />}<BottomNav activeTab="groups" onNavigate={t => alert(`aba: ${t}`)} lang={params.get('lang') === 'en' ? 'en' : 'pt'} /></div>
+  if (screen === 'comunidade') return <div style={{ height: '100%', overflowY: 'auto' }}><ComunidadePreview /><BottomNav activeTab="groups" onNavigate={t => alert(`aba: ${t}`)} lang={params.get('lang') === 'en' ? 'en' : 'pt'} /></div>
   if (screen === 'estudos') {
     // A tela Estudos (35h) com o cabeçalho da Biblioteca; `&lupa=nao`: como
     // abre pelo Meu Plano. (Sem servidor aqui, as listas de fora ficam
@@ -1329,14 +1329,14 @@ function Preview() {
     return (
       <div style={{ height: '100%' }}>
         <BibliaPreview onPastRootChange={setBibliaPastRoot} />
-        {!bibliaPastRoot && params.get('leitura') !== 'plano' && <BottomNav activeTab="journey" onNavigate={t => alert(`aba: ${t}`)} lang="pt" />}
+        {!bibliaPastRoot && params.get('leitura') !== 'plano' && <BottomNav activeTab="journey" onNavigate={t => alert(`aba: ${t}`)} lang={params.get('lang') === 'en' ? 'en' : 'pt'} />}
       </div>
     )
   }
   const nav = screen === 'hoje' && params.get('msgs') != null
-    ? <BottomNav activeTab="home" onNavigate={t => alert(`aba: ${t}`)} groupsUnread={Number(params.get('msgs'))} groupsHasPending={params.get('pendente') === '1'} lang="pt" />
-    : screen === 'pedidos' ? <BottomNav activeTab="routine" onNavigate={t => alert(`aba: ${t}`)} lang="pt" />
-      : screen === 'biblioteca' && !bibliotecaPastRoot ? <BottomNav activeTab="notes" onNavigate={t => alert(`aba: ${t}`)} lang="pt" /> : null
+    ? <BottomNav activeTab="home" onNavigate={t => alert(`aba: ${t}`)} groupsUnread={Number(params.get('msgs'))} groupsHasPending={params.get('pendente') === '1'} lang={params.get('lang') === 'en' ? 'en' : 'pt'} />
+    : screen === 'pedidos' ? <BottomNav activeTab="routine" onNavigate={t => alert(`aba: ${t}`)} lang={params.get('lang') === 'en' ? 'en' : 'pt'} />
+      : screen === 'biblioteca' && !bibliotecaPastRoot ? <BottomNav activeTab="notes" onNavigate={t => alert(`aba: ${t}`)} lang={params.get('lang') === 'en' ? 'en' : 'pt'} /> : null
   if (params.get('plano') === 'sim') return <PlanoGuiadoPreview>{body}</PlanoGuiadoPreview>
   return <div style={{ height: '100%' }}>{body}{nav}</div>
 }

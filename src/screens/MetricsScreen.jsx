@@ -30,6 +30,7 @@ import { getStepDays } from '../routine/stepDaysStore'
 import { periodRange, mostCommonHour, hourRangeLabel, chaptersReadInPeriod, reflectionDaysInPeriod, splitHoursMinutes } from '../metrics/metricsSummary'
 import { countChaptersRead, totalBibleChapters, computeProjection, formatYearsMonths } from '../plan/readingProjection'
 import { computeCompletedBooks } from '../utils/progress'
+import { formatInt, formatPct } from '../gamification/format'
 
 // Pedido dela (2026-09-12): "adicionar esta semana e filtro de data de
 // início e fim pra filtrar as métricas" — 'week' usa a mesma segunda-feira
@@ -182,15 +183,15 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
         <div style={s.chaptersCard}>
           <div style={s.chaptersTopRow}>
             <p style={s.cardLabel}>{L('chaptersLabel')}</p>
-            <span style={s.chaptersPercent}>{chaptersPercent}%</span>
+            <span style={s.chaptersPercent}>{formatPct(chaptersPercent, lang)}</span>
           </div>
           <div style={s.chaptersNumRow}>
-            <p style={s.chaptersBig}>{countChaptersRead(completedSet)}</p>
-            <p style={s.chaptersOf}>{L('chaptersReadRemaining', { n: chaptersRemaining })}</p>
+            <p style={s.chaptersBig}>{formatInt(countChaptersRead(completedSet), lang)}</p>
+            <p style={s.chaptersOf}>{L('chaptersReadRemaining', { n: formatInt(chaptersRemaining, lang) })}</p>
           </div>
           <div style={s.chaptersBarTrack}><div style={{ ...s.chaptersBarFill, width: `${chaptersPercent}%` }} /></div>
           {full && projection?.monthsRemaining != null && projection.chaptersRemaining > 0 && (
-            <p style={s.projectionText}>{L(planBooks ? 'projectionTextPlan' : 'projectionText', { n: projection.chaptersRemaining, time: formatYearsMonths(projection.monthsRemaining, lang) })}</p>
+            <p style={s.projectionText}>{L(planBooks ? 'projectionTextPlan' : 'projectionText', { n: formatInt(projection.chaptersRemaining, lang), time: formatYearsMonths(projection.monthsRemaining, lang) })}</p>
           )}
         </div>
 
