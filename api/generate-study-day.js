@@ -17,7 +17,7 @@
 // aceito da IA (mesma regra de ouro de generate-theme-plan.js).
 import { createClient } from '@supabase/supabase-js'
 import { generateStudyDayContent } from './_lib/ai.js'
-import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
@@ -92,7 +92,7 @@ export default async function handler(req, res) {
     raw = await meterAi(userData.user.id, 'dia-de-estudo', () => generateStudyDayContent({ book, chStart: startNum, chEnd: endNum, chapterText, scope: cleanScope, lang: cleanLang }))
   } catch (err) {
     console.error('[generate-study-day] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    return aiFailureResponse(res, err)
   }
 
   // Regra de ouro: o versículo-âncora só entra se existir de verdade no

@@ -11,7 +11,7 @@
 // meio-verificada (mesmo espírito de verifyCitation em
 // api/ask-about-passage.js).
 import { generateReadingSummary } from './_lib/ai.js'
-import { meterAi } from './_lib/aiBudget.js'
+import { meterAi, aiFailureResponse, isAiBudgetReached } from './_lib/aiBudget.js'
 import { requireCaller } from './_lib/caller.js'
 import { pickMoments, summaryHasText, verificationReport } from './_lib/readingSummaryCheck.js'
 import { describeAiFailure } from './_lib/aiErrorReport.js'
@@ -74,6 +74,8 @@ export default async function handler(req, res) {
     try {
       candidate = await meterAi(who.caller.id, 'resumo-da-leitura', () => generateReadingSummary({ book, chStart: startNum, chEnd: endNum, chapterText, bookInfo, lang: cleanLang }))
     } catch (err) {
+      // O teto do mês (reserva recusada): tentar de novo não adianta.
+      if (isAiBudgetReached(err)) return aiFailureResponse(res, err)
       // Só a forma do problema (qual regra do formato falhou), nunca o texto gerado.
       console.error(`[generate-reading-summary] AI call failed (attempt ${attempt}) ${book} ${startNum}-${endNum} ${cleanLang}: ${describeAiFailure(err)}`)
       continue

@@ -41,23 +41,37 @@ check('quase no teto: ainda libera', budgetState(1_499_999, agora).exhausted, fa
 check('no teto: bloqueia', budgetState(1_500_000, agora).exhausted, true)
 check('acima do teto (a última chamada passou um pouco): bloqueia, saldo zero', (({ remainingMicros, exhausted }) => [remainingMicros, exhausted])(budgetState(1_550_000, agora)), [0, true])
 
-// Banco de mentira: guarda o que a RPC somaria.
+// Banco de mentira: faz o que as RPCs da 0079 e da 0095 fariam com o
+// gasto do mês (um total por pessoa).
 function fakeDb(start = 0) {
-  const db = { total: start, rpcCalls: [] }
-  db.from = () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: db.total ? { cost_micros: db.total } : null, error: null }) }) }) }) })
-  db.rpc = async (name, args) => { db.rpcCalls.push([name, args]); db.total += args.p_cost_micros; return { data: db.total, error: null } }
+  const db = { totals: { u1: start }, rpcCalls: [] }
+  db.total = (u = 'u1') => db.totals[u] ?? 0
+  db.from = () => ({ select: () => ({ eq: (_c, u) => ({ eq: () => ({ maybeSingle: async () => ({ data: db.total(u) ? { cost_micros: db.total(u) } : null, error: null }) }) }) }) })
+  db.rpc = async (name, a) => {
+    db.rpcCalls.push([name, a])
+    const t = db.total(a.p_user_id)
+    if (name === 'reserve_ai_usage') {
+      if (t >= a.p_limit_micros) return { data: false, error: null }
+      db.totals[a.p_user_id] = t + a.p_est_micros
+      return { data: true, error: null }
+    }
+    if (name === 'settle_ai_usage') db.totals[a.p_user_id] = Math.max(t + a.p_cost_micros - a.p_reserved_micros, 0)
+    if (name === 'add_ai_usage') db.totals[a.p_user_id] = t + a.p_cost_micros
+    return { data: db.total(a.p_user_id), error: null }
+  }
   return db
 }
 const db = fakeDb(1_000_000)
 check('lê o gasto do mês', (await readBudget('u1', { db, nowMs: agora })).spentMicros, 1_000_000)
 
-// meterAi soma o que as chamadas ao modelo usaram e grava uma vez.
+// meterAi reserva antes, soma o que as chamadas ao modelo usaram e acerta uma vez.
 await meterAi('u1', 'teste', async () => {
   recordModelUsage(MODEL, { inputTokens: 100_000, outputTokens: 10_000 }) // 0,20 + 0,10 = US$0,30
   recordModelUsage(MODEL, { inputTokens: 50_000, outputTokens: 0 }) // US$0,10
   return 'ok'
 }, { db, nowMs: agora })
-check('meterAi grava a soma das chamadas, no mês certo', db.rpcCalls.map(([n, a]) => [n, a.p_user_id, a.p_month, a.p_cost_micros, a.p_input_tokens, a.p_output_tokens]), [['add_ai_usage', 'u1', '2026-11', 400_000, 150_000, 10_000]])
+check('meterAi reserva e acerta a soma das chamadas, no mês certo', db.rpcCalls.map(([n, a]) => [n, a.p_user_id, a.p_month, a.p_est_micros ?? a.p_cost_micros, a.p_reserved_micros ?? null, a.p_input_tokens ?? null, a.p_output_tokens ?? null]), [['reserve_ai_usage', 'u1', '2026-11', 20_000, null, null, null], ['settle_ai_usage', 'u1', '2026-11', 400_000, 20_000, 150_000, 10_000]])
+check('a reserva vira o custo real', db.total(), 1_400_000)
 check('com US$1,40 gastos, ainda libera', (await readBudget('u1', { db, nowMs: agora })).exhausted, false)
 await meterAi('u1', 'teste', async () => { recordModelUsage(MODEL, { outputTokens: 20_000 }) }, { db, nowMs: agora })
 check('passou de US$1,50: bloqueado até o mês seguinte', (await readBudget('u1', { db, nowMs: agora })).exhausted, true)
@@ -65,11 +79,11 @@ check('passou de US$1,50: bloqueado até o mês seguinte', (await readBudget('u1
 // Falhou depois de gastar: o gasto conta do mesmo jeito.
 const db2 = fakeDb()
 let falhou = false
-try { await meterAi('u2', 'teste', async () => { recordModelUsage(MODEL, { inputTokens: 1000 }); throw new Error('verificação recusou') }, { db: db2, nowMs: agora }) } catch { falhou = true }
-check('resposta recusada depois de gerar: o erro sobe e o custo é gravado', [falhou, db2.total], [true, 2000])
+try { await meterAi('u1', 'teste', async () => { recordModelUsage(MODEL, { inputTokens: 1000 }); throw new Error('verificação recusou') }, { db: db2, nowMs: agora }) } catch { falhou = true }
+check('resposta recusada depois de gerar: o erro sobe e o custo é gravado', [falhou, db2.total()], [true, 2000])
 const db3 = fakeDb()
-await meterAi('u3', 'teste', async () => 'nada gerado', { db: db3, nowMs: agora })
-check('nada gerado (cache): nada gravado', db3.rpcCalls.length, 0)
+await meterAi('u1', 'teste', async () => 'nada gerado', { db: db3, nowMs: agora })
+check('nada gerado (cache): a reserva é devolvida, nada fica gravado', [db3.total(), db3.rpcCalls.map(([n]) => n)], [0, ['reserve_ai_usage', 'settle_ai_usage']])
 
 // Chamadas paralelas de duas pessoas não se misturam.
 const db4 = fakeDb()
@@ -77,7 +91,7 @@ await Promise.all([
   meterAi('a', 'teste', async () => { await new Promise(r => setTimeout(r, 5)); recordModelUsage(MODEL, { inputTokens: 1000 }) }, { db: db4, nowMs: agora }),
   meterAi('b', 'teste', async () => { recordModelUsage(MODEL, { outputTokens: 1000 }) }, { db: db4, nowMs: agora }),
 ])
-check('duas pessoas ao mesmo tempo: cada uma paga o seu', db4.rpcCalls.map(([, a]) => [a.p_user_id, a.p_cost_micros]).sort(), [['a', 2000], ['b', 10_000]])
+check('duas pessoas ao mesmo tempo: cada uma paga o seu', [db4.total('a'), db4.total('b')], [2000, 10_000])
 
 // ── A voz natural fica fora do limite ───────────────────────────────────
 const tts = ler('api/tts.js')

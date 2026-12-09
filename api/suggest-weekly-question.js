@@ -5,7 +5,7 @@
 // voz na Comunidade continua humana"). Exige só uma conta: gerar custa uma
 // chamada de IA, e aberto qualquer um na internet podia disparar várias.
 import { suggestWeeklyQuestion } from './_lib/ai.js'
-import { meterAi } from './_lib/aiBudget.js'
+import { meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { requireCaller } from './_lib/caller.js'
 import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
@@ -62,7 +62,7 @@ export default async function handler(req, res) {
     question = await meterAi(who.caller.id, 'pergunta-da-semana', () => suggestWeeklyQuestion({ book, chStart: startNum, chEnd: endNum, chapterText, bookInfo, lang: cleanLang }))
   } catch (err) {
     console.error('[suggest-weekly-question] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    return aiFailureResponse(res, err)
   }
 
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=2592000, stale-while-revalidate=86400')

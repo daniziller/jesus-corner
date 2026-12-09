@@ -165,13 +165,11 @@ Ficou de fora: na tela de denúncia do moderador, o nome de quem escreveu contin
 
 **Arquivos:** `supabase/migrations/0093_autor_anonimo_por_funcao.sql`, `supabase/migrations/0094_fecha_coluna_autor.sql`, `src/groups/commentsStore.js`, `src/groups/chapterRoomStore.js`, `src/groups/prayerRequestsStore.js`, `src/groups/reportsStore.js`, `scripts/test-autor-anonimo.mjs`
 
-### Limite de IA pode ser furado com vários pedidos ao mesmo tempo (S2)
+### ~~Limite de IA pode ser furado com vários pedidos ao mesmo tempo (S2)~~ Feito; falta aplicar a migração 0095
 
-A validação de entrada já foi feita (livro precisa ser válido, perguntas limitadas a 300 caracteres, nome em inglês vem do mapa do servidor). O que falta: o gasto só é registrado depois que a IA responde, então um assinante que dispare muitos pedidos em paralelo pode passar do limite mensal e do limite de 40 mensagens por dia antes de o contador subir. Risco baixo (exige conta paga e abuso intencional).
+Feito em 9/12/2026. Antes de gerar, o servidor reserva US$0,02 no gasto do mês numa operação única no banco (`reserve_ai_usage`). Se o mês já bateu o teto, recusa com 429 sem chamar a IA. No fim, a reserva é trocada pelo custo real (`settle_ai_usage`). O chat agora conta as perguntas do dia e grava a pergunta na mesma operação (`claim_chat_question`, com uma trava por pessoa). Se a resposta falhar, a pergunta é apagada e a vaga do dia volta. Testado no banco de produção numa transação desfeita: com o teto de US$0,03, a terceira reserva foi recusada; com limite de 2 perguntas, a terceira não foi gravada. Testes em `scripts/test-limite-ia-paralelo.mjs` e `scripts/test-limite-ia.mjs`. O limite de tokens de saída (opcional) não foi feito: um corte no meio quebraria as respostas estruturadas.
 
-**O que fazer:** Criar uma função no banco (nova migração), por exemplo reserve_ai_usage(user, month, est_micros, limit), que reserve o custo estimado de forma atômica e devolva falso se passar do limite; meterAi em `api/_lib/aiBudget.js` passa a reservar antes e acertar o valor real no fim. Para o limite diário de 40 do chat (`api/chat-about-text.js`), contar e inserir na mesma função. Opcional: definir maxOutputTokens no wrapper `api/_lib/ai.js`. Depois, aplicar a migração no Supabase.
-
-**Arquivos:** `api/_lib/aiBudget.js`, `api/chat-about-text.js`, `api/_lib/ai.js`, `supabase/migrations/`
+**Falta:** aplicar `supabase/migrations/0095_reserva_atomica_ia.sql` no Supabase antes de publicar este código. Sem ela, o medidor segue como antes (sem reserva), mas o chat responde erro.
 
 ### Resumo, sugestões e pergunta da semana são gerados e pagos a cada pessoa (S1)
 

@@ -10,11 +10,14 @@
 // Como funciona:
 //   1. Antes de gerar, o endpoint chama ensureAiBudget: lê o gasto do mês
 //      (ai_usage_monthly) e recusa se já bateu o teto.
-//   2. A geração roda dentro de meterAi(userId, feature, fn). Toda chamada
-//      ao modelo em api/_lib/ai.js passa por um generateText medido, que
-//      soma os tokens usados ao medidor aberto por meterAi.
-//   3. Ao terminar (dê certo ou não), meterAi grava o custo pela RPC
-//      add_ai_usage (soma atômica no banco).
+//   2. A geração roda dentro de meterAi(userId, feature, fn). Antes de
+//      chamar o modelo, meterAi reserva uma estimativa no gasto do mês de
+//      forma atômica (reserve_ai_usage); se o teto já foi batido — por
+//      pedidos em paralelo que passaram juntos pelo passo 1 — recusa.
+//      Toda chamada ao modelo em api/_lib/ai.js passa por um generateText
+//      medido, que soma os tokens usados ao medidor aberto por meterAi.
+//   3. Ao terminar (dê certo ou não), meterAi troca a reserva pelo custo
+//      real (settle_ai_usage, soma atômica no banco).
 //
 // O custo usa o preço de tabela do modelo, sem desconto de cache: o número
 // sai igual ou um pouco ACIMA do que de fato se paga — o limite nunca é
@@ -162,19 +165,93 @@ export function recordModelUsage(model, usage) {
   meter.micros += costMicros(tokens, model)
 }
 
-// Roda `fn` medindo toda chamada ao modelo feita dentro dela, e grava o
-// custo na conta de `userId` no fim — também quando `fn` falha depois de
-// já ter gasto tokens (uma resposta recusada pela verificação, por
-// exemplo, custou do mesmo jeito).
-export async function meterAi(userId, feature, fn, { db = supabaseAdmin(), nowMs = Date.now() } = {}) {
+// Quanto reservar antes de cada geração, em micro-dólares. A média real
+// em produção ficou perto de US$0,012 por chamada (2026-12); US$0,02 cobre
+// a maioria com folga. No fim, a reserva é trocada pelo custo real.
+export const DEFAULT_RESERVE_MICROS = 20_000
+
+// O mês já bateu o teto no momento de reservar (pedidos em paralelo que
+// passaram juntos por ensureAiBudget). Os endpoints respondem 429 com
+// aiFailureResponse.
+export class AiBudgetReachedError extends Error {
+  constructor(resetsAt) {
+    super('ai_budget_reached')
+    this.code = 'ai_budget_reached'
+    this.resetsAt = resetsAt
+  }
+}
+
+export function isAiBudgetReached(err) {
+  return err?.code === 'ai_budget_reached'
+}
+
+// A resposta de erro de uma geração: 429 se foi o teto (com quando volta),
+// 502 para qualquer outra falha.
+export function aiFailureResponse(res, err) {
+  if (isAiBudgetReached(err)) return res.status(429).json({ error: 'ai_budget_reached', resetsAt: err.resetsAt })
+  return res.status(502).json({ error: 'ai_generation_failed' })
+}
+
+async function rpcSafe(db, fn, args) {
+  try {
+    return await db.rpc(fn, args)
+  } catch (err) {
+    return { data: null, error: err }
+  }
+}
+
+// Roda `fn` medindo toda chamada ao modelo feita dentro dela.
+//
+// Antes de gerar, reserva uma estimativa no gasto do mês, de forma atômica
+// no banco (reserve_ai_usage, migração 0095): vários pedidos ao mesmo
+// tempo não passam todos pela conferência antes de o contador subir. Se o
+// mês já bateu o teto, lança AiBudgetReachedError sem chamar o modelo.
+//
+// No fim (dê certo ou não), troca a reserva pelo custo real
+// (settle_ai_usage) — também quando `fn` falha depois de já ter gasto
+// tokens (uma resposta recusada pela verificação custou do mesmo jeito).
+//
+// Se a reserva falhar por erro nosso (banco fora, função ainda não criada),
+// segue sem reserva, como antes, e grava só o custo real no fim — não pune
+// quem paga por uma falha nossa.
+export async function meterAi(userId, feature, fn, { db = supabaseAdmin(), nowMs = Date.now(), reserveMicros = DEFAULT_RESERVE_MICROS } = {}) {
+  const month = budgetMonth(nowMs)
+  let reserved = 0
+  const reservation = await rpcSafe(db, 'reserve_ai_usage', {
+    p_user_id: userId,
+    p_month: month,
+    p_est_micros: reserveMicros,
+    p_limit_micros: MONTHLY_BUDGET_MICROS,
+  })
+  if (reservation.error) {
+    console.error(`[aiBudget] não reservou (${feature}) de ${userId}, segue sem reserva:`, reservation.error.message)
+  } else if (reservation.data === false) {
+    throw new AiBudgetReachedError(budgetResetsAt(nowMs))
+  } else {
+    reserved = reserveMicros
+  }
+
   const meter = { input: 0, output: 0, micros: 0 }
   try {
     return await meterStore.run(meter, fn)
   } finally {
-    if (meter.micros > 0 || meter.input > 0 || meter.output > 0) {
-      const { error } = await db.rpc('add_ai_usage', {
+    const used = meter.micros > 0 || meter.input > 0 || meter.output > 0
+    if (reserved > 0) {
+      const { error } = await rpcSafe(db, 'settle_ai_usage', {
         p_user_id: userId,
-        p_month: budgetMonth(nowMs),
+        p_month: month,
+        p_reserved_micros: reserved,
+        p_cost_micros: meter.micros,
+        p_input_tokens: meter.input,
+        p_output_tokens: meter.output,
+      })
+      // Sem acertar, a reserva fica como gasto: a conta sai um pouco acima,
+      // nunca abaixo.
+      if (error) console.error(`[aiBudget] não acertou o uso (${feature}) de ${userId}:`, error.message)
+    } else if (used) {
+      const { error } = await rpcSafe(db, 'add_ai_usage', {
+        p_user_id: userId,
+        p_month: month,
         p_cost_micros: meter.micros,
         p_input_tokens: meter.input,
         p_output_tokens: meter.output,

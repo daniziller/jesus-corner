@@ -15,7 +15,7 @@
 // vezes" é a tabela, não o CDN.
 import { createClient } from '@supabase/supabase-js'
 import { generateChapterContext } from './_lib/ai.js'
-import { meterAi } from './_lib/aiBudget.js'
+import { meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { requireCaller } from './_lib/caller.js'
 import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
@@ -103,7 +103,7 @@ export default async function handler(req, res) {
     context = await meterAi(who.caller.id, 'contexto-do-capitulo', () => generateChapterContext({ book, chapter: chapterNum, chapterText, bookInfo, priorSectionsText, lang: cleanLang }))
   } catch (err) {
     console.error('[generate-chapter-context] AI call failed:', err.message)
-    return res.status(502).json({ error: 'ai_generation_failed' })
+    return aiFailureResponse(res, err)
   }
 
   // Grava pra nunca mais gerar este capítulo+idioma de novo — best-effort:
