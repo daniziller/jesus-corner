@@ -89,32 +89,6 @@ async function upsertFromSubscription(subscription, eventCreatedSeconds) {
   if (error) throw new Error(`Failed to upsert subscription: ${error.message}`)
 }
 
-// Pagamento único (acesso vitalício) não cria Subscription no Stripe, então
-// não dá pra reaproveitar upsertFromSubscription — grava direto a partir da
-// própria Checkout Session.
-async function upsertFromOneTimeSession(session) {
-  const userId = session.metadata?.supabase_user_id || session.client_reference_id
-  if (!userId) {
-    console.error('Stripe one-time checkout session missing supabase_user_id:', session.id)
-    return
-  }
-
-  const { error } = await supabaseAdmin.from('subscriptions').upsert({
-    user_id: userId,
-    stripe_customer_id: session.customer,
-    stripe_subscription_id: null,
-    status: 'active',
-    plan: 'lifetime',
-    tier: 'premium_ai',
-    access_type: 'lifetime',
-    amount_cents: session.amount_total,
-    currency: session.currency,
-    current_period_end: null,
-    updated_at: new Date().toISOString(),
-  })
-  if (error) throw new Error(`Failed to upsert lifetime access: ${error.message}`)
-}
-
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).end()
@@ -166,8 +140,11 @@ export default async function handler(req, res) {
               console.error('Failed to cancel previous subscription after upgrade:', err.message)
             })
           }
-        } else if (session.mode === 'payment' && session.payment_status === 'paid') {
-          await upsertFromOneTimeSession(session)
+        } else if (session.mode === 'payment') {
+          // O app só vende assinatura e, conferido no Stripe em 9/12/2026
+          // (D2), não há link de pagamento avulso. Uma compra assim seria
+          // inesperada: fica registrada para alguém olhar, sem dar acesso.
+          console.error('Unexpected one-time Stripe checkout (no subscription):', session.id, session.payment_status)
         }
         break
       }

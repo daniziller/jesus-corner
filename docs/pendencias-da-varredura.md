@@ -60,13 +60,9 @@ Conferido em 9/12/2026 no banco de produção: nenhum convite de desconto gasto 
 
 Conferido em 9/12/2026 no banco de produção: nenhum caso.
 
-### Conferir no Stripe se existe link de pagamento avulso antes de apagar código (D2)
+### ~~Conferir no Stripe se existe link de pagamento avulso antes de apagar código (D2)~~ Feito
 
-O servidor ainda tem um trecho que libera acesso para compras avulsas (pagamento único) feitas fora do app. O app não cria esse tipo de compra, mas se houver um 'Payment Link' ativo no Stripe, apagar esse trecho faria quem pagar ficar sem acesso.
-
-**O que fazer:** No Stripe Dashboard, abrir Payment Links (Links de pagamento) e Produtos, e confirmar que não há link ativo nem preço de pagamento único apontando para este app. Se não houver, o trecho upsertFromOneTimeSession em `api/stripe-webhook.js` pode ser removido (trocar por um console.error para compras avulsas inesperadas).
-
-**Arquivos:** `api/stripe-webhook.js`
+Conferido no Stripe em 9/12/2026: não há link de pagamento avulso. O trecho `upsertFromOneTimeSession` foi apagado de `api/stripe-webhook.js`. Uma compra avulsa inesperada agora só fica registrada no log (`console.error`), sem dar acesso. Teste em `scripts/test-sem-pagamento-avulso.mjs`.
 
 ### Planos antigos 'Premium + IA' ainda podem estar à venda nas lojas (D3)
 
