@@ -80,11 +80,9 @@ O app ainda reconhece os produtos antigos premium_ai porque versões antigas do 
 
 Resolvido em 9/12/2026 pelo S1, sem precisar do teste em produção: o resumo da leitura, as sugestões de pergunta e a pergunta da semana agora ficam no cache compartilhado do banco (`ai_shared_cache`, migração 0096 aplicada), e a resposta sai como `private`.
 
-### Avisos antigos de 'resumo semanal' (X6): conferido, falta só apagar o código
+### ~~Avisos antigos de 'resumo semanal' (X6): conferido, falta só apagar o código~~ Feito
 
-Conferido em 9/12/2026 no banco de produção: nenhum aviso 'weekly_digest' não lido. As linhas de weekly_digest em `src/components/NotificationBell.jsx` já podem ser apagadas (trabalho de código, sem passo seu).
-
-**Arquivos:** `src/components/NotificationBell.jsx`
+Resolvido. Conferido de novo em produção em 9/12/2026: nenhuma linha `weekly_digest`, nem lida nem não lida. As linhas foram apagadas de `NotificationBell.jsx`. Teste em `scripts/test-aviso-antigo-resumo.mjs`.
 
 ### ~~Pedidos de oração antigos ainda guardados por extenso no histórico da IA (T-x5)~~ Conferido
 

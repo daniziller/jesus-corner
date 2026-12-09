@@ -47,12 +47,8 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
     markNotificationRead(notif.id)
     setOpen(false)
     if (notif.type === 'contribution_reminder') onNavigate?.('upgrade')
-    // weekly_digest ninguém mais grava, mas linhas antigas não lidas ainda
-    // podem existir em produção — fica até alguém conferir/limpar.
-    if (notif.type === 'weekly_digest') onNavigate?.('routine')
-    // Resumo semanal (31a-c, Bloco 13) — substitui o antigo weekly_digest
-    // (agora só um lembrete de reforço por email, ver send-weekly-digest.js);
-    // este leva pra 1ª das 3 telas novas, não mais pra Meu Plano.
+    // Resumo semanal (31a-c, Bloco 13): leva pra 1ª das 3 telas. O antigo
+    // aviso 'weekly_digest' saiu (X6, conferido em produção: nenhum ficou).
     if (notif.type === 'weekly_summary') onNavigate?.('weeklySummaryNumbers')
   }
 
@@ -105,7 +101,7 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
               {notifications.map(n => (
                 <button key={n.id} style={styles.item} onClick={() => handleNotificationClick(n)}>
                   <div style={styles.itemIcon}>
-                    <AppIcon name={n.type === 'admin_broadcast' ? 'Megaphone' : (n.type === 'weekly_digest' || n.type === 'weekly_summary') ? 'Sparkles' : 'HandHeart'} size={14} color="var(--bento-accent)" />
+                    <AppIcon name={n.type === 'admin_broadcast' ? 'Megaphone' : n.type === 'weekly_summary' ? 'Sparkles' : 'HandHeart'} size={14} color="var(--bento-accent)" />
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={styles.itemText}>
