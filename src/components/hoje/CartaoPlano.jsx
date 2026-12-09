@@ -8,8 +8,9 @@
 // cartão leva à aba Meu Plano (o cabeçalho é o alvo de teclado/leitor de
 // tela pra isso); o botão faz a ação do estado (onAction recebe
 // 'plan' | 'read' | 'adjust' | 'retry'). Antes e durante o plano, embaixo
-// do laranja, um botão menor "Prefiro só ouvir" (onAction('listen')) leva
-// ao modo on the go.
+// do laranja, dois botões menores lado a lado (button.extras): "Ajustar
+// plano" (onAction('adjust')) e "Prefiro só ouvir" (onAction('listen'),
+// o modo on the go).
 //
 // O círculo muda sozinho quando o passo é concluído: ao voltar pro Hoje,
 // um passo que ficou pronto desde a última vez enche em 200ms (classe
@@ -94,11 +95,15 @@ export default function CartaoPlano({ card, onOpenPlan, onAction }) {
           {button.arrow && <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-ink)" />}
         </button>
       )}
-      {button?.listen && (
-        <button type="button" style={s.listen} onClick={e => { e.stopPropagation(); onAction?.(button.listen.action) }}>
-          <AppIcon name="AudioLines" size={14} strokeWidth={2} color="rgba(255,255,255,.7)" />
-          <span>{button.listen.label}</span>
-        </button>
+      {button?.extras && (
+        <div style={s.extras}>
+          {button.extras.map(x => (
+            <button key={x.action} type="button" style={s.extra} onClick={e => { e.stopPropagation(); onAction?.(x.action) }}>
+              <AppIcon name={x.icon} size={14} strokeWidth={2} color="rgba(255,255,255,.75)" />
+              <span>{x.label}</span>
+            </button>
+          ))}
+        </div>
       )}
     </div>
   )
@@ -123,5 +128,6 @@ const s = {
   rowRight: { flexShrink: 0, fontFamily: FONT, fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,.6)' },
   primary: { ...btn, background: 'var(--bento-accent)', color: 'var(--bento-ink)' },
   secondary: { ...btn, background: 'rgba(255,255,255,.08)', color: '#fff' },
-  listen: { width: '100%', height: 40, margin: '6px 0 -6px', border: 'none', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'rgba(255,255,255,.7)', cursor: 'pointer' },
+  extras: { display: 'flex', gap: 8, marginTop: 8 },
+  extra: { flex: 1, minWidth: 0, height: 40, borderRadius: 14, border: 'none', background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'rgba(255,255,255,.8)', cursor: 'pointer', whiteSpace: 'nowrap' },
 }
