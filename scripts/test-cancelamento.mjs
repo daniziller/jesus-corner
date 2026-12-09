@@ -6,7 +6,8 @@
 // node scripts/test-cancelamento.mjs
 import { readFileSync } from 'node:fs'
 import { isActive } from '../api/_lib/entitlement.js'
-import { playSubscriptionState } from '../api/_lib/googlePlay.js'
+import { playSubscriptionState, mapPlaySubscriptionState } from '../api/_lib/googlePlay.js'
+import { mapAppleSubscriptionState } from '../api/_lib/apple.js'
 
 let failures = 0
 function check(label, actual, expected) {
@@ -53,6 +54,14 @@ const tela = ler('src/screens/UpgradeScreen.jsx')
 check('tela de assinatura: cartão de cancelada com data e reativar', [/t\('billing\.premiumUntil', \{ date: premiumUntil \}/.test(tela), /t\('billing\.reactivateBtn'/.test(tela)], [true, true])
 check('antes de cancelar: explica o que acontece, por provedor', /t\(`billing\.cancelHow\.\$\{billedBy\}`/.test(tela), true)
 check('Perfil: "Cancelada · Premium até"', /billing\.subscriptionCanceledSub/.test(ler('src/screens/ProfileScreen.jsx')), true)
+
+// Período de carência da loja (A10): continua com acesso; sem cobrança
+// depois dele, sai.
+check('Apple: carência (status 4) mantém o Premium', mapAppleSubscriptionState(4), 'active')
+check('Apple: tentando cobrar sem carência (status 3) não', mapAppleSubscriptionState(3), 'past_due')
+check('Play: carência mantém o Premium', mapPlaySubscriptionState('SUBSCRIPTION_STATE_IN_GRACE_PERIOD'), 'active')
+check('Play: em espera (ON_HOLD) não', mapPlaySubscriptionState('SUBSCRIPTION_STATE_ON_HOLD'), 'unpaid')
+check('carência dá acesso pelo entitlement', isActive({ status: mapPlaySubscriptionState('SUBSCRIPTION_STATE_IN_GRACE_PERIOD'), cancel_at_period_end: false, current_period_end: new Date(Date.now() - 86400000).toISOString() }), true)
 
 if (failures) { console.log(`\n${failures} teste(s) falharam.`); process.exit(1) }
 console.log('\nTodos os testes de cancelamento passaram.')

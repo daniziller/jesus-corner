@@ -200,7 +200,10 @@ const STATE_MAP = {
   1: 'active',
   2: 'canceled',
   3: 'past_due',
-  4: 'past_due',
+  // Período de carência (A10): o cartão falhou, mas a loja garante o acesso
+  // por alguns dias enquanto tenta cobrar de novo — a pessoa continua com
+  // Premium. Se a cobrança não vier, a Apple avisa e o status vira 3 ou 2.
+  4: 'active',
   5: 'canceled',
 }
 

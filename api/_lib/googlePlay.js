@@ -43,7 +43,9 @@ export async function getSubscriptionPurchase(purchaseToken) {
 // cegamente neste mapeamento, esse enum já mudou entre versões da API.
 const STATE_MAP = {
   SUBSCRIPTION_STATE_ACTIVE: 'active',
-  SUBSCRIPTION_STATE_IN_GRACE_PERIOD: 'past_due',
+  // Período de carência (A10): o Google garante o acesso enquanto tenta
+  // cobrar de novo. Sem cobrança, vira ON_HOLD (sem acesso).
+  SUBSCRIPTION_STATE_IN_GRACE_PERIOD: 'active',
   SUBSCRIPTION_STATE_ON_HOLD: 'unpaid',
   SUBSCRIPTION_STATE_CANCELED: 'canceled',
   SUBSCRIPTION_STATE_EXPIRED: 'canceled',

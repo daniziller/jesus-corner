@@ -139,13 +139,11 @@ Quando a compra pelo Play for ligada, o servidor grava a assinatura mas nunca av
 
 **Arquivos:** `api/_lib/googlePlay.js`, `api/verify-google-play-purchase.js`, `api/google-play-rtdn.js`, `src/billing/subscriptionStore.js`, `src/screens/UpgradeScreen.jsx`, `android-twa/twa-manifest.json`
 
-### Período de carência da loja tira o Premium antes da hora (A10)
+### ~~Período de carência da loja tira o Premium antes da hora (A10)~~ Feito; vale conferir nas lojas
 
-Quando o cartão de quem assina pela App Store ou pelo Google Play falha, a loja dá alguns dias de carência em que a pessoa deveria continuar com acesso. O app trata esse estado como "pagamento atrasado" e corta o Premium na hora. Só acontece de fato se a carência estiver ligada na loja.
+Feito em 9/12/2026. Na App Store (status 4) e no Google Play (IN_GRACE_PERIOD), a carência agora conta como assinatura ativa: a pessoa continua com Premium enquanto a loja tenta cobrar de novo. Se a cobrança não vier, a loja avisa e o status muda para sem acesso, como antes. A regra do Stripe (atrasado = sem acesso) não mudou. Teste em `scripts/test-cancelamento.mjs`.
 
-**O que fazer:** Falta trocar duas linhas, e a troca é segura mesmo que a carência esteja desligada: em `api/_lib/apple.js`, o status 4 passa a valer 'active'; em `api/_lib/googlePlay.js`, SUBSCRIPTION_STATE_IN_GRACE_PERIOD passa a valer 'active'. Acrescentar esses dois casos em `scripts/test-cancelamento.mjs`. A regra do Stripe (atrasado = sem acesso) continua igual. Para saber se isso já afeta alguém hoje, confira na App Store Connect (App > Assinaturas > Billing Grace Period) e no Play Console (Monetizar > Assinaturas > planos premium-monthly e premium-annual > período de carência).
-
-**Arquivos:** `api/_lib/apple.js`, `api/_lib/googlePlay.js`, `scripts/test-cancelamento.mjs`
+**Para conferir (opcional):** se a carência está ligada na App Store Connect (App > Assinaturas > Billing Grace Period) e no Play Console (Monetizar > Assinaturas > planos premium-monthly e premium-annual > período de carência). Desligada, a mudança simplesmente não entra em ação.
 
 ### ~~Escolhas e consentimentos de cadastro não confirmado caem na conta de outra pessoa (A5)~~ Feito
 
