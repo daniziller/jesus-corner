@@ -10,6 +10,7 @@
 // aparelho (speech.js). Assim o "on the go" nunca fica mudo.
 import { supabase } from '../lib/supabaseClient'
 import * as device from './speech'
+import { apiUrl } from '../lib/apiUrl'
 
 const CACHE_NAME = 'jc-tts-v1'
 const BATCH_CHARS = 700
@@ -50,7 +51,7 @@ async function getAudioBlob(text, lang) {
   const token = await authToken()
   if (!token) throw new Error('no_auth')
 
-  const res = await fetch('/api/tts', {
+  const res = await fetch(apiUrl('/api/tts'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ text, lang }),

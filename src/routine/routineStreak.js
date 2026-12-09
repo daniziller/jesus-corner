@@ -56,18 +56,21 @@ export function computeRoutineStreak(dailyRoutine, modules = DEFAULT_ROUTINE_MOD
 //
 // Substitui a sequência de dias corridos por uma meta semanal: a pessoa
 // escolhe quantos dias por semana quer se comprometer (weekly_goal_days,
-// 3–7, padrão 5 — ver src/routine/weeklyGoalStore.js) e vê "X de 7 dias
+// 1–7 desde a migração 0092, padrão 5 — ver src/routine/weeklyGoalStore.js) e vê "X de 7 dias
 // esta semana" + "Y semanas na meta" (contador histórico que só CRESCE,
 // nunca reseta por um dia perdido — culpa é o principal motivo de alguém
 // desistir de um app devocional).
 export const DEFAULT_WEEKLY_GOAL_DAYS = 5
 
-// O dia conta pra meta semanal quando a LEITURA foi concluída — Oração e
-// Reflexão somam qualidade, não obrigação (antes exigia os 3 módulos, ver
-// isDayComplete). Não depende de routineModules: mesmo quem desligou
-// Oração/Reflexão da rotina só precisa ler pra fechar o dia.
+// O dia conta pra meta semanal quando a LEITURA (ou o ESTUDO) foi
+// concluída — Oração e Reflexão somam qualidade, não obrigação (antes
+// exigia os 3 módulos, ver isDayComplete). Não depende de routineModules:
+// mesmo quem desligou Oração/Reflexão da rotina só precisa ler pra fechar o
+// dia. O estudo conta desde 2026-12-09: quem desligou a leitura e só faz
+// estudo tem a meta pelos dias de estudo (goalWeekDays em weeklyDaysMath.js)
+// e nunca fechava um dia.
 export function isDayGoalMet(day) {
-  return !!day?.reading
+  return !!(day?.reading || day?.study)
 }
 
 // Dias da semana ATUAL (segunda até hoje) que já bateram a meta.

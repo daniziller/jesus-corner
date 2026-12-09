@@ -30,6 +30,7 @@ import { formatAmount } from '../billing/formatAmount'
 import { redeemInviteCode } from '../invites/inviteStore'
 import { trackOnboardingEvent } from '../analytics/onboardingEvents'
 import Cabecalho from '../components/comunidade/Cabecalho'
+import { apiUrl } from '../lib/apiUrl'
 
 export default function UpgradeScreen({ session, subscription, onSubscriptionRefreshed, onBack }) {
   const { lang } = session
@@ -77,7 +78,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   // Brasil paga em reais; o resto do mundo, em dólar.
   useEffect(() => {
     let cancelled = false
-    fetch('/api/geo').then(res => res.json()).then(({ country }) => {
+    fetch(apiUrl('/api/geo')).then(res => res.json()).then(({ country }) => {
       if (!cancelled && !currencyTouchedRef.current && country) setCurrency(currencyForCountry(country, lang))
     }).catch(() => {})
     return () => { cancelled = true }

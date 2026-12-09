@@ -9,6 +9,7 @@
 import { supabase } from '../lib/supabaseClient'
 
 import { POLICY_VERSION } from './policyVersion.js'
+import { apiUrl } from '../lib/apiUrl'
 export { POLICY_VERSION }
 
 export const PURPOSES = {
@@ -18,7 +19,8 @@ export const PURPOSES = {
   // Declaração de maioridade (18+) — caixa própria desde a revisão de LGPD
   // de 2026-11-18; o servidor recusa termos sem ela (api/record-consent.js).
   ADULT: 'adult',
-  // Opcionais: precisam vir desmarcados e a recusa não pode impedir o uso.
+  // Opcionais: vêm desmarcados no cadastro e a recusa não pode impedir o
+  // uso. No novo aceite (ConsentRefreshScreen) vêm com a escolha anterior.
   MARKETING_EMAIL: 'marketing_email',
   PUBLIC_PROFILE: 'public_profile',
   // Escrita assistida: o texto que a pessoa escreve vai para o modelo de
@@ -67,7 +69,7 @@ export async function recordConsents(consents, { silent = true } = {}) {
       throw new Error('not_authenticated')
     }
 
-    const res = await fetch('/api/record-consent', {
+    const res = await fetch(apiUrl('/api/record-consent'), {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${session.access_token}`,

@@ -20,6 +20,7 @@ import { generateStudy } from './_lib/ai.js'
 import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { isAdminEmail } from './_lib/adminAuth.js'
+import { readStudyQuota, recordStudyGeneration } from './_lib/studyQuota.js'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
 import { fetchBookChapters } from './_lib/bibleText.js'
@@ -29,11 +30,6 @@ const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
 
 const MAX_TITLE_LENGTH = 60
 const MAX_SCOPE_LENGTH = 200
-// Mesmo limite mensal de generate-theme-plan.js (regra 4 §3: "4 estudos
-// criados por mês, por conta") — geração de estudo é ainda mais cara (bem
-// mais texto por chamada), então reaproveita o mesmo orçamento em vez de
-// abrir um maior.
-const MAX_STUDIES_PER_MONTH = 4
 
 const BOOK_EN_BY_PT = Object.fromEntries(
   BIBLE_BLOCKS.flatMap(b => b.books.map((name, i) => [name, b.booksEn[i]]))
@@ -60,29 +56,20 @@ export default async function handler(req, res) {
   // Limite mensal de IA por pessoa (api/_lib/aiBudget.js).
   if (!(await ensureAiBudget(res, caller.id))) return
 
-  // Bug real (varredura geral, 2026-09-19): esta checagem tinha desviado da
-  // de generate-theme-plan.js — continuava numa janela rolante de 30 dias
-  // (não mês-calendário), só olhava `ai_studies` (nunca `theme_plans`), e
-  // não filtrava por `origin`. As duas checagens deveriam aplicar a MESMA
-  // cota (regra 4 §3: "4 estudos criados por mês, por conta" — a conta
-  // soma os dois destinos, não um limite por endpoint). Alinhado aqui pra
-  // usar exatamente a mesma lógica — ver o comentário completo em
-  // generate-theme-plan.js.
-  if (!isAdminEmail(caller.email)) {
+  // Mesma cota de generate-theme-plan.js (regra 4 §3: "4 estudos por mês,
+  // por conta" — soma os dois endpoints, não um limite por endpoint),
+  // contada por geração bem-sucedida em study_generations_monthly
+  // (api/_lib/studyQuota.js). Ver o comentário completo em
+  // generate-theme-plan.js. Conta admin fica de fora.
+  const countsTowardQuota = !isAdminEmail(caller.email)
+  if (countsTowardQuota) {
     const { data: userRow } = await supabase
       .from('user_data')
       .select('theme_plans, ai_studies')
       .eq('user_id', caller.id)
       .maybeSingle()
-    const now = new Date()
-    const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
-    const countCreated = list => (list ?? []).filter(p => {
-      if ((p.origin ?? 'created') !== 'created') return false
-      const created = p.createdAt ? new Date(p.createdAt).getTime() : NaN
-      return !Number.isNaN(created) && created >= monthStart
-    }).length
-    const recentCount = countCreated(userRow?.theme_plans) + countCreated(userRow?.ai_studies)
-    if (recentCount >= MAX_STUDIES_PER_MONTH) {
+    const quota = await readStudyQuota(caller.id, [...(userRow?.theme_plans ?? []), ...(userRow?.ai_studies ?? [])])
+    if (quota.exhausted) {
       return res.status(429).json({ error: 'study_limit_reached' })
     }
   }
@@ -161,5 +148,7 @@ export default async function handler(req, res) {
     sessions: validSessions,
   }
 
+  // Deu certo: gasta uma vaga do mês (mesmo que a pessoa nunca salve).
+  if (countsTowardQuota) await recordStudyGeneration(caller.id, 'estudo')
   return res.status(200).json({ ok: true, study })
 }

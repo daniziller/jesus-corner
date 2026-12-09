@@ -13,6 +13,7 @@
 // atual (ex: somar segundos à duração já guardada, nunca sobrescrever).
 import { supabase } from '../lib/supabaseClient'
 import { updateAiStudy } from './aiStudiesStore'
+import { apiUrl } from '../lib/apiUrl'
 
 // Devolve o ARRAY inteiro de estudos (mesmo formato de saveAiStudy) —
 // bug real (2026-09-09, tela branca ao digitar a resposta): antes
@@ -40,7 +41,7 @@ export function updateStudyDay(email, studyId, dayId, updater) {
 export async function generateStudyDayContent({ book, bookEn, chStart, chEnd, scope, lang }) {
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
-  const res = await fetch('/api/generate-study-day', {
+  const res = await fetch(apiUrl('/api/generate-study-day'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ book, bookEn, chStart, chEnd, scope, lang }),

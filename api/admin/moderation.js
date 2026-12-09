@@ -6,10 +6,15 @@
 // api/admin/answer-reports.js). Master age em QUALQUER grupo — por isso
 // tudo aqui usa o service role direto (bypassa is_group_moderator de
 // propósito), nunca as RPCs dos Blocos 1-3, que são group-scoped.
+import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../_lib/adminAuth.js'
+import { stopBillingOnBlock } from '../_lib/blockBilling.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
+// Mesmo cliente (e mesma apiVersion) de api/admin/person.js — só para
+// cancelar a assinatura de quem é bloqueado.
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2026-06-24.dahlia' })
 
 async function listQueue(res) {
   const [msgReports, adminReports, aiReports, resolvedMsg, resolvedAdmin] = await Promise.all([
@@ -205,6 +210,9 @@ async function decideCase(req, res, callerId) {
   // silenciar e bloquear fechavam o caso sem fazer nada.
   if (decision === 'deleted_message' && kind !== 'message_report') return res.status(400).json({ error: 'no_message' })
   if ((decision === 'muted_user' || decision === 'blocked_account') && !targetUserId) return res.status(400).json({ error: 'no_person' })
+  // Mesma trava de blockAccount (api/admin/person.js): o Master não se
+  // tranca pra fora.
+  if (decision === 'blocked_account' && targetUserId === callerId) return res.status(400).json({ error: 'cannot_block_self' })
 
   if (decision === 'deleted_message') {
     const table2 = caseRow.message_kind === 'comment' ? 'group_comments' : 'group_chapter_posts'
@@ -255,6 +263,14 @@ async function decideCase(req, res, callerId) {
     }
   }
 
+  // Conta bloqueada: a assinatura do Stripe é cancelada na hora, sem
+  // reembolso (decisão de 2026-12-09, api/_lib/blockBilling.js). O
+  // bloqueio já valeu; uma falha aqui só volta na resposta, pro painel
+  // avisar (ou pra lembrar que assinatura de loja se cancela pela loja).
+  if (decision === 'blocked_account') {
+    const billing = await stopBillingOnBlock(targetUserId, { db: supabaseAdmin, stripe })
+    return res.status(200).json({ ok: true, ...billing })
+  }
   return res.status(200).json({ ok: true })
 }
 

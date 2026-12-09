@@ -4,6 +4,7 @@
 // Best-effort: nunca deve travar nem atrasar a experiência do onboarding.
 import { getAppLanguage } from '../i18n/appLanguageStore'
 import { supabase } from '../lib/supabaseClient'
+import { apiUrl } from '../lib/apiUrl'
 
 const SESSION_KEY = 'jc_onboarding_session'
 
@@ -29,7 +30,7 @@ export function trackOnboardingEvent(step, { userId } = {}) {
   const language = getAppLanguage() === 'en' ? 'en' : 'pt'
   const send = token => {
     try {
-      fetch('/api/track-onboarding-event', {
+      fetch(apiUrl('/api/track-onboarding-event'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ sessionId, step, userId: userId ?? null, language }),

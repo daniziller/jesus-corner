@@ -15,6 +15,12 @@ import { getMyGroups } from '../groups/groupsStore'
 import { getReflectionMethod, setReflectionMethod } from '../reflection/reflectionMethodStore'
 import { useConfirmacao } from '../components/FolhaDeConfirmacao'
 
+// "Aviso do grupo" ESCONDIDO (item X13): a chave salvava a preferência, mas
+// nenhum servidor envia ainda o aviso "seu grupo terminou o capítulo de
+// hoje". Store (groupNoticeStore.js), coluna e funções do banco ficam como
+// estão; quando o envio existir, é só trocar para true.
+const SHOW_GROUP_NOTICE = false
+
 const TONES = [
   { id: 'direct', labelKey: 'toneDirect', subKey: 'toneDirectSub' },
   { id: 'explained', labelKey: 'toneExplained', subKey: 'toneExplainedSub' },
@@ -45,6 +51,7 @@ export default function AiSettingsScreen({ session, onBack }) {
   const [inGroup, setInGroup] = useState(false)
   const [groupNoticeOn, setGroupNoticeOn] = useState(false)
   useEffect(() => {
+    if (!SHOW_GROUP_NOTICE) return
     let cancelled = false
     Promise.all([getMyGroups().catch(() => []), getGroupNoticeEnabled().catch(() => false)]).then(([groups, on]) => {
       if (cancelled) return

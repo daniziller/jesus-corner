@@ -7,6 +7,7 @@
 import { supabase } from '../lib/supabaseClient'
 import { getSessionUserId } from '../lib/sessionUser'
 import { resolveAvatarUrl } from '../profile/profileStore'
+import { apiUrl } from '../lib/apiUrl'
 
 function getUserId() {
   return getSessionUserId()
@@ -60,7 +61,9 @@ export async function getPendingRequests() {
 // Pedidos que EU mandei e ainda esperam resposta — só o id de quem recebeu.
 // As sugestões de amigos (AddFriendsScreen) pulam essas pessoas: antes, ao
 // reabrir a tela, quem já tinha recebido o pedido voltava como sugestão e
-// o toque batia no índice único do par.
+// o toque batia no índice único do par. Pedido feito por e-mail não volta
+// aqui enquanto não for aceito (migração 0090, hidden_from_requester): a
+// RLS esconde de quem pediu, senão a lista contaria se o e-mail tem conta.
 export async function getSentPendingRequests() {
   const userId = await getUserId()
   if (!userId) return []
@@ -115,13 +118,16 @@ export async function getFriendFriendsList(targetUserId) {
 // Pedido de amizade por e-mail (revisão de LGPD, 2026-11-18): o servidor
 // procura o e-mail e grava o pedido se houver conta, ou manda um convite
 // se não houver (api/invite-friend.js). A resposta é a mesma nos dois
-// casos — o app não fica sabendo se o e-mail tem conta.
+// casos — o app não fica sabendo se o e-mail tem conta. Por isso o pedido
+// gravado fica escondido de quem pediu até ser aceito (migração 0090): não
+// entra em getSentPendingRequests nem dá pra cancelar. Aceito, a pessoa
+// aparece em getFriends como qualquer amizade.
 export async function sendFriendRequest(email) {
   const { data: sessionData } = await supabase.auth.getSession()
   const token = sessionData?.session?.access_token
   if (!token) throw new Error('Você precisa estar logado.')
 
-  const res = await fetch('/api/invite-friend', {
+  const res = await fetch(apiUrl('/api/invite-friend'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ email: email.trim().toLowerCase() }),
@@ -173,7 +179,9 @@ export async function respondToFriendRequest(friendshipId, accept) {
   }
 }
 
-// Desfaz uma amizade já aceita (ou cancela um pedido que você mesmo enviou).
+// Desfaz uma amizade já aceita (ou cancela um pedido que você mesmo enviou
+// pelo @usuário ou pelas sugestões; o pedido por e-mail não aparece para
+// quem pediu, então não é cancelável — migração 0090).
 export async function removeFriend(friendshipId) {
   const { error } = await supabase.from('friendships').delete().eq('id', friendshipId)
   if (error) throw new Error(error.message)

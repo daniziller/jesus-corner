@@ -2,13 +2,15 @@
 // qualquer outro lugar — só usado no primeiro acesso, antes de existir uma
 // preferência salva no dispositivo (ver appLanguageStore.js) ou na conta
 // (ver authStore.updateLanguage). Nunca sobrescreve uma escolha já feita.
+import { apiUrl } from '../lib/apiUrl'
+
 const TIMEOUT_MS = 2500
 
 export async function detectLanguageFromIp() {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS)
   try {
-    const res = await fetch('/api/geo', { signal: controller.signal })
+    const res = await fetch(apiUrl('/api/geo'), { signal: controller.signal })
     if (!res.ok) return null
     const { country } = await res.json()
     if (!country) return null

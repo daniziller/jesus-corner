@@ -9,13 +9,14 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { t } from '../i18n'
+import { apiUrl } from '../lib/apiUrl'
 
 const FONT = 'var(--font-bento)'
 
 async function checkAdmin() {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('not_authenticated')
-  const res = await fetch('/api/admin/check', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }, body: '{}' })
+  const res = await fetch(apiUrl('/api/admin/check'), { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }, body: '{}' })
   if (!res.ok) throw new Error(`check_failed_${res.status}`)
   return res.json()
 }

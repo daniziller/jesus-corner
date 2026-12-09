@@ -133,6 +133,10 @@ export default function AddFriendsScreen({ session, authUser, onBack, onChange, 
     try {
       await (target.by === 'email' ? api.requestByEmail : api.requestByUsername)(target.value)
       setQuery('')
+      // Por e-mail, o app não sabe (nem deve saber) se a pessoa tem conta:
+      // o pedido fica escondido de quem pediu até ser aceito (migração
+      // 0090). O texto diz só o que é verdade nos dois casos, sem prometer
+      // que o pedido aparece em lugar nenhum.
       setSearch({ state: 'sent', message: L(target.by === 'email' ? 'requestSentEmail' : 'requestSent') })
       onChange?.()
       reload()

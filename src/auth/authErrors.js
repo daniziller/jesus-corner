@@ -9,7 +9,6 @@ const KEYS = {
   name_required: 'account.errNameRequired',
   invalid_email: 'account.errInvalidEmail',
   weak_password: 'account.passwordRule',
-  invalid_birthdate: 'account.errInvalidBirthdate',
   under_min_age: 'profile.ageUnderMinError',
   email_in_use: 'account.errEmailInUse',
   email_not_confirmed: 'account.errEmailNotConfirmed',

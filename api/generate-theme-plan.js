@@ -18,6 +18,7 @@ import { ensureAiBudget, meterAi } from './_lib/aiBudget.js'
 import { ALLOWED_STUDY_DAYS } from '../src/studies/studyDurationOptions.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { isAdminEmail } from './_lib/adminAuth.js'
+import { readStudyQuota, recordStudyGeneration } from './_lib/studyQuota.js'
 import { BIBLE_BLOCKS, WORDS_PER_MINUTE, PLANS } from '../src/data/bibleBlocks.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
 import { fetchBookChapters } from './_lib/bibleText.js'
@@ -29,10 +30,6 @@ const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
 const ALLOWED_PACE_IDS = PLANS.map(p => p.id)
 const MAX_TITLE_LENGTH = 60
 const MAX_SCOPE_LENGTH = 200
-// "4 por mês" — mês-calendário de verdade (zera todo dia 1º, UTC), não
-// janela rolante — pedido explícito do HANDOFF-41 (§"Cota mensal"), que
-// substitui a janela de 30 dias corridos que este endpoint usava antes.
-const MAX_PLANS_PER_MONTH = 4
 
 // Nome canônico (pt, o mesmo usado em session.book em todo o app) -> nome
 // em inglês — monta bookEn nas sessões geradas sem precisar pedir os dois
@@ -95,38 +92,25 @@ export default async function handler(req, res) {
   // Limite mensal de IA por pessoa (api/_lib/aiBudget.js).
   if (!(await ensureAiBudget(res, caller.id))) return
 
-  // Limite de 4 planos por tema a cada 30 dias (não confia só na trava do
-  // client — reconfere aqui, mesmo espírito da checagem de assinatura
-  // acima, já que cada geração tem custo real de IA). Conta admin (ver
-  // api/_lib/adminAuth.js) fica de fora do limite — usa a função pra testar
-  // sem esperar a janela de 30 dias.
-  if (!isAdminEmail(caller.email)) {
-    // Cota é POR CONTA, não por mecanismo (regra 4 §3: "4 estudos criados
-    // por mês, por conta") — este endpoint gera pra dois destinos
-    // diferentes dependendo de quem chama: ThemePlanScreen.jsx (persiste
-    // em theme_plans) e CreateAiStudyScreen.jsx/35d (persiste em
-    // ai_studies, ver saveAiStudyDraftAsPersonalCopy em App.jsx). Até o
-    // Bloco 2 (2026-09-09) esta checagem só olhava theme_plans — nunca
-    // disparava de verdade pra quem criava por 35d (a cota de fato não
-    // era aplicada nessa tela, bug real). Agora soma os dois.
+  // Limite de 4 estudos por mês, por conta (regra 4 §3) — reconfere aqui,
+  // não confia só na trava do client. Cota é POR CONTA, não por
+  // mecanismo: soma este endpoint e api/generate-study.js. Desde
+  // 2026-12-09 conta cada GERAÇÃO que deu certo (Refazer e proposta não
+  // salva também), em study_generations_monthly (api/_lib/studyQuota.js) —
+  // antes contava a lista salva, e apagar um estudo devolvia a vaga. Conta
+  // admin (api/_lib/adminAuth.js) fica de fora do limite — usa a função
+  // pra testar sem esperar o mês virar.
+  const countsTowardQuota = !isAdminEmail(caller.email)
+  if (countsTowardQuota) {
+    // Os salvos entram só como piso da virada (o que foi criado neste mês
+    // antes da contagem por geração existir).
     const { data: userRow } = await supabase
       .from('user_data')
       .select('theme_plans, ai_studies')
       .eq('user_id', caller.id)
       .maybeSingle()
-    const now = new Date()
-    const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
-    // Só *criar* conta pra cota — estudos adotados do banco/grupo/Jesus
-    // Corner (origin diferente de 'created') não gastam (regra 4 §3).
-    // Entradas antigas, de antes do campo `origin` existir, contam como
-    // 'created' (é o que sempre foram: só dava pra criar, nunca adotar).
-    const countCreated = list => (list ?? []).filter(p => {
-      if ((p.origin ?? 'created') !== 'created') return false
-      const created = p.createdAt ? new Date(p.createdAt).getTime() : NaN
-      return !Number.isNaN(created) && created >= monthStart
-    }).length
-    const recentCount = countCreated(userRow?.theme_plans) + countCreated(userRow?.ai_studies)
-    if (recentCount >= MAX_PLANS_PER_MONTH) {
+    const quota = await readStudyQuota(caller.id, [...(userRow?.theme_plans ?? []), ...(userRow?.ai_studies ?? [])])
+    if (quota.exhausted) {
       return res.status(429).json({ error: 'plan_limit_reached' })
     }
   }
@@ -242,5 +226,7 @@ export default async function handler(req, res) {
     passages: texts,
   }
 
+  // Deu certo: gasta uma vaga do mês (mesmo que a pessoa nunca salve).
+  if (countsTowardQuota) await recordStudyGeneration(caller.id, 'plano-por-tema')
   return res.status(200).json({ ok: true, plan })
 }

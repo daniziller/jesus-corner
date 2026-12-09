@@ -24,6 +24,7 @@ import AppIcon from '../icons/AppIcon'
 import { avatarInitialsOf } from '../utils/avatarInitials'
 import { deriveThemeTexts } from '../themePlans/themeTexts'
 import { generateThemePlan } from '../themePlans/themePlansStore'
+import { studyDaysOf } from '../studies/studyDurationOptions'
 import { STUDY_THEMES, studyThemeLabel } from '../data/studyThemes'
 import FriendPickerSheet from '../components/FriendPickerSheet'
 
@@ -80,7 +81,7 @@ export default function StudyProposalScreen({ session, plan, onBack, onRefazer, 
     setSwapping(index)
     setActionError('')
     try {
-      const fresh = await generateThemePlan(currentPlan.scope, 'standard', lang)
+      const fresh = await generateThemePlan(currentPlan.scope, 'standard', lang, studyDaysOf(currentPlan))
       const usedKeys = new Set(currentPlan.passages.map(p => `${p.book}:${p.chStart}-${p.chEnd}`))
       const replacement = fresh.passages.find(p => !usedKeys.has(`${p.book}:${p.chStart}-${p.chEnd}`))
       if (replacement) {
@@ -106,7 +107,7 @@ export default function StudyProposalScreen({ session, plan, onBack, onRefazer, 
     setAddingDay(true)
     setActionError('')
     try {
-      const fresh = await generateThemePlan(currentPlan.scope, 'standard', lang)
+      const fresh = await generateThemePlan(currentPlan.scope, 'standard', lang, studyDaysOf(currentPlan))
       const usedKeys = new Set(currentPlan.passages.map(p => `${p.book}:${p.chStart}-${p.chEnd}`))
       const extra = fresh.passages.find(p => !usedKeys.has(`${p.book}:${p.chStart}-${p.chEnd}`))
       if (extra) {

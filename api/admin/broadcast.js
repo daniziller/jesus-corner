@@ -38,14 +38,10 @@ if (process.env.VAPID_SUBJECT) {
 // só escolhe. "Concluíram um livro" (do mockup) ficou de fora desta leva:
 // precisaria cruzar completed_keys (array por usuário) contra a lista de
 // capítulos do livro pra cada linha de user_data, um preço de consulta bem
-// mais alto que os três abaixo — documentado, não construído por enquanto.
+// mais alto que os dois abaixo — documentado, não construído por enquanto.
+// ("Trial vence em 48 h" saiu em 2026-12-09: o app não cria período de
+// teste, então o segmento era sempre vazio.)
 async function resolveSegmentPreset(preset, allowed) {
-  if (preset === 'trialExpiring48h') {
-    const in48h = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString()
-    const { data, error } = await supabaseAdmin.from('subscriptions').select('user_id').eq('status', 'trialing').lte('current_period_end', in48h)
-    if (error) throw error
-    return intersect(allowed, new Set((data ?? []).map(r => r.user_id)))
-  }
   if (preset === 'inactive14d') {
     const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()
     const [sessionRes, chaptersRes] = await Promise.all([
@@ -94,7 +90,7 @@ async function resolveRecipientIds({ recipientMode, recipientUserId, segment }, 
   }
 
   if (segment?.accessType || segment?.plan || segment?.currency) {
-    // Paginado: um segmento grande (ex.: todos os trials) passaria das
+    // Paginado: um segmento grande (ex.: todos os mensais) passaria das
     // 1.000 linhas e encolheria em silêncio.
     const { data, error } = await fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id', {
       apply: q => {

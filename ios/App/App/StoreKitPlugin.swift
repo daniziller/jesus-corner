@@ -5,12 +5,18 @@
 // src/billing/storeTiers.js.
 //
 // FLAG IMPORTANTE: este arquivo nunca foi compilado nem testado — não há
-// Xcode instalado na máquina onde foi escrito. Antes de confiar nele:
-// 1. Abrir ios/App/App.xcworkspace no Xcode.
-// 2. Adicionar a capability "In-App Purchase" (Signing & Capabilities).
-// 3. Resolver qualquer erro de build (a API do StoreKit 2/Capacitor pode
+// Xcode instalado na máquina onde foi escrito. Plugin de dentro do app não
+// é encontrado sozinho pelo Capacitor: quem o registra é
+// MainViewController.swift. Antes de confiar nele, seguir
+// docs/ios-passos-no-xcode.md:
+// 1. Abrir ios/App/App.xcodeproj no Xcode (npx cap open ios — o projeto
+//    usa Swift Package Manager, não há .xcworkspace de CocoaPods).
+// 2. Pôr este arquivo e MainViewController.swift no alvo App e trocar a
+//    classe do view controller no Main.storyboard.
+// 3. Adicionar a capability "In-App Purchase" (Signing & Capabilities).
+// 4. Resolver qualquer erro de build (a API do StoreKit 2/Capacitor pode
 //    ter mudado desde que isso foi escrito).
-// 4. Testar uma compra de verdade com uma conta Sandbox (App Store
+// 5. Testar uma compra de verdade com uma conta Sandbox (App Store
 //    Connect → Users and Access → Sandbox Testers).
 import Capacitor
 import StoreKit
@@ -54,9 +60,10 @@ public class StoreKitPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // appAccountToken precisa ser um UUID — o backend (verify-apple-purchase.js)
     // usa isso pra confirmar que a compra pertence a quem está chamando.
-    // FLAG: subscriptionStore.js manda o user.id do Supabase (não
-    // necessariamente um UUID no formato exato que o StoreKit espera aqui —
-    // conferir se precisa de conversão).
+    // subscriptionStore.js manda o user.id do Supabase, que já é um UUID
+    // (auth.users.id) — UUID(uuidString:) aceita direto, e o servidor
+    // compara sem diferenciar maiúsculas. Se um dia não for UUID, a compra
+    // segue sem appAccountToken e o servidor só pula essa checagem.
     @objc func purchase(_ call: CAPPluginCall) {
         guard let productId = call.getString("productId") else {
             call.reject("productId required")

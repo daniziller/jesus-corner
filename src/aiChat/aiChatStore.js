@@ -8,6 +8,7 @@
 // de escopo/assunto sensível — mesmo padrão de generateThemePlan em
 // src/themePlans/themePlansStore.js.
 import { supabase } from '../lib/supabaseClient'
+import { apiUrl } from '../lib/apiUrl'
 
 export async function getMessages(passageKey) {
   const { data, error } = await supabase
@@ -26,7 +27,7 @@ export async function getMessages(passageKey) {
 export async function sendMessage({ book, chStart, chEnd, message, lang }) {
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
-  const res = await fetch('/api/chat-about-text', {
+  const res = await fetch(apiUrl('/api/chat-about-text'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ book, chStart, chEnd, message, lang }),
@@ -50,7 +51,7 @@ export async function sendMessage({ book, chStart, chEnd, message, lang }) {
 export async function getDailyLimitStatus() {
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
-  const res = await fetch('/api/chat-about-text', {
+  const res = await fetch(apiUrl('/api/chat-about-text'), {
     method: 'GET',
     headers: { Authorization: `Bearer ${authSession.access_token}` },
   })

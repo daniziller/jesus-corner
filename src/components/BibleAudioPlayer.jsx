@@ -1,6 +1,13 @@
-// Player de áudio da Bíblia — lê em voz alta o capítulo aberto na leitura
-// imersiva (ReadingBlockView, item "Ouvir" da folha de Ferramentas). Toca
-// só o capítulo atual e para no fim.
+// Áudio do capítulo da leitura imersiva (ReadingBlockView) — lê em voz
+// alta o capítulo aberto. Toca só o capítulo atual e para no fim.
+//
+// Duas partes (item R9): useBibleAudio, o estado e os controles, que mora
+// na própria tela de leitura — por isso o áudio continua quando a folha de
+// Ferramentas fecha (antes o player vivia dentro dela e parava junto) — e
+// o mini-player (default), a barra escura fixa logo acima do rodapé, que
+// aparece enquanto o áudio toca ou está pausado. A linha "Ouvir o
+// capítulo" das Ferramentas virou só um atalho (ver bibleAudioMath.js).
+// Sair da leitura desmonta a tela e para o áudio.
 //
 // Voz: premiumSpeech — assinante ouve a voz de audiolivro (OpenAI TTS via
 // /api/tts, cacheada por trecho); usuário grátis cai na voz do aparelho
@@ -16,8 +23,11 @@ import {
   speakSequence, stopSpeaking, primeSpeech, splitIntoChunks,
   pauseSpeech, resumeSpeech,
 } from '../audio/premiumSpeech'
+import { miniPlayerVisible, audioShortcutStarts, chapterChangeAction } from '../audio/bibleAudioMath'
 
-export default function BibleAudioPlayer({ session, lang, allowPremiumVoice = true }) {
+// `enabled`: falso quando a sessão em destaque não tem capítulo pra ler
+// (a reflexão de fechamento de livro) — aí o áudio para.
+export function useBibleAudio({ session, lang, allowPremiumVoice = true, enabled = true }) {
   const L = (k, vars) => t(`bibleAudio.${k}`, vars, lang)
 
   // idle | loading | playing | paused | done | error
@@ -99,12 +109,17 @@ export default function BibleAudioPlayer({ session, lang, allowPremiumVoice = tr
   }, [session.id, lang, bookName, allowPremiumVoice])
 
   // Troca de capítulo (session.id): se estava tocando/carregando, recomeça
-  // no capítulo novo. Só age se já estava tocando — não dispara no primeiro
-  // render.
+  // no capítulo novo (chapterChangeAction). Só age se já estava tocando —
+  // não dispara no primeiro render.
   useEffect(() => {
-    if (statusRef.current === 'playing' || statusRef.current === 'loading') {
+    if (!enabled) {
+      if (statusRef.current !== 'idle') stopPlayback()
+      return
+    }
+    const action = chapterChangeAction(statusRef.current)
+    if (action === 'restart') {
       playCurrent()
-    } else if (statusRef.current !== 'idle') {
+    } else if (action === 'stop') {
       // Bug real (varredura geral, 2026-09-19): session.id também muda
       // numa navegação MANUAL (trocar de capítulo direto pelo seletor) —
       // sem este ramo, um player
@@ -118,9 +133,9 @@ export default function BibleAudioPlayer({ session, lang, allowPremiumVoice = tr
       stopPlayback()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.id])
+  }, [session.id, enabled])
 
-  function handlePlayPause() {
+  function playPause() {
     if (status === 'playing') {
       pauseSpeech()
       setStatus('paused')
@@ -143,35 +158,56 @@ export default function BibleAudioPlayer({ session, lang, allowPremiumVoice = tr
     playCurrent()
   }
 
-  const isBusy = status === 'playing' || status === 'paused' || status === 'loading'
-  const playIcon = status === 'playing' ? 'Pause' : status === 'loading' ? 'Hourglass' : 'Play'
+  // O atalho da linha "Ouvir o capítulo" das Ferramentas: parado, começa
+  // (dentro do toque, por causa do iOS); já ligado, não mexe.
+  function startFromShortcut() {
+    if (!enabled || !audioShortcutStarts(status)) return
+    primeSpeech()
+    playCurrent()
+  }
 
-  // Quadro 4a: parado, diz só "Ouvir o capítulo" — o capítulo já está no
-  // cabeçalho da tela.
-  const titleText = status === 'error' ? L('error')
+  const isBusy = status === 'playing' || status === 'paused' || status === 'loading'
+  // Parado, diz só "Ouvir o capítulo" — o capítulo já está no cabeçalho
+  // da tela.
+  const title = status === 'error' ? L('error')
     : status === 'loading' ? L('loading')
     : status === 'done' ? L('done')
+    : status === 'paused' ? L('paused', { ref: chapterRef })
     : isBusy ? L('nowPlaying', { ref: chapterRef })
     : L('listenChapter')
 
-  // Barra escura fina (leitura imersiva 1b), um clique só.
+  return {
+    status, progress, title, isBusy,
+    visible: enabled && miniPlayerVisible(status),
+    playPause, stop: stopPlayback, startFromShortcut,
+  }
+}
+
+// O mini-player: barra escura fina (leitura imersiva 1b) com tocar/pausar,
+// o progresso (por trecho lido) e o X, que para o áudio. Quem posiciona é
+// o rodapé da leitura (LeituraRodape, slot `above`), pra nunca cobrir o
+// lápis nem o botão de concluir/marcar e pra a rolagem do texto descontar
+// a altura dele.
+export default function BibleAudioPlayer({ audio, lang }) {
+  const L = (k, vars) => t(`bibleAudio.${k}`, vars, lang)
+  const { status, progress, title, playPause, stop } = audio
+  const playIcon = status === 'playing' ? 'Pause' : status === 'loading' ? 'Hourglass' : 'Play'
+
   return (
-    <div style={styles.compactWrap}>
-      <button style={styles.compactPlayBtn} onClick={handlePlayPause} aria-label={L('play')}>
+    <div style={styles.compactWrap} role="region" aria-label={L('listenChapter')}>
+      <button style={styles.compactPlayBtn} onClick={playPause} aria-label={status === 'playing' ? L('pause') : L('play')}>
         {/* Triângulo preenchido como no quadro (o Lucide é só contorno). */}
         <AppIcon name={playIcon} size={15} color="var(--bento-ink)" fill={playIcon === 'Play' ? 'var(--bento-ink)' : 'none'} />
       </button>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={styles.compactTitle}>{titleText}</p>
+        <p style={styles.compactTitle} aria-live="polite">{title}</p>
         <div style={styles.compactTrack}>
           <div style={{ ...styles.compactFill, width: `${Math.round(progress * 100)}%` }} />
         </div>
       </div>
-      {isBusy && (
-        <button style={styles.compactStopBtn} onClick={stopPlayback} aria-label={L('stop')}>
-          <AppIcon name="X" size={13} color="rgba(255,255,255,.7)" />
-        </button>
-      )}
+      <button style={styles.compactStopBtn} onClick={stop} aria-label={L('stop')}>
+        <AppIcon name="X" size={13} color="rgba(255,255,255,.7)" />
+      </button>
     </div>
   )
 }
@@ -180,10 +216,11 @@ const styles = {
   // Bloco de áudio da leitura imersiva (reskin Bento, tela 4a). Botão de
   // play em ink sobre laranja sólido (não branco sobre gradiente); sem
   // gradiente em lugar nenhum, como pede o adendo de identidade.
-  compactWrap: { display: 'flex', alignItems: 'center', gap: 12, background: 'var(--bento-ink)', borderRadius: 22, padding: '14px 16px' },
+  // Flutua acima do rodapé: a mesma sombra dos botões dele.
+  compactWrap: { display: 'flex', alignItems: 'center', gap: 12, background: 'var(--bento-ink)', borderRadius: 22, padding: '12px 14px 12px 12px', boxShadow: '0 6px 18px rgba(0,0,0,.12)' },
   compactPlayBtn: { width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none', background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   compactTitle: { fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 700, lineHeight: 1.2, color: 'white', margin: '0 0 6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   compactTrack: { height: 4, borderRadius: 99, background: 'rgba(255,255,255,.2)', overflow: 'hidden' },
   compactFill: { height: '100%', borderRadius: 99, background: 'var(--bento-accent)', transition: 'width .4s ease' },
-  compactStopBtn: { width: 26, height: 26, flexShrink: 0, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  compactStopBtn: { width: 32, height: 32, flexShrink: 0, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
 }

@@ -19,7 +19,7 @@
 // e-mails). Conta que nunca consentiu nada (criada agora pelo Google/Apple
 // sem passar pelo cadastro) e recusa: a conta é apagada, não só desfeita a
 // sessão — não fica conta guardada sem consentimento.
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { t, currentLanguage } from '../i18n'
 import { logout } from '../auth/authStore'
 import { recordConsents, getMyConsents, PURPOSES } from '../privacy/consent'
@@ -40,11 +40,34 @@ export default function ConsentRefreshScreen({ onAccepted, onDeclined, embedded 
   // errada.
   const lang = currentLanguage()
 
+  // A pessoa já mexeu nas caixas? Aí a leitura das escolhas antigas (que
+  // pode chegar depois) não passa por cima do que ela marcou agora.
+  const touched = useRef(false)
+
   // Já consentiu alguma vez? Se não, é conta nova (Google/Apple). Na dúvida
   // (erro de leitura), trata como conta antiga — recusar só sai.
+  //
+  // As caixas opcionais (escrita assistida e e-mails de novidades) já vêm
+  // marcadas com o que a pessoa escolheu antes (decisão de 2026-12-09): antes
+  // vinham sempre desmarcadas, e quem só aceitava os obrigatórios perdia, sem
+  // perceber, as permissões que tinha dado — a cada nova versão dos termos.
+  // Ela vê a escolha anterior e pode desmarcar.
   useEffect(() => {
-    getMyConsents().then(latest => setIsNewAccount(!latest[PURPOSES.TERMS])).catch(() => {})
+    getMyConsents().then(latest => {
+      setIsNewAccount(!latest[PURPOSES.TERMS])
+      if (touched.current) return
+      setConsent(c => ({
+        ...c,
+        ai: !!latest[PURPOSES.AI_PROCESSING]?.granted,
+        marketing: !!latest[PURPOSES.MARKETING_EMAIL]?.granted,
+      }))
+    }).catch(() => {})
   }, [])
+
+  function changeConsent(next) {
+    touched.current = true
+    setConsent(next)
+  }
 
   async function confirm() {
     if (!requiredChecked(consent)) { setError(t('auth.mustAgreeToTerms', undefined, lang)); return }
@@ -95,7 +118,7 @@ export default function ConsentRefreshScreen({ onAccepted, onDeclined, embedded 
       <p style={s.title}>{t('auth.consentRefreshTitle', undefined, lang)}</p>
       <p style={s.subtitle}>{t('auth.consentRefreshBody', undefined, lang)}</p>
 
-      <ConsentChoices value={consent} onChange={setConsent} lang={lang} />
+      <ConsentChoices value={consent} onChange={changeConsent} lang={lang} />
 
       <AccountError text={error} />
 

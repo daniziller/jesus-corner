@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabaseClient'
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import { apiUrl } from '../lib/apiUrl'
 
 // A linha de subscriptions do usuário logado — RLS já filtra pra só a
 // própria linha (user_id é a PK, ver supabase/migrations/0016_subscriptions.sql),
@@ -37,7 +38,7 @@ export function isCancelScheduled(subscription) {
 async function authorizedPost(path, body) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('not_authenticated')
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method: 'POST',
     headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body ?? {}),

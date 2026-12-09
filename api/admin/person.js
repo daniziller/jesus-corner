@@ -3,12 +3,14 @@
 // api/admin/user-detail.js (não duplica), mais o que só esta tela precisa —
 // grupos, registro de moderação da pessoa, e as duas ações que só o Master
 // tem (Regra 5): "Dar acesso grátis" já existe em api/admin/access.js
-// (grantAccess aceita e-mail, sem endpoint novo); "Estender trial" e
-// "Entrar como este usuário" são novas, ficam aqui.
+// (grantAccess aceita e-mail, sem endpoint novo); "Entrar como este
+// usuário" é nova, fica aqui. ("Estender trial" saiu em 2026-12-09: o app
+// não cria período de teste, então o botão nunca tinha o que estender.)
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../_lib/adminAuth.js'
 import { eraseAccount } from '../_lib/eraseAccount.js'
+import { stopBillingOnBlock } from '../_lib/blockBilling.js'
 import { deriveProgress, computeOverallStats } from '../../src/utils/progress.js'
 import { computeRoutineStreak } from '../../src/routine/routineStreak.js'
 
@@ -65,39 +67,13 @@ async function personDetail(res, userId) {
   })
 }
 
-// "Estender trial" — Regra 6.5: distinto de conceder acesso de cortesia
-// (api/admin/access.js); aqui só empurra o FIM do período de um trial que
-// já está EM CURSO (status='trialing'). Fora de trial, o botão fica
-// desabilitado no cliente com o motivo escrito — não é simulado aqui, é
-// uma checagem real que o cliente lê pra decidir o estado do botão.
-async function extendTrial(req, res, callerId) {
-  const { userId, days } = req.body ?? {}
-  const extendDays = Number(days) || 7
-  const { data: sub, error: fetchError } = await supabaseAdmin.from('subscriptions').select('status, current_period_end').eq('user_id', userId).maybeSingle()
-  if (fetchError || !sub) return res.status(404).json({ error: 'subscription_not_found' })
-  if (sub.status !== 'trialing') return res.status(400).json({ error: 'not_in_trial' })
-
-  const base = sub.current_period_end ? new Date(sub.current_period_end) : new Date()
-  const newEnd = new Date(Math.max(base.getTime(), Date.now()) + extendDays * 86400000)
-  const { error } = await supabaseAdmin.from('subscriptions').update({ current_period_end: newEnd.toISOString(), updated_at: new Date().toISOString() }).eq('user_id', userId)
-  if (error) return res.status(500).json({ error: 'update_failed' })
-
-  await supabaseAdmin.from('moderation_actions').insert({
-    scope: 'platform', actor_id: callerId, target_user_id: userId,
-    action: 'extended_trial', reason: `+${extendDays} dias`, source: 'manual',
-  })
-  await supabaseAdmin.from('notifications').insert({
-    user_id: userId, type: 'trial_extended', title: 'Seu período de teste foi estendido',
-    body: `Mais ${extendDays} dias de teste, até ${newEnd.toLocaleDateString('pt-BR')}.`,
-  })
-  return res.status(200).json({ ok: true, newExpiresAt: newEnd.toISOString() })
-}
-
 // "Bloquear conta" direto do rodapé de 42d — sem denúncia associada (a
 // mesma ação já existe em api/admin/moderation.js, mas presa a um caso da
 // fila; aqui é a pessoa em si, motivo digitado na hora). Mesmo mecanismo
 // (ban_duration + blocked_accounts) e mesmo registro/aviso de
-// decideCase, só sem o `table`/status de denúncia pra atualizar.
+// decideCase, só sem o `table`/status de denúncia pra atualizar. Depois
+// do bloqueio, a assinatura do Stripe é cancelada na hora, sem reembolso
+// (api/_lib/blockBilling.js); a resposta conta o que houve em `billing`.
 async function blockAccount(req, res, callerId) {
   const { userId, reason } = req.body ?? {}
   if (!userId) return res.status(400).json({ error: 'missing_user_id' })
@@ -115,7 +91,10 @@ async function blockAccount(req, res, callerId) {
     action: 'blocked_account', reason: reason.trim(), source: 'manual',
   })
   await supabaseAdmin.from('notifications').insert({ user_id: userId, type: 'moderation_decision', title: 'Sua conta foi bloqueada', body: 'Motivo: ' + reason.trim() })
-  return res.status(200).json({ ok: true })
+  // A conta já está bloqueada: falha no Stripe não desfaz isso, só volta
+  // na resposta pro painel avisar.
+  const billing = await stopBillingOnBlock(userId, { db: supabaseAdmin, stripe })
+  return res.status(200).json({ ok: true, ...billing })
 }
 
 // "Entrar como este usuário" (Regra 6.11) — somente leitura: não gera
@@ -173,7 +152,6 @@ export default async function handler(req, res) {
 
   const op = req.body?.op
   if (op === 'detail') return personDetail(res, req.body?.userId)
-  if (op === 'extend_trial') return extendTrial(req, res, caller.id)
   if (op === 'enter_as') return enterAs(req, res, caller.id)
   if (op === 'block_account') return blockAccount(req, res, caller.id)
   if (op === 'delete_account') return deleteAccountOnRequest(req, res, caller.id)

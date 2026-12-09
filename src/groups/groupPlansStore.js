@@ -8,6 +8,7 @@
 import { supabase } from '../lib/supabaseClient'
 import { getSessionUserId } from '../lib/sessionUser'
 import { authHeaders } from '../lib/authHeaders'
+import { apiUrl } from '../lib/apiUrl'
 
 function getUserId() {
   return getSessionUserId()
@@ -134,7 +135,7 @@ export async function respondToGroupReadingPlan(planId, accept) {
 // pra escrever na mão.
 export async function fetchWeeklyQuestionSuggestion({ book, chStart, chEnd, lang }) {
   const params = new URLSearchParams({ book, chStart: String(chStart), chEnd: String(chEnd ?? chStart), lang: lang === 'en' ? 'en' : 'pt' })
-  const res = await fetch(`/api/suggest-weekly-question?${params}`, { headers: await authHeaders() })
+  const res = await fetch(apiUrl(`/api/suggest-weekly-question?${params}`), { headers: await authHeaders() })
   if (!res.ok) throw new Error(`request_failed_${res.status}`)
   const body = await res.json()
   return body.question

@@ -11,6 +11,11 @@
 // - na leitura do plano (handoff-passos-pedidos-53-54 §4, S3): o botão
 //   laranja "Concluir a leitura" (`onConclude`). O cartão B4 não aparece.
 //
+// `above` (opcional): um nó em cima da barra ou do cartão, dentro do mesmo
+// rodapé fixo — o mini-player do áudio do capítulo (item R9). Morar aqui
+// dentro faz a altura medida do rodapé (o respiro de baixo da rolagem)
+// contar com ele, e ele nunca cobre o lápis nem o botão da direita.
+//
 // O cartão é anunciado como status por uma região viva que está sempre
 // montada (leitor de tela só anuncia mudança em região que já existia) e
 // não rouba o foco.
@@ -22,11 +27,12 @@ import { t, currentLanguage } from '../../i18n'
 
 const FONT = 'var(--font-bento)'
 
-const LeituraRodape = forwardRef(function LeituraRodape({ card, blocoId, done, onTools, onMark, onUnmark, onCloseCard, onNext, onConclude }, ref) {
+const LeituraRodape = forwardRef(function LeituraRodape({ card, blocoId, done, onTools, onMark, onUnmark, onCloseCard, onNext, onConclude, above = null }, ref) {
   const button = markButton(done, currentLanguage())
   return (
     <div ref={ref} style={{ ...s.fixed, ...(card ? s.fixedCard : s.fixedBar) }}>
       <span role="status" aria-live="polite" style={s.srOnly}>{card ? card.aria : ''}</span>
+      {above && <div style={s.above}>{above}</div>}
       {card ? (
         <div style={s.card}>
           <div style={s.cardTop}>
@@ -57,7 +63,7 @@ const LeituraRodape = forwardRef(function LeituraRodape({ card, blocoId, done, o
           )}
         </div>
       ) : (
-        <>
+        <div style={s.barRow}>
           <button type="button" style={{ ...s.tools, ...(onConclude ? s.flat : null) }} onClick={onTools} aria-label={t('bibliaTx.tools')}>
             <AppIcon name="Pencil" size={16} strokeWidth={1.8} absoluteStrokeWidth color="var(--bento-ink)" />
           </button>
@@ -72,7 +78,7 @@ const LeituraRodape = forwardRef(function LeituraRodape({ card, blocoId, done, o
               {button.label}
             </button>
           )}
-        </>
+        </div>
       )}
     </div>
   )
@@ -86,7 +92,11 @@ const s = {
   // Portalado pro <body> por quem usa (mesmo motivo do rodapé da leitura do
   // plano: position:fixed dentro do conteúdo com zoom calcularia errado).
   fixed: { position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 'min(var(--max-width), 560px)', zIndex: 90, boxSizing: 'border-box' },
-  fixedBar: { display: 'flex', gap: 8, padding: '14px 20px calc(22px + var(--safe-bottom))', background: 'var(--bento-bg)' },
+  fixedBar: { padding: '14px 20px calc(22px + var(--safe-bottom))', background: 'var(--bento-bg)' },
+  barRow: { display: 'flex', gap: 8 },
+  // Sobre o cartão (que deixa os toques passarem), o mini-player volta a
+  // receber os dele.
+  above: { marginBottom: 10, pointerEvents: 'auto' },
   // O cartão flutua sobre o texto: sem fundo em volta, e os toques ao lado
   // dele passam pro texto.
   fixedCard: { padding: '14px 12px calc(12px + var(--safe-bottom))', pointerEvents: 'none' },

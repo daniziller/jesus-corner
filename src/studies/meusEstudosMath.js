@@ -51,3 +51,31 @@ export function matchesStudyQuery(query, { title = '', authorName = '' } = {}) {
   const q = String(query ?? '').trim().toLowerCase()
   return !q || String(title ?? '').toLowerCase().includes(q) || String(authorName ?? '').toLowerCase().includes(q)
 }
+
+// O rascunho da prévia (studyProposalNew) de um estudo guardado da pessoa
+// — o mesmo objeto que "Salvos" já abre. `format` vem do próprio estudo:
+// a prévia regrava o registro com ele, e 'thematic' fixo transformava um
+// estudo de livro em temático.
+export function savedStudyPreview(study) {
+  return { title: study.title, overview: study.overview, format: study.format ?? 'thematic', scope: study.scope ?? null, sessions: study.sessions, sourceStudyId: study.id, origin: study.origin ?? 'created', createdAt: study.createdAt }
+}
+
+// Onde abre um estudo tocado na Biblioteca (o cartão Estudos ou um
+// resultado da busca), pelo id — os mesmos destinos da tela Estudos (item
+// N15): o em andamento no formato novo, em "O estudo por dentro"
+// ('detail'); o em andamento no formato antigo e os do catálogo, na tela
+// antiga de estudos ('legacy', ver libraryOpenStudyId em App.jsx); os
+// outros da pessoa (criados, adotados, indutivos), na prévia ('preview',
+// como em Salvos). Sem achar o estudo, a lista ('list').
+export function libraryStudyDestination(studyId, { activeStudyId = null, ai = [], inductive = [], catalog = [] } = {}) {
+  if (!studyId) return { kind: 'list' }
+  const fromAi = ai.find(s => s?.id === studyId)
+  const mine = fromAi ?? inductive.find(s => s?.id === studyId)
+  const fromCatalog = catalog.find(s => s?.id === studyId)
+  if (studyId === activeStudyId && fromAi) {
+    return fromAi.sessions?.[0]?.book ? { kind: 'detail', id: studyId } : { kind: 'legacy', id: studyId }
+  }
+  if (mine) return { kind: 'preview', draft: savedStudyPreview(mine) }
+  if (fromCatalog) return { kind: 'legacy', id: studyId }
+  return { kind: 'list' }
+}

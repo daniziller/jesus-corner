@@ -2,7 +2,7 @@
 // que "tirar" quer dizer para cada tipo, os publicados e os convites.
 // node scripts/test-meus-estudos.mjs
 import { readFileSync } from 'node:fs'
-import { savedStudyEntries, removalOf, progressLine, publishedLine, inviteRow, matchesStudyQuery } from '../src/studies/meusEstudosMath.js'
+import { savedStudyEntries, removalOf, progressLine, publishedLine, inviteRow, matchesStudyQuery, savedStudyPreview, libraryStudyDestination } from '../src/studies/meusEstudosMath.js'
 import { STRINGS } from '../src/i18n/translations.js'
 
 let failures = 0
@@ -37,6 +37,20 @@ check('publicado: público ou só convidados; ninguém, uma pessoa, várias', [
 const convite = { status: 'invited', study: { id: 'st-1', title: 'Rute', authorName: 'Marina' } }
 check('convite por aceitar e convite já aceito', [inviteRow(convite), inviteRow({ ...convite, status: 'accepted' })].map(r => [r.id, r.title, r.authorName, r.pending]), [['st-1', 'Rute', 'Marina', true], ['st-1', 'Rute', 'Marina', false]])
 check('o campo da tela filtra por título ou autor, sem diferenciar caixa', [matchesStudyQuery('', convite.study), matchesStudyQuery('rut', convite.study), matchesStudyQuery('MARI', convite.study), matchesStudyQuery('jó', convite.study)], [true, true, true, false])
+
+// Biblioteca (N15): tocar num estudo abre ele, não a lista
+const novoAtivo = { id: 'novo', title: 'Rute', format: 'book', sessions: [{ id: 'd1', book: 'Rute', chStart: 1, chEnd: 1 }] }
+const listas = { activeStudyId: 'novo', ai: [...ai, novoAtivo], inductive: indutivos, catalog: catalogo }
+check('o em andamento no formato novo abre em "O estudo por dentro"', libraryStudyDestination('novo', listas), { kind: 'detail', id: 'novo' })
+check('o em andamento no formato antigo abre na tela antiga de estudos', libraryStudyDestination('ai-ativo', { ...listas, activeStudyId: 'ai-ativo' }), { kind: 'legacy', id: 'ai-ativo' })
+check('um guardado da pessoa abre na prévia, igual a Salvos', libraryStudyDestination('ai-1', listas), { kind: 'preview', draft: savedStudyPreview(ai[0]) })
+check('um indutivo também abre na prévia', libraryStudyDestination('ind-1', listas).kind, 'preview')
+check('um do catálogo abre na tela antiga de estudos', libraryStudyDestination('pentateuco', listas), { kind: 'legacy', id: 'pentateuco' })
+check('estudo que não existe mais (ou sem id) cai na lista', [libraryStudyDestination('sumiu', listas), libraryStudyDestination(null, listas)], [{ kind: 'list' }, { kind: 'list' }])
+check('a prévia guarda o formato do próprio estudo (livro não vira temático)', [savedStudyPreview(novoAtivo).format, savedStudyPreview({ id: 'x', sessions: [] }).format], ['book', 'thematic'])
+const biblioteca = readFileSync(new URL('../src/screens/BibliotecaScreen.jsx', import.meta.url), 'utf8')
+check('a Biblioteca abre o estudo pelo id (busca e cartão em andamento)', [/item\.type === 'estudo'\) openStudy\(item\.id\)/.test(biblioteca), /bib\.studies\.active\?\.id/.test(biblioteca)], [true, true])
+check('"Guardadas na Biblioteca" saiu: as respostas ficam no estudo', [STRINGS.pt.studyComplete.savedInLibrary, STRINGS.en.studyComplete.savedInLibrary], ['Suas respostas ficam guardadas neste estudo', 'Your answers are saved in this study'])
 
 // os textos existem nos dois idiomas
 const chaves = ['sectionInvites', 'invitedBy', 'acceptBtn', 'continueBtn', 'sectionPublished', 'publishedPublicNone', 'publishedPublicOne', 'publishedPublicMany', 'publishedInvitedNone', 'publishedInvitedOne', 'publishedInvitedMany', 'withdrawBtn', 'deleteBtn', 'clearBtn', 'progressOne', 'progressMany', 'actionError']

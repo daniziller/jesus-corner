@@ -28,6 +28,7 @@
 import { supabase } from '../lib/supabaseClient'
 import { getSessionUserId } from '../lib/sessionUser'
 import { dateKey } from '../utils/dateKey'
+import { apiUrl } from '../lib/apiUrl'
 
 function getUserId() {
   return getSessionUserId()
@@ -100,7 +101,7 @@ export async function closePrayerRequest(requestId) {
 export async function composePrayerRequestDraft({ text, lang }) {
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
-  const res = await fetch('/api/compose-prayer-request', {
+  const res = await fetch(apiUrl('/api/compose-prayer-request'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ text, lang }),

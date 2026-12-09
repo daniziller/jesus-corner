@@ -2,12 +2,14 @@
 // dados. Fica separado de billing/subscriptionStore.js porque é outro
 // assunto, ainda que a exclusão precise cancelar a assinatura por baixo.
 import { supabase } from '../lib/supabaseClient'
+import { noteIntentionalSignOut } from '../auth/authStore'
+import { apiUrl } from '../lib/apiUrl'
 
 async function authorized(path, { method = 'POST', body } = {}) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('not_authenticated')
 
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method,
     headers: {
       Authorization: `Bearer ${session.access_token}`,
@@ -43,5 +45,6 @@ export async function exportMyData() {
 // destrói nada. Depois de excluir, a sessão local não vale mais.
 export async function deleteMyAccount(confirmEmail) {
   await authorized('/api/delete-account', { body: { confirmEmail } })
+  noteIntentionalSignOut()
   await supabase.auth.signOut().catch(() => { /* o usuário já não existe */ })
 }

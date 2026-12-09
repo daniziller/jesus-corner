@@ -21,11 +21,11 @@ import { PLANS } from '../data/bibleBlocks'
 import { setSelectedPlanId } from '../plan/planStore'
 import { setReadingOrder } from '../reading/readingOrderStore'
 import { setStepMinutes } from '../plan/stepMinutesStore'
-import { savePendingOnboardingChoices } from '../onboarding/pendingOnboardingChoices'
+import { savePendingOnboardingChoices, savePendingAccountSetup, pickOnboardingFields } from '../onboarding/pendingOnboardingChoices'
 import { trackOnboardingEvent } from '../analytics/onboardingEvents'
 import { recordConsents, PURPOSES } from '../privacy/consent'
 import ConsentChoices, { EMPTY_CHOICES, requiredChecked, consentRecords } from '../privacy/ConsentChoices'
-import { migrateGuestRow, hasGuestRow } from '../backend/userDataStore'
+import { migrateGuestRow, hasGuestRow, peekGuestRow, updateRow } from '../backend/userDataStore'
 import { clearGuestInviteState } from '../onboarding/guestInviteStore'
 import { AccountShell, AccountField, AccountPasswordField, AccountPrimaryButton, AccountError, SentCard, formatCountdown, FONT, ui } from './accountUi'
 
@@ -86,7 +86,15 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
       // vazio, nunca troca um valor que a conta já tinha) — numa conta que
       // acabou de nascer isso já migra tudo, porque a conta ainda não tem
       // nada de verdade pra "vencer" (ver userDataStore.js).
+      // As escolhas do onboarding (plano, passos, dias, ordem) — tiradas da
+      // linha de convidado ANTES da fusão, que é "servidor vence" e perderia
+      // essas escolhas para os padrões com que a conta nasce. Com sessão já
+      // aberta, grava agora; com confirmação de e-mail pendente, guarda
+      // presa a este e-mail até o primeiro login (pendingOnboardingChoices.js).
+      const onboardingSetup = pickOnboardingFields(peekGuestRow())
       await migrateGuestRow().catch(err => console.error('Failed to migrate guest progress', err))
+      if (user.needsEmailConfirmation) savePendingAccountSetup(user.email, onboardingSetup)
+      else if (Object.keys(onboardingSetup).length) await updateRow(onboardingSetup).catch(err => console.error('Falha ao gravar as escolhas do onboarding', err))
       clearGuestInviteState()
       markHasAuthenticated()
 

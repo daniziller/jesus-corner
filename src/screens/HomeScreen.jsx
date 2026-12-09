@@ -77,6 +77,7 @@ export default function HomeScreen({
   onStartGuided, onNavigate, onOpenProfile,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
   applicationRefreshKey, onOpenSuaBiblia, onOpenEstante, onOpenFamilia, gamification,
+  bell = null,
   active = true, pedidosApi = realPedidosApi,
 }) {
   const {
@@ -415,9 +416,14 @@ export default function HomeScreen({
           <p style={styles.greeting}>{greeting}</p>
           <p style={styles.date}>{dateLabel}</p>
         </div>
-        <button style={styles.avatar} onClick={() => onOpenProfile?.()} aria-label={translate('nav.profile', undefined, lang)}>
-          {avatarInitials}
-        </button>
+        {/* `bell`: o sino de avisos, só no celular (no desktop ele mora na
+            Sidebar) — vem pronto do App. */}
+        <div style={styles.headerActions}>
+          {bell}
+          <button style={styles.avatar} onClick={() => onOpenProfile?.()} aria-label={translate('nav.profile', undefined, lang)}>
+            {avatarInitials}
+          </button>
+        </div>
       </div>
 
       <div style={styles.body}>
@@ -484,7 +490,8 @@ const styles = {
   screen: { background: 'var(--bento-bg)', height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch', display: 'flex', flexDirection: 'column' },
   header: { flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '22px 20px 0' },
   body: { padding: '14px 20px calc(var(--nav-height) + 24px)', display: 'flex', flexDirection: 'column', gap: 10 },
-  greeting: { fontFamily: FONT, fontSize: 21, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-.7px', color: 'var(--bento-ink)', margin: 0, maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  headerActions: { display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 },
+  greeting: { fontFamily: FONT, fontSize: 21, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-.7px', color: 'var(--bento-ink)', margin: 0, maxWidth: 'calc((100vw - 150px) / var(--text-zoom, 1))', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   date: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.2, color: 'var(--bento-t2)', margin: '4px 0 0' },
   avatar: {
     width: 38, height: 38, flexShrink: 0, borderRadius: 13, border: 'none', padding: 0, background: 'var(--bento-accent)',

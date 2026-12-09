@@ -57,3 +57,23 @@ export function daysArrayForCount(n) {
   if (n === 7) return WEEKLY_DAYS_PRESETS.everyDay
   return [true, true, true, true, true, true, false] // 6 — descansa domingo
 }
+
+// Dias da meta semanal (weekly_days / weekly_goal_days) a partir dos dias
+// de cada passo escolhidos em "Ajustar plano" (decisão de 2026-12-09): a
+// meta é o número de dias de LEITURA escolhidos (1 a 7); quem desligou a
+// leitura e só faz estudo tem a meta pelos dias de estudo. Antes, mudar os
+// dias no Ajustar só gravava os dias de cada passo e a meta antiga ficava
+// para trás — Hoje, resumos e o e-mail de domingo usavam outra meta.
+// `stepDays` já resolvido (resolveStepDays); `fallback` são os weekly_days
+// atuais, usados quando o passo não tem nenhum dia marcado.
+export function goalWeekDays(stepDays, routineModules, fallback) {
+  const modules = Array.isArray(routineModules) ? routineModules : []
+  const step = modules.includes('reading') || !modules.includes('study') ? 'reading' : 'study'
+  const days = stepDays?.[step]
+  if (Array.isArray(days) && days.length === 7 && days.some(Boolean)) return days.map(Boolean)
+  return fallback
+}
+
+export function sameWeekDays(a, b) {
+  return Array.isArray(a) && Array.isArray(b) && a.length === 7 && b.length === 7 && a.every((v, i) => !!v === !!b[i])
+}

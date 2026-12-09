@@ -5,11 +5,12 @@
 // guardado aqui no aparelho — as respostas da pessoa são notas comuns
 // (notesStore.js, chave reflection:{dia}, ver ReflectionScreen.jsx).
 import { supabase } from '../lib/supabaseClient'
+import { apiUrl } from '../lib/apiUrl'
 
 export async function fetchReflectionQuestionPair({ book, bookEn, chStart, chEnd, lang, avoidQuestions }) {
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
-  const res = await fetch('/api/generate-reflection-question-pair', {
+  const res = await fetch(apiUrl('/api/generate-reflection-question-pair'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ book, bookEn, chStart, chEnd, lang: lang === 'en' ? 'en' : 'pt', avoidQuestions }),

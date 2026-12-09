@@ -5,11 +5,12 @@
 import { supabase } from '../lib/supabaseClient'
 import { getSessionUserId } from '../lib/sessionUser'
 import { parseLocalDateKey } from '../utils/dateKey'
+import { apiUrl } from '../lib/apiUrl'
 
 export async function generateGroupChallenge(groupId, text, lang) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('not_authenticated')
-  const res = await fetch('/api/generate-group-challenge', {
+  const res = await fetch(apiUrl('/api/generate-group-challenge'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ groupId, text, lang }),

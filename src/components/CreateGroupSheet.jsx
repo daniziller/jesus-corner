@@ -1,13 +1,14 @@
 // CreateGroupSheet.jsx — "Criar um grupo" (quadro 24b, Bloco 10). Folha em
-// três decisões: nome, o que o grupo lê (cada um no seu plano / um plano
-// só) e quem entra. Substitui o antigo formulário só-de-nome embutido em
+// duas decisões, nome e o que o grupo lê (cada um no seu plano / um plano
+// só), mais um texto fixo de quem entra. Substitui o antigo formulário só-de-nome embutido em
 // GroupsListSection (GroupsScreen.jsx).
 //
-// "Quem entra" é só uma pré-visualização de expectativa, não um campo
-// gravado: as duas opções já levam ao MESMO mecanismo real (link + código
-// de 6 letras, aprovado pelo moderador — ver redeemGroupInviteCode/
-// join_requests) — não existe hoje um grupo "achável numa busca" pra
-// diferenciar de verdade. "O que o grupo lê" grava de verdade
+// "Quem entra" é só um texto fixo, não um campo gravado: todo grupo entra
+// pelo MESMO mecanismo (código de 6 letras com aprovação do moderador —
+// ver redeemGroupInviteCode/join_requests — ou convite direto de um membro
+// a um amigo, invite_friend_to_group). Antes havia dois botões ('Só com meu
+// convite' / 'Com o código') que mudavam de cor mas não salvavam nada; foram
+// trocados pelo texto (item X12). "O que o grupo lê" grava de verdade
 // (reading_mode, migration 0051), mas com uma limitação documentada: opção
 // 'shared' ainda não sincroniza a leitura de ninguém, só guarda a intenção
 // (ver nota na própria migração e em GroupHomeView.jsx).
@@ -23,7 +24,6 @@ export default function CreateGroupSheet({ lang, onClose, onCreate }) {
   const L = (k, vars) => t(`createGroup.${k}`, vars, lang)
   const [name, setName] = useState('')
   const [readingMode, setReadingMode] = useState('individual')
-  const [joinPolicy, setJoinPolicy] = useState('invite') // 'invite' | 'code' — visual only, ver nota acima
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -83,14 +83,6 @@ export default function CreateGroupSheet({ lang, onClose, onCreate }) {
 
           <div style={s.card}>
             <p style={s.sectionLabel}>{L('whoJoinsLabel')}</p>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-              <button type="button" style={{ ...s.joinBtn, ...(joinPolicy === 'invite' ? s.joinBtnOn : {}) }} onClick={() => setJoinPolicy('invite')}>
-                {L('inviteOnly')}
-              </button>
-              <button type="button" style={{ ...s.joinBtn, ...(joinPolicy === 'code' ? s.joinBtnOn : {}) }} onClick={() => setJoinPolicy('code')}>
-                {L('withCode')}
-              </button>
-            </div>
             <p style={s.joinHint}>{L('joinHint')}</p>
           </div>
 
@@ -143,9 +135,7 @@ const s = {
   radioRow: { width: '100%', display: 'flex', alignItems: 'center', gap: 12, border: 'none', background: 'none', padding: 0, cursor: 'pointer' },
   radioTitle: { fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: 'var(--bento-ink)', margin: '0 0 2px' },
   radioSub: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.25, color: 'var(--bento-t3)', margin: 0 },
-  joinBtn: { flex: 1, height: 38, borderRadius: 13, border: 'none', background: 'var(--bento-line)', fontFamily: FONT, fontSize: 12, fontWeight: 800, color: 'var(--bento-t3)', cursor: 'pointer' },
-  joinBtnOn: { background: 'var(--bento-ink)', color: '#fff' },
-  joinHint: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t3)', margin: 0 },
+  joinHint: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t3)', margin: 0 },
   noteCard: { borderRadius: 22, background: 'var(--bento-sand)', padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 12 },
   noteIcon: { width: 32, height: 32, flexShrink: 0, borderRadius: 11, background: 'var(--bento-sand-icon)', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   noteText: { flex: 1, fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-sand-ink)', margin: 0 },

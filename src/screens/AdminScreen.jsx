@@ -28,6 +28,7 @@ import {
 } from '../admin/masterModerationStore'
 import AdminMobileShell from './AdminMobileShell'
 import { downloadCsvRows } from '../admin/csv'
+import { blockBillingNote, blockBillingIsWarning } from '../admin/blockBillingNote'
 
 // Ordem e rótulo batem com a navegação lateral do mockup (23a-23d) —
 // `built` decide se a seção tem tela de verdade ou a de "ainda não
@@ -704,7 +705,7 @@ function AiSection({ lang }) {
 // CHEGAM, não que saem) não tem tela própria nos 9 itens de nav, então
 // entra como sub-aba desta mesma seção em vez de inventar um décimo item.
 const MESSAGES_SUBTABS = ['broadcast', 'contact']
-const SEGMENT_PRESETS = ['trialExpiring48h', 'inactive14d', 'noGroup']
+const SEGMENT_PRESETS = ['inactive14d', 'noGroup']
 const RECIPIENT_MODES = ['all', 'user', 'segment']
 
 function MessagesSection({ lang }) {
@@ -1294,6 +1295,8 @@ function ModerationSection({ lang, onDecided }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Depois de bloquear: o que houve com a assinatura ({ text, warning }).
+  const [billingNote, setBillingNote] = useState(null)
   const [rulesOpen, setRulesOpen] = useState(false)
 
   function reload() {
@@ -1334,8 +1337,13 @@ function ModerationSection({ lang, onDecided }) {
     if (decision === 'blocked_account' && !window.confirm(M('blockAccountConfirm'))) return
     setBusy(true)
     setError('')
+    setBillingNote(null)
     try {
-      await decideModerationCase({ kind: selected.kind, id: selected.id, decision, reason })
+      const result = await decideModerationCase({ kind: selected.kind, id: selected.id, decision, reason })
+      // Bloqueio cancela a assinatura do Stripe na hora (sem reembolso);
+      // de loja, a pessoa cancela por lá. O painel conta o que houve.
+      const note = decision === 'blocked_account' ? blockBillingNote(result) : null
+      if (note) setBillingNote({ text: t(note.key, note.vars, lang), warning: blockBillingIsWarning(result) })
       reload()
     } catch (err) {
       setError(err.message === 'already_decided' ? M('alreadyDecidedError') : err.message)
@@ -1364,6 +1372,7 @@ function ModerationSection({ lang, onDecided }) {
         </>}
       />
       {error && <p style={styles.errorMsg}>{error}</p>}
+      {billingNote && <p role={billingNote.warning ? 'alert' : 'status'} style={billingNote.warning ? styles.errorMsg : { ...styles.errorMsg, color: 'var(--bento-t2)', background: 'var(--bento-line)' }}>{billingNote.text}</p>}
       <div style={styles.moderationLayout}>
         <div style={styles.moderationList}>
           <div style={styles.filterRow}>
@@ -1813,7 +1822,7 @@ function AccessSection({ lang }) {
 
       <div style={styles.twoPane}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div style={styles.userDetailStatBox}>
               <p style={styles.replyPreviewLabel}>{A('lifetimeLabel')}</p>
               <p style={styles.userRowName}>{data?.lifetimeCount ?? '—'}</p>
@@ -1822,10 +1831,6 @@ function AccessSection({ lang }) {
               <p style={styles.replyPreviewLabel}>{A('periodLabel')}</p>
               <p style={styles.userRowName}>{data?.periodCount ?? '—'}</p>
               {data && <p style={styles.replyPreviewBody}>{A('periodExpiringSoon', { n: data.periodExpiringSoonCount })}</p>}
-            </div>
-            <div style={styles.userDetailStatBox}>
-              <p style={styles.replyPreviewLabel}>{A('trialsLabel')}</p>
-              <p style={styles.userRowName}>{data?.trialsExtendedCount ?? '—'}</p>
             </div>
           </div>
 

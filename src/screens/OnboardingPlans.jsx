@@ -15,6 +15,7 @@ import AppIcon from '../icons/AppIcon'
 import { FREE_FEATURES, PREMIUM_FEATURES } from '../billing/planFeatures'
 import { paidPlanCents, annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
 import { formatAmount } from '../billing/formatAmount'
+import { apiUrl } from '../lib/apiUrl'
 
 const FONT = 'var(--font-bento)'
 
@@ -26,7 +27,7 @@ export default function OnboardingPlans({ lang, onContinue, onBack }) {
   const [currency, setCurrency] = useState(() => currencyForCountry(null, lang))
   useEffect(() => {
     let cancelled = false
-    fetch('/api/geo').then(res => res.json()).then(({ country }) => {
+    fetch(apiUrl('/api/geo')).then(res => res.json()).then(({ country }) => {
       if (!cancelled && country) setCurrency(currencyForCountry(country, lang))
     }).catch(() => {})
     return () => { cancelled = true }

@@ -36,7 +36,11 @@ const ROW_STYLE = { bg: 'var(--bento-line)', icon: 'var(--bento-ink)' }
 
 // items: [{ key, icon, label, sub, node }] — `node` é o conteúdo do painel
 // daquela ferramenta (só montado quando aberto). Um item com `onPress` no
-// lugar de `node` é uma linha que leva a outra tela (ex: a sala do grupo).
+// lugar de `node` é uma linha que leva a outra tela (ex: a sala do grupo)
+// ou só dispara uma ação (ex: o áudio do capítulo, que toca no mini-player
+// do rodapé da leitura e continua com a folha fechada — item R9). Nada que
+// precise continuar vivo depois de fechar pode morar num `node`: o painel
+// desmonta junto com a folha.
 // extra: nós avulsos no fim
 // da lista (ex: "Perguntar à IA"). subtitle: linha "{livro} {capítulo} ·
 // tudo que era barra lateral" do quadro — montada por quem chama, que é
