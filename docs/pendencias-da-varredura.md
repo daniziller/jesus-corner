@@ -241,13 +241,9 @@ Feito em 9/12/2026. A exportação lê o registro inteiro em páginas e mantém 
 
 Feito em 9/12/2026. O painel monta só a versão do tamanho de tela atual: as métricas são buscadas uma vez e cada abertura entra uma vez só no registro de acesso. Ficou de fora o opcional de mostrar o custo real de IA do mês ao lado do estimado do dia. Teste em `scripts/test-painel-admin.mjs` (cobre também S5 e S6).
 
-### Documento de LGPD não cita as conversas com a IA
+### ~~Documento de LGPD não cita as conversas com a IA~~ Feito
 
-As conversas com a IA sobre o texto (e os rascunhos de pedido de oração) são conteúdo pessoal guardado por 60 dias, mas o documento de privacidade interno não lista essa tabela; ele ainda fala de tabelas de IA que não existem (ai_conversations e ai_messages).
-
-**O que fazer:** Em `docs/lgpd.md`, acrescentar text_ai_chats na tabela 'Dados sensíveis' (perto da linha 100), com a retenção de 60 dias definida em `api/retention.js`, e na seção 6 trocar ai_conversations/ai_messages por text_ai_chats.
-
-**Arquivos:** `docs/lgpd.md`
+Feito em 9/12/2026. Em `docs/lgpd.md`: `text_ai_chats` entrou na tabela de dados sensíveis, com o que é guardado em cada caso, os 60 dias de `api/retention.js`, a exportação e a exclusão junto com a conta. Na seção 6, `ai_conversations`/`ai_messages` (que não existem) viraram `text_ai_chats`. A linha da Anthropic nos operadores deixou de dizer "futuro": hoje ela recebe, pelo Vercel AI Gateway, o texto da escrita assistida, só com o consentimento `ai_processing`.
 
 ### Passagens famosas da busca aparecem em português para quem usa em inglês (N10)
 

@@ -105,6 +105,7 @@ família, vício, depressão, conflito conjugal. Isso é **dado de saúde e de v
 | `group_prayer_requests` · `group_prayer_comments` | pedidos e comentários compartilhados com o grupo — saúde, vida íntima |
 | `user_data.completed_keys` · `studies_completed` | padrão de leitura, que revela intensidade da prática |
 | `friend_activity` | atividade religiosa exposta a terceiros |
+| `text_ai_chats` | conversas com a IA sobre o texto bíblico (pergunta e resposta por extenso, pode conter desabafo pessoal) e, das perguntas sobre um trecho, a pergunta escrita; do pedido de oração assistido só marcadores (`[pedido de oração]`/`[rascunho]`), nunca o texto. Guardado por **60 dias** (`api/retention.js`), entra na exportação de dados e sai com a exclusão da conta (`on delete cascade`) |
 
 ### Operadores e transferência internacional
 
@@ -119,7 +120,7 @@ Todos fora do Brasil:
 | Apple / Google | identificadores de compra |
 | API.Bible | requisições de texto bíblico |
 | Google Fonts (CDN) | **IP de todo visitante**, a cada carregamento |
-| Anthropic (**futuro**) | trecho lido e conteúdo das conversas |
+| Anthropic (pelo Vercel AI Gateway) | trecho lido e o texto que a pessoa manda para a escrita assistida (perguntas, conversas, pedidos), só com o consentimento `ai_processing` |
 
 ---
 
@@ -289,8 +290,9 @@ Antes de ligar para usuário real:
 2. Consentimento próprio ao ativar o recurso, não herdado do cadastro;
 3. Verificar a política de retenção e de uso para treinamento da API — e
    deixar isso explícito para o usuário;
-4. Definir retenção de `ai_conversations` e `ai_messages` e permitir que o
-   usuário apague o histórico;
+4. Definir retenção do histórico das conversas (`text_ai_chats`: 60 dias,
+   em `api/retention.js`) e permitir que o usuário apague o histórico (sai
+   com a exclusão da conta);
 5. Enviar o mínimo: referência do capítulo e a pergunta, sem anexar perfil,
    nome ou histórico de leitura.
 
