@@ -76,13 +76,9 @@ O app ainda reconhece os produtos antigos premium_ai porque versões antigas do 
 
 **Arquivos:** `src/billing/storeTiers.js`, `scripts/test-assinatura.mjs`
 
-### Resumo da leitura e sugestões de pergunta podem gerar IA paga a cada pedido (R-x1)
+### ~~Resumo da leitura e sugestões de pergunta podem gerar IA paga a cada pedido (R-x1)~~ Resolvido
 
-O resumo da leitura e as sugestões de pergunta foram pensados para serem gerados uma vez por trecho e depois servidos pelo cache da Vercel. Mas o app manda o login da pessoa em cada pedido, e o cache da Vercel pode não guardar respostas a pedidos com login. Nesse caso, cada pessoa que abre o mesmo trecho dispara uma nova chamada de IA paga, que também gasta a cota mensal de IA dela.
-
-**O que fazer:** Teste em produção. Abra o app no navegador do computador com uma conta Premium e abra as ferramentas do desenvolvedor, na aba Rede (Network). Abra duas vezes o resumo do mesmo trecho (de preferência com duas contas) e veja o cabeçalho 'x-vercel-cache' da chamada /api/generate-reading-summary. Se a segunda vez mostrar HIT, está certo e o item pode ser descartado. Se mostrar sempre MISS, decida entre duas opções: (a) pedir um cache no banco, com uma migração nova de duas tabelas que só o servidor grava; ou (b) aceitar o custo e trocar o cabeçalho para um cache privado, só no aparelho.
-
-**Arquivos:** `api/generate-reading-summary.js`, `api/suggest-passage-questions.js`, `src/aiChat/readingSummaryStore.js`, `src/aiChat/passageQuestionStore.js`
+Resolvido em 9/12/2026 pelo S1, sem precisar do teste em produção: o resumo da leitura, as sugestões de pergunta e a pergunta da semana agora ficam no cache compartilhado do banco (`ai_shared_cache`, migração 0096 aplicada), e a resposta sai como `private`.
 
 ### Avisos antigos de 'resumo semanal' (X6): conferido, falta só apagar o código
 
@@ -229,13 +225,9 @@ Quem lê em inglês não vê 22 versículos, porque o texto deles não está no 
 
 **Arquivos:** `scripts/build-bible-text.mjs`, `scripts/build-bible-search-index.mjs`, `public/bible-text/en-nlt/numbers.json`, `src/sw.js`
 
-### Resumo semanal: falta agendar novas tentativas no domingo (S4)
+### ~~Resumo semanal: falta agendar novas tentativas no domingo (S4)~~ Feito
 
-O envio do resumo semanal já lê todo mundo em ordem estável, não joga fora a semana se o texto escrito falhar e para sozinho antes do limite de tempo. Mas, se parar no meio (muita gente), quem ficou para trás só recebe se a função rodar de novo no mesmo domingo, e hoje existe um único horário agendado (23:00 UTC).
-
-**O que fazer:** Em vercel.json, dentro de "crons", acrescentar três entradas para o mesmo endereço, com 10 minutos de distância (nunca sobrepostas): {"path": "/api/send-weekly-digest", "schedule": "10 23 * * 0"}, {"path": "/api/send-weekly-digest", "schedule": "20 23 * * 0"} e {"path": "/api/send-weekly-digest", "schedule": "30 23 * * 0"}. Quem já recebeu é pulado automaticamente. Depois, publicar na Vercel.
-
-**Arquivos:** `vercel.json`, `api/send-weekly-digest.js`
+Feito em 9/12/2026. O `vercel.json` agenda quatro rodadas do resumo semanal no domingo (23:00, 23:10, 23:20 e 23:30 UTC). Cada rodada para sozinha antes de 5 minutos, então nunca se sobrepõem, e quem já recebeu é pulado. Quem ficou para trás numa rodada recebe na seguinte. Teste em `scripts/test-resumo-semanal-rodadas.mjs`. Entra em ação quando a branch for publicada.
 
 ### ~~Aviso enviado pelo painel: falha ao carregar aparelhos não aparece na tela (S5)~~ Feito
 
