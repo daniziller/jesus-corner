@@ -204,9 +204,20 @@ Feito em 9/12/2026. Voltar no cadastro agora reabre o questionário direto na te
 
 Quem lê em inglês não vê 22 versículos, porque o texto deles não está no arquivo. Em Números 1 e 2, o texto das tabelas de tribos aparece grudado ou no número de versículo errado. Exemplo: Números 1:6 mostra 'Tribe LeaderReuben Elizur son of Shedeur...'. O português (NVT) está completo. Nada disso mudou desde a varredura.
 
-**O que fazer:** Falta corrigir o script `scripts/build-bible-text.mjs` (função walkBlockItems) em três pontos: guardar o texto de faixas como '20-21' no primeiro versículo, separar as células das tabelas, e avisar em vez de descartar sem aviso texto que vem sem número de versículo. Depois é preciso rodar o script de novo, rodar também o `scripts/build-bible-search-index.mjs`, e trocar em `src/sw.js` o nome do cache de 'bible-text-cache-v2' para 'bible-text-cache-v3', para os aparelhos baixarem os arquivos novos. Para rodar o script, você precisa fornecer a chave API_BIBLE_KEY (conta em api.bible com licença da NLT) e uma máquina com acesso a rest.api.bible.
+**Feito (9/12/2026): correção do script.** A leitura do conteúdo da API agora fica em `scripts/lib/bibleTextParse.mjs`, com teste em `scripts/test-texto-biblico-nlt.mjs`:
+- Versículo agrupado (verseId "NUM.1.20-NUM.1.21"): o texto vai para o primeiro número. Antes ia para o último, e o primeiro sumia.
+- Tabelas: o cabeçalho fica de fora, as células são separadas por " — " e cada fileira começa numa linha nova.
+- Texto sem verseId fora dos títulos: vai para o versículo do último marcador. Sem marcador, vira aviso, em vez de sumir calado.
+- Ao terminar, o script lista os versículos que ainda faltam, os agrupados e os avisos. Versículos que a própria NLT omite, como Mateus 17:21, aparecem como faltando e estão certos.
+- A opção `--only=en` gera só a NLT.
 
-**Arquivos:** `scripts/build-bible-text.mjs`, `scripts/build-bible-search-index.mjs`, `public/bible-text/en-nlt/numbers.json`, `src/sw.js`
+**O que falta (precisa da chave):**
+1. Com `API_BIBLE_KEY` no `.env`, numa máquina com acesso a rest.api.bible, rodar `node --env-file=.env scripts/build-bible-text.mjs --only=en`.
+2. Conferir no relatório e em `public/bible-text/en-nlt/numbers.json` (Números 1 e 2) se o texto ficou certo. Os testes usam conteúdo montado à mão; o formato real da API só se confirma rodando.
+3. Rodar `node scripts/build-bible-search-index.mjs`.
+4. Trocar em `src/sw.js` o cache 'bible-text-cache-v2' por 'bible-text-cache-v3'.
+
+**Arquivos:** `scripts/build-bible-text.mjs`, `scripts/lib/bibleTextParse.mjs`, `scripts/build-bible-search-index.mjs`, `public/bible-text/en-nlt/numbers.json`, `src/sw.js`
 
 ### ~~Resumo semanal: falta agendar novas tentativas no domingo (S4)~~ Feito
 
