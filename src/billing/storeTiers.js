@@ -20,8 +20,14 @@
 // precisa ser configurado À MÃO no Play Console e no App Store Connect —
 // este arquivo não muda o que as lojas cobram.
 //
-// GOOGLE PLAY: um único produto de assinatura `premium`. googlePlayBasePlan
-// precisa bater exatamente com o Base plan ID cadastrado no Play Console.
+// GOOGLE PLAY (9/12/2026): um produto de assinatura POR PLANO —
+// `premium_monthly` e `premium_annual` — cada um com um único base plan
+// (`premium-monthly` / `premium-annual`) e sem ofertas. Antes era um
+// produto `premium` com os dois base plans, mas a cobrança do TWA
+// (androidbrowserhelper billing) sempre compra a PRIMEIRA oferta do
+// produto: não dá pra escolher o base plan, e quem tocasse no anual podia
+// pagar o mensal. googlePlayProductId e googlePlayBasePlan precisam bater
+// exatamente com o Product ID e o Base plan ID do Play Console.
 //
 // APPLE: appleProductId precisa bater com o Product ID cadastrado no App
 // Store Connect. `appleUsd`/`appleBrl` são o preço configurado lá — se a
@@ -31,6 +37,7 @@ export const PAID_PLANS = {
   month: {
     tier: 'premium', interval: 'month',
     brl: 27, usd: 7,
+    googlePlayProductId: 'premium_monthly',
     googlePlayBasePlan: 'premium-monthly',
     appleProductId: 'com.jesuscorner.app.premium.monthly',
     appleUsd: 7, appleBrl: 27,
@@ -38,6 +45,7 @@ export const PAID_PLANS = {
   year: {
     tier: 'premium', interval: 'year',
     brl: 270, usd: 70,
+    googlePlayProductId: 'premium_annual',
     googlePlayBasePlan: 'premium-annual',
     appleProductId: 'com.jesuscorner.app.premium.annual',
     appleUsd: 70, appleBrl: 270,
@@ -51,9 +59,9 @@ export const STORE_TIERS = { premium_monthly: PAID_PLANS.month, premium_annual: 
 // 9/12/2026, sem nenhuma assinatura de loja em produção (D3).
 const ALL_TIERS = STORE_TIERS
 
-// O productId único da assinatura no Google Play (todos os base plans vivem
-// dentro dele). Usado na compra via Digital Goods API / PaymentRequest.
-export const GOOGLE_PLAY_SUBSCRIPTION_ID = 'premium'
+// Os productIds do Google Play, na ordem mensal, anual — o que a tela pede
+// ao Digital Goods API pra mostrar o preço real.
+export const GOOGLE_PLAY_PRODUCT_IDS = Object.values(PAID_PLANS).map(p => p.googlePlayProductId)
 
 // 'year' | 'annual' → o plano anual; qualquer outra coisa → o mensal.
 export function normalizeInterval(interval) {
@@ -89,6 +97,13 @@ export function currencyForCountry(country, lang = 'pt') {
 export function findTierByGooglePlayBasePlan(basePlanId) {
   for (const key of Object.keys(ALL_TIERS)) {
     if (ALL_TIERS[key].googlePlayBasePlan === basePlanId) return { ...ALL_TIERS[key], key }
+  }
+  return null
+}
+
+export function findTierByGooglePlayProductId(productId) {
+  for (const key of Object.keys(ALL_TIERS)) {
+    if (ALL_TIERS[key].googlePlayProductId === productId) return { ...ALL_TIERS[key], key }
   }
   return null
 }

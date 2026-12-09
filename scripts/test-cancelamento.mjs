@@ -43,7 +43,7 @@ check('resumo semanal: confere Premium com os campos novos', [/'user_id, status,
 
 // ── Os três provedores gravam o cancelamento ────────────────────────────
 check('Stripe: cancel_at_period_end ou cancel_at', /p_cancel_at_period_end: !!\(subscription\.cancel_at_period_end \|\| subscription\.cancel_at\)/.test(ler('api/stripe-webhook.js')), true)
-check('Play: aviso e compra gravam o cancelamento', ['api/google-play-rtdn.js', 'api/verify-google-play-purchase.js'].map(f => /cancel_at_period_end: cancelAtPeriodEnd/.test(ler(f))), [true, true])
+check('Play: aviso e compra gravam o cancelamento', ['api/google-play-rtdn.js', 'api/_lib/googlePlay.js'].map(f => /cancel_at_period_end: cancelAtPeriodEnd/.test(ler(f))), [true, true])
 check('Apple: aviso e compra gravam o cancelamento (renovação desligada)', ['api/apple-server-notifications.js', 'api/verify-apple-purchase.js'].map(f => /cancel_at_period_end: cancelAtPeriodEnd/.test(ler(f))), [true, true])
 check('Apple: lê autoRenewStatus da renewal info', /info\?\.autoRenewStatus === 0/.test(ler('api/_lib/apple.js')), true)
 const mig = ler('supabase/migrations/0088_cancelamento_no_fim_do_periodo.sql')

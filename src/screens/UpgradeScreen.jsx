@@ -21,16 +21,24 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import {
   startCheckout, isPremiumActive, isCancelScheduled, getManageSubscriptionUrl,
-  getDigitalGoodsService, getPlaySkuDetails, startPlayBillingPurchase,
+  getDigitalGoodsService, getPlaySkuDetails, startPlayBillingPurchase, restorePlayPurchases,
   isIOSApp, getIOSProducts, startIOSPurchase,
 } from '../billing/subscriptionStore'
-import { PAID_PLANS, GOOGLE_PLAY_SUBSCRIPTION_ID, paidPlanCents, annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
+import { PAID_PLANS, GOOGLE_PLAY_PRODUCT_IDS, paidPlanCents, annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
 import { FREE_FEATURES, PREMIUM_FEATURES } from '../billing/planFeatures'
 import { formatAmount } from '../billing/formatAmount'
 import { redeemInviteCode } from '../invites/inviteStore'
 import { trackOnboardingEvent } from '../analytics/onboardingEvents'
 import Cabecalho from '../components/comunidade/Cabecalho'
 import { apiUrl } from '../lib/apiUrl'
+
+// Erro da compra → texto na tela (o resto cai em billing.checkoutError).
+const CHECKOUT_ERRORS = {
+  other_provider_active: 'billing.otherProviderActiveError',
+  play_payment_failed: 'billing.playPaymentError',
+  play_verify_pending: 'billing.playVerifyPending',
+  account_mismatch: 'billing.playAccountMismatch',
+}
 
 export default function UpgradeScreen({ session, subscription, onSubscriptionRefreshed, onBack }) {
   const { lang } = session
@@ -49,7 +57,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   const [redeemResult, setRedeemResult] = useState(null)
   // 'stripe' (web) | 'google_play' (TWA via Play) | 'apple' (app iOS)
   const [storeContext, setStoreContext] = useState('stripe')
-  const [storePrices, setStorePrices] = useState({}) // basePlanId/productId -> preço real da loja
+  const [storePrices, setStorePrices] = useState({}) // productId -> preço real da loja
 
   // A assinatura do Stripe só aparece no banco quando o webhook chega, e a
   // checagem do retorno do checkout (App.jsx) desiste depois de poucos
@@ -100,8 +108,8 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
     let cancelled = false
     async function loadStorePrices() {
       if (storeContext === 'google_play') {
-        // Uma assinatura só; o Digital Goods API devolve um item por base plan.
-        const details = await getPlaySkuDetails([GOOGLE_PLAY_SUBSCRIPTION_ID])
+        // Um produto por plano; o Digital Goods API devolve um item por produto.
+        const details = await getPlaySkuDetails(GOOGLE_PLAY_PRODUCT_IDS)
         if (!cancelled) setStorePrices(details)
       } else {
         const details = await getIOSProducts(Object.values(PAID_PLANS).map(pl => pl.appleProductId))
@@ -111,6 +119,18 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
     loadStorePrices()
     return () => { cancelled = true }
   }, [storeContext])
+
+  // Compra do Play que não chegou a ser confirmada (o app fechou no meio,
+  // caiu a rede): ao abrir esta tela sem Premium, o Play lista o que esta
+  // conta Google já assina e o servidor confere e libera.
+  useEffect(() => {
+    if (storeContext !== 'google_play' || premiumNow) return
+    let cancelled = false
+    restorePlayPurchases().then(restored => {
+      if (!cancelled && restored) Promise.resolve(refreshFnRef.current?.()).catch(() => {})
+    })
+    return () => { cancelled = true }
+  }, [storeContext, premiumNow])
 
   const isLifetime = subscription?.access_type === 'lifetime' && subscription?.status === 'active'
   const isRecurringActive = subscription?.access_type === 'recurring' && isPremiumActive(subscription)
@@ -128,7 +148,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   // de PAID_PLANS na moeda escolhida.
   function priceOf(iv) {
     const option = PAID_PLANS[iv]
-    const storeKey = storeContext === 'google_play' ? option.googlePlayBasePlan : option.appleProductId
+    const storeKey = storeContext === 'google_play' ? option.googlePlayProductId : option.appleProductId
     const storePrice = isStoreContext ? storePrices[storeKey] : null
     const cur = storePrice?.currency ? storePrice.currency.toLowerCase() : currency
     const cents = storePrice ? Math.round(parseFloat(storePrice.value) * 100) : paidPlanCents(currency, iv)
@@ -153,7 +173,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
     trackOnboardingEvent('checkout_started')
     try {
       if (storeContext === 'google_play') {
-        await startPlayBillingPurchase({ sku: GOOGLE_PLAY_SUBSCRIPTION_ID, basePlanId: plan.googlePlayBasePlan })
+        await startPlayBillingPurchase({ sku: plan.googlePlayProductId, basePlanId: plan.googlePlayBasePlan })
         window.location.href = '/?checkout=success'
       } else if (storeContext === 'apple') {
         await startIOSPurchase({ productId: plan.appleProductId })
@@ -164,7 +184,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
       }
     } catch (err) {
       if (err.message === 'user_cancelled') { setSubmitting(false); return }
-      setError(err.message === 'other_provider_active' ? t('billing.otherProviderActiveError', undefined, lang) : t('billing.checkoutError', undefined, lang))
+      setError(t(CHECKOUT_ERRORS[err.message] ?? 'billing.checkoutError', undefined, lang))
       setSubmitting(false)
     }
   }

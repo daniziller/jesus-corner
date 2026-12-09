@@ -10,7 +10,7 @@
 // OIDC assinado que o Pub/Sub também manda — considerar migrar pra isso
 // depois, é a opção mais correta.
 import { createClient } from '@supabase/supabase-js'
-import { getSubscriptionPurchase, playSubscriptionState } from './_lib/googlePlay.js'
+import { getSubscriptionPurchase, playSubscriptionState, playSubscriptionRow, acknowledgeSubscription } from './_lib/googlePlay.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
@@ -69,13 +69,15 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'lookup_failed' })
   }
 
-  // Sem linha nenhuma pra esse token — pode ser uma compra que nunca passou
-  // por api/verify-google-play-purchase.js (ex: teste manual no Play
-  // Console). Não tem user_id pra vincular sem isso, então só loga e
-  // confirma recebimento — não é um erro que valha a pena o Pub/Sub tentar
-  // de novo.
+  // Sem linha pra esse token: a compra aconteceu, mas o app não chegou a
+  // confirmar (fechou no meio, caiu a rede). O Play guarda quem comprou em
+  // obfuscatedExternalAccountId (o id da conta, mandado na compra), então
+  // dá pra liberar o acesso aqui mesmo — e reconhecer a compra antes que o
+  // Google a estorne em 3 dias.
   if (!existing) {
-    console.warn('No subscription row found for Play purchase token, skipping RTDN update')
+    const created = await createRowFromPurchase(purchase, purchaseToken)
+    if (created === 'error') return res.status(500).json({ error: 'create_failed' })
+    if (created === 'created') await acknowledgeQuietly(purchase, purchaseToken)
     return res.status(200).json({ received: true })
   }
 
@@ -92,5 +94,56 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'update_failed' })
   }
 
+  // Segunda chance do reconhecimento, caso a confirmação do app tenha
+  // gravado o acesso mas falhado no acknowledge.
+  await acknowledgeQuietly(purchase, purchaseToken)
+
   return res.status(200).json({ received: true })
+}
+
+async function acknowledgeQuietly(purchase, purchaseToken) {
+  try {
+    await acknowledgeSubscription(purchase, purchaseToken)
+  } catch (err) {
+    console.error('Failed to acknowledge Play purchase from RTDN:', err.message)
+  }
+}
+
+// 'created' | 'skipped' | 'error'. Só cria quando a compra está valendo,
+// tem dono conhecido e a conta não tem outro acesso que essa linha
+// apagaria (vitalício, ou outra assinatura ativa — nesse caso quem resolve
+// é a confirmação do app, que também cancela o Stripe).
+async function createRowFromPurchase(purchase, purchaseToken) {
+  const userId = purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId
+  const row = userId ? playSubscriptionRow({ userId, purchase, purchaseToken }) : null
+  if (!row || row.status !== 'active') {
+    console.warn('No subscription row for Play purchase token and nothing to create, skipping RTDN update')
+    return 'skipped'
+  }
+
+  const { data: current, error: currentErr } = await supabaseAdmin
+    .from('subscriptions')
+    .select('status, access_type')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (currentErr) {
+    console.error('Failed to look up account for Play RTDN:', currentErr.message)
+    return 'error'
+  }
+  if (current && (current.access_type === 'lifetime' || current.status === 'active' || current.status === 'trialing')) {
+    console.warn('Account already has access, leaving Play purchase for the app to confirm')
+    return 'skipped'
+  }
+
+  const { error: upsertErr } = await supabaseAdmin.from('subscriptions').upsert(row)
+  if (upsertErr) {
+    // Conta apagada (chave estrangeira) não é algo que um retry resolva.
+    if (upsertErr.code === '23503') {
+      console.warn('Play purchase belongs to an account that no longer exists')
+      return 'skipped'
+    }
+    console.error('Failed to create subscription from Play RTDN:', upsertErr.message)
+    return 'error'
+  }
+  return 'created'
 }

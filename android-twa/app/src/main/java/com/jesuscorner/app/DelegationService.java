@@ -1,6 +1,8 @@
 package com.jesuscorner.app;
 
 
+import com.google.androidbrowserhelper.playbilling.digitalgoods.DigitalGoodsRequestHandler;
+
 
 public class DelegationService extends
         com.google.androidbrowserhelper.trusted.DelegationService {
@@ -9,6 +11,7 @@ public class DelegationService extends
         super.onCreate();
 
         
+            registerExtraCommandHandler(new DigitalGoodsRequestHandler(getApplicationContext()));
+        
     }
 }
-

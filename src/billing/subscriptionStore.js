@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabaseClient'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { apiUrl } from '../lib/apiUrl'
+import { findTierByGooglePlayProductId } from './storeTiers'
 
 // A linha de subscriptions do usuário logado — RLS já filtra pra só a
 // própria linha (user_id é a PK, ver supabase/migrations/0016_subscriptions.sql),
@@ -90,10 +91,10 @@ export function getDigitalGoodsService() {
   return _digitalGoodsPromise
 }
 
-// Preço localizado de verdade (o que o Play vai cobrar). Passa o productId
-// único da assinatura (GOOGLE_PLAY_SUBSCRIPTION_ID) — o Digital Goods API
-// devolve um item por base plan/offer dentro dela. Chaveado por
-// itemId/basePlanId. Usar isso pra exibir valor, nunca o valor estático de
+// Preço localizado de verdade (o que o Play vai cobrar). Passa os
+// productIds dos planos (GOOGLE_PLAY_PRODUCT_IDS — um produto por plano);
+// o Digital Goods API devolve um item por produto. Chaveado por itemId
+// (= productId). Usar isso pra exibir valor, nunca o valor estático de
 // storeTiers.js (que é só fallback pré-loja).
 export async function getPlaySkuDetails(skus) {
   const service = await getDigitalGoodsService()
@@ -102,13 +103,27 @@ export async function getPlaySkuDetails(skus) {
   return Object.fromEntries(details.map(d => [d.itemId, d.price]))
 }
 
+// O que fazer com o erro de request.show(): só AbortError é a pessoa
+// fechando a folha do Play. Qualquer outro (Play indisponível, conta sem
+// forma de pagamento, produto não encontrado) precisa aparecer na tela —
+// antes tudo virava "cancelou" e o botão só voltava, sem explicação.
+export function classifyPlayPaymentError(err) {
+  return err?.name === 'AbortError' ? 'user_cancelled' : 'play_payment_failed'
+}
+
+async function verifyPlayPurchase(purchaseToken, basePlanId) {
+  return authorizedPost('/api/verify-google-play-purchase', { purchaseToken, basePlanId })
+}
+
 // Inicia uma compra via PaymentRequest + Digital Goods API. Diferente de
 // startCheckout, não devolve URL — a compra resolve dentro da própria
 // página. obfuscatedAccountId vincula a compra ao usuário logado, pro
 // backend confirmar depois (ver api/verify-google-play-purchase.js) que o
 // token pertence mesmo a quem está chamando — nunca confiamos no
-// purchaseToken sozinho. `sku` é o productId da assinatura;
-// `basePlanId` é o base plan escolhido (PAID_PLANS.month/year.googlePlayBasePlan).
+// purchaseToken sozinho. `sku` é o productId do plano escolhido
+// (PAID_PLANS.month/year.googlePlayProductId); `basePlanId`, o base plan
+// dele — só um último recurso pro servidor, que lê o plano da API.
+// Quem reconhece a compra (acknowledge) é o servidor.
 export async function startPlayBillingPurchase({ sku, basePlanId }) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('not_authenticated')
@@ -123,12 +138,55 @@ export async function startPlayBillingPurchase({ sku, basePlanId }) {
   let response
   try {
     response = await request.show()
-  } catch {
-    throw new Error('user_cancelled')
+  } catch (err) {
+    throw new Error(classifyPlayPaymentError(err))
   }
   const { purchaseToken } = response.details
   await response.complete('success')
-  return authorizedPost('/api/verify-google-play-purchase', { purchaseToken, basePlanId })
+  // A cobrança já aconteceu: se a confirmação falhar (rede), tenta mais
+  // uma vez; se falhar de novo, a compra fica pra recuperação
+  // (restorePlayPurchases, ao abrir a tela de novo) e pro aviso do Play no
+  // servidor (google-play-rtdn.js) — a pessoa não paga de novo.
+  try {
+    return await verifyPlayPurchase(purchaseToken, basePlanId)
+  } catch (err) {
+    if (err?.message === 'account_mismatch') throw err
+    try {
+      return await verifyPlayPurchase(purchaseToken, basePlanId)
+    } catch (err2) {
+      if (err2?.message === 'account_mismatch') throw err2
+      throw new Error('play_verify_pending')
+    }
+  }
+}
+
+// Recupera compras do Play que o app não chegou a confirmar (fechou no
+// meio, caiu a rede): o Play lista as assinaturas ativas desta conta Google
+// no aparelho e cada token é conferido de novo no servidor, que grava o
+// acesso e reconhece a compra. Devolve true se alguma ficou ativa. Nunca
+// lança — é um "tentar de novo" silencioso.
+export async function restorePlayPurchases() {
+  const service = await getDigitalGoodsService()
+  if (!service?.listPurchases) return false
+  let purchases = []
+  try {
+    purchases = await service.listPurchases()
+  } catch {
+    return false
+  }
+  let restored = false
+  for (const p of purchases ?? []) {
+    const tier = findTierByGooglePlayProductId(p.itemId)
+    if (!tier || !p.purchaseToken) continue
+    try {
+      const result = await verifyPlayPurchase(p.purchaseToken, tier.googlePlayBasePlan)
+      if (result?.active) restored = true
+    } catch {
+      // De outra conta do app (account_mismatch) ou servidor fora do ar:
+      // fica pra próxima.
+    }
+  }
+  return restored
 }
 
 // ─── Apple StoreKit (app iOS via Capacitor) ────────────────────────────────
