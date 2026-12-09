@@ -50,7 +50,8 @@ export function phaseGuidance(phase, lang) {
   const parts = [pick(phase.title), pick(phase.audioDescription ?? phase.description), ...(pick(phase.audioSteps ?? phase.steps) ?? [])]
     .map(stripHtml)
     .filter(Boolean)
-    .map(p => (/[.!?…:]$/.test(p) ? p : `${p}.`))
+    // Já termina em pontuação (também antes de aspas: `minha."`)? Não põe outro ponto.
+    .map(p => (/[.!?…:]["”'»]?$/.test(p) ? p : `${p}.`))
   return parts.join(' ')
 }
 
