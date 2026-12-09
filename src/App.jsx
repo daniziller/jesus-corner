@@ -163,13 +163,14 @@ import {
   sendGroupReadingPlan, respondToGroupReadingPlan,
 } from './groups/groupPlansStore'
 import { setRoomQuestion } from './groups/chapterRoomStore'
-import { getPendingFriendRequestsCount } from './friends/friendsStore'
+import { getPendingFriendRequestsCount, sendFriendRequestByUserId } from './friends/friendsStore'
 import { getMyProfile } from './profile/profileStore'
 import { getMySubscription, isPremiumActive } from './billing/subscriptionStore'
 import { resolveEntitlement } from './billing/entitlement'
 import { checkIsAdmin } from './admin/adminStore'
 import { applyPendingInvite } from './invites/inviteStore'
-import { savePendingFriendUsername, redeemPendingFriendUsername } from './friends/inviteLinkStore'
+import { savePendingFriendUsername, takePendingFriendLink } from './friends/inviteLinkStore'
+import FriendLinkSheet from './components/FriendLinkSheet'
 import { applyPendingOnboardingChoices } from './onboarding/pendingOnboardingChoices'
 import { installSystemBack, rearmSystemBack, shouldTrapSystemBack } from './navigation/systemBack'
 import { logActivity } from './activity/activityStore'
@@ -467,6 +468,9 @@ export default function App() {
   // A sessão caiu sem a pessoa tocar em "Sair" (token revogado, saiu em
   // outra aba deste aparelho): a tela de entrar explica o que aconteceu.
   const [sessionEndedNotice, setSessionEndedNotice] = useState(false)
+  // Link de amigo aberto (/d/usuario): a folha que pergunta antes de mandar
+  // o pedido (SH7, ver FriendLinkSheet e takePendingFriendLink).
+  const [friendLink, setFriendLink] = useState(null)
   // Abriu sem conseguir falar com o servidor e há uma conta salva neste
   // aparelho: mostra "Sem conexão" em vez da tela de entrar (ver OfflineScreen).
   const [offlineAtStart, setOfflineAtStart] = useState(false)
@@ -1155,10 +1159,12 @@ export default function App() {
       ])
       if (cancelled) return
       // Username de /d/:username salvo antes de existir sessão (ver
-      // App.jsx mais abaixo e src/friends/inviteLinkStore.js) — mesmo
-      // padrão de applyPendingInvite, só que não afeta assinatura,
-      // por isso fica fora do Promise.all de cima.
-      redeemPendingFriendUsername().catch(() => false)
+      // App.jsx mais abaixo e src/friends/inviteLinkStore.js) — não afeta
+      // assinatura, por isso fica fora do Promise.all de cima. Não manda o
+      // pedido: abre a folha que pergunta (FriendLinkSheet).
+      takePendingFriendLink(user.id)
+        .then(link => { if (link && !cancelled) setFriendLink(link) })
+        .catch(err => console.error('Failed to read the friend link', err))
 
       // Se um convite de acesso grátis acabou de ser aplicado, a assinatura
       // buscada acima (em paralelo) já está desatualizada — busca de novo
@@ -1591,10 +1597,11 @@ export default function App() {
   // src/friends/inviteLinkStore.js) — o app não tem roteamento de verdade
   // (é tudo estado do React), então quem abre /d/:username cai aqui uma vez
   // no carregamento: guarda o username e limpa a URL na hora, ANTES de
-  // saber se a pessoa já tem sessão ou não. redeemPendingFriendUsername()
-  // (chamada no bootstrap logo abaixo e em handleAuthenticated) é quem de
-  // fato manda o pedido, assim que existir sessão — cobre tanto quem já
-  // estava logado quanto quem precisa criar conta/entrar primeiro.
+  // saber se a pessoa já tem sessão ou não. takePendingFriendLink()
+  // (chamada no bootstrap e em handleAuthenticated), assim que existir
+  // sessão, descobre de quem é o link e abre a folha que pergunta antes de
+  // mandar o pedido (FriendLinkSheet) — cobre tanto quem já estava logado
+  // quanto quem precisa criar conta/entrar primeiro.
   useEffect(() => {
     const match = /^\/d\/([a-z0-9_]{3,20})\/?$/i.exec(window.location.pathname)
     if (!match) return
@@ -2579,7 +2586,9 @@ export default function App() {
       getCustomBookOrder(),
       getPlanPosition(),
     ])
-    redeemPendingFriendUsername().catch(() => false)
+    takePendingFriendLink(user.id)
+      .then(link => { if (link) setFriendLink(link) })
+      .catch(err => console.error('Failed to read the friend link', err))
     const finalSubscription = inviteApplied ? await getMySubscription() : mySubscription
     // O AuthScreen só chama onAuthenticated depois de resolver o próprio
     // gate de consentimento, então aqui já está em dia (limpa um eventual
@@ -3977,6 +3986,14 @@ export default function App() {
         onProfileUpdated={handleProfileUpdated}
       />
       <AiConsentSheet />
+      {friendLink && authUser && (
+        <FriendLinkSheet
+          lang={session.lang}
+          link={friendLink}
+          onSend={() => sendFriendRequestByUserId(friendLink.userId)}
+          onClose={() => setFriendLink(null)}
+        />
+      )}
       <Analytics />
     </div>
     </PlanClockContext.Provider>

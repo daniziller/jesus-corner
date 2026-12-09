@@ -706,6 +706,21 @@ export const STRINGS = {
       failed: 'Não deu para concluir agora. Veja a conexão e tente de novo.',
       working: 'Aguarde…',
     },
+    // Link de amigo (/d/usuario): o app pergunta antes de mandar o pedido
+    // (src/components/FriendLinkSheet.jsx).
+    friendLink: {
+      confirmTitle: 'Adicionar {name}?',
+      confirmText: 'Você abriu o link de amizade de {name}. Vocês aparecem como amigos quando {name} aceitar o pedido.',
+      send: 'Enviar pedido',
+      notNow: 'Agora não',
+      sentTitle: 'Pedido enviado',
+      sentText: 'Quando {name} aceitar, vocês aparecem como amigos na Comunidade.',
+      existsTitle: 'Já está a caminho',
+      existsText: 'Vocês já são amigos ou já existe um pedido entre vocês.',
+      notFoundTitle: 'Link não encontrado',
+      notFoundText: 'Esse link de amizade não existe mais. Peça um link novo para quem enviou.',
+      ok: 'Entendi',
+    },
     errorScreen: {
       title: 'Algo deu errado',
       body: 'Esta tela encontrou um problema. O que você já salvou continua guardado.',
@@ -4466,6 +4481,19 @@ export const STRINGS = {
       cancel: 'Cancel',
       failed: 'Couldn’t finish right now. Check your connection and try again.',
       working: 'Please wait…',
+    },
+    friendLink: {
+      confirmTitle: 'Add {name}?',
+      confirmText: 'You opened {name}’s friend link. You’ll show up as friends once {name} accepts the request.',
+      send: 'Send request',
+      notNow: 'Not now',
+      sentTitle: 'Request sent',
+      sentText: 'Once {name} accepts, you’ll show up as friends in Community.',
+      existsTitle: 'Already on its way',
+      existsText: 'You’re already friends, or there’s already a request between you.',
+      notFoundTitle: 'Link not found',
+      notFoundText: 'This friend link no longer exists. Ask whoever sent it for a new one.',
+      ok: 'Got it',
     },
     errorScreen: {
       title: 'Something went wrong',

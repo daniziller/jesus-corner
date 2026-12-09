@@ -199,13 +199,11 @@ Feito em 9/12/2026. Ao marcar um trecho, um capítulo ou "Marcar lidos", todos o
 
 **Para conferir no aparelho:** entrar num desafio de um livro já lido, reler um trecho até o fim e ver o capítulo contar no placar do desafio.
 
-### Abrir link de amigo envia pedido de amizade sem avisar a pessoa (SH7)
+### ~~Abrir link de amigo envia pedido de amizade sem avisar a pessoa (SH7)~~ Feito
 
-Quem abre um link /d/usuario já logado (ou entra logo depois) envia automaticamente um pedido de amizade para o dono do link. Nenhuma mensagem na tela diz que o pedido foi enviado ou que falhou. Assim, a pessoa pode mandar um pedido sem saber.
+Feito em 9/12/2026. Abrir o link /d/usuario não manda mais o pedido sozinho. Assim que existe sessão (já logado ou depois de entrar), o app mostra uma folha "Adicionar fulano?" com "Enviar pedido" e "Agora não". Depois do envio, a folha mostra o resultado: "Pedido enviado", "Já está a caminho" (já são amigos ou já existe pedido) ou, se falhar, um aviso na própria folha para tentar de novo. Link de usuário que não existe mais mostra "Link não encontrado"; o próprio link não pergunta nada. Conferido numa página de teste com os quatro casos. Folha em `src/components/FriendLinkSheet.jsx`, teste em `scripts/test-link-amigo.mjs`.
 
-**O que fazer:** Em `src/App.jsx`, nos dois lugares que chamam redeemPendingFriendUsername (linhas 1104 e 2460), usar o resultado. Se deu certo, mostrar 'Pedido enviado.' (o texto já existe em translations.js, addFriends.requestSent) ou abrir Comunidade na seção de amigos. Se falhou, mostrar um aviso curto (texto novo em pt e en). Decisão opcional sua: pedir confirmação antes de enviar ('Adicionar @fulano?').
-
-**Arquivos:** `src/App.jsx`, `src/friends/inviteLinkStore.js`, `src/i18n/translations.js`
+**Para conferir no aparelho:** abrir o link de outra conta, logado e deslogado (entrando depois), e ver a pergunta aparecer.
 
 ### ~~Denúncia mostra a hora errada e ainda há erros técnicos crus em telas do grupo (C15)~~ Feito
 
