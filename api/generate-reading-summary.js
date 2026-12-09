@@ -1,9 +1,9 @@
 // Fecho da leitura — tela 37e do pacote 36-37 (ver
 // handoff-passos-36-37/HANDOFF-36-37-passos.md). Mesmo espírito de
 // api/generate-chapter-context.js/generate-reflection-questions.js: GET
-// com conta, cacheado na borda (o conteúdo é igual pra quem leu o mesmo
-// trecho — implicação técnica 6 do antigo ADENDO-identidade-e-IA.md,
-// reaproveitada aqui). Regra do handoff ("toda referência gerada passa
+// com conta, guardado no cache compartilhado ai_shared_cache (o conteúdo é
+// igual pra quem leu o mesmo trecho — implicação técnica 6 do antigo
+// ADENDO-identidade-e-IA.md, reaproveitada aqui). Regra do handoff ("toda referência gerada passa
 // pela checagem contra o texto da versão do usuário antes de aparecer"):
 // pickMoments() (_lib/readingSummaryCheck.js) confere cada "momento"
 // contra o texto bíblico real ANTES de devolver — um momento que não bate
@@ -11,7 +11,8 @@
 // meio-verificada (mesmo espírito de verifyCitation em
 // api/ask-about-passage.js).
 import { generateReadingSummary } from './_lib/ai.js'
-import { meterAi, aiFailureResponse, isAiBudgetReached } from './_lib/aiBudget.js'
+import { meterAi, aiFailureResponse, isAiBudgetReached, ensureAiBudget } from './_lib/aiBudget.js'
+import { readSharedCache, writeSharedCache, PRIVATE_CACHE_CONTROL } from './_lib/sharedCache.js'
 import { requireCaller } from './_lib/caller.js'
 import { pickMoments, summaryHasText, verificationReport } from './_lib/readingSummaryCheck.js'
 import { describeAiFailure } from './_lib/aiErrorReport.js'
@@ -39,8 +40,10 @@ function chapterFullText(chapterData) {
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'method_not_allowed' })
 
-  // Gerar exige o Premium e saldo no limite mensal de IA (api/_lib/aiBudget.js).
-  const who = await requireCaller(req, res, { needsAI: true, budget: true })
+  // Ver o fecho exige o Premium; o saldo no limite mensal de IA só é
+  // conferido se for preciso gerar (abaixo) — o que já está no cache
+  // compartilhado sai sem custo.
+  const who = await requireCaller(req, res, { needsAI: true })
   if (!who) return
 
   const { book, chStart, chEnd, lang } = req.query
@@ -50,6 +53,16 @@ export default async function handler(req, res) {
   if (!book || !VALID_BOOKS.has(book) || !Number.isInteger(startNum) || !Number.isInteger(endNum) || startNum < 1 || endNum < startNum || endNum - startNum >= MAX_CHAPTER_SPAN) {
     return res.status(400).json({ error: 'invalid_passage' })
   }
+
+  // Igual para quem lê o mesmo trecho no mesmo idioma: a primeira pessoa
+  // paga a geração, as próximas recebem do cache (api/_lib/sharedCache.js).
+  const cacheKey = `${book}:${startNum}-${endNum}`
+  const cached = await readSharedCache('reading-summary', cacheKey, cleanLang)
+  if (cached) {
+    res.setHeader('Cache-Control', PRIVATE_CACHE_CONTROL)
+    return res.status(200).json({ ok: true, summary: cached })
+  }
+  if (!(await ensureAiBudget(res, who.caller.id))) return
 
   const bookNameForFolder = cleanLang === 'en' ? BOOK_EN_BY_PT[book] : book
   const versions = BIBLE_VERSIONS[cleanLang] ?? BIBLE_VERSIONS.pt
@@ -86,6 +99,8 @@ export default async function handler(req, res) {
   }
   if (!result) return res.status(502).json({ error: 'ai_generation_failed' })
 
-  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=2592000, stale-while-revalidate=86400')
+  // Só o que passou pela conferência dos momentos entra no cache.
+  await writeSharedCache('reading-summary', cacheKey, cleanLang, result)
+  res.setHeader('Cache-Control', PRIVATE_CACHE_CONTROL)
   return res.status(200).json({ ok: true, summary: result })
 }

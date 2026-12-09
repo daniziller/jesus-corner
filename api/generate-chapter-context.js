@@ -9,14 +9,14 @@
 //
 // Cache de verdade: chapter_contexts (migration 0060) — consulta ANTES de
 // gerar; só chama a IA na primeira vez que alguém abre um capítulo+idioma,
-// pra sempre (sem TTL). O Cache-Control abaixo continua além disso, como
-// uma segunda camada (borda da Vercel) — mais rápido que a consulta ao
-// banco pros capítulos mais lidos, mas quem garante "nunca gera duas
-// vezes" é a tabela, não o CDN.
+// pra sempre (sem TTL). A resposta vai como 'private' (S1 da varredura):
+// gerar exige login e Premium, então ela não pode ficar guardada na borda
+// da Vercel e ser servida a qualquer um; o cache de verdade é a tabela.
 import { createClient } from '@supabase/supabase-js'
 import { generateChapterContext } from './_lib/ai.js'
 import { meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { requireCaller } from './_lib/caller.js'
+import { PRIVATE_CACHE_CONTROL } from './_lib/sharedCache.js'
 import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
@@ -74,7 +74,7 @@ export default async function handler(req, res) {
     .maybeSingle()
   if (cacheErr) console.error('[generate-chapter-context] cache lookup failed:', cacheErr.message)
   if (cached?.context) {
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=2592000, stale-while-revalidate=86400')
+    res.setHeader('Cache-Control', PRIVATE_CACHE_CONTROL)
     return res.status(200).json({ ok: true, context: cached.context })
   }
 
@@ -116,10 +116,6 @@ export default async function handler(req, res) {
   const { error: cacheWriteErr } = await supabaseAdmin.from('chapter_contexts').insert({ book, chapter: chapterNum, lang: cleanLang, context })
   if (cacheWriteErr) console.error('[generate-chapter-context] cache write failed:', cacheWriteErr.message)
 
-  // Segunda camada, na borda da Vercel — mais rápido que a consulta ao
-  // banco pros capítulos mais lidos; quem garante "nunca gera duas vezes"
-  // é a tabela acima, não isto (esse cache pode expirar/ser purgado sem
-  // problema).
-  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=2592000, stale-while-revalidate=86400')
+  res.setHeader('Cache-Control', PRIVATE_CACHE_CONTROL)
   return res.status(200).json({ ok: true, context })
 }

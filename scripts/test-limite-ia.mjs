@@ -113,7 +113,8 @@ const semTeto = endpoints.filter(f => f !== 'send-weekly-digest.js').filter(f =>
 check('todo endpoint com IA confere o teto antes de gerar', semTeto, [])
 const semPremium = endpoints.filter(f => f !== 'send-weekly-digest.js').filter(f => { const s = ler(`api/${f}`); return !/if \(!ent\.hasAI\)/.test(s) && !/needsAI: true/.test(s) })
 check('todo endpoint com IA exige o Premium (o grátis não gera nada)', semPremium, [])
-check('resumo da leitura e pergunta da semana agora exigem Premium', [/needsAI: true, budget: true/.test(ler('api/generate-reading-summary.js')), /needsAI: true, budget: true/.test(ler('api/suggest-weekly-question.js'))], [true, true])
+// Exigem Premium; o saldo só é conferido antes de gerar (o cache compartilhado sai sem custo, ver test-cache-ia-compartilhado.mjs).
+check('resumo da leitura e pergunta da semana agora exigem Premium', [/needsAI: true \}/.test(ler('api/generate-reading-summary.js')), /needsAI: true \}/.test(ler('api/suggest-weekly-question.js'))], [true, true])
 const digest = ler('api/send-weekly-digest.js')
 check('resumo semanal: texto só para quem assina, consentiu a escrita assistida e tem saldo', [/premiumUsers\.has\(row\.user_id\) && aiConsent\.get\(row\.user_id\) && !\(await readBudget\(row\.user_id\)\)\.exhausted/.test(digest), /let summaryText = null/.test(digest)], [true, true])
 check('as telas do resumo semanal aguentam o resumo sem texto', [/\{current\.summary && \(/.test(ler('src/screens/WeeklySummaryTextScreen.jsx')), /const written = current\.summary \?\? null/.test(ler('src/screens/WeeklySummaryPrayerGroupScreen.jsx'))], [true, true])

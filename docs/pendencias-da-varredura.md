@@ -171,13 +171,11 @@ Feito em 9/12/2026. Antes de gerar, o servidor reserva US$0,02 no gasto do mês 
 
 Migração `supabase/migrations/0095_reserva_atomica_ia.sql` aplicada no Supabase em 9/12/2026: as três funções existem e só o servidor pode chamá-las. O código entra em produção quando a branch for mesclada.
 
-### Resumo, sugestões e pergunta da semana são gerados e pagos a cada pessoa (S1)
+### ~~Resumo, sugestões e pergunta da semana são gerados e pagos a cada pessoa (S1)~~ Feito; falta aplicar a migração 0096
 
-O resumo da leitura, as sugestões de pergunta e a pergunta da semana são iguais para todo mundo que lê o mesmo trecho, mas o app gera de novo (e paga a IA de novo) para cada assinante, porque o cache da Vercel não funciona em pedidos com login. Isso aumenta o custo e consome o limite mensal de IA de cada pessoa à toa. Além disso, essas respostas (e o contexto do capítulo) são marcadas como 'públicas' para cache, o que é errado para conteúdo que exige login.
+Feito em 9/12/2026. O resumo da leitura, as sugestões de pergunta e a pergunta da semana agora ficam guardados numa tabela só do servidor (`ai_shared_cache`), por tipo, trecho e idioma. A primeira pessoa paga a geração; as próximas recebem de lá, sem gastar o próprio limite de IA (o saldo só é conferido quando precisa gerar). Continua exigindo Premium. Essas três respostas e o contexto do capítulo agora saem como `private`, sem ficar na borda da Vercel. Sem a tabela, ou com o banco fora, os endpoints geram como antes. Para gerar de novo depois de mudar um prompt, basta apagar as linhas daquele tipo. Testado no banco de produção numa transação desfeita: só o servidor lê e grava, e um segundo pedido para o mesmo trecho mantém o primeiro. Lógica em `api/_lib/sharedCache.js`, teste em `scripts/test-cache-ia-compartilhado.mjs`.
 
-**O que fazer:** Criar uma nova migração com uma tabela de cache só para o servidor (ex.: ai_shared_cache com kind, key, lang, payload e unique(kind, key, lang)), no mesmo modelo de chapter_contexts. Em `api/generate-reading-summary.js`, `api/suggest-passage-questions.js` e `api/suggest-weekly-question.js`: procurar no cache antes de chamar a IA, devolver sem cobrar se achar, e gravar (com await) quando gerar. Nesses três e em `api/generate-chapter-context.js`, trocar o cabeçalho 'public, max-age=0, s-maxage=2592000, ...' por 'private'. Depois, aplicar a migração no Supabase.
-
-**Arquivos:** `api/generate-reading-summary.js`, `api/suggest-passage-questions.js`, `api/suggest-weekly-question.js`, `api/generate-chapter-context.js`, `supabase/migrations/`
+**Falta:** aplicar `supabase/migrations/0096_cache_ia_compartilhado.sql` no Supabase.
 
 ### O arquivo principal do app está perto do limite do modo offline
 
