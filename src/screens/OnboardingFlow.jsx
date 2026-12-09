@@ -272,6 +272,15 @@ export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null
               onIncrease={() => row.set(v => Math.min(STEP_MINUTES_MAX[row.key], v + STEP_MINUTES_STEP))}
             />
           ))}
+          {/* Quarto passo: Estudo. Não tem controle aqui — depende de um
+              estudo escolhido, o que acontece em Meu Plano. */}
+          <div style={s.studyRow}>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ ...s.stepLabel, color: 'var(--bento-ink)' }}>{L('studyStepLabel')}</span>
+              <span style={{ ...s.stepSub, color: 'var(--bento-t3)' }}>{L('studyStepSub')}</span>
+            </span>
+            <span style={s.studyLater}>{L('studyStepLater')}</span>
+          </div>
         </div>
         <div style={s.totalCard}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: readingMinutes > 0 ? '0 0 10px' : 0 }}>
@@ -541,6 +550,9 @@ const s = {
   stepBtn: { width: 44, height: 44, flexShrink: 0, borderRadius: 12, border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   stepBtnAccent: { width: 44, height: 44, flexShrink: 0, borderRadius: 12, border: 'none', background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   stepValueWrap: { width: 52, flexShrink: 0, textAlign: 'center' },
+  // Estudo (4º passo) — só aviso, borda tracejada, sem -/+.
+  studyRow: { borderRadius: 20, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 10, border: '1.5px dashed rgba(26,23,20,.22)' },
+  studyLater: { fontFamily: FONT, fontSize: 11, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--bento-t3)', flexShrink: 0 },
   stepValue: { fontFamily: FONT, fontSize: 20, fontWeight: 800, lineHeight: 1, letterSpacing: '-.6px' },
   stepUnit: { fontFamily: FONT, fontSize: 10, fontWeight: 600, lineHeight: 1, marginLeft: 2 },
   totalCard: { borderRadius: 20, background: 'var(--bento-sand)', padding: '14px 18px', margin: '0 0 12px' },
