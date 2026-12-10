@@ -1,8 +1,8 @@
 // Bíblia gravada — a Nova Almeida Atualizada narrada (BIBLE_AUDIO em
 // src/data/bibleVersions.js), tocada no lugar da voz sintetizada quando o
 // app está em português: na Bíblia em áudio (BibleListenProvider.jsx — a
-// chave Ler | Ouvir da aba Bíblia e o fone da leitura) e no modo "Prefiro
-// só ouvir" (HandsFreeScreen.jsx).
+// chave Ler | Ouvir da aba Bíblia e o fone da leitura) e no modo mãos-livres
+// (HandsFreeScreen.jsx).
 //
 // O link do MP3 de cada capítulo vem de api/bible-audio.js (a chave da
 // API.Bible fica no servidor) e vale cerca de uma hora; fica guardado na
@@ -107,7 +107,7 @@ function playUrl(el, url, onTime, startAt = 0) {
 //   onChapterStart(i)  — começou o capítulo i
 //   onProgress(f)      — progresso de 0 a 1 da sequência inteira
 //   betweenChapters(i) — antes do capítulo i (i > 0); pode devolver uma
-//                        promise (o som de aviso do "Prefiro só ouvir")
+//                        promise (o som de aviso do "Modo mãos-livres")
 //   onDone()           — terminou tudo
 //   onError(err, i)    — falhou no capítulo i; quem chama segue de lá com
 //                        a voz sintetizada. Depois de onError, nada mais toca.

@@ -1,4 +1,4 @@
-// Som de aviso do modo "Prefiro só ouvir" (HandsFreeScreen.jsx): duas
+// Som de aviso do modo mãos-livres (HandsFreeScreen.jsx): duas
 // notas curtas e suaves antes de cada troca de etapa, para quem está
 // dirigindo ou caminhando saber que vem um aviso. Gerado na hora com Web
 // Audio — sem arquivo para baixar, funciona offline.

@@ -103,7 +103,7 @@ export function planHeaderRight(kind, state, lang = 'pt') {
 // Antes e durante o plano o laranja NÃO começa direto (pedido dela,
 // 2026-12-09): leva ao Meu Plano, onde a pessoa vê/ajusta o dia e escolhe
 // como fazer; `extras` acrescenta embaixo dois botões menores, lado a
-// lado: "Ajustar plano" (action 'adjust') e "Prefiro só ouvir" (o modo on
+// lado: "Ajustar plano" (action 'adjust') e "Modo mãos-livres" (o modo on
 // the go, action 'listen').
 const PLAN_EXTRAS = [
   { labelKey: 'btnAdjust', icon: 'SlidersHorizontal', action: 'adjust' },

@@ -111,7 +111,7 @@ export const REFLECTION_DATA = [
         'Write a short sentence to remember this throughout the day.',
       ],
     },
-    // O que a voz lê no modo "Prefiro só ouvir" (HandsFreeScreen.jsx): quem
+    // O que a voz lê no modo mãos-livres (HandsFreeScreen.jsx): quem
     // está dirigindo ou caminhando não escreve.
     audioSteps: {
       pt: [

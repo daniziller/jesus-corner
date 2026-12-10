@@ -9,7 +9,7 @@
 // tela pra isso); o botão faz a ação do estado (onAction recebe
 // 'plan' | 'read' | 'adjust' | 'retry'). Antes e durante o plano, embaixo
 // do laranja, dois botões menores lado a lado (button.extras): "Ajustar
-// plano" (onAction('adjust')) e "Prefiro só ouvir" (onAction('listen'),
+// plano" (onAction('adjust')) e "Modo mãos-livres" (onAction('listen'),
 // o modo on the go).
 //
 // O círculo muda sozinho quando o passo é concluído: ao voltar pro Hoje,

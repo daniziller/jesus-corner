@@ -1,4 +1,4 @@
-// Modo mãos-livres ("on the go", o "Prefiro só ouvir" de Meu Plano) —
+// Modo mãos-livres ("on the go", o botão "Modo mãos-livres" de Meu Plano e do Hoje) —
 // conduz o plano do dia inteiro só por áudio: Oração → Leitura → Reflexão,
 // com os cronômetros rodando. Pensado pra ouvir dirigindo, caminhando ou
 // treinando, sem olhar/tocar na tela:

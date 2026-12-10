@@ -1,4 +1,4 @@
-// Modo "Prefiro só ouvir" e a gravação da NAA: os capítulos no formato da
+// Modo mãos-livres e a gravação da NAA: os capítulos no formato da
 // API.Bible, o endpoint do áudio (validação e resposta), o progresso, os
 // avisos falados e as telas que usam isso. Não chama a API.
 // node scripts/test-on-the-go.mjs
