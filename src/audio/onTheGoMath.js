@@ -1,5 +1,5 @@
 // onTheGoMath.js — parte pura do áudio gravado da NAA
-// (src/audio/recordedBible.js) e do modo "Prefiro só ouvir"
+// (src/audio/recordedBible.js) e do modo mãos-livres
 // (src/screens/HandsFreeScreen.jsx): sem React, sem rede, sem áudio.
 // Testes em scripts/test-on-the-go.mjs.
 import { usfmForBook } from '../data/usfmCodes.js'

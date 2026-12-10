@@ -100,17 +100,17 @@ function card(dayEntry, opts = {}) {
 
 const nada = card({})
 check('nada feito: estado, título e direita', [nada.kind, nada.title, nada.right], ['before', 'Gênesis 42', ['3 passos', '33 min']])
-check('nada feito: botão laranja "Abrir meu plano" → Meu Plano, com "Ajustar plano" e "Prefiro só ouvir" embaixo', nada.button, {
+check('nada feito: botão laranja "Abrir meu plano" → Meu Plano, com "Ajustar plano" e "Modo mãos-livres" embaixo', nada.button, {
   label: 'Abrir meu plano', primary: true, arrow: true, action: 'plan',
-  extras: [{ label: 'Ajustar plano', icon: 'SlidersHorizontal', action: 'adjust' }, { label: 'Prefiro só ouvir', icon: 'AudioLines', action: 'listen' }],
+  extras: [{ label: 'Ajustar plano', icon: 'SlidersHorizontal', action: 'adjust' }, { label: 'Modo mãos-livres', icon: 'AudioLines', action: 'listen' }],
 })
-check('em inglês: "Open my plan" / "Adjust plan" / "I\'d rather just listen"', [planButton('before', 'en').label, ...planButton('before', 'en').extras.map(x => x.label)], ['Open my plan', 'Adjust plan', "I'd rather just listen"])
+check('em inglês: "Open my plan" / "Adjust plan" / "Hands-free mode"', [planButton('before', 'en').label, ...planButton('before', 'en').extras.map(x => x.label)], ['Open my plan', 'Adjust plan', 'Hands-free mode'])
 check('nada feito: três linhas abertas, minutos à direita', nada.steps.map(s => [s.name, s.detail, s.done, s.right]), [['Oração', 'ACTS', false, '10 min'], ['Leitura', 'Gênesis 42', false, '15 min'], ['Reflexão', 'com perguntas', false, '8 min']])
 
 const meio = card({ prayer: true, prayerAt: at(6, 42) })
 check('no meio (H1): "1 de 3 passos" / "faltam 23 min"', [meio.kind, meio.right], ['during', ['1 de 3 passos', 'faltam 23 min']])
 check('no meio: "Continuar meu plano"', [meio.button.label, meio.button.primary, meio.button.action], ['Continuar meu plano', true, 'plan'])
-check('no meio: também oferece "Ajustar plano" e "Prefiro só ouvir"', meio.button.extras.map(x => x.action), ['adjust', 'listen'])
+check('no meio: também oferece "Ajustar plano" e "Modo mãos-livres"', meio.button.extras.map(x => x.action), ['adjust', 'listen'])
 check('no meio: oração "feita", as outras a fazer', meio.steps.map(s => [s.done, s.right]), [[true, 'feita'], [false, '15 min'], [false, '8 min']])
 check('cada passo anuncia nome, minutos e feito/a fazer', meio.steps.map(s => s.aria), ['Oração, 10 minutos, feita', 'Leitura, 15 minutos, a fazer', 'Reflexão, 8 minutos, a fazer'])
 
@@ -121,7 +121,7 @@ check('interrompido no primeiro passo: "0 de 3 passos" e "Continuar meu plano"',
 
 const tudo3 = card({ prayer: true, reading: true, reflection: true })
 check('tudo feito: "Plano completo" / soma, todos feitos', [tudo3.kind, tudo3.right, tudo3.steps.every(s => s.done)], ['done', ['Plano completo', '33 min'], true])
-check('tudo feito: botão secundário "Ver meu plano", sem seta e sem "só ouvir"', tudo3.button, { label: 'Ver meu plano', primary: false, arrow: false, action: 'plan' })
+check('tudo feito: botão secundário "Ver meu plano", sem seta e sem "Modo mãos-livres"', tudo3.button, { label: 'Ver meu plano', primary: false, arrow: false, action: 'plan' })
 
 const semHoje = todos.map((_, i) => i !== TUE)
 const descanso = card({}, { stepDays: { prayer: semHoje, reading: semHoje, study: nenhum, reflection: semHoje } })
