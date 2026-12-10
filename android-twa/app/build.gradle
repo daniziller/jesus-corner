@@ -62,7 +62,7 @@ android {
     namespace "com.jesuscorner.app"
     defaultConfig {
         applicationId "com.jesuscorner.app"
-        minSdkVersion 21
+        minSdkVersion 23
         targetSdkVersion 36
         versionCode 5
         versionName "1.0.0"
