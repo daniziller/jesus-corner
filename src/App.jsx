@@ -1246,7 +1246,6 @@ export default function App() {
       setGroupPlans(acceptedGroupPlans ?? [])
       setPendingGroupPlanInvites(pendingGroupPlans ?? [])
       setSubscription(finalSubscription)
-    setTrial(myTrial)
       setTrial(myTrial)
       setIsAdmin(adminStatus)
       // Consentimento em dia? Se a política mudou de versão desde o último
@@ -2708,6 +2707,7 @@ export default function App() {
     setGroupPlans(acceptedGroupPlans ?? [])
     setPendingGroupPlanInvites(pendingGroupPlans ?? [])
     setSubscription(finalSubscription)
+    setTrial(myTrial)
     setIsAdmin(adminStatus)
   }
 
