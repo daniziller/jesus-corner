@@ -34,7 +34,7 @@ const FORA = {
 const exportadas = new Set(EXPORT_SOURCES.map(s => s[2]))
 check('toda tabela ligada a uma pessoa entra na exportação (ou tem motivo pra ficar de fora)', [...ligadas].filter(t => !exportadas.has(t) && !FORA[t]).sort(), [])
 check('pelo menos 40 fontes (antes eram 10)', EXPORT_SOURCES.length >= 40, true)
-check('cada fonte filtra por uma coluna de id da pessoa', EXPORT_SOURCES.filter(s => !['user_id', 'requester_id', 'addressee_id', 'created_by', 'author_id', 'invitee_id', 'reporter_id', 'reported_user_id', 'target_user_id'].includes(s[4])).map(s => s[2]), [])
+check('cada fonte filtra por uma coluna de id da pessoa', EXPORT_SOURCES.filter(s => !['user_id', 'requester_id', 'addressee_id', 'created_by', 'author_id', 'invitee_id', 'reporter_id', 'reported_user_id', 'target_user_id', 'blocker_id'].includes(s[4])).map(s => s[2]), [])
 const push = EXPORT_SOURCES.find(s => s[2] === 'push_subscriptions')
 check('push: sem as chaves técnicas do aparelho', /p256dh|auth\b/.test(push[3]), false)
 const feitas = EXPORT_SOURCES.find(s => s[1] === 'denuncias_que_voce_fez')

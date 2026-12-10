@@ -33,6 +33,8 @@ export const EXPORT_SOURCES = [
   ['assinatura_e_uso', 'acessos_cortesia', 'access_grants', 'kind, reason, expires_at, revoked_at, created_at', 'user_id', ['created_at']],
   ['comunidade', 'amizades_que_voce_pediu', 'friendships', '*', 'requester_id', ['created_at']],
   ['comunidade', 'amizades_que_pediram_a_voce', 'friendships', '*', 'addressee_id', ['created_at']],
+  // Só quem VOCÊ bloqueou: quem bloqueou você não entra (revelaria a decisão de outra pessoa).
+  ['comunidade', 'pessoas_que_voce_bloqueou', 'user_blocks', 'blocked_id, created_at', 'blocker_id', ['created_at']],
   ['comunidade', 'atividade_mostrada_aos_amigos', 'friend_activity', 'type, payload, created_at', 'user_id', ['id']],
   ['comunidade', 'participacao_em_grupos', 'reading_group_members', 'group_id, status, role, joined_at, created_at, muted, silenced_until', 'user_id', ['group_id']],
   ['comunidade', 'grupos_que_voce_criou', 'reading_groups', 'id, name, created_at', 'created_by', ['id']],

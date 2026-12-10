@@ -274,6 +274,9 @@ export function commentActions(comment, { myUserId, isModerator, pinnedCount }) 
     ...(isModerator && !comment.pinned && pinnedCount < MAX_PINNED ? ['pin'] : []),
     ...(mine || isModerator ? ['delete'] : []),
     ...(!mine ? ['report'] : []),
+    // Bloquear só quando dá para saber quem é: no recado anônimo, o app
+    // não recebe o autor (e a lista de bloqueados revelaria o nome).
+    ...(!mine && !comment.anonymous && comment.userId ? ['block'] : []),
   ]
 }
 
