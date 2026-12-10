@@ -58,6 +58,10 @@ check('servidor: tabela ainda ausente (erro, sem dados) = grátis', await ent({}
 const app = ler('src/App.jsx')
 check('App soma o teste no acesso', /resolveEntitlement\(subscription, trial\)/.test(app), true)
 check('App começa o teste pendente nos dois carregamentos (login e bootstrap)', (app.match(/applyPendingTrialAndLoad\(user\)/g) || []).length, 2)
+// Os dois carregamentos precisam GUARDAR o teste na tela, não só começá-lo:
+// sem isso, quem entra depois de confirmar o e-mail via o grátis até
+// reabrir o app (bug achado no teste de ponta a ponta de 2026-12-10).
+check('App guarda o teste depois de cada carregamento (setTrial logo após setSubscription, nos dois)', (app.match(/setSubscription\(finalSubscription\)\n\s*setTrial\(myTrial\)/g) || []).length, 2)
 check('App esquece o teste ao sair', /setSubscription\(null\)\n\s*setTrial\(null\)/.test(app), true)
 check('App guarda ou limpa a escolha do onboarding', /if \(answers\.trial\) savePendingTrial\(\)\n\s*else clearPendingTrial\(\)/.test(app), true)
 check('App mostra o fim do teste uma vez', /entitlement\.trialOver && !trialEndDismissed && !trialEndSeen\(authUser\.id\)/.test(app), true)
