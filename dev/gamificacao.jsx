@@ -124,6 +124,7 @@ import GrupoOracao from '../src/components/comunidade/GrupoOracao'
 import GrupoConversa from '../src/components/comunidade/GrupoConversa'
 import GrupoPessoas from '../src/components/comunidade/GrupoPessoas'
 import AddFriendsScreen from '../src/screens/AddFriendsScreen'
+import PessoasBloqueadasScreen from '../src/screens/PessoasBloqueadasScreen'
 import UpgradeScreen from '../src/screens/UpgradeScreen'
 import OnboardingPlans from '../src/screens/OnboardingPlans'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks'
@@ -984,6 +985,8 @@ function ParteDoGrupoPreview({ ver }) {
     { id: 'c4', userId: 'u9', authorName: 'Saiu', anonymous: true, body: 'Recado de quem saiu do grupo.', createdAt: haPouco(300), pinned: true, pinnedAt: haPouco(200), likeCount: 0, likedByMe: false },
   ] }))[0]
   const comum = { lang: 'pt', groupId: 'g1', groupName: 'Grupo Semente', myUserId: 'u5', isModerator: moderador, onBack: () => alert('voltar para o grupo') }
+  // Bloquear: grava a chamada e, no mural, tira os recados da pessoa (como o banco faz).
+  const blockApi = { block: async id => { await gravar('bloquear', id); banco.recados = banco.recados.filter(x => x.userId !== id) } }
   if (ver === 'desafio') return (
     <GrupoDesafio
       {...comum} chapterCounts={{ Marcos: 16, Salmos: 150, Tiago: 5 }} blocks={BIBLE_BLOCKS} onOpenBible={(livro, cap) => alert(`abrir a Bíblia em ${livro} ${cap}`)}
@@ -1016,6 +1019,7 @@ function ParteDoGrupoPreview({ ver }) {
         pin: async (id, fixar) => { await gravar(fixar ? 'fixar' : 'desafixar', id); banco.recados = banco.recados.map(x => (x.id === id ? { ...x, pinned: fixar, pinnedAt: fixar ? new Date().toISOString() : null } : x)) },
         report: d => gravar('denunciar', d.messageId, d.reason),
       }}
+      blockApi={blockApi}
     />
   )
   return (
@@ -1026,6 +1030,7 @@ function ParteDoGrupoPreview({ ver }) {
         setRole: async (grupo, id, papel) => { await gravar('papel', id, papel); setMembros(l => l.map(m => (m.userId === id ? { ...m, role: papel } : m))) },
         invite: (grupo, id) => gravar('convidar', id),
       }}
+      blockApi={blockApi}
     />
   )
 }
@@ -1051,6 +1056,7 @@ function AmigosPreview() {
         requestByEmail: v => gravar('email', v),
         requestByUsername: async v => { if (v === 'ninguem') throw new Error('username_not_found'); await gravar('usuario', v) },
         requestByUserId: v => gravar('adicionar', v), remove: v => gravar('desfazer', v),
+        blocked: async () => [], block: async id => { await gravar('bloquear', id); banco.amigos = banco.amigos.filter(a => a.userId !== id) },
         inviteLink: async () => 'https://exemplo.app/d/diego',
       }}
     />
@@ -1199,6 +1205,16 @@ function Preview() {
   const livro = params.get('livro') ?? 'Jonas'
   const [draftState, setDraftState] = useState(null)
   if (screen === 'ordem') return <OrdemPreview />
+  // Perfil → Pessoas bloqueadas; `&bloqueadas=0`: a lista vazia.
+  if (screen === 'bloqueadas') return (
+    <PessoasBloqueadasScreen
+      lang={params.get('lang') === 'en' ? 'en' : 'pt'} onBack={() => alert('voltar ao Perfil')}
+      api={{
+        list: async () => (params.get('bloqueadas') === '0' ? [] : [{ userId: 'b1', name: 'Paulo Henrique', avatarUrl: null }, { userId: 'b2', name: 'Renata Lopes', avatarUrl: null }]),
+        unblock: async id => { await new Promise(r => setTimeout(r, 300)); window.__chamadas = [...(window.__chamadas ?? []), `desbloquear:${id}`] },
+      }}
+    />
+  )
   if (screen === 'amigos') return <div style={{ height: '100%' }}><AmigosPreview /><BottomNav activeTab="groups" onNavigate={t => alert(`aba: ${t}`)} lang={params.get('lang') === 'en' ? 'en' : 'pt'} /></div>
   if (screen === 'grupo') return <div style={{ height: '100%' }}>{params.get('ver') ? <ParteDoGrupoPreview ver={params.get('ver')} /> : <GrupoPreview />}<BottomNav activeTab="groups" onNavigate={t => alert(`aba: ${t}`)} lang={params.get('lang') === 'en' ? 'en' : 'pt'} /></div>
   if (screen === 'comunidade') return <div style={{ height: '100%', overflowY: 'auto' }}><ComunidadePreview /><BottomNav activeTab="groups" onNavigate={t => alert(`aba: ${t}`)} lang={params.get('lang') === 'en' ? 'en' : 'pt'} /></div>

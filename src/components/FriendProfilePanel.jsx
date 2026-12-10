@@ -25,7 +25,7 @@ import MontanhaTrilha from './gamificacao/MontanhaTrilha'
 import { trailPosition } from '../gamification/trilhaMath'
 import { stopLabel } from '../gamification/trilhaText'
 
-export function FriendProfilePanel({ friendUserId, lang, authUser, myFriendIds, onUnfriend, onFriendAdded }) {
+export function FriendProfilePanel({ friendUserId, lang, authUser, myFriendIds, onUnfriend, onBlock, onFriendAdded }) {
   const [profile, setProfile] = useState(null)
   const [summary, setSummary] = useState(null)
   const [friendsOfFriend, setFriendsOfFriend] = useState(null)
@@ -153,7 +153,10 @@ export function FriendProfilePanel({ friendUserId, lang, authUser, myFriendIds, 
         <p style={{ ...styles.bEmptyHint, marginTop: 8 }}>{t('groups.friendProfilePrivate', undefined, lang)}</p>
       )}
 
-      <button style={styles.bUnfriendLink} onClick={onUnfriend}>{t('groups.removeFriend', undefined, lang)}</button>
+      <div style={{ display: 'flex', gap: 18, marginTop: 10 }}>
+        <button style={styles.bUnfriendLink} onClick={onUnfriend}>{t('groups.removeFriend', undefined, lang)}</button>
+        {onBlock && <button style={styles.bUnfriendLink} onClick={onBlock} data-acao="block">{t('blocking.actionShort', undefined, lang)}</button>}
+      </div>
     </div>
   )
 }
@@ -177,5 +180,5 @@ const styles = {
   bFriendOfFriendTitle: { fontFamily: 'var(--font-bento)', fontSize: 10.5, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: 0 },
   bFriendOfFriendRow: { display: 'flex', alignItems: 'center', gap: 8 },
   bFriendOfFriendAdded: { fontFamily: 'var(--font-bento)', fontSize: 10.5, fontWeight: 700, color: 'var(--bento-t4)' },
-  bUnfriendLink: { display: 'block', marginTop: 10, border: 'none', background: 'none', padding: 0, fontFamily: 'var(--font-bento)', fontSize: 11.5, fontWeight: 700, color: 'var(--bento-accent)', cursor: 'pointer' },
+  bUnfriendLink: { display: 'block', minHeight: 32, border: 'none', background: 'none', padding: 0, fontFamily: 'var(--font-bento)', fontSize: 11.5, fontWeight: 700, color: 'var(--bento-accent)', cursor: 'pointer' },
 }

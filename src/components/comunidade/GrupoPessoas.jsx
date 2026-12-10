@@ -1,9 +1,13 @@
 // GrupoPessoas.jsx — as pessoas de um grupo: quem está nele (com o selo de
 // moderador), tornar alguém moderador ou tirar a moderação (só quem
-// modera) e convidar os amigos que ainda não estão no grupo.
+// modera), bloquear alguém (o "…" de cada pessoa) e convidar os amigos que
+// ainda não estão no grupo.
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../i18n'
 import Cabecalho from './Cabecalho'
+import AppIcon from '../../icons/AppIcon'
+import FolhaInferior from '../FolhaInferior'
+import FolhaBloquear from '../FolhaBloquear'
 import { e, Esqueleto } from './estilos'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { getFriends } from '../../friends/friendsStore'
@@ -12,7 +16,7 @@ import { plural, invitableFriends } from '../../comunidade/comunidadeMath'
 
 const realApi = { friends: getFriends, setRole: setMemberRole, invite: inviteFriendToGroup }
 
-export default function GrupoPessoas({ lang, groupId, groupName, members, isModerator, myUserId, focusInvite = false, onBack, onChange, api = realApi }) {
+export default function GrupoPessoas({ lang, groupId, groupName, members, isModerator, myUserId, focusInvite = false, onBack, onChange, api = realApi, blockApi }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const [friends, setFriends] = useState(null)
   const [invited, setInvited] = useState([])
@@ -20,6 +24,9 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
   // null, ou a chave do texto do erro (community.*).
   const [failed, setFailed] = useState(null)
   const inviteRef = useRef(null)
+  // O "…" de uma pessoa (a folha com Bloquear) e a confirmação.
+  const [menuFor, setMenuFor] = useState(null)
+  const [blocking, setBlocking] = useState(null)
 
   useEffect(() => {
     api.friends().then(setFriends).catch(err => { console.error('[grupo] amigos', err); setFriends([]) })
@@ -67,6 +74,11 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
                   {L(m.role === 'moderator' ? 'demote' : 'promote')}
                 </button>
               )}
+              {m.userId !== myUserId && (
+                <button type="button" style={s2.more} onClick={() => setMenuFor(m)} aria-label={t('blocking.moreAria', { name: m.name }, lang)} data-mais-pessoa={m.userId}>
+                  <AppIcon name="MoreHorizontal" size={18} strokeWidth={2.2} color="var(--bento-t2)" />
+                </button>
+              )}
             </div>
           ))}
         </section>
@@ -91,6 +103,25 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
           </section>
         )}
       </div>
+      {menuFor && (
+        <FolhaInferior onClose={() => setMenuFor(null)} labelledBy="opcoes-da-pessoa" fixed>
+          <h2 style={e.sheetTitle} id="opcoes-da-pessoa">{menuFor.name}</h2>
+          <button type="button" style={{ ...e.sheetRow, ...e.rowLast }} onClick={() => { setBlocking(menuFor); setMenuFor(null) }} data-acao="block">
+            <AppIcon name="Ban" size={18} strokeWidth={2.1} color="var(--bento-ink)" />
+            {t('blocking.action', { name: menuFor.name }, lang)}
+          </button>
+        </FolhaInferior>
+      )}
+      {blocking && (
+        <FolhaBloquear
+          lang={lang} userId={blocking.userId} name={blocking.name} api={blockApi}
+          onClose={() => setBlocking(null)} onBlocked={() => { setBlocking(null); onChange?.() }}
+        />
+      )}
     </div>
   )
+}
+
+const s2 = {
+  more: { width: 44, height: 44, flexShrink: 0, border: 'none', background: 'none', padding: 0, marginRight: -10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
 }

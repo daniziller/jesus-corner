@@ -11,6 +11,8 @@ import AppIcon from '../icons/AppIcon'
 import Cabecalho from '../components/comunidade/Cabecalho'
 import { e, Esqueleto } from '../components/comunidade/estilos'
 import { FriendProfilePanel } from '../components/FriendProfilePanel'
+import FolhaBloquear from '../components/FolhaBloquear'
+import { getBlockedUsers } from '../friends/blocksStore'
 import { avatarInitialsOf } from '../utils/avatarInitials'
 import { deriveProgress, pickActiveBlock, computeOverallStats } from '../utils/progress'
 import { getFriends, getPendingRequests, getSentPendingRequests, sendFriendRequest, sendFriendRequestByUserId, respondToFriendRequest, removeFriend } from '../friends/friendsStore'
@@ -37,6 +39,7 @@ const realApi = {
   requestByUsername: sendFriendRequestByUsername,
   requestByUserId: sendFriendRequestByUserId,
   remove: removeFriend,
+  blocked: getBlockedUsers,
   inviteLink: async name => inviteLinkFor(await getOrCreateMyUsername(name)),
 }
 
@@ -65,12 +68,17 @@ export default function AddFriendsScreen({ session, authUser, onBack, onChange, 
   const [openFriendId, setOpenFriendId] = useState(null)
   const [busy, setBusy] = useState(null)
   const [failed, setFailed] = useState(false)
+  // Quem eu bloqueei some das sugestões; `blockingFriend` é a confirmação aberta.
+  const [blockedIds, setBlockedIds] = useState([])
+  const [blockingFriend, setBlockingFriend] = useState(null)
 
   function reload() {
     api.friends().then(setFriends).catch(err => { console.error('[amigos] lista', err); setFriends(list => list ?? []) })
     api.pending().then(setPending).catch(err => console.error('[amigos] pedidos', err))
     // `sent` é opcional (a pré-visualização pode não ter).
     api.sent?.().then(setSentPending).catch(err => console.error('[amigos] pedidos enviados', err))
+    // `blocked` também é opcional (a pré-visualização pode não ter).
+    api.blocked?.().then(list => setBlockedIds(list.map(p => p.userId))).catch(err => console.error('[amigos] bloqueados', err))
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { reload(); api.groups().then(setGroups).catch(err => console.error('[amigos] grupos', err)) }, [])
@@ -97,7 +105,7 @@ export default function AddFriendsScreen({ session, authUser, onBack, onChange, 
   const friendIds = useMemo(() => new Set((friends ?? []).map(f => f.userId)), [friends])
   // Pula também quem já recebeu pedido meu — os recebidos (`pending`) e os
   // enviados contam igual como "pedido pendente".
-  const suggestions = friendSuggestions(groups, authUser?.id, friends, [...pending, ...sentPending])
+  const suggestions = friendSuggestions(groups, authUser?.id, friends, [...pending, ...sentPending]).filter(sug => !blockedIds.includes(sug.userId))
 
   async function act(id, action) {
     setBusy(id)
@@ -221,7 +229,7 @@ export default function AddFriendsScreen({ session, authUser, onBack, onChange, 
           </section>
         )}
         {(friends ?? []).filter(f => f.userId === openFriendId).map(f => (
-          <FriendProfilePanel key={f.userId} friendUserId={f.userId} lang={lang} authUser={authUser} myFriendIds={friendIds} onUnfriend={() => unfriend(f)} onFriendAdded={reload} />
+          <FriendProfilePanel key={f.userId} friendUserId={f.userId} lang={lang} authUser={authUser} myFriendIds={friendIds} onUnfriend={() => unfriend(f)} onBlock={() => setBlockingFriend(f)} onFriendAdded={reload} />
         ))}
 
         {suggestions.length > 0 && (
@@ -252,6 +260,13 @@ export default function AddFriendsScreen({ session, authUser, onBack, onChange, 
 
         <p style={s.privacy}>{L('friendsPrivacy')}</p>
       </div>
+      {blockingFriend && (
+        <FolhaBloquear
+          lang={lang} userId={blockingFriend.userId} name={blockingFriend.name} api={api.block ? { block: api.block } : undefined}
+          onClose={() => setBlockingFriend(null)}
+          onBlocked={id => { setBlockingFriend(null); setOpenFriendId(null); setBlockedIds(list => [...list, id]); reload(); onChange?.() }}
+        />
+      )}
     </div>
   )
 }

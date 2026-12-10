@@ -93,6 +93,7 @@ família, vício, depressão, conflito conjugal. Isso é **dado de saúde e de v
 | `subscriptions` | IDs de cliente Stripe/Apple/Google, status e valor pago |
 | `contact_messages` | nome, email, mensagem livre |
 | `onboarding_events` | `session_id`, etapa, `user_id` |
+| `user_blocks` (0099) | quem a pessoa bloqueou e quando — só quem bloqueou vê; entra na exportação (só os que ela bloqueou) e some com a exclusão da conta |
 | Vercel (edge) | IP de origem, país (`api/geo.js`, `invite-friend.js`) |
 
 ### Dados sensíveis

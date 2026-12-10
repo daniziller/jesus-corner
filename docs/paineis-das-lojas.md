@@ -220,7 +220,10 @@ os termos de uso dizem.
   > (18+); users confirm their age when they sign up. Community features
   > (reading groups, chapter rooms, prayer requests) only show content
   > from groups and friends the user joined; any message can be reported
-  > from its menu, and reports are reviewed within 24 hours. Answers to
+  > from its menu, and reports are reviewed within 24 hours. Users can
+  > block anyone from a message's menu, from a group's people list or from
+  > a friend's profile (blocked users' content disappears for both sides);
+  > the list is in Profile → Blocked people. Answers to
   > questions about the text always cite the Bible passage they rely on.
   > Accounts can be deleted in Profile → Delete my account.
 
@@ -236,12 +239,12 @@ os termos de uso dizem.
 
 ## 4. Pontos de atenção que ainda podem dar recusa
 
-- **Bloquear outra pessoa (Apple 1.2):** a Apple pede, em app com conteúdo
-  de usuários, um jeito de denunciar (o app tem), de tirar quem abusa do
-  serviço (o admin bloqueia contas) e, na leitura mais comum da regra, de
-  **a própria pessoa bloquear outra**. Hoje dá para desfazer amizade e sair
-  do grupo, mas não há um "Bloquear" entre usuários. É o ponto com mais
-  chance de recusa na Apple.
+- **Bloquear outra pessoa (Apple 1.2):** resolvido. Dá para bloquear pelo
+  "…" de um recado no mural do grupo, pelo "…" de cada pessoa na lista do
+  grupo e pelo perfil do amigo; a lista e o "Desbloquear" ficam em Perfil →
+  Pessoas bloqueadas. Bloquear esconde o conteúdo dos dois lados, desfaz a
+  amizade e impede pedido novo (migração 0099). Antes de enviar para a
+  revisão, aplique a migração no banco de produção.
 - **Permissões do iPhone:** câmera, fotos, microfone e reconhecimento de
   fala agora têm a frase de motivo no `Info.plist` (sem ela o iOS fecha o
   app ao usar o recurso). Confira ao testar: trocar a foto do perfil e
