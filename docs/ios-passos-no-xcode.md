@@ -31,6 +31,13 @@ servidor, e por isso assinatura, IA e o resto falhavam. Agora:
   já incluído no `Package.swift` pelo `npx cap sync ios`). O iPhone pede a
   permissão na tela do lembrete do questionário ou ao ligar em Perfil.
 
+- **Cena da janela** (11/12/2026): o Xcode novo exige o modelo de cenas
+  (UIScene); sem ele o app fecha ao abrir com "UIScene life cycle is
+  required for apps built with this SDK". O `Info.plist` ganhou
+  `UIApplicationSceneManifest`, que abre o `Main.storyboard`, e o
+  `AppDelegate.swift` ganhou a classe `SceneDelegate` (no mesmo arquivo, para
+  não precisar adicioná-lo ao alvo à mão).
+
 Os dois arquivos Swift **nunca foram compilados**: não havia Mac onde foram
 escritos. Se o Xcode apontar erro neles, veja "Se der errado" em cada passo.
 
