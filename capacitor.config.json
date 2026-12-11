@@ -1,5 +1,9 @@
 {
   "appId": "com.jesuscorner.app",
   "appName": "Jesus' Corner",
-  "webDir": "dist"
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#EDE8E2"
+  }
 }
