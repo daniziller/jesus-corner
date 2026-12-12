@@ -1,0 +1,24 @@
+// Certificado raiz da Apple (Apple Root CA - G3) usado para verificar as
+// compras e as notificações da App Store (api/_lib/apple.js). Público; a
+// impressão digital é a que a Apple publica.
+// node scripts/test-apple-raiz.mjs
+import { readFileSync } from 'node:fs'
+import { X509Certificate } from 'node:crypto'
+
+let failures = 0
+function check(label, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected)
+  if (!ok) failures++
+  console.log(`${ok ? 'OK ' : 'FALHOU'} ${label}${ok ? '' : `\n    esperado: ${JSON.stringify(expected)}\n    recebido: ${JSON.stringify(actual)}`}`)
+}
+
+const der = readFileSync(new URL('../api/_lib/AppleRootCA-G3.cer', import.meta.url))
+const cert = new X509Certificate(der)
+check('é o Apple Root CA - G3', /CN=Apple Root CA - G3/.test(cert.subject) && /O=Apple Inc\./.test(cert.subject), true)
+check('impressão digital SHA-256 da Apple', cert.fingerprint256, '63:34:3A:BF:B8:9A:6A:03:EB:B5:7E:9B:3F:5F:A7:BE:7C:4F:5C:75:6F:30:17:B3:A8:C4:88:C3:65:3E:91:79')
+check('auto-assinado (raiz)', cert.verify(cert.publicKey), true)
+check('válido até 2039', new Date(cert.validTo).getUTCFullYear(), 2039)
+check('apple.js lê este arquivo', /\['AppleRootCA-G3\.cer'\]/.test(readFileSync(new URL('../api/_lib/apple.js', import.meta.url), 'utf8')), true)
+
+if (failures) { console.log(`\n${failures} falha(s).`); process.exit(1) }
+console.log('\nTudo certo.')
