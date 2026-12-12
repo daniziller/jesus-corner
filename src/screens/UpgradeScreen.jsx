@@ -1,6 +1,6 @@
 // Tela de assinatura — duas versões (pedido dela, 2026-11-18): a grátis,
-// com recursos limitados, e o Premium, pago por mês (R$27 no Brasil, US$7
-// no resto do mundo) ou por ano (R$270 / US$70) —
+// com recursos limitados, e o Premium, pago por mês (R$29,90 no Brasil,
+// US$7,99 no resto do mundo) ou por ano (R$299,90 / US$79,99) —
 // PAID_PLANS em ../billing/storeTiers, os mesmos valores das lojas nativas
 // e do Stripe/web. O comparativo vem de
 // ../billing/planFeatures, a mesma lista que o onboarding mostra.

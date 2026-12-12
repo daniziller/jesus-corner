@@ -53,9 +53,9 @@ check('compra: acknowledge usa o productId do item', /subscriptionId: productId/
 // ── A linha da assinatura ───────────────────────────────────────────────
 const agora = Date.UTC(2026, 11, 9, 12)
 const linha = playSubscriptionRow({ userId: 'u1', purchase: compra(), purchaseToken: 'tok', nowMs: agora })
-check('linha: plano, preço e moeda vêm da compra', [linha.plan, linha.tier, linha.amount_cents, linha.currency, linha.status, linha.google_play_product_id], ['annual', 'premium', 27000, 'brl', 'active', 'premium-annual'])
+check('linha: plano, preço e moeda vêm da compra', [linha.plan, linha.tier, linha.amount_cents, linha.currency, linha.status, linha.google_play_product_id], ['annual', 'premium', 29990, 'brl', 'active', 'premium-annual'])
 check('linha: cancelamento no fim do período', playSubscriptionRow({ userId: 'u1', purchase: compra({ lineItems: [{ ...compra().lineItems[0], autoRenewingPlan: { autoRenewEnabled: false } }] }), purchaseToken: 'tok', nowMs: agora }).cancel_at_period_end, true)
-check('linha: base plan desconhecido cai no productId', playSubscriptionRow({ userId: 'u1', purchase: compra({ regionCode: 'US', lineItems: [{ productId: 'premium_monthly', expiryTime: '2027-01-09T00:00:00Z', offerDetails: { basePlanId: 'outro' } }] }), purchaseToken: 'tok', nowMs: agora })?.amount_cents, 700)
+check('linha: base plan desconhecido cai no productId', playSubscriptionRow({ userId: 'u1', purchase: compra({ regionCode: 'US', lineItems: [{ productId: 'premium_monthly', expiryTime: '2027-01-09T00:00:00Z', offerDetails: { basePlanId: 'outro' } }] }), purchaseToken: 'tok', nowMs: agora })?.amount_cents, 799)
 check('linha: plano que não é nosso → nada', playSubscriptionRow({ userId: 'u1', purchase: compra({ lineItems: [{ productId: 'x', offerDetails: { basePlanId: 'y' } }] }), purchaseToken: 'tok', nowMs: agora }), null)
 check('compra: cancelamento gravado (via playSubscriptionRow)', /cancel_at_period_end: cancelAtPeriodEnd/.test(ler('api/_lib/googlePlay.js')) && /playSubscriptionRow\(/.test(verify), true)
 check('compra: vitalício não é trocado; compra vencida não apaga outra assinatura', [/existing\?\.access_type === 'lifetime'/.test(verify), /row\.status !== 'active' && existing && existing\.google_play_purchase_token !== purchaseToken/.test(verify)], [true, true])

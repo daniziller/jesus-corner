@@ -114,7 +114,7 @@ O projeto Android agora tem a cobrança do Play (biblioteca `billing:1.2.0`, `Pa
 
 Mudança de produto: a cobrança do TWA sempre compra a primeira oferta do produto, então cada plano virou um produto próprio — `premium_monthly` (base plan `premium-monthly`) e `premium_annual` (base plan `premium-annual`), sem ofertas.
 
-**Falta (Play Console e computador):** criar os dois produtos de assinatura com esses IDs e preços (R$27 / US$7 por mês, R$270 / US$70 por ano) e ativar; dar à conta de serviço a permissão "Gerenciar pedidos e assinaturas"; gerar o app Android de novo (bubblewrap ou gradle) e subir a versão 5; testar com uma conta de teste de licença (compra, cancelamento e o reconhecimento).
+**Falta (Play Console e computador):** criar os dois produtos de assinatura com esses IDs e preços (R$29,90 / US$7,99 por mês, R$299,90 / US$79,99 por ano; antes R$27 / US$7 e R$270 / US$70) e ativar; dar à conta de serviço a permissão "Gerenciar pedidos e assinaturas"; gerar o app Android de novo (bubblewrap ou gradle) e subir a versão 5; testar com uma conta de teste de licença (compra, cancelamento e o reconhecimento).
 
 **Arquivos:** `api/_lib/googlePlay.js`, `api/verify-google-play-purchase.js`, `api/google-play-rtdn.js`, `src/billing/storeTiers.js`, `src/billing/subscriptionStore.js`, `src/screens/UpgradeScreen.jsx`, `android-twa/`
 

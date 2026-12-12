@@ -27,16 +27,16 @@ A compra de verdade o revisor testa na conta de teste da própria loja
 
 | Plano | Brasil | Resto do mundo | Google Play | App Store |
 | --- | --- | --- | --- | --- |
-| Mensal | R$27 | US$7 | produto `premium_monthly`, plano base `premium-monthly` | `com.jesuscorner.app.premium.monthly` |
-| Anual | R$270 | US$70 | produto `premium_annual`, plano base `premium-annual` | `com.jesuscorner.app.premium.annual` |
+| Mensal | R$29,90 | US$7,99 | produto `premium_monthly`, plano base `premium-monthly` | `com.jesuscorner.app.premium.monthly` |
+| Anual | R$299,90 | US$79,99 | produto `premium_annual`, plano base `premium-annual` | `com.jesuscorner.app.premium.annual` |
 
 - **Google Play:** os dois produtos são novos (desde o PR #300, um produto
   por plano). Crie, ponha os preços, deixe **sem ofertas** e ative. O
   produto antigo `premium` pode ficar inativo.
 - **App Store:** confira os dois produtos no mesmo grupo de assinaturas.
-  Se a tabela da Apple não tiver R$270/US$70 exatos, escolha o ponto mais
-  próximo e avise para atualizar `appleBrl`/`appleUsd` em
-  `src/billing/storeTiers.js`.
+  Os preços acima são pontos de preço da tabela da Apple (escolhidos em
+  12/12/2026) e valem igual no Google Play e no Stripe. Se um dia mudar o
+  preço numa loja, mude nas outras e em `src/billing/storeTiers.js`.
 - Os dois painéis aplicam os preços de outros países a partir do preço em
   dólar; confira só se nenhum país ficou com valor estranho.
 

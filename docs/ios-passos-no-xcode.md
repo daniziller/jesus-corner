@@ -186,8 +186,8 @@ de `src/billing/storeTiers.js`):
 
 | Plano   | Product ID                            | Preço (Brasil / EUA) |
 | ------- | ------------------------------------- | -------------------- |
-| Mensal  | `com.jesuscorner.app.premium.monthly` | R$27 / US$7          |
-| Anual   | `com.jesuscorner.app.premium.annual`  | R$270 / US$70        |
+| Mensal  | `com.jesuscorner.app.premium.monthly` | R$29,90 / US$7,99    |
+| Anual   | `com.jesuscorner.app.premium.annual`  | R$299,90 / US$79,99  |
 
 Se a tabela de preços da Apple não tiver o valor exato, escolha o mais
 próximo e avise para atualizar `appleBrl`/`appleUsd` em `storeTiers.js`.
