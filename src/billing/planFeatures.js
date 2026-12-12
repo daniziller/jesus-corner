@@ -4,7 +4,7 @@
 // diferentes. Os textos ficam em billing.features.* (translations.js).
 //
 // Pedido dela (2026-11-18): só duas versões — grátis, com recursos
-// limitados, e o Premium (R$27/mês no Brasil, US$7/mês no resto do mundo),
+// limitados, e o Premium (R$29,90/mês no Brasil, US$7,99/mês no resto do mundo),
 // com tudo. A lista espelha as travas de verdade do app: `hasPremium`
 // (App.jsx, lockedTabs e telas) e `hasAI` (que agora vem junto com o
 // Premium — ver billing/entitlement.js).

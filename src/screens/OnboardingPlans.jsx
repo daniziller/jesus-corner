@@ -3,8 +3,8 @@
 // claro o que o app oferece). Até aqui a pessoa montou um plano com
 // oração, leitura e reflexão e viu uma demonstração — sem saber que parte
 // disso é paga. Esta tela diz, antes do cadastro: o que é grátis para
-// sempre, o que o Premium acrescenta e quanto custa (R$27/mês ou R$270/ano
-// no Brasil, US$7/mês ou US$70/ano no resto do mundo).
+// sempre, o que o Premium acrescenta e quanto custa (R$29,90/mês ou R$299,90/ano
+// no Brasil, US$7,99/mês ou US$79,99/ano no resto do mundo).
 //
 // A lista é a mesma da tela de assinatura (billing/planFeatures.js), pra
 // as duas nunca prometerem coisas diferentes. Ninguém assina aqui: a conta

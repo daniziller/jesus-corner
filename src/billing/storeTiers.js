@@ -7,9 +7,11 @@
 // bater com o preço REAL configurado em cada loja.
 //
 // Pedido dela (2026-11-18): só duas versões do app — a grátis, com recursos
-// limitados, e o Premium, que tem tudo. O Premium se paga por mês (R$27 no
-// Brasil, US$7 no resto do mundo) ou por ano (R$270 / US$70 — preço
-// fechado em 9/12/2026: o anual sai pelo preço de 10 meses, ganha 2).
+// limitados, e o Premium, que tem tudo. O Premium se paga por mês (R$29,90
+// no Brasil, US$7,99 no resto do mundo) ou por ano (R$299,90 / US$79,99 —
+// o anual sai pelo preço de 10 meses, ganha 2). Preços de 12/12/2026: os
+// pontos de preço que ela escolheu no App Store Connect, iguais no Google
+// Play e no Stripe/web (antes: R$27 / US$7 e R$270 / US$70).
 // Acabou o "Premium + IA" separado.
 //
 // Os dois planos reaproveitam os IDs que já existiam nas lojas (base plans
@@ -36,19 +38,19 @@
 export const PAID_PLANS = {
   month: {
     tier: 'premium', interval: 'month',
-    brl: 27, usd: 7,
+    brl: 29.9, usd: 7.99,
     googlePlayProductId: 'premium_monthly',
     googlePlayBasePlan: 'premium-monthly',
     appleProductId: 'com.jesuscorner.app.premium.monthly',
-    appleUsd: 7, appleBrl: 27,
+    appleUsd: 7.99, appleBrl: 29.9,
   },
   year: {
     tier: 'premium', interval: 'year',
-    brl: 270, usd: 70,
+    brl: 299.9, usd: 79.99,
     googlePlayProductId: 'premium_annual',
     googlePlayBasePlan: 'premium-annual',
     appleProductId: 'com.jesuscorner.app.premium.annual',
-    appleUsd: 70, appleBrl: 270,
+    appleUsd: 79.99, appleBrl: 299.9,
   },
 }
 
@@ -78,13 +80,14 @@ export function paidPlanCents(currency, interval = 'month') {
   return Math.round(getPaidPlan(interval)[currency === 'brl' ? 'brl' : 'usd'] * 100)
 }
 
-// Quantos meses do mensal o anual economiza (12 × mensal − anual),
-// arredondando PARA BAIXO — o selo nunca promete mais do que a conta dá:
-// R$27 × 12 = R$324 contra R$270 → 2 meses; US$7 × 12 = US$84 contra
-// US$70 → 2 meses.
+// Quantos meses do mensal o anual economiza (12 × mensal − anual), no mês
+// inteiro mais próximo. Os preços terminam em ,90/,99, então a conta nunca
+// fecha redonda: R$29,90 × 12 = R$358,80 contra R$299,90 → 1,97 mês;
+// US$7,99 × 12 = US$95,88 contra US$79,99 → 1,99 mês. Arredondar para baixo
+// daria "1 mês", o que esconde a economia de quase 2 meses.
 export function annualFreeMonths(currency) {
   const monthly = paidPlanCents(currency, 'month')
-  return Math.max(0, Math.floor((monthly * 12 - paidPlanCents(currency, 'year')) / monthly))
+  return Math.max(0, Math.round((monthly * 12 - paidPlanCents(currency, 'year')) / monthly))
 }
 
 // Brasil paga em reais; o resto do mundo, em dólar. Sem país conhecido, o

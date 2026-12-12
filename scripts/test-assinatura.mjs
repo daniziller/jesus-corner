@@ -1,6 +1,6 @@
 // Testes da assinatura (pedido dela, 2026-11-18): só duas versões — grátis
-// e o Premium, por mês (R$27 no Brasil, US$7 fora) ou por ano (R$270 /
-// US$70).
+// e o Premium, por mês (R$29,90 no Brasil, US$7,99 fora) ou por ano
+// (R$299,90 / US$79,99), preços de 12/12/2026.
 // node scripts/test-assinatura.mjs
 import { readFileSync } from 'node:fs'
 import { PAID_PLANS, STORE_TIERS, paidPlanCents, annualFreeMonths, normalizeInterval, currencyForCountry, findTierByAppleProductId, findTierByGooglePlayBasePlan } from '../src/billing/storeTiers.js'
@@ -17,12 +17,13 @@ const ler = caminho => readFileSync(new URL(`../${caminho}`, import.meta.url), '
 
 // ── O preço ─────────────────────────────────────────────────────────────
 check('à venda: o Premium mensal e o anual, um tier só', [Object.keys(STORE_TIERS), Object.values(STORE_TIERS).map(p => [p.tier, p.interval])], [['premium_monthly', 'premium_annual'], [['premium', 'month'], ['premium', 'year']]])
-check('mensal: R$27 no Brasil, US$7 fora', [paidPlanCents('brl'), paidPlanCents('usd'), paidPlanCents('brl', 'month')], [2700, 700, 2700])
-check('anual: R$270 no Brasil, US$70 fora', [paidPlanCents('brl', 'year'), paidPlanCents('usd', 'year'), paidPlanCents('brl', 'annual')], [27000, 7000, 27000])
+check('mensal: R$29,90 no Brasil, US$7,99 fora', [paidPlanCents('brl'), paidPlanCents('usd'), paidPlanCents('brl', 'month')], [2990, 799, 2990])
+check('anual: R$299,90 no Brasil, US$79,99 fora', [paidPlanCents('brl', 'year'), paidPlanCents('usd', 'year'), paidPlanCents('brl', 'annual')], [29990, 7999, 29990])
+check('o preço da Apple é o mesmo das outras lojas', Object.values(PAID_PLANS).map(p => [p.appleBrl === p.brl, p.appleUsd === p.usd]), [[true, true], [true, true]])
 check('intervalo inválido vira mensal', [normalizeInterval('week'), normalizeInterval(undefined), normalizeInterval('year')], ['month', 'month', 'year'])
 check('anual ganha 2 meses nas duas moedas', [annualFreeMonths('brl'), annualFreeMonths('usd')], [2, 2])
 check('o anual reaproveita os IDs anuais que já existiam nas lojas', [PAID_PLANS.year.googlePlayBasePlan, PAID_PLANS.year.appleProductId], ['premium-annual', 'com.jesuscorner.app.premium.annual'])
-check('moeda desconhecida cai em dólar', paidPlanCents('eur'), 700)
+check('moeda desconhecida cai em dólar', paidPlanCents('eur'), 799)
 check('Brasil paga em reais; o resto do mundo, em dólar', [currencyForCountry('BR'), currencyForCountry('US'), currencyForCountry('PT'), currencyForCountry('JP', 'pt')], ['brl', 'usd', 'usd', 'usd'])
 check('sem país, o idioma decide', [currencyForCountry(null, 'pt'), currencyForCountry(null, 'en'), currencyForCountry('', 'pt')], ['brl', 'usd', 'brl'])
 
