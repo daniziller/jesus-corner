@@ -28,6 +28,7 @@ import {
 } from '../admin/masterModerationStore'
 import AdminMobileShell from './AdminMobileShell'
 import { downloadCsvRows } from '../admin/csv'
+import AccountsCard from '../admin/AccountsCard'
 import { blockBillingNote, blockBillingIsWarning } from '../admin/blockBillingNote'
 import { useIsDesktop } from '../utils/useIsDesktop'
 
@@ -212,6 +213,17 @@ function OverviewSection({ lang, onNavigate }) {
   function handleExport() {
     const rows = [
       ['metrica', 'valor'],
+      ['contas_criadas', metrics.accounts?.total ?? users.total],
+      ['contas_novas_7d', metrics.accounts?.last7d ?? ''],
+      ['contas_novas_30d', metrics.accounts?.last30d ?? ''],
+      ['pagando_agora', metrics.paid?.total ?? ''],
+      ['pagando_google_play', metrics.paid?.byStore?.google_play ?? ''],
+      ['pagando_app_store', metrics.paid?.byStore?.apple ?? ''],
+      ['pagando_site_stripe', metrics.paid?.byStore?.stripe ?? ''],
+      ['origem_app_play', metrics.origin?.signup?.google_play ?? ''],
+      ['origem_app_iphone', metrics.origin?.signup?.app_store ?? ''],
+      ['origem_site', metrics.origin?.signup?.web ?? ''],
+      ['origem_antes_do_registro', metrics.origin?.signup?.unknown ?? ''],
       ['assinantes_ativos', subscriptions.activeTotal],
       ['mrr_brl', (subscriptions.mrrCents.brl / 100).toFixed(2)],
       ['mrr_usd', (subscriptions.mrrCents.usd / 100).toFixed(2)],
@@ -281,6 +293,10 @@ function OverviewSection({ lang, onNavigate }) {
             <p style={styles.whiteStatValue}>{subscriptions.trialCount}</p>
             <p style={styles.whiteStatSubMuted}>{t('admin.overview.trialsExpiringSub', { count: subscriptions.trialsExpiringSoon }, lang)}</p>
           </div>
+        </div>
+
+        <div style={{ gridColumn: 'span 12' }}>
+          <AccountsCard lang={lang} accounts={metrics.accounts} paid={metrics.paid} origin={metrics.origin} />
         </div>
 
         <div style={{ gridColumn: 'span 5' }}>

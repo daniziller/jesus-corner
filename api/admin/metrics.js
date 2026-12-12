@@ -12,6 +12,7 @@ import { requireAdmin } from '../_lib/adminAuth.js'
 import { fetchAllPaged } from '../_lib/paged.js'
 import { brazilToday } from '../_lib/brazilDay.js'
 import { listAllUsers } from '../_lib/adminUsers.js'
+import { summarizeAccounts, countByOrigin, paidByStore } from '../_lib/accountMetrics.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
@@ -131,13 +132,13 @@ export default async function handler(req, res) {
   const [
     totalUsersRes, newByDayRes, subsRes, contactTotalRes, contactUnansweredRes, funnelEventsRes,
     sessionTodayRes, chaptersTodayRes, aiChatsTodayRes, pendingReportsRes,
-    groupsCountRes, groupMembersRes,
+    groupsCountRes, groupMembersRes, originRes,
   ] = await Promise.all([
     supabaseAdmin.rpc('admin_total_users'),
     supabaseAdmin.rpc('admin_new_users_by_day', { days_back: 30 }),
     // Paginado: uma linha por assinante — passando de 1.000, MRR/churn/
     // inadimplentes saíam calculados sobre uma fatia arbitrária.
-    fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id, access_type, status, plan, currency, amount_cents, current_period_end, created_at, updated_at', { order: ['user_id'] }),
+    fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id, access_type, status, plan, currency, amount_cents, current_period_end, created_at, updated_at, billing_provider', { order: ['user_id'] }),
     supabaseAdmin.from('contact_messages').select('*', { count: 'exact', head: true }),
     supabaseAdmin.from('contact_messages').select('*', { count: 'exact', head: true }).is('replied_at', null),
     funnelEventsQuery,
@@ -153,6 +154,9 @@ export default async function handler(req, res) {
     supabaseAdmin.from('ai_answer_reports').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     supabaseAdmin.from('reading_groups').select('id', { count: 'exact', head: true }),
     fetchAllPaged(supabaseAdmin, 'reading_group_members', 'user_id', { apply: q => q.eq('status', 'joined'), order: ['group_id', 'user_id'] }),
+    // Origem das contas (0100_origem_da_conta.sql). Antes da migração a
+    // tabela não existe: o cartão fica sem origem, o resto do painel segue.
+    fetchAllPaged(supabaseAdmin, 'account_origin', 'signup_platform, last_platform', { order: ['user_id'] }),
   ])
 
   const firstError = [totalUsersRes, newByDayRes, subsRes, contactTotalRes, contactUnansweredRes, funnelEventsRes, sessionTodayRes, chaptersTodayRes, aiChatsTodayRes, pendingReportsRes, groupsCountRes, groupMembersRes].find(r => r.error)
@@ -297,6 +301,12 @@ export default async function handler(req, res) {
       total: totalUsersRes.data ?? 0,
       newByDay: newByDayRes.data ?? [],
     },
+    // Cartão "Contas e origem" (2026-12-12): contas criadas, quem paga e
+    // por qual loja, e de onde as contas vêm. origin = null se a tabela
+    // ainda não existe ou falhou.
+    accounts: summarizeAccounts(totalUsersRes.data ?? 0, newByDayRes.data ?? [], todayKey),
+    paid: paidByStore(subs),
+    origin: originRes.error ? null : countByOrigin(originRes.data),
     subscriptions: {
       mrrCents: { brl: Math.round(mrrCents.brl), usd: Math.round(mrrCents.usd) },
       activeByPlan,
