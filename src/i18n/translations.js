@@ -3446,6 +3446,21 @@ export const STRINGS = {
       continueBtn: 'Continuar',
     },
     admin: {
+      // Cartão "Contas e origem" (src/admin/AccountsCard.jsx).
+      accounts: {
+        title: 'Contas e origem',
+        createdLabel: 'Contas criadas',
+        today: 'Hoje',
+        last7d: 'Últimos 7 dias',
+        last30d: 'Últimos 30 dias',
+        paidLabel: 'Pagando agora',
+        store: { google_play: 'Google Play', apple: 'App Store', stripe: 'Site (Stripe)' },
+        lifetimeNote: 'Fora do total: {n} com acesso vitalício.',
+        originLabel: 'De onde vêm as contas',
+        origin: { google_play: 'App da Play', app_store: 'App do iPhone', web: 'Site', unknown: 'Antes do registro' },
+        originMissing: 'A origem das contas começa a aparecer depois que o banco for atualizado.',
+        downloadsNote: 'Origem = onde a conta abriu o app pela primeira vez (registrado desde 12/12/2026). Downloads de verdade ficam no Play Console e no App Store Connect.',
+      },
       mfa: {
         kicker: 'Verificação em duas etapas',
         loading: 'Conferindo…',
@@ -7150,6 +7165,20 @@ export const STRINGS = {
       continueBtn: 'Continue',
     },
     admin: {
+      accounts: {
+        title: 'Accounts and origin',
+        createdLabel: 'Accounts created',
+        today: 'Today',
+        last7d: 'Last 7 days',
+        last30d: 'Last 30 days',
+        paidLabel: 'Paying now',
+        store: { google_play: 'Google Play', apple: 'App Store', stripe: 'Website (Stripe)' },
+        lifetimeNote: 'Not in the total: {n} with lifetime access.',
+        originLabel: 'Where accounts come from',
+        origin: { google_play: 'Play app', app_store: 'iPhone app', web: 'Website', unknown: 'Before tracking' },
+        originMissing: 'Account origin shows up once the database is updated.',
+        downloadsNote: 'Origin = where the account first opened the app (tracked since Dec 12, 2026). Actual downloads are in the Play Console and App Store Connect.',
+      },
       mfa: {
         kicker: 'Two-step verification',
         loading: 'Checking…',

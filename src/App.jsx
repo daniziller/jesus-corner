@@ -174,6 +174,7 @@ import { getPendingFriendRequestsCount, sendFriendRequestByUserId } from './frie
 import { getMyProfile } from './profile/profileStore'
 import { getMySubscription, isPremiumActive } from './billing/subscriptionStore'
 import { resolveEntitlement } from './billing/entitlement'
+import { recordAccountPlatform } from './analytics/accountPlatform'
 import { applyPendingTrialAndLoad, trialEndSeen, markTrialEndSeen, savePendingTrial, clearPendingTrial } from './billing/trialStore'
 import { checkIsAdmin } from './admin/adminStore'
 import { applyPendingInvite } from './invites/inviteStore'
@@ -1680,6 +1681,12 @@ export default function App() {
     poll()
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser?.id])
+
+  // Origem da conta (site, app da Play, app do iPhone) para o painel do
+  // admin — uma vez por abertura, depois da primeira pintura.
+  useEffect(() => {
+    if (authUser?.id) recordAccountPlatform(authUser.id)
   }, [authUser?.id])
 
   // Gamificação — na primeira abertura depois da atualização, a migração

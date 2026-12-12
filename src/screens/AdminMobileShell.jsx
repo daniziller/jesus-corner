@@ -16,6 +16,7 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { formatAmount } from '../billing/formatAmount'
 import { downloadCsvRows } from '../admin/csv'
+import AccountsCard from '../admin/AccountsCard'
 import { getAdminMetrics, searchAdminUsers, listAnswerReports, sendBroadcast } from '../admin/adminStore'
 import {
   getModerationCase, decideModerationCase, exportModerationLog,
@@ -271,6 +272,8 @@ function OverviewMobile({ lang, session, onOpenAlerts }) {
           <p style={styles.chipSubMuted}>{M('trialsConvert', { pct: subscriptions.trialConversionPct ?? '—' }, lang)}</p>
           <p style={styles.chipSubMuted}>{M('activeSuffix', undefined, lang)}</p>
         </div>
+
+        <AccountsCard lang={lang} accounts={metrics.accounts} paid={metrics.paid} origin={metrics.origin} compact />
 
         <div style={styles.whiteCard}>
           <div style={styles.cardTopRow}>
@@ -1186,6 +1189,14 @@ function MoreExportMobile({ lang, onBack }) {
     const m = await getAdminMetrics({ days: 30 })
     exportCsv(`jesus-corner-metricas-${new Date().toISOString().slice(0, 10)}.csv`, [
       ['metrica', 'valor'],
+      ['contas_criadas', m.accounts?.total ?? m.users.total],
+      ['pagando_agora', m.paid?.total ?? ''],
+      ['pagando_google_play', m.paid?.byStore?.google_play ?? ''],
+      ['pagando_app_store', m.paid?.byStore?.apple ?? ''],
+      ['pagando_site_stripe', m.paid?.byStore?.stripe ?? ''],
+      ['origem_app_play', m.origin?.signup?.google_play ?? ''],
+      ['origem_app_iphone', m.origin?.signup?.app_store ?? ''],
+      ['origem_site', m.origin?.signup?.web ?? ''],
       ['assinantes_ativos', m.subscriptions.activeTotal],
       ['mrr_brl', (m.subscriptions.mrrCents.brl / 100).toFixed(2)],
       ['dau', m.dau],
