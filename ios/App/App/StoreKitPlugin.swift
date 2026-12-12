@@ -30,6 +30,7 @@ public class StoreKitPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finishTransaction", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restorePurchases", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showManageSubscriptions", returnType: CAPPluginReturnPromise),
     ]
 
     // productIds: lista de com.jesuscorner.app.monthly.10 etc (ver
@@ -159,6 +160,26 @@ public class StoreKitPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
             }
             call.resolve(["transactions": restored])
+        }
+    }
+
+    // "Gerenciar assinatura": a tela de assinaturas da própria Apple, por
+    // cima do app. Diferente do link apps.apple.com/account/subscriptions,
+    // ela mostra também as assinaturas de TestFlight/Sandbox — é a que a
+    // Apple recomenda e a que o revisor consegue usar. Resolve quando a
+    // pessoa fecha a tela.
+    @objc func showManageSubscriptions(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            guard let scene = self.bridge?.viewController?.view.window?.windowScene else {
+                call.reject("no_window_scene")
+                return
+            }
+            do {
+                try await AppStore.showManageSubscriptions(in: scene)
+                call.resolve()
+            } catch {
+                call.reject("Failed to show manage subscriptions: \(error.localizedDescription)")
+            }
         }
     }
 }

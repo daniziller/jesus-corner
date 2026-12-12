@@ -264,11 +264,25 @@ export async function restoreIOSPurchases() {
 // via loja não têm portal próprio como o do Stripe — só dá pra gerenciar
 // pelo app oficial da loja (Play Store / Ajustes do iOS), não por uma URL
 // que o Jesus' Corner controla.
+// No app do iPhone, a assinatura da Apple abre a tela nativa de assinaturas
+// (AppStore.showManageSubscriptions) por cima do app e a função devolve
+// null — quem chama não navega. Essa tela mostra também as assinaturas de
+// teste (TestFlight/Sandbox, que é o que o revisor da Apple usa); o link
+// apps.apple.com só mostra as da loja de verdade. Se a tela nativa falhar,
+// cai no link.
 export async function getManageSubscriptionUrl(subscription) {
   if (subscription?.billing_provider === 'google_play') {
     return 'https://play.google.com/store/account/subscriptions?package=com.jesuscorner.app'
   }
   if (subscription?.billing_provider === 'apple') {
+    if (isIOSApp()) {
+      try {
+        await StoreKitPlugin.showManageSubscriptions()
+        return null
+      } catch (err) {
+        console.error('showManageSubscriptions failed, falling back to the App Store link', err)
+      }
+    }
     return 'https://apps.apple.com/account/subscriptions'
   }
   return openBillingPortalUrl()

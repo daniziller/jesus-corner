@@ -217,7 +217,8 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
     }
     try {
       const url = await getManageSubscriptionUrl(subscription)
-      window.location.href = url
+      // null: a tela de assinaturas da Apple já abriu por cima do app.
+      if (url) window.location.href = url
     } catch {
       // Sem portal pra abrir (ex: customer do Stripe não existe mais nesse
       // modo — ver api/create-portal-session.js) não é um beco sem saída:

@@ -202,7 +202,8 @@ export default function ProfileSheet({
     if (!canManageSubscription(subscription)) { go('upgrade'); return }
     try {
       const url = await getManageSubscriptionUrl(subscription)
-      window.location.href = url
+      // null: a tela de assinaturas da Apple já abriu por cima do app.
+      if (url) window.location.href = url
     } catch {
       go('upgrade')
     }
