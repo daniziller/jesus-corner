@@ -117,6 +117,25 @@ export default async function handler(req, res) {
   // registrado.
   const applePrice = currency === 'brl' ? (tier.appleBrl ?? tier.brl) : (tier.appleUsd ?? tier.usd)
 
+  // Uma assinatura da Apple pertence a uma conta do app por vez. A mesma
+  // conta Apple pode assinar de novo por outra conta do app (ex.: a antiga
+  // venceu e a pessoa criou outra); a Apple reaproveita o
+  // originalTransactionId. Sem isto ficavam duas linhas com o mesmo id: os
+  // avisos da Apple (apple-server-notifications.js) não sabiam qual
+  // atualizar e falhavam, e um aviso atrasado podia reativar a conta antiga.
+  if (status === 'active') {
+    const { error: transferErr } = await supabaseAdmin
+      .from('subscriptions')
+      .update({ apple_original_transaction_id: null, status: 'canceled', cancel_at_period_end: false, updated_at: new Date().toISOString() })
+      .eq('apple_original_transaction_id', originalTransactionId)
+      .neq('user_id', caller.id)
+      .neq('access_type', 'lifetime')
+    if (transferErr) {
+      console.error('Failed to detach Apple subscription from previous account:', transferErr.message)
+      return res.status(500).json({ error: 'save_failed' })
+    }
+  }
+
   const { error: upsertErr } = await supabaseAdmin.from('subscriptions').upsert({
     user_id: caller.id,
     billing_provider: 'apple',

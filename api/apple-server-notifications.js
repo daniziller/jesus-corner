@@ -61,11 +61,15 @@ export default async function handler(req, res) {
   const cancelAtPeriodEnd = status === 'active' && await appleCancelAtPeriodEnd(statusResponse, originalTransactionId, environment, notification.data?.signedRenewalInfo)
   const currentPeriodEnd = transaction.expiresDate ? new Date(transaction.expiresDate).toISOString() : null
 
-  const { data: existing, error: findErr } = await supabaseAdmin
+  // limit(1) em vez de maybeSingle: se um dia sobrar mais de uma linha com
+  // o mesmo id (verify-apple-purchase.js solta a da conta antiga), o aviso
+  // não pode falhar por isso.
+  const { data: rows, error: findErr } = await supabaseAdmin
     .from('subscriptions')
     .select('user_id')
     .eq('apple_original_transaction_id', originalTransactionId)
-    .maybeSingle()
+    .limit(1)
+  const existing = rows?.[0] ?? null
 
   if (findErr) {
     console.error('Failed to look up subscription for Apple notification:', findErr.message)
