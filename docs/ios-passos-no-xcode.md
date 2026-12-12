@@ -31,6 +31,23 @@ servidor, e por isso assinatura, IA e o resto falhavam. Agora:
   já incluído no `Package.swift` pelo `npx cap sync ios`). O iPhone pede a
   permissão na tela do lembrete do questionário ou ao ligar em Perfil.
 
+- **Cena da janela** (11/12/2026): o Xcode novo exige o modelo de cenas
+  (UIScene); sem ele o app fecha ao abrir com "UIScene life cycle is
+  required for apps built with this SDK". O `Info.plist` ganhou
+  `UIApplicationSceneManifest`, que abre o `Main.storyboard`, e o
+  `AppDelegate.swift` ganhou a classe `SceneDelegate` (no mesmo arquivo, para
+  não precisar adicioná-lo ao alvo à mão).
+
+- **Topo da tela** (11/12/2026): o app ocupava a tela inteira e o cabeçalho
+  ficava embaixo da barra de status e da Dynamic Island, onde o toque não
+  chega ao app. Agora `capacitor.config.json` tem `ios.contentInset:
+  "always"` (o conteúdo começa abaixo da barra de status, sem mudar o CSS
+  nem o site) e `ios.backgroundColor` na cor de fundo do app; o `Info.plist`
+  fixa o modo claro (`UIUserInterfaceStyle: Light`), porque o app não tem
+  tema escuro e, no modo escuro do iPhone, o texto da barra de status ficaria
+  branco sobre o fundo claro. Depois de mudar o `capacitor.config.json`,
+  rode `npx cap sync ios`.
+
 Os dois arquivos Swift **nunca foram compilados**: não havia Mac onde foram
 escritos. Se o Xcode apontar erro neles, veja "Se der errado" em cada passo.
 

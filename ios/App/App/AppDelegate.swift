@@ -47,3 +47,29 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+// Cena da janela do app (exigida pelo Xcode/iOS SDK novo: sem ela o app
+// fecha na abertura com "UIScene life cycle is required for apps built with
+// this SDK"). Fica neste arquivo, e não num arquivo próprio, para já estar no
+// alvo App do Xcode sem precisar adicioná-lo à mão.
+//
+// A janela e a tela principal (MainViewController) vêm do Main.storyboard,
+// ligado no Info.plist (UISceneConfigurations → UISceneStoryboardFile). Os
+// links que abrem o app passam pelo SceneDelegateProxy do Capacitor, que os
+// entrega aos plugins como antes faziam os dois métodos do AppDelegate acima.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        SceneDelegateProxy.shared.scene(scene, continue: userActivity)
+    }
+}
