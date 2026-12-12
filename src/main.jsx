@@ -4,6 +4,10 @@ import './index.css'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary'
 import { installAiConsentInterceptor } from './privacy/aiConsentGate'
+import { rememberPlayAppLaunch } from './billing/playApp'
+
+// Antes de tudo: o referrer do app da Play só existe nesta primeira página.
+rememberPlayAppLaunch()
 
 // Recarrega a página sozinha quando um novo service worker assume o
 // controle — achado corrigindo um caso real (2026-09-09): o registro do SW
