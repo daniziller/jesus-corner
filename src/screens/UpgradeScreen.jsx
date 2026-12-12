@@ -205,7 +205,8 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
     setError('')
     try {
       const url = await getManageSubscriptionUrl(subscription)
-      window.location.href = url
+      // null: a tela de assinaturas da Apple já abriu por cima do app.
+      if (url) window.location.href = url
     } catch {
       setError(t('billing.managePortalFallbackError', undefined, lang))
       setResubscribing(true)
