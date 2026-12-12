@@ -14,8 +14,8 @@
 // Play e no Stripe/web (antes: R$27 / US$7 e R$270 / US$70).
 // Acabou o "Premium + IA" separado.
 //
-// Os dois planos reaproveitam os IDs que já existiam nas lojas (base plans
-// `premium-monthly` e `premium-annual` no Google Play; produtos
+// Os dois planos reaproveitam os IDs que já existiam nas lojas (base plan
+// `premium-monthly` no Google Play — o anual mudou, ver abaixo; produtos
 // `com.jesuscorner.app.premium.monthly` e `...premium.annual` na Apple):
 // trocar o preço de um produto existente mantém quem já assina no preço
 // antigo e cobra o novo de quem assina daqui pra frente. O preço novo
@@ -24,7 +24,11 @@
 //
 // GOOGLE PLAY (9/12/2026): um produto de assinatura POR PLANO —
 // `premium_monthly` e `premium_annual` — cada um com um único base plan
-// (`premium-monthly` / `premium-annual`) e sem ofertas. Antes era um
+// ativo (`premium-monthly` / `premium-yearly`) e sem ofertas. Em 12/12/2026
+// o base plan anual antigo, `premium-annual`, apareceu com período MENSAL
+// (cobraria o preço do ano todo mês; ninguém chegou a assiná-lo): foi
+// desativado e trocado por `premium-yearly`, com período anual. O período
+// de um base plan ativo não se muda no Play Console, só se troca o plano. Antes era um
 // produto `premium` com os dois base plans, mas a cobrança do TWA
 // (androidbrowserhelper billing) sempre compra a PRIMEIRA oferta do
 // produto: não dá pra escolher o base plan, e quem tocasse no anual podia
@@ -48,7 +52,7 @@ export const PAID_PLANS = {
     tier: 'premium', interval: 'year',
     brl: 299.9, usd: 79.99,
     googlePlayProductId: 'premium_annual',
-    googlePlayBasePlan: 'premium-annual',
+    googlePlayBasePlan: 'premium-yearly',
     appleProductId: 'com.jesuscorner.app.premium.annual',
     appleUsd: 79.99, appleBrl: 299.9,
   },
