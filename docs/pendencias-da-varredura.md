@@ -112,7 +112,7 @@ Correções que não entraram na varredura: são maiores, precisam de migração
 
 O projeto Android agora tem a cobrança do Play (biblioteca `billing:1.2.0`, `PaymentActivity`/`PaymentService` no manifest e o `DigitalGoodsRequestHandler` no `DelegationService`; versionCode 5). O servidor reconhece a compra (acknowledge) logo depois de gravar a assinatura, e o aviso do Play (`google-play-rtdn.js`) reconhece de novo e cria a linha quando o app não chegou a confirmar, usando o id da conta que vem na compra (nunca por cima de vitalício ou de outra assinatura ativa). O app separa "a pessoa fechou" de "o Play falhou", mostra o aviso certo e, ao abrir a tela de assinatura sem Premium, recupera compras do Play não confirmadas.
 
-Mudança de produto: a cobrança do TWA sempre compra a primeira oferta do produto, então cada plano virou um produto próprio — `premium_monthly` (base plan `premium-monthly`) e `premium_annual` (base plan `premium-annual`), sem ofertas.
+Mudança de produto: a cobrança do TWA sempre compra a primeira oferta do produto, então cada plano virou um produto próprio — `premium_monthly` (base plan `premium-monthly`) e `premium_annual` (base plan `premium-annual`; desde 12/12/2026 `premium-yearly`, porque o `premium-annual` tinha período mensal), sem ofertas.
 
 **Falta (Play Console e computador):** criar os dois produtos de assinatura com esses IDs e preços (R$29,90 / US$7,99 por mês, R$299,90 / US$79,99 por ano; antes R$27 / US$7 e R$270 / US$70) e ativar; dar à conta de serviço a permissão "Gerenciar pedidos e assinaturas"; gerar o app Android de novo (bubblewrap ou gradle) e subir a versão 5; testar com uma conta de teste de licença (compra, cancelamento e o reconhecimento).
 

@@ -22,7 +22,7 @@ check('anual: R$299,90 no Brasil, US$79,99 fora', [paidPlanCents('brl', 'year'),
 check('o preço da Apple é o mesmo das outras lojas', Object.values(PAID_PLANS).map(p => [p.appleBrl === p.brl, p.appleUsd === p.usd]), [[true, true], [true, true]])
 check('intervalo inválido vira mensal', [normalizeInterval('week'), normalizeInterval(undefined), normalizeInterval('year')], ['month', 'month', 'year'])
 check('anual ganha 2 meses nas duas moedas', [annualFreeMonths('brl'), annualFreeMonths('usd')], [2, 2])
-check('o anual reaproveita os IDs anuais que já existiam nas lojas', [PAID_PLANS.year.googlePlayBasePlan, PAID_PLANS.year.appleProductId], ['premium-annual', 'com.jesuscorner.app.premium.annual'])
+check('o anual usa o base plan anual do Play e o produto anual da Apple', [PAID_PLANS.year.googlePlayBasePlan, PAID_PLANS.year.appleProductId], ['premium-yearly', 'com.jesuscorner.app.premium.annual'])
 check('moeda desconhecida cai em dólar', paidPlanCents('eur'), 799)
 check('Brasil paga em reais; o resto do mundo, em dólar', [currencyForCountry('BR'), currencyForCountry('US'), currencyForCountry('PT'), currencyForCountry('JP', 'pt')], ['brl', 'usd', 'usd', 'usd'])
 check('sem país, o idioma decide', [currencyForCountry(null, 'pt'), currencyForCountry(null, 'en'), currencyForCountry('', 'pt')], ['brl', 'usd', 'brl'])

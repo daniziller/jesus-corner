@@ -26,7 +26,7 @@ check('versionCode igual no gradle e no twa-manifest', JSON.parse(ler('android-t
 
 // ── Um produto por plano ────────────────────────────────────────────────
 check('productIds do Play, um por plano', GOOGLE_PLAY_PRODUCT_IDS, ['premium_monthly', 'premium_annual'])
-check('base plans continuam os mesmos', Object.values(PAID_PLANS).map(p => p.googlePlayBasePlan), ['premium-monthly', 'premium-annual'])
+check('base plans ativos no Play Console (o anual é premium-yearly desde 12/12/2026)', Object.values(PAID_PLANS).map(p => p.googlePlayBasePlan), ['premium-monthly', 'premium-yearly'])
 check('productId → plano', GOOGLE_PLAY_PRODUCT_IDS.map(id => findTierByGooglePlayProductId(id)?.interval), ['month', 'year'])
 const tela = ler('src/screens/UpgradeScreen.jsx')
 check('a tela compra o produto do plano escolhido', /startPlayBillingPurchase\(\{ sku: plan\.googlePlayProductId/.test(tela), true)
@@ -39,7 +39,7 @@ const compra = extra => ({
   acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
   regionCode: 'BR',
   latestOrderId: 'GPA.1',
-  lineItems: [{ productId: 'premium_annual', expiryTime: '2027-12-09T00:00:00Z', offerDetails: { basePlanId: 'premium-annual' }, autoRenewingPlan: { autoRenewEnabled: true } }],
+  lineItems: [{ productId: 'premium_annual', expiryTime: '2027-12-09T00:00:00Z', offerDetails: { basePlanId: 'premium-yearly' }, autoRenewingPlan: { autoRenewEnabled: true } }],
   ...extra,
 })
 check('pendente e ativa: reconhece', needsAcknowledge(compra()), true)
@@ -53,7 +53,8 @@ check('compra: acknowledge usa o productId do item', /subscriptionId: productId/
 // ── A linha da assinatura ───────────────────────────────────────────────
 const agora = Date.UTC(2026, 11, 9, 12)
 const linha = playSubscriptionRow({ userId: 'u1', purchase: compra(), purchaseToken: 'tok', nowMs: agora })
-check('linha: plano, preço e moeda vêm da compra', [linha.plan, linha.tier, linha.amount_cents, linha.currency, linha.status, linha.google_play_product_id], ['annual', 'premium', 29990, 'brl', 'active', 'premium-annual'])
+check('linha: plano, preço e moeda vêm da compra', [linha.plan, linha.tier, linha.amount_cents, linha.currency, linha.status, linha.google_play_product_id], ['annual', 'premium', 29990, 'brl', 'active', 'premium-yearly'])
+check('linha: compra no base plan anual antigo (premium-annual, desativado) ainda vira o anual', playSubscriptionRow({ userId: 'u1', purchase: compra({ lineItems: [{ ...compra().lineItems[0], offerDetails: { basePlanId: 'premium-annual' } }] }), purchaseToken: 'tok', nowMs: agora })?.plan, 'annual')
 check('linha: cancelamento no fim do período', playSubscriptionRow({ userId: 'u1', purchase: compra({ lineItems: [{ ...compra().lineItems[0], autoRenewingPlan: { autoRenewEnabled: false } }] }), purchaseToken: 'tok', nowMs: agora }).cancel_at_period_end, true)
 check('linha: base plan desconhecido cai no productId', playSubscriptionRow({ userId: 'u1', purchase: compra({ regionCode: 'US', lineItems: [{ productId: 'premium_monthly', expiryTime: '2027-01-09T00:00:00Z', offerDetails: { basePlanId: 'outro' } }] }), purchaseToken: 'tok', nowMs: agora })?.amount_cents, 799)
 check('linha: plano que não é nosso → nada', playSubscriptionRow({ userId: 'u1', purchase: compra({ lineItems: [{ productId: 'x', offerDetails: { basePlanId: 'y' } }] }), purchaseToken: 'tok', nowMs: agora }), null)

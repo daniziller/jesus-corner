@@ -28,7 +28,7 @@ A compra de verdade o revisor testa na conta de teste da própria loja
 | Plano | Brasil | Resto do mundo | Google Play | App Store |
 | --- | --- | --- | --- | --- |
 | Mensal | R$29,90 | US$7,99 | produto `premium_monthly`, plano base `premium-monthly` | `com.jesuscorner.app.premium.monthly` |
-| Anual | R$299,90 | US$79,99 | produto `premium_annual`, plano base `premium-annual` | `com.jesuscorner.app.premium.annual` |
+| Anual | R$299,90 | US$79,99 | produto `premium_annual`, plano base `premium-yearly` (período anual; o `premium-annual` antigo era mensal e foi desativado) | `com.jesuscorner.app.premium.annual` |
 
 - **Google Play:** os dois produtos são novos (desde o PR #300, um produto
   por plano). Crie, ponha os preços, deixe **sem ofertas** e ative. O
