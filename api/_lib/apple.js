@@ -35,20 +35,14 @@
 //                         separados por vírgula (baixar em
 //                         https://www.apple.com/certificateauthority/ —
 //                         Apple Root CA - G3 é o que assina a App Store;
-//                         G2 e o "Apple Inc. Root" podem ir junto). Como
-//                         alternativa, o arquivo api/_lib/apple-roots/
-//                         AppleRootCA-G3.cer versionado no repo também é
-//                         lido, se existir.
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+//                         G2 e o "Apple Inc. Root" podem ir junto). Opcional:
+//                         a G3 já vem no código (api/_lib/appleRootCa.js).
 import {
   AppStoreServerAPIClient, SignedDataVerifier, Environment, APIError,
 } from '@apple/app-store-server-library'
+import { APPLE_ROOT_CA_G3_BASE64 } from './appleRootCa.js'
 
 export const BUNDLE_ID = 'com.jesuscorner.app'
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 function normalizeEnvironment(value) {
   return String(value ?? '').toLowerCase() === 'sandbox' ? Environment.SANDBOX : Environment.PRODUCTION
@@ -80,19 +74,9 @@ function getRootCertificates() {
   const certs = []
   const fromEnv = (process.env.APPLE_ROOT_CERTS_BASE64 ?? '').split(',').map(s => s.trim()).filter(Boolean)
   for (const b64 of fromEnv) certs.push(Buffer.from(b64, 'base64'))
-  // Caminho literal (não readdir) de propósito — é o que o empacotador da
-  // Vercel consegue rastrear e incluir na função.
-  // Dois lugares aceitos: direto em api/_lib/ (dá pra subir pelo site do
-  // GitHub sem criar pasta) ou em api/_lib/apple-roots/.
-  for (const rel of [['AppleRootCA-G3.cer'], ['apple-roots', 'AppleRootCA-G3.cer']]) {
-    try {
-      certs.push(fs.readFileSync(path.join(__dirname, ...rel)))
-      break
-    } catch { /* tenta o próximo */ }
-  }
-  if (certs.length === 0) {
-    throw new Error('apple_root_certs_missing: defina APPLE_ROOT_CERTS_BASE64 (ver api/_lib/apple.js)')
-  }
+  // A G3 vem embutida no código: um .cer lido com fs não ia junto na
+  // função da Vercel (toda compra do iPhone falhava em produção).
+  certs.push(Buffer.from(APPLE_ROOT_CA_G3_BASE64, 'base64'))
   _rootCerts = certs
   return certs
 }
