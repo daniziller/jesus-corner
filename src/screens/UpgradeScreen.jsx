@@ -27,6 +27,7 @@ import {
 import { PAID_PLANS, GOOGLE_PLAY_PRODUCT_IDS, paidPlanCents, annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
 import { FREE_FEATURES, PREMIUM_FEATURES } from '../billing/planFeatures'
 import { formatAmount } from '../billing/formatAmount'
+import { isPlayApp, PLAY_STORE_URL } from '../billing/playApp'
 import { redeemInviteCode } from '../invites/inviteStore'
 import { termsUrl, privacyUrl } from '../utils/legalLinks'
 import { trackOnboardingEvent } from '../analytics/onboardingEvents'
@@ -58,8 +59,13 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   const [redeemResult, setRedeemResult] = useState(null)
   const [restoring, setRestoring] = useState(false)
   const [restoreMsg, setRestoreMsg] = useState(null) // { key, ok }
-  // 'stripe' (web) | 'google_play' (TWA via Play) | 'apple' (app iOS)
-  const [storeContext, setStoreContext] = useState('stripe')
+  // 'stripe' (web) | 'google_play' (TWA via Play) | 'apple' (app iOS) |
+  // 'google_play_update' (app da Play antigo, sem a cobrança do Google: nada
+  // de Stripe, só o pedido de atualizar — ver ../billing/playApp.js). No app
+  // da Play começa assim, e o botão fica desligado até a detecção terminar,
+  // pra ninguém cair no Stripe com um toque rápido.
+  const [storeContext, setStoreContext] = useState(() => (isPlayApp() ? 'google_play_update' : 'stripe'))
+  const [storeDetected, setStoreDetected] = useState(false)
   const [storePrices, setStorePrices] = useState({}) // productId -> preço real da loja
 
   // A assinatura do Stripe só aparece no banco quando o webhook chega, e a
@@ -98,16 +104,18 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   useEffect(() => {
     let cancelled = false
     async function detectStoreContext() {
-      if (isIOSApp()) { if (!cancelled) setStoreContext('apple'); return }
+      if (isIOSApp()) { if (!cancelled) { setStoreContext('apple'); setStoreDetected(true) } return }
       const service = await getDigitalGoodsService()
-      if (!cancelled && service) setStoreContext('google_play')
+      if (cancelled) return
+      if (service) setStoreContext('google_play')
+      setStoreDetected(true)
     }
     detectStoreContext()
     return () => { cancelled = true }
   }, [])
 
   useEffect(() => {
-    if (storeContext === 'stripe') return
+    if (storeContext !== 'google_play' && storeContext !== 'apple') return
     let cancelled = false
     async function loadStorePrices() {
       if (storeContext === 'google_play') {
@@ -145,7 +153,8 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
     : null
   const billedBy = subscription?.billing_provider === 'google_play' ? 'google_play' : subscription?.billing_provider === 'apple' ? 'apple' : 'stripe'
   const isFreeGrant = subscription?.access_type === 'free' && subscription?.status === 'active'
-  const isStoreContext = storeContext !== 'stripe'
+  const isStoreContext = storeContext === 'google_play' || storeContext === 'apple'
+  const needsPlayUpdate = storeContext === 'google_play_update'
 
   // Na loja, o preço que aparece é o que a loja vai cobrar; fora dela, o
   // de PAID_PLANS na moeda escolhida.
@@ -168,7 +177,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   }
 
   async function handleSubmit() {
-    if (submitting) return
+    if (submitting || needsPlayUpdate) return
     setSubmitting(true)
     setError('')
     // Funil do admin (23a) — "Iniciou trial"/checkout, mesmo passo que o
@@ -373,7 +382,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
               })}
             </div>
 
-            {!isStoreContext && (
+            {!isStoreContext && !needsPlayUpdate && (
               <>
                 <div style={s.currencyRow}>
                   <p style={s.currencyLabel}>{t('billing.currencyLabel', undefined, lang)}</p>
@@ -386,9 +395,20 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
               </>
             )}
 
-            <button style={{ ...s.primaryBtn, opacity: submitting ? .6 : 1 }} disabled={submitting} onClick={handleSubmit}>
-              {submitLabel}
-            </button>
+            {needsPlayUpdate && storeDetected ? (
+              <div style={s.statusCard}>
+                <span style={s.updateIcon}><AppIcon name="Download" size={18} color="var(--bento-ink)" /></span>
+                <p style={s.statusTitle}>{t('billing.playUpdateTitle', undefined, lang)}</p>
+                <p style={s.statusSub}>{t('billing.playUpdateBody', undefined, lang)}</p>
+                <button style={{ ...s.primaryBtn, marginTop: 8 }} onClick={() => { window.location.href = PLAY_STORE_URL }}>
+                  {t('billing.playUpdateBtn', undefined, lang)}
+                </button>
+              </div>
+            ) : (
+              <button style={{ ...s.primaryBtn, opacity: submitting || needsPlayUpdate ? .6 : 1 }} disabled={submitting || needsPlayUpdate} onClick={handleSubmit}>
+                {submitLabel}
+              </button>
+            )}
             <p style={s.cancelNote}>{t('billing.cancelAnytime', undefined, lang)}</p>
             {isStoreContext && <p style={s.autoRenewNote}>{t(`billing.autoRenewNote.${storeContext}`, undefined, lang)}</p>}
           </>
@@ -437,7 +457,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
           </>
         )}
 
-        <p style={s.disclaimer}>{t(isStoreContext ? `billing.storePaymentBy.${storeContext}` : 'billing.securePaymentDisclaimer', undefined, lang)}</p>
+        <p style={s.disclaimer}>{t(needsPlayUpdate ? 'billing.storePaymentBy.google_play' : isStoreContext ? `billing.storePaymentBy.${storeContext}` : 'billing.securePaymentDisclaimer', undefined, lang)}</p>
         {/* Termos e privacidade na própria tela de assinatura (Apple 3.1.2). */}
         <p style={s.legalRow}>
           <button style={s.legalLink} onClick={() => openLegal(termsUrl(lang))}>{t('billing.termsLink', undefined, lang)}</button>
@@ -476,6 +496,7 @@ const s = {
   statusCard:  { borderRadius: 24, background: 'var(--bento-card)', padding: 18, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, textAlign: 'center' },
   statusLabel: { fontFamily: FONT, fontSize: 11, fontWeight: 700, color: 'var(--bento-t3)', textTransform: 'uppercase', letterSpacing: 0.3 },
   statusAmount:{ fontFamily: FONT, fontSize: 20, fontWeight: 800, color: 'var(--bento-ink)', letterSpacing: '-0.3px' },
+  updateIcon:  { width: 36, height: 36, borderRadius: 12, background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   statusTitle: { fontFamily: FONT, fontSize: 13.5, fontWeight: 800, color: 'var(--bento-ink)' },
   statusSub:   { fontFamily: FONT, fontSize: 12, fontWeight: 500, color: 'var(--bento-t3)', lineHeight: 1.5, maxWidth: 280 },
   statusActions:{ display: 'flex', gap: 8, width: '100%', marginTop: 8 },
