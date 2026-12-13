@@ -394,6 +394,10 @@ export default function ProfileSheet({
               />
               {isAdmin && <Row icon="Wrench" label={L('adminLabel')} sub={L('adminSub')} onPress={() => go('admin')} />}
               <Row icon="Instagram" label={L('instagramLabel')} sub={L('instagramSub')} onPress={() => window.open('https://www.instagram.com/jesuscorner.app/', '_blank', 'noopener,noreferrer')} />
+              {/* Lista de quem a pessoa bloqueou, com "Desbloquear" (Apple
+                  1.2). Faltava aqui: no celular o Perfil é esta folha, e a
+                  linha só existia em ProfileScreen (telas largas). */}
+              <Row icon="Ban" label={L('blockedPeopleLabel')} sub={L('blockedPeopleSub')} onPress={() => go('blockedPeople')} />
               <Row icon="Download" label={L('exportDataLabel')} sub={L('exportDataSub')} onPress={handleExport} />
               <Row icon="Trash2" iconColor="var(--bento-accent)" label={L('deleteAccountLabel')} sub={L('deleteAccountSub')} onPress={() => setDeleteOpen(true)} last />
             </div>
