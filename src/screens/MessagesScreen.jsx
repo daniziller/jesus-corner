@@ -6,6 +6,7 @@
 // ver src/groups/messagesStore.js). Cada item diz quem escreveu e em que
 // grupo — é o que resolve "badge sem contexto" que o handoff aponta.
 import { useState, useEffect, useMemo } from 'react'
+import { useAtualizarSozinho } from '../comunidade/useAtualizarSozinho'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { getGroupMessages, getGroupMessagesSummary, markGroupMessagesRead } from '../groups/messagesStore'
@@ -44,14 +45,17 @@ export default function MessagesScreen({ session, onBack, onOpenGroupRoom, onOpe
   const [filter, setFilter] = useState('new')
   const [marking, setMarking] = useState(false)
 
-  function load() {
-    setLoading(true)
+  // silent: a volta automática não mostra o "carregando" de novo.
+  function load(silent = false) {
+    if (!silent) setLoading(true)
     Promise.all([getGroupMessages(100), getGroupMessagesSummary(), getPendingRequests()])
       .then(([m, s, r]) => { setMessages(m); setSummary(s); setFriendRequests(r) })
       .catch(err => console.error('Failed to load messages', err))
       .finally(() => setLoading(false))
   }
-  useEffect(load, [])
+  useEffect(() => load(), [])
+  // Recado apagado pelo moderador sai da caixa também para os outros.
+  useAtualizarSozinho(() => load(true))
 
   async function handleMarkRead() {
     if (marking) return

@@ -82,8 +82,11 @@ export async function createPrayerRequest({ body, scope, groupId = null, anonymo
 // Apaga um pedido (e, em cascata, suas intenções) — a RLS decide se você
 // pode (autor, ou moderador quando o pedido é de um grupo).
 export async function deletePrayerRequest(requestId) {
-  const { error } = await supabase.from('group_prayer_requests').delete().eq('id', requestId)
+  const { count, error } = await supabase.from('group_prayer_requests').delete({ count: 'exact' }).eq('id', requestId)
   if (error) throw new Error(error.message)
+  // A RLS não dá erro quando não deixa: só não apaga nada. Avisa, em vez
+  // de a tela fingir que apagou.
+  if (!count) throw new Error('not_deleted')
 }
 
 // Encerra um pedido (status -> 'closed') — só o autor, via RPC (garante
@@ -258,6 +261,9 @@ export async function addPrayerRequestComment(requestId, body) {
 // A RLS decide se pode (autor do comentário, ou moderador do grupo
 // quando o pedido é de um grupo — ver migration 0070).
 export async function deletePrayerRequestComment(commentId) {
-  const { error } = await supabase.from('group_prayer_comments').delete().eq('id', commentId)
+  const { count, error } = await supabase.from('group_prayer_comments').delete({ count: 'exact' }).eq('id', commentId)
   if (error) throw new Error(error.message)
+  // A RLS não dá erro quando não deixa: só não apaga nada. Avisa, em vez
+  // de a tela fingir que apagou.
+  if (!count) throw new Error('not_deleted')
 }

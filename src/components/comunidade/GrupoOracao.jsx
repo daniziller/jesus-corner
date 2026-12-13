@@ -16,6 +16,7 @@ import { prayedTodayIds } from '../../pedidos/pedidosMath'
 import { dateKey } from '../../utils/dateKey'
 import { orarPor } from '../../pedidos/orei'
 import { plural, prayerLists, markPrayed } from '../../comunidade/comunidadeMath'
+import { useAtualizarSozinho } from '../../comunidade/useAtualizarSozinho'
 
 // Os abertos do grupo vêm do feed (que só traz abertos); os encerrados são
 // os da própria pessoa neste grupo — a folha de encerrar promete que o
@@ -57,6 +58,8 @@ export default function GrupoOracao({ lang, groupId, groupName, isModerator, aut
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(reload, [groupId])
+  // Pedido apagado pelo moderador some também para quem pediu.
+  useAtualizarSozinho(reload)
 
   function pray(request) {
     const { requests: next, undo } = markPrayed(requests, request.id)

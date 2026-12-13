@@ -11,6 +11,7 @@ import AppIcon from '../icons/AppIcon'
 import FolhaDeConfirmacao from '../components/FolhaDeConfirmacao'
 import { avatarInitialsOf } from '../utils/avatarInitials'
 import { getRoomStats, getRoomQuestion, setRoomQuestion, getRoomPosts, postToRoom, toggleAmen, deleteRoomPost } from '../groups/chapterRoomStore'
+import { useAtualizarSozinho } from '../comunidade/useAtualizarSozinho'
 
 const FONT = 'var(--font-bento)'
 // Três cores de avatar do quadro (laranja/areia/cinza), escolhidas pelo id.
@@ -55,6 +56,8 @@ export default function ChapterRoomScreen({ group, book, bookEn, chapter, comple
     setStats(s); setQuestion(q); setPosts(p)
   }
   useEffect(() => { reload().catch(err => console.error('Failed to load chapter room', err)) }, [group.groupId, book, chapter, completed])
+  // Resposta apagada pelo moderador some também para quem escreveu.
+  useAtualizarSozinho(reload)
 
   async function send() {
     const clean = draft.trim()

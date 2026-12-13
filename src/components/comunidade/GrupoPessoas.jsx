@@ -8,15 +8,16 @@ import Cabecalho from './Cabecalho'
 import AppIcon from '../../icons/AppIcon'
 import FolhaInferior from '../FolhaInferior'
 import FolhaBloquear from '../FolhaBloquear'
+import FolhaRemoverDoGrupo from '../FolhaRemoverDoGrupo'
 import { e, Esqueleto } from './estilos'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { getFriends } from '../../friends/friendsStore'
 import { setMemberRole, inviteFriendToGroup } from '../../groups/groupsStore'
-import { plural, invitableFriends } from '../../comunidade/comunidadeMath'
+import { plural, invitableFriends, removableMemberIds } from '../../comunidade/comunidadeMath'
 
 const realApi = { friends: getFriends, setRole: setMemberRole, invite: inviteFriendToGroup }
 
-export default function GrupoPessoas({ lang, groupId, groupName, members, isModerator, myUserId, focusInvite = false, onBack, onChange, api = realApi, blockApi }) {
+export default function GrupoPessoas({ lang, groupId, groupName, members, isModerator, myUserId, focusInvite = false, onBack, onChange, api = realApi, blockApi, removeApi }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const [friends, setFriends] = useState(null)
   const [invited, setInvited] = useState([])
@@ -27,6 +28,8 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
   // O "…" de uma pessoa (a folha com Bloquear) e a confirmação.
   const [menuFor, setMenuFor] = useState(null)
   const [blocking, setBlocking] = useState(null)
+  const [removing, setRemoving] = useState(null)
+  const removable = removableMemberIds(members, myUserId)
 
   useEffect(() => {
     api.friends().then(setFriends).catch(err => { console.error('[grupo] amigos', err); setFriends([]) })
@@ -106,11 +109,24 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
       {menuFor && (
         <FolhaInferior onClose={() => setMenuFor(null)} labelledBy="opcoes-da-pessoa" fixed>
           <h2 style={e.sheetTitle} id="opcoes-da-pessoa">{menuFor.name}</h2>
-          <button type="button" style={{ ...e.sheetRow, ...e.rowLast }} onClick={() => { setBlocking(menuFor); setMenuFor(null) }} data-acao="block">
+          <button type="button" style={{ ...e.sheetRow, ...(isModerator && removable.has(menuFor.userId) ? null : e.rowLast) }} onClick={() => { setBlocking(menuFor); setMenuFor(null) }} data-acao="block">
             <AppIcon name="Ban" size={18} strokeWidth={2.1} color="var(--bento-ink)" />
             {t('blocking.action', { name: menuFor.name }, lang)}
           </button>
+          {/* Só o moderador, e só para um membro comum (moderador sai antes da moderação). */}
+          {isModerator && removable.has(menuFor.userId) && (
+            <button type="button" style={{ ...e.sheetRow, ...e.rowLast, color: 'var(--bento-destructive)' }} onClick={() => { setRemoving(menuFor); setMenuFor(null) }} data-acao="removeFromGroup">
+              <AppIcon name="UserMinus" size={18} strokeWidth={2.1} color="var(--bento-destructive)" />
+              {t('groupRemoval.action', undefined, lang)}
+            </button>
+          )}
         </FolhaInferior>
+      )}
+      {removing && (
+        <FolhaRemoverDoGrupo
+          lang={lang} groupId={groupId} groupName={groupName} userId={removing.userId} name={removing.name} api={removeApi}
+          onClose={() => setRemoving(null)} onRemoved={() => { setRemoving(null); onChange?.() }}
+        />
       )}
       {blocking && (
         <FolhaBloquear

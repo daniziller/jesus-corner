@@ -22,6 +22,7 @@ import GrupoPessoas from '../components/comunidade/GrupoPessoas'
 import Cabecalho from '../components/comunidade/Cabecalho'
 import FolhaDeConfirmacao from '../components/FolhaDeConfirmacao'
 import { leavePlan } from '../comunidade/comunidadeMath'
+import { useAtualizarSozinho } from '../comunidade/useAtualizarSozinho'
 
 // Todos os 66 livros (pt/en), na mesma ordem/nomes usados em completed_keys
 // — reaproveitado do mesmo dado que já alimenta a Jornada, pra montar o
@@ -57,6 +58,9 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
     setReloadKey(k => k + 1)
     onSocialChange?.()
   }
+  // Lista de grupos, selos e novidades em dia ao voltar ao app (e de minuto
+  // em minuto): um grupo do qual a pessoa foi removida some da lista.
+  useAtualizarSozinho(() => setReloadKey(k => k + 1), { intervalMs: 60000 })
 
   useEffect(() => {
     getMyGroups().then(groups => {
@@ -209,6 +213,8 @@ function GroupDetailView({ groupId, groupName, readingMode, lang, authUser, hasA
       setDetailLoadError(true)
     })
   }, [groupId, reloadKey])
+  // Quem entra, sai ou é removido aparece sem sair e entrar no grupo.
+  useAtualizarSozinho(reload, { intervalMs: 60000 })
 
   const myMembership = detail?.members.find(m => m.userId === authUser?.id)
   const isModerator = myMembership?.role === 'moderator'
@@ -308,7 +314,7 @@ function GroupDetailView({ groupId, groupName, readingMode, lang, authUser, hasA
   const back = () => setView('home')
   const common = { lang, groupId, groupName, myUserId: authUser?.id, isModerator, onBack: back }
   if (view === 'challenge') return <GrupoDesafio {...common} chapterCounts={BOOK_CHAPTER_COUNTS} blocks={ALL_BLOCKS_WITH_BOOKS} onOpenBible={onOpenBiblePassage} />
-  if (view === 'talk') return <GrupoConversa {...common} members={detail.members} pinnedNotice={detail.pinnedNotice} />
+  if (view === 'talk') return <GrupoConversa {...common} members={detail.members} pinnedNotice={detail.pinnedNotice} onMembersChange={reload} />
   if (view === 'people' || view === 'invite') return <GrupoPessoas {...common} members={detail.members} focusInvite={view === 'invite'} onChange={reload} />
   return <GrupoOracao {...common} authUser={authUser} hasAI={hasAI} startWriting={view === 'writePrayer'} />
 }

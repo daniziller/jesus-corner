@@ -20,6 +20,7 @@
 // informação à mão aqui, a ação fica de fora da UI por ora; decisão
 // minha, avisada no PR).
 import { useState, useEffect, useCallback } from 'react'
+import { useAtualizarSozinho } from '../comunidade/useAtualizarSozinho'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { avatarInitialsOf } from '../utils/avatarInitials'
@@ -55,6 +56,8 @@ export default function PrayerRequestDetailScreen({ session, request, onBack }) 
   }, [request.id])
 
   useEffect(() => { reload() }, [reload])
+  // Comentário apagado pelo moderador some também para quem escreveu.
+  useAtualizarSozinho(reload)
 
   function handlePray() {
     if (prayedToday) return

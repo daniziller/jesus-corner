@@ -267,8 +267,12 @@ export function talkLists(comments) {
 // O que a pessoa pode fazer com um recado, na ordem do menu: moderador
 // fixa (até MAX_PINNED) e desafixa; autor e moderador apagam; os outros
 // denunciam.
-export function commentActions(comment, { myUserId, isModerator, pinnedCount }) {
+// `removableIds`: quem o moderador pode tirar do grupo (membros comuns que
+// ainda estão nele — ver removableMemberIds). Sem a lista, a opção não
+// aparece.
+export function commentActions(comment, { myUserId, isModerator, pinnedCount, removableIds }) {
   const mine = comment.userId === myUserId
+  const known = !comment.anonymous && !!comment.userId
   return [
     ...(isModerator && comment.pinned ? ['unpin'] : []),
     ...(isModerator && !comment.pinned && pinnedCount < MAX_PINNED ? ['pin'] : []),
@@ -276,8 +280,16 @@ export function commentActions(comment, { myUserId, isModerator, pinnedCount }) 
     ...(!mine ? ['report'] : []),
     // Bloquear só quando dá para saber quem é: no recado anônimo, o app
     // não recebe o autor (e a lista de bloqueados revelaria o nome).
-    ...(!mine && !comment.anonymous && comment.userId ? ['block'] : []),
+    ...(!mine && known ? ['block'] : []),
+    // Remover e bloquear do grupo: só o moderador, e só um membro comum.
+    ...(isModerator && !mine && known && removableIds?.has(comment.userId) ? ['removeFromGroup'] : []),
   ]
+}
+
+// Membros comuns de um grupo (sem moderadores, sem a própria pessoa): os
+// que o moderador pode remover. Moderador sai antes pela moderação.
+export function removableMemberIds(members, myUserId) {
+  return new Set((members ?? []).filter(m => m.role !== 'moderator' && m.userId !== myUserId).map(m => m.userId))
 }
 
 // Curtir ou descurtir um recado da lista (e o mesmo de volta, se a
