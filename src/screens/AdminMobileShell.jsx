@@ -134,6 +134,14 @@ export default function AdminMobileShell({ session, onExitAdmin }) {
       </div>
 
       <nav style={styles.bottomNav}>
+        {/* Saída do painel sempre à vista, em toda tela do admin: antes só
+            havia "Voltar para o app" dentro da aba Mais, e quem não achava
+            precisava fechar o app para voltar. */}
+        <button type="button" style={styles.navBtn} onClick={onExitAdmin} data-sair-admin="">
+          <span style={styles.navIconWrap}><AppIcon name="Home" size={22} color="var(--bento-t5)" /></span>
+          <span style={{ ...styles.navLabel, color: 'var(--bento-t5)' }}>{M('nav.app', undefined, lang)}</span>
+        </button>
+        <span style={styles.navDivider} aria-hidden="true" />
         {TABS.map(tb => {
           const active = tb.id === tab
           return (
@@ -1346,6 +1354,7 @@ const styles = {
   bottomNav: { display: 'flex', background: 'var(--bento-ink)', padding: '10px 4px calc(env(safe-area-inset-bottom, 0px) + 8px)', flexShrink: 0 },
   navBtn: { flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, background: 'none', border: 'none', padding: '4px 0' },
   navIconWrap: { position: 'relative' },
+  navDivider: { width: 1, alignSelf: 'stretch', margin: '6px 0', background: 'rgba(255,255,255,.12)' },
   navDotBadge: { position: 'absolute', top: -6, right: -10, minWidth: 16, height: 16, borderRadius: 8, background: 'var(--bento-accent)', color: '#fff', font: '800 9px/16px var(--font-bento)', textAlign: 'center', padding: '0 3px' },
   navLabel: { font: '700 10px/1 var(--font-bento)' },
 }
