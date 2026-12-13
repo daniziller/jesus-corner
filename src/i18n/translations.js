@@ -3823,7 +3823,7 @@ export const STRINGS = {
       // teve que montar sozinho (Regra 6.10: "não foram desenhadas —
       // monte e me mostre antes de finalizar").
       mobile: {
-        nav: { overview: 'Visão', people: 'Pessoas', groups: 'Grupos', alerts: 'Alertas', more: 'Mais' },
+        nav: { app: 'App', overview: 'Visão', people: 'Pessoas', groups: 'Grupos', alerts: 'Alertas', more: 'Mais' },
         nav2: {
           ai: 'IA', access: 'Acessos', messages: 'Mensagens', export: 'Exportar',
           subscriptions: 'Assinaturas', onboarding: 'Onboarding', health: 'Ajustes',
@@ -7518,7 +7518,7 @@ export const STRINGS = {
         grantFailedError: "Couldn't grant access right now. Try again.",
       },
       mobile: {
-        nav: { overview: 'Overview', people: 'People', groups: 'Groups', alerts: 'Alerts', more: 'More' },
+        nav: { app: 'App', overview: 'Overview', people: 'People', groups: 'Groups', alerts: 'Alerts', more: 'More' },
         nav2: {
           ai: 'AI', access: 'Access', messages: 'Messages', export: 'Export',
           subscriptions: 'Subscriptions', onboarding: 'Onboarding', health: 'Settings',
