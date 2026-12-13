@@ -429,16 +429,20 @@ export default function ProfileSheet({
         </div>
       </div>
 
-      {deleteOpen && (
-        <DeleteAccountDialog
-          lang={lang}
-          email={authUser.email}
-          hasStoreSubscription={subscription?.billing_provider === 'apple' || subscription?.billing_provider === 'google_play'}
-          onCancel={() => setDeleteOpen(false)}
-          onDeleted={onLogout}
-        />
-      )}
     </div>
+    {/* Fora do véu do Perfil, como a folha abaixo. Os eventos do React sobem
+        pela árvore de componentes mesmo atravessando um portal: dentro do
+        véu, tocar no campo do e-mail chegava ao onClick={onClose} do véu,
+        fechava o Perfil e o diálogo sumia antes de concluir a exclusão. */}
+    {deleteOpen && (
+      <DeleteAccountDialog
+        lang={lang}
+        email={authUser.email}
+        hasStoreSubscription={subscription?.billing_provider === 'apple' || subscription?.billing_provider === 'google_play'}
+        onCancel={() => setDeleteOpen(false)}
+        onDeleted={onLogout}
+      />
+    )}
     {/* Fora do véu do Perfil: um toque no véu desta folha fecha só ela. */}
     {restartOpen && (
       <ReiniciarLeituraSheet
@@ -554,7 +558,7 @@ function DeleteAccountDialog({ lang, email, hasStoreSubscription, onCancel, onDe
   }
 
   return createPortal(
-    <div style={s.deleteBackdrop} role="dialog" aria-modal="true">
+    <div style={s.deleteBackdrop} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
       <div style={s.deleteCard}>
         <p style={s.deleteTitle}>{L('deleteAccountTitle')}</p>
         <p style={s.deleteBody}>{L('deleteAccountBody')}</p>

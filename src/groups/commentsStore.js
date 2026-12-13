@@ -57,8 +57,11 @@ export async function postComment(groupId, body) {
 // Apaga um comentário — a RLS decide se você pode (autor ou moderador);
 // se não puder, o delete simplesmente não afeta nenhuma linha.
 export async function deleteComment(commentId) {
-  const { error } = await supabase.from('group_comments').delete().eq('id', commentId)
+  const { count, error } = await supabase.from('group_comments').delete({ count: 'exact' }).eq('id', commentId)
   if (error) throw new Error(error.message)
+  // A RLS não dá erro quando não deixa: só não apaga nada. Avisa, em vez
+  // de a tela fingir que apagou.
+  if (!count) throw new Error('not_deleted')
 }
 
 // Curte/descurte — checa o estado atual e alterna.

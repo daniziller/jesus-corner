@@ -23,7 +23,7 @@ import {
   X, ChevronRight, ChevronLeft, ArrowRight, Pin, UserPlus, Calendar, Type, Gift,
   Highlighter, Share2, Pencil, SlidersHorizontal, Plus, Minus,
   Play, Pause, AudioLines, MoreVertical, MoreHorizontal, Copy, AlignLeft, Ticket,
-  Bookmark, Upload, FileText, Info, List, Mic, ArrowDown, CircleAlert, Square, Clock, GripVertical, Camera,
+  Bookmark, Upload, FileText, Info, List, Mic, ArrowDown, CircleAlert, Square, Clock, GripVertical, Camera, UserMinus,
   SkipForward, SkipBack, RotateCcw, RotateCw, Headphones, Ban,
 } from 'lucide-react'
 
@@ -63,7 +63,7 @@ const REGISTRY = {
   X, ChevronRight, ChevronLeft, ArrowRight, Pin, UserPlus, Calendar, Type, Gift,
   Highlighter, Share2, Pencil, SlidersHorizontal, Plus, Minus,
   Play, Pause, AudioLines, MoreVertical, MoreHorizontal, Copy, AlignLeft, Ticket,
-  Bookmark, Upload, FileText, Info, List, Mic, ArrowDown, CircleAlert, Square, Clock, GripVertical, Camera,
+  Bookmark, Upload, FileText, Info, List, Mic, ArrowDown, CircleAlert, Square, Clock, GripVertical, Camera, UserMinus,
   SkipForward, SkipBack, RotateCcw, RotateCw, Headphones, Ban,
   Instagram,
 }

@@ -11,12 +11,14 @@ import FolhaDeConfirmacao from '../FolhaDeConfirmacao'
 import FolhaInferior from '../FolhaInferior'
 import ReportMessageSheet from '../ReportMessageSheet'
 import FolhaBloquear from '../FolhaBloquear'
+import FolhaRemoverDoGrupo from '../FolhaRemoverDoGrupo'
 import { e, Esqueleto } from './estilos'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { formatRelativeTime } from '../../utils/time'
 import { getComments, postComment, deleteComment, toggleCommentLike, setCommentPinned } from '../../groups/commentsStore'
 import { reportGroupMessage } from '../../groups/reportsStore'
-import { plural, talkLists, commentActions, toggleLike } from '../../comunidade/comunidadeMath'
+import { plural, talkLists, commentActions, toggleLike, removableMemberIds } from '../../comunidade/comunidadeMath'
+import { useAtualizarSozinho } from '../../comunidade/useAtualizarSozinho'
 
 const realApi = { list: getComments, post: postComment, remove: deleteComment, like: toggleCommentLike, pin: setCommentPinned, report: reportGroupMessage }
 const ACTION = {
@@ -25,9 +27,10 @@ const ACTION = {
   delete: { icon: 'Trash2', label: 'delete' },
   report: { icon: 'CircleAlert', label: 'report' },
   block: { icon: 'Ban', label: null },
+  removeFromGroup: { icon: 'UserMinus', label: null },
 }
 
-export default function GrupoConversa({ lang, groupId, groupName, members, isModerator, myUserId, pinnedNotice, onBack, api = realApi, blockApi }) {
+export default function GrupoConversa({ lang, groupId, groupName, members, isModerator, myUserId, pinnedNotice, onBack, onMembersChange, api = realApi, blockApi, removeApi }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const [comments, setComments] = useState(null)
   const [body, setBody] = useState('')
@@ -37,12 +40,16 @@ export default function GrupoConversa({ lang, groupId, groupName, members, isMod
   const [deleting, setDeleting] = useState(null)
   const [reporting, setReporting] = useState(null)
   const [blocking, setBlocking] = useState(null)
+  const [removing, setRemoving] = useState(null)
 
   function reload() {
     return api.list(groupId).then(setComments).catch(err => { console.error('[grupo] recados', err); setComments(list => list ?? []) })
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { reload() }, [groupId])
+  // Recado apagado pelo moderador some também para quem escreveu (e o
+  // novo de outra pessoa aparece) sem precisar sair e entrar.
+  useAtualizarSozinho(reload)
 
   async function submit(ev) {
     ev.preventDefault()
@@ -73,6 +80,7 @@ export default function GrupoConversa({ lang, groupId, groupName, members, isMod
     if (action === 'delete') { setDeleting(comment); return }
     if (action === 'report') { setReporting(comment); return }
     if (action === 'block') { setBlocking(comment); return }
+    if (action === 'removeFromGroup') { setRemoving(comment); return }
     setError(null)
     try {
       await api.pin(comment.id, action === 'pin')
@@ -145,10 +153,10 @@ export default function GrupoConversa({ lang, groupId, groupName, members, isMod
       {menuFor && (
         <FolhaInferior onClose={() => setMenuFor(null)} labelledBy="opcoes-do-recado" fixed>
           <h2 style={e.sheetTitle} id="opcoes-do-recado">{L('moreTitle', { name: nameOf(menuFor) })}</h2>
-          {commentActions(menuFor, { myUserId, isModerator, pinnedCount: lists.pinned.length }).map((action, i, all) => (
-            <button key={action} type="button" style={{ ...e.sheetRow, ...(i === all.length - 1 ? e.rowLast : null) }} onClick={() => run(action, menuFor)} data-acao={action}>
-              <AppIcon name={ACTION[action].icon} size={18} strokeWidth={2.1} color="var(--bento-ink)" />
-              {action === 'block' ? t('blocking.action', { name: menuFor.authorName }, lang) : L(ACTION[action].label)}
+          {commentActions(menuFor, { myUserId, isModerator, pinnedCount: lists.pinned.length, removableIds: removableMemberIds(members, myUserId) }).map((action, i, all) => (
+            <button key={action} type="button" style={{ ...e.sheetRow, ...(i === all.length - 1 ? e.rowLast : null), ...(action === 'removeFromGroup' ? { color: 'var(--bento-destructive)' } : null) }} onClick={() => run(action, menuFor)} data-acao={action}>
+              <AppIcon name={ACTION[action].icon} size={18} strokeWidth={2.1} color={action === 'removeFromGroup' ? 'var(--bento-destructive)' : 'var(--bento-ink)'} />
+              {action === 'block' ? t('blocking.action', { name: menuFor.authorName }, lang) : action === 'removeFromGroup' ? t('groupRemoval.action', undefined, lang) : L(ACTION[action].label)}
             </button>
           ))}
         </FolhaInferior>
@@ -163,6 +171,12 @@ export default function GrupoConversa({ lang, groupId, groupName, members, isMod
         <FolhaBloquear
           lang={lang} userId={blocking.userId} name={blocking.authorName} api={blockApi}
           onClose={() => setBlocking(null)} onBlocked={async () => { setBlocking(null); await reload() }}
+        />
+      )}
+      {removing && (
+        <FolhaRemoverDoGrupo
+          lang={lang} groupId={groupId} groupName={groupName} userId={removing.userId} name={removing.authorName} api={removeApi}
+          onClose={() => setRemoving(null)} onRemoved={async () => { setRemoving(null); onMembersChange?.(); await reload() }}
         />
       )}
       {reporting && (

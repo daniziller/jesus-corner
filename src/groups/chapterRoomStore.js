@@ -80,8 +80,11 @@ export async function postToRoom(groupId, book, chapter, body, quote = null) {
 }
 
 export async function deleteRoomPost(postId) {
-  const { error } = await supabase.from('group_chapter_posts').delete().eq('id', postId)
+  const { count, error } = await supabase.from('group_chapter_posts').delete({ count: 'exact' }).eq('id', postId)
   if (error) throw new Error(error.message)
+  // A RLS não dá erro quando não deixa: só não apaga nada. Avisa, em vez
+  // de a tela fingir que apagou.
+  if (!count) throw new Error('not_deleted')
 }
 
 // Reação única — liga/desliga o meu "Amém".

@@ -392,6 +392,7 @@ function MemberActionSheet({ L, lang, member, busy, onPromote, onSilence, onRemo
 
         {(step === 'silenceReason' || step === 'removeReason') && (
           <>
+            {step === 'removeReason' && <p style={styles.removeNote}>{t('groupRemoval.membersNote', undefined, lang)}</p>}
             <label style={styles.fieldWrap}>
               <span style={styles.fieldLabel}>{L('reasonRequiredLabel')}</span>
               <input style={styles.fieldInput} value={reason} onChange={e => setReason(e.target.value)} autoFocus />
@@ -458,6 +459,7 @@ const styles = {
   durationPillOn: { background: 'var(--bento-ink)', color: '#fff' },
   fieldWrap: { display: 'flex', flexDirection: 'column', gap: 5 },
   fieldLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--bento-t4)' },
+  removeNote: { fontFamily: FONT, fontSize: 13, fontWeight: 600, lineHeight: 1.45, color: 'var(--bento-quote-ink)', margin: '0 0 12px' },
   fieldInput: { width: '100%', border: 'none', borderRadius: 12, padding: '11px 14px', fontFamily: FONT, fontSize: 13.5, fontWeight: 600, color: 'var(--bento-ink)', outline: 'none', background: 'var(--bento-card)' },
   errorText: { fontFamily: FONT, fontSize: 11.5, fontWeight: 600, color: 'var(--bento-destructive)', margin: 0 },
   secondarySmallBtn: { flex: 1, height: 44, border: 'none', borderRadius: 13, background: 'var(--bento-line)', fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-t2)', cursor: 'pointer' },

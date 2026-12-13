@@ -38,6 +38,7 @@ export const EXPORT_SOURCES = [
   ['comunidade', 'pessoas_que_voce_bloqueou', 'user_blocks', 'blocked_id, created_at', 'blocker_id', ['created_at']],
   ['comunidade', 'atividade_mostrada_aos_amigos', 'friend_activity', 'type, payload, created_at', 'user_id', ['id']],
   ['comunidade', 'participacao_em_grupos', 'reading_group_members', 'group_id, status, role, joined_at, created_at, muted, silenced_until', 'user_id', ['group_id']],
+  ['comunidade', 'grupos_dos_quais_voce_foi_removido', 'group_bans', 'group_id, reason, created_at', 'user_id', ['group_id']],
   ['comunidade', 'grupos_que_voce_criou', 'reading_groups', 'id, name, created_at', 'created_by', ['id']],
   ['comunidade', 'ultima_leitura_das_mensagens', 'message_reads', 'group_id, last_read_at', 'user_id', ['group_id']],
   ['comunidade', 'recados_no_grupo', 'group_comments', 'group_id, body, anonymous, pinned, created_at', 'user_id', ['id']],

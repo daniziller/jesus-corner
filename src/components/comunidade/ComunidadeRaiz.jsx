@@ -250,7 +250,7 @@ function JoinWithCode({ lang, onJoin, onCreateGroup, onOpenFriends, asRow = fals
       setCode('')
       setOpen(false)
     } catch (err) {
-      setMessage({ ok: false, text: L(err.message === 'invalid_code' ? 'joinInvalid' : err.message === 'already_in_group' ? 'joinAlready' : 'joinFailed') })
+      setMessage({ ok: false, text: L(err.message === 'invalid_code' ? 'joinInvalid' : err.message === 'already_in_group' ? 'joinAlready' : err.message === 'removed_from_group' ? 'joinRemoved' : 'joinFailed') })
     } finally {
       setBusy(false)
     }
