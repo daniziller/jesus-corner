@@ -34,6 +34,10 @@ export async function eraseAccount({ userId, email, db, stripe }) {
 
   // 1. Assinatura
   let storeSubscription = false
+  // Pro e-mail de confirmação (accountDeletedEmail.js): assinatura do site
+  // cancelada agora, e loja cuja cobrança ainda está de pé.
+  let stripeCanceled = false
+  let storeProvider = null
   let stripeCustomerId = null
   try {
     const { data: sub, error } = await db.from('subscriptions')
@@ -43,8 +47,10 @@ export async function eraseAccount({ userId, email, db, stripe }) {
     stripeCustomerId = sub?.stripe_customer_id ?? null
     if (sub?.stripe_subscription_id && sub.status !== 'canceled') {
       await stripe.subscriptions.cancel(sub.stripe_subscription_id)
+      stripeCanceled = true
     }
     storeSubscription = sub?.billing_provider === 'apple' || sub?.billing_provider === 'google_play'
+    if (storeSubscription && !['canceled', 'expired'].includes(sub.status)) storeProvider = sub.billing_provider
     ok('subscription')
   } catch (err) {
     // Assinatura já cancelada no Stripe não é falha.
@@ -96,5 +102,5 @@ export async function eraseAccount({ userId, email, db, stripe }) {
     return { ok: false, steps }
   }
 
-  return { ok: true, steps, storeSubscription }
+  return { ok: true, steps, storeSubscription, stripeCanceled, storeProvider }
 }

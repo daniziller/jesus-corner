@@ -4,6 +4,7 @@
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { eraseAccount } from './_lib/eraseAccount.js'
+import { readDeletedEmailInfo, sendAccountDeletedEmail } from './_lib/accountDeletedEmail.js'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2026-06-24.dahlia' })
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
@@ -31,7 +32,11 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'confirmation_mismatch' })
   }
 
+  // Nome e idioma lidos antes: depois de excluída, a conta não existe mais.
+  const info = await readDeletedEmailInfo({ db: supabaseAdmin, userId, meta: userData.user.user_metadata ?? {} })
   const result = await eraseAccount({ userId, email, db: supabaseAdmin, stripe })
   if (!result.ok) return res.status(500).json({ error: 'deletion_incomplete', steps: result.steps })
+  // Confirmação por e-mail (accountDeletedEmail.js) — nunca trava a resposta.
+  await sendAccountDeletedEmail({ to: email, lang: info.lang, name: info.name, stripeCanceled: result.stripeCanceled, storeProvider: result.storeProvider })
   return res.status(200).json({ ok: true, steps: result.steps })
 }
