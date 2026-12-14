@@ -1,7 +1,11 @@
+// Primeiro de tudo: lê o link do e-mail de confirmação antes que o cliente
+// do Supabase (carregado junto com o App) limpe o fim do endereço.
+import { CONFIRM_LINK } from './auth/confirmLink'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import EmailConfirmedPage from './screens/EmailConfirmedPage'
 import ErrorBoundary from './components/ErrorBoundary'
 import { installAiConsentInterceptor } from './privacy/aiConsentGate'
 import { rememberPlayAppLaunch } from './billing/playApp'
@@ -71,7 +75,7 @@ installAiConsentInterceptor()
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      {CONFIRM_LINK ? <EmailConfirmedPage variant={CONFIRM_LINK} /> : <App />}
     </ErrorBoundary>
   </StrictMode>
 )

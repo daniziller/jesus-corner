@@ -12,7 +12,7 @@
 // dentro da conta na hora do cadastro (migrateGuestRow(), sempre "servidor
 // vence", ver userDataStore.js), só não tem mais como "continuar sem".
 import { useState, useEffect, useRef } from 'react'
-import { signup, resendConfirmationEmail, isValidPassword } from '../auth/authStore'
+import { signup, login, resendConfirmationEmail, isValidPassword } from '../auth/authStore'
 import { authErrorMessage } from '../auth/authErrors'
 import { markHasAuthenticated } from '../auth/hasAuthKey'
 import { t } from '../i18n'
@@ -25,7 +25,7 @@ import { savePendingOnboardingChoices, savePendingAccountSetup, pickOnboardingFi
 import { trackOnboardingEvent } from '../analytics/onboardingEvents'
 import { hasPendingTrial, bindPendingTrialToEmail, clearPendingTrial } from '../billing/trialStore'
 import { TRIAL_DAYS } from '../billing/trialMath'
-import { recordConsents, PURPOSES } from '../privacy/consent'
+import { recordConsents, PURPOSES, flushPendingConsents, needsConsentRefresh } from '../privacy/consent'
 import ConsentChoices, { EMPTY_CHOICES, requiredChecked, consentRecords } from '../privacy/ConsentChoices'
 import { migrateGuestRow, hasGuestRow, peekGuestRow, updateRow } from '../backend/userDataStore'
 import { clearGuestInviteState } from '../onboarding/guestInviteStore'
@@ -159,7 +159,7 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
   }
 
   if (confirmationEmail) {
-    return <ConfirmEmailScreen email={confirmationEmail} onBack={() => setConfirmationEmail(null)} onGoLogin={onGoLogin} lang={lang} />
+    return <ConfirmEmailScreen email={confirmationEmail} password={password} onAuthenticated={onAuthenticated} onBack={() => setConfirmationEmail(null)} onGoLogin={onGoLogin} lang={lang} />
   }
 
   const body = (
@@ -224,11 +224,63 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
 // Confirmação de e-mail (quando o projeto Supabase exige confirmar antes de
 // entrar). Não tem quadro próprio: usa o bloco escuro "Depois de enviar" do
 // 13d, com o mesmo contador de reenvio.
-function ConfirmEmailScreen({ email, onBack, onGoLogin, lang }) {
+//
+// Entra sozinha (2026-12-14): o link do e-mail abre no navegador, que
+// mostra "E-mail confirmado" com um botão de volta pro app
+// (EmailConfirmedPage.jsx). Quando o app volta pra frente nesta tela, tenta
+// entrar com o e-mail e a senha que a pessoa acabou de digitar (só na
+// memória, nunca guardados). Ainda sem confirmar, o login é recusado e nada
+// muda na tela. Cada volta tenta uma vez só.
+function ConfirmEmailScreen({ email, password, onAuthenticated, onBack, onGoLogin, lang }) {
   const L = (k, vars) => t(`account.${k}`, vars, lang)
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN)
   const [status, setStatus] = useState('idle')
+  const [entering, setEntering] = useState(false)
   const intervalRef = useRef(null)
+  const tryingRef = useRef(false)
+  const lastTryRef = useRef(0)
+
+  useEffect(() => {
+    if (!password || !onAuthenticated) return undefined
+    let cancelled = false
+    async function tryEnter() {
+      if (document.hidden || tryingRef.current) return
+      const now = Date.now()
+      if (now - lastTryRef.current < 3000) return
+      lastTryRef.current = now
+      tryingRef.current = true
+      let user
+      try {
+        user = await login({ email, password })
+      } catch {
+        // Ainda não confirmou (ou falha passageira): fica como está.
+        tryingRef.current = false
+        return
+      }
+      if (cancelled) return
+      setEntering(true)
+      try {
+        // Mesmas pendências que o AuthScreen resolve num login comum: o
+        // consentimento dado no cadastro ficou guardado no aparelho, sem
+        // sessão. Se ainda faltar, manda pro login, que tem a tela certa.
+        await flushPendingConsents().catch(() => false)
+        if (await needsConsentRefresh(user.id)) { onGoLogin?.(); return }
+        await onAuthenticated(user)
+      } catch (err) {
+        console.error('Falha ao entrar depois de confirmar o e-mail', err)
+        if (!cancelled) setEntering(false)
+        tryingRef.current = false
+      }
+    }
+    const onVisible = () => { if (!document.hidden) tryEnter() }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
+  }, [email, password, onAuthenticated, onGoLogin])
 
   useEffect(() => {
     intervalRef.current = setInterval(() => setCooldown(c => (c <= 1 ? 0 : c - 1)), 1000)
@@ -263,6 +315,7 @@ function ConfirmEmailScreen({ email, onBack, onGoLogin, lang }) {
         style={{ marginTop: 4 }}
       />
       {status === 'error' && <AccountError text={t('auth.resendEmailError', undefined, lang)} style={{ margin: 0 }} />}
+      {entering && <p style={styles.entering} role="status">{L('confirmEmailEntering')}</p>}
     </>
   )
 
@@ -293,4 +346,5 @@ const styles = {
   sandDot: { width: 7, height: 7, borderRadius: 99, background: 'var(--bento-sand-icon)', flex: 'none' },
   sandText: { fontFamily: FONT, fontSize: 13, fontWeight: 600, lineHeight: 1.3, color: 'var(--bento-sand-ink)', margin: 0 },
   card: { borderRadius: 24, background: 'var(--bento-card)', padding: 20 },
+  entering: { fontFamily: FONT, fontSize: 13.5, fontWeight: 700, lineHeight: 1.4, color: 'var(--bento-ink)', margin: '4px 0 0', textAlign: 'center' },
 }
