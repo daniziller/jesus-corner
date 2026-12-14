@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<!--
+  Página do link de confirmação de cadastro (2026-12-14). O e-mail manda a
+  pessoa pro Supabase (/auth/v1/verify), que devolve aqui, em
+  app.jesuscorner.app/confirmado, com o resultado no fim do endereço:
+    deu certo → #access_token=…&refresh_token=…&type=signup
+    não vale  → #error=access_denied&error_code=otp_expired&…
+  Página solta, fora do app React e fora do precache do service worker
+  (globIgnores em vite.config.js): no Safari de quem já abriu o site, o
+  service worker antigo entregava o app web inteiro de antes no lugar da
+  página nova. Endereço novo + arquivo fora do precache = sempre a versão
+  do servidor. O link é montado em api/auth-email-hook.js.
+  iPhone/iPad: "Abrir o app" (jesuscorner://, CFBundleURLTypes no
+  Info.plist); o app entra sozinho ao voltar (SignupScreen.jsx). Outros:
+  "Continuar" leva o login do link pro app web (/?continuar=1#…).
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#EDE8E2">
+<title>Jesus' Corner</title>
+<link rel="icon" href="/icons/favicon-32.png">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #EDE8E2; }
+  body { font-family: 'Manrope', -apple-system, system-ui, sans-serif; color: #1A1714; -webkit-font-smoothing: antialiased; }
+  .page { min-height: 100dvh; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column;
+    padding: calc(28px + env(safe-area-inset-top, 0px)) 22px calc(28px + env(safe-area-inset-bottom, 0px)); }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand img { width: 28px; height: 28px; border-radius: 8px; display: block; }
+  .logo { font-size: 17px; font-weight: 800; letter-spacing: -0.05em; white-space: nowrap; }
+  .logo span { color: #F0662B; }
+  .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 6px; }
+  .badge { width: 76px; height: 76px; border-radius: 24px; display: flex; align-items: center; justify-content: center; margin-bottom: 24px; background: #1A1714; }
+  .badge.sand { background: #E6DACB; }
+  h1 { font-size: 30px; font-weight: 800; line-height: 1.1; letter-spacing: -1.2px; margin: 0 0 12px; }
+  p { font-size: 15px; font-weight: 500; line-height: 1.5; color: #6E655C; margin: 0; max-width: 330px; }
+  .actions { display: flex; flex-direction: column; gap: 14px; }
+  .primary { display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 18px; background: #F0662B; color: #1A1714;
+    font-size: 15.5px; font-weight: 800; text-decoration: none; }
+  .secondary { display: block; text-align: center; padding: 8px 0; font-size: 13.5px; font-weight: 700; color: #8B8279; text-decoration: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="brand">
+    <img src="/icons/icon-192.png" alt="">
+    <span class="logo">Jesus' <span>Corner</span></span>
+  </div>
+  <div class="center">
+    <div class="badge" id="badge" aria-hidden="true">
+      <svg id="icon-ok" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#F0662B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <svg id="icon-expired" hidden width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#5A4327" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+    </div>
+    <h1 id="title"></h1>
+    <p id="body"></p>
+  </div>
+  <div class="actions">
+    <a id="primary" class="primary" href="/"></a>
+    <a id="secondary" class="secondary" href="/" hidden></a>
+  </div>
+</main>
+<script>
+(function () {
+  var TEXTS = {
+    pt: {
+      title: 'E-mail confirmado',
+      bodyIos: 'Sua conta está ativa. Volte para o app Jesus’ Corner: ele entra na sua conta sozinho.',
+      body: 'Sua conta está ativa. Se você criou a conta no app, é só voltar pra ele: ele entra sozinho. Ou continue por aqui.',
+      openApp: 'Abrir o app Jesus’ Corner',
+      continueBrowser: 'Continuar no navegador',
+      continue: 'Continuar',
+      expiredTitle: 'Este link não vale mais',
+      expiredBody: 'Ele já foi usado ou passou do prazo. Se você já confirmou o e-mail, é só entrar no app. Se não, toque em “Enviar de novo” na tela do app.',
+      goLogin: 'Ir para o login',
+      goLoginBrowser: 'Entrar pelo navegador'
+    },
+    en: {
+      title: 'Email confirmed',
+      bodyIos: 'Your account is active. Go back to the Jesus’ Corner app: it signs you in on its own.',
+      body: 'Your account is active. If you signed up in the app, just go back to it: it signs you in on its own. Or continue here.',
+      openApp: 'Open the Jesus’ Corner app',
+      continueBrowser: 'Continue in the browser',
+      continue: 'Continue',
+      expiredTitle: 'This link is no longer valid',
+      expiredBody: 'It was already used or has expired. If you already confirmed your email, just sign in to the app. If not, tap “Send again” in the app.',
+      goLogin: 'Go to sign in',
+      goLoginBrowser: 'Sign in on the browser'
+    }
+  };
+
+  var hash = location.hash || '';
+  var params = new URLSearchParams(hash.replace(/^#/, ''));
+  var query = new URLSearchParams(location.search);
+  var status = null;
+  if (params.get('error_code') === 'otp_expired' || query.get('error_code') === 'otp_expired') status = 'expired';
+  else if (params.get('access_token') && params.get('type') === 'signup') status = 'confirmed';
+  else if (params.get('error') || query.get('error')) status = 'expired';
+  if (!status) { location.replace('/'); return; }
+
+  // Tira o login do endereço visível (fica só na variável, pro "Continuar").
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+
+  var saved = null;
+  try { saved = localStorage.getItem('jc_app_language'); } catch (e) {}
+  var lang = saved === 'pt' || saved === 'en' ? saved : (/^pt/i.test(navigator.language || '') ? 'pt' : 'en');
+  var T = TEXTS[lang];
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var ok = status === 'confirmed';
+  // Com o login do link, o app web já abre dentro da conta; ?continuar=1
+  // faz o app pular a tela "E-mail confirmado" (src/auth/confirmLink.js).
+  var webHref = ok ? '/?continuar=1' + hash : '/';
+
+  document.getElementById('title').textContent = ok ? T.title : T.expiredTitle;
+  document.getElementById('body').textContent = ok ? (ios ? T.bodyIos : T.body) : T.expiredBody;
+  if (!ok) {
+    document.getElementById('badge').className = 'badge sand';
+    document.getElementById('icon-ok').setAttribute('hidden', '');
+    document.getElementById('icon-expired').removeAttribute('hidden');
+  }
+  var primary = document.getElementById('primary');
+  var secondary = document.getElementById('secondary');
+  if (ios) {
+    primary.href = 'jesuscorner://confirmado';
+    primary.textContent = T.openApp;
+    secondary.href = webHref;
+    secondary.textContent = ok ? T.continueBrowser : T.goLoginBrowser;
+    secondary.removeAttribute('hidden');
+  } else {
+    primary.href = webHref;
+    primary.textContent = ok ? T.continue : T.goLogin;
+  }
+})();
+</script>
+</body>
+</html>

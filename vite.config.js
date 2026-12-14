@@ -45,6 +45,9 @@ export default defineConfig({
       // pro modo generateSW).
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Página do link de confirmação de e-mail: sempre a do servidor
+        // (ver public/confirmado.html).
+        globIgnores: ['**/node_modules/**', 'confirmado.html'],
         // Limite padrão é 2 MiB — o bundle principal (index-*.js) passou
         // disso conforme o app cresceu; sem isso o build da injectManifest
         // falha (não é sobre performance real, só sobre o que entra no

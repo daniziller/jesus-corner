@@ -14,9 +14,14 @@
 // que veio nele.
 
 // 'confirmed' | 'expired' | null
+//
+// Desde que o link passou a voltar pra /confirmado (public/confirmado.html),
+// esta tela do app só aparece pra link antigo que ainda cai na raiz. O
+// "Continuar" de lá traz ?continuar=1: aí o app só entra com o login.
 export function parseConfirmLink(hash = '', search = '') {
   const params = new URLSearchParams(String(hash).replace(/^#/, ''))
   const query = new URLSearchParams(String(search).replace(/^\?/, ''))
+  if (query.has('continuar')) return null
   const errorCode = params.get('error_code') || query.get('error_code')
   if (errorCode === 'otp_expired') return 'expired'
   if (params.get('access_token') && params.get('type') === 'signup') return 'confirmed'

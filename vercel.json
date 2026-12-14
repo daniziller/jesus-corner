@@ -3,6 +3,10 @@
     {
       "source": "/d/:username",
       "destination": "/index.html"
+    },
+    {
+      "source": "/confirmado",
+      "destination": "/confirmado.html"
     }
   ],
   "crons": [

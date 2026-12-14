@@ -132,8 +132,20 @@ const COPY = {
 // SUPABASE_URL aqui, não site_url. O nome do parâmetro é "token" mesmo
 // recebendo o valor de token_hash — convenção do endpoint /verify do
 // Supabase, não um erro de digitação.
+//
+// Cadastro (2026-12-14): volta pra /confirmado, uma página solta que diz
+// "E-mail confirmado" e tem o botão de volta pro app do iPhone
+// (public/confirmado.html), em vez do app web inteiro. Só troca o destino
+// padrão (a raiz do site); um redirect_to pedido de propósito fica como
+// está. O Supabase aceita qualquer caminho no mesmo endereço da Site URL.
+export function confirmationRedirect(redirectTo, actionType) {
+  const isDefault = !redirectTo || redirectTo.replace(/\/+$/, '') === APP_URL
+  if (actionType === 'signup' && isDefault) return `${APP_URL}/confirmado`
+  return redirectTo || APP_URL
+}
+
 function buildConfirmationUrl({ token_hash, redirect_to, email_action_type }) {
-  const params = new URLSearchParams({ token: token_hash, type: email_action_type, redirect_to: redirect_to || APP_URL })
+  const params = new URLSearchParams({ token: token_hash, type: email_action_type, redirect_to: confirmationRedirect(redirect_to, email_action_type) })
   return `${SUPABASE_URL}/auth/v1/verify?${params.toString()}`
 }
 
