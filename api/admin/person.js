@@ -10,6 +10,7 @@ import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../_lib/adminAuth.js'
 import { eraseAccount } from '../_lib/eraseAccount.js'
+import { readDeletedEmailInfo, sendAccountDeletedEmail } from '../_lib/accountDeletedEmail.js'
 import { stopBillingOnBlock } from '../_lib/blockBilling.js'
 import { deriveProgress, computeOverallStats } from '../../src/utils/progress.js'
 import { computeRoutineStreak } from '../../src/routine/routineStreak.js'
@@ -136,8 +137,11 @@ async function deleteAccountOnRequest(req, res, callerId) {
   if (!email || (confirmEmail ?? '').trim().toLowerCase() !== email.toLowerCase()) {
     return res.status(400).json({ error: 'confirmation_mismatch' })
   }
+  const info = await readDeletedEmailInfo({ db: supabaseAdmin, userId, meta: data.user.user_metadata ?? {} })
   const result = await eraseAccount({ userId, email, db: supabaseAdmin, stripe })
   if (!result.ok) return res.status(500).json({ error: 'deletion_incomplete', steps: result.steps })
+  // A mesma confirmação por e-mail da exclusão pelo app.
+  await sendAccountDeletedEmail({ to: email, lang: info.lang, name: info.name, stripeCanceled: result.stripeCanceled, storeProvider: result.storeProvider })
   await supabaseAdmin.from('moderation_actions').insert({
     scope: 'platform', actor_id: callerId, target_user_id: userId,
     action: 'deleted_account_on_request', reason: null, source: 'manual',
