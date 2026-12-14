@@ -1159,6 +1159,18 @@ export const STRINGS = {
     // a tela de primeira vez. Ver src/components/comunidade/.
     // Bloquear uma pessoa (FolhaBloquear, PessoasBloqueadasScreen,
     // supabase/migrations/0099_bloquear_pessoa.sql).
+    emailConfirmed: {
+      title: 'E-mail confirmado',
+      bodyIos: 'Sua conta está ativa. Volte para o app Jesus’ Corner: ele entra na sua conta sozinho.',
+      body: 'Sua conta está ativa. Se você criou a conta no app, é só voltar pra ele: ele entra sozinho. Ou continue por aqui.',
+      openApp: 'Abrir o app Jesus’ Corner',
+      continueBrowser: 'Continuar no navegador',
+      continue: 'Continuar',
+      expiredTitle: 'Este link não vale mais',
+      expiredBody: 'Ele já foi usado ou passou do prazo. Se você já confirmou o e-mail, é só entrar no app. Se não, toque em “Enviar de novo” na tela do app.',
+      goLogin: 'Ir para o login',
+      goLoginBrowser: 'Entrar pelo navegador',
+    },
     groupRemoval: {
       action: 'Remover do grupo',
       title: 'Remover {name} do grupo?',
@@ -3133,7 +3145,8 @@ export const STRINGS = {
       saveNewPasswordBtn: 'Salvar nova senha',
       confirmEmailLabel: 'Confirme seu e-mail',
       confirmEmailTitle: 'Link enviado para {email}',
-      confirmEmailBody: 'Toque no link do e-mail para ativar a conta e depois entre por aqui. Se não chegar em alguns minutos, veja o spam.',
+      confirmEmailBody: 'Toque no link do e-mail para ativar a conta. Depois é só voltar para o app: ele entra sozinho. Se não chegar em alguns minutos, veja o spam.',
+      confirmEmailEntering: 'E-mail confirmado. Entrando na sua conta…',
       // Erros das telas de conta (códigos de authStore.js → authErrors.js).
       errNameRequired: 'Informe seu nome.',
       errInvalidEmail: 'Informe um e-mail válido.',
@@ -5142,6 +5155,18 @@ export const STRINGS = {
       placeholder: 'Write your prayer request...',
       aiAssistError: "Couldn't rewrite it right now. Try again in a moment.",
     },
+    emailConfirmed: {
+      title: 'Email confirmed',
+      bodyIos: 'Your account is active. Go back to the Jesus’ Corner app: it signs you in on its own.',
+      body: 'Your account is active. If you signed up in the app, just go back to it: it signs you in on its own. Or continue here.',
+      openApp: 'Open the Jesus’ Corner app',
+      continueBrowser: 'Continue in the browser',
+      continue: 'Continue',
+      expiredTitle: 'This link is no longer valid',
+      expiredBody: 'It was already used or has expired. If you already confirmed your email, just sign in to the app. If not, tap “Send again” in the app.',
+      goLogin: 'Go to sign in',
+      goLoginBrowser: 'Sign in on the browser',
+    },
     groupRemoval: {
       action: 'Remove from group',
       title: 'Remove {name} from the group?',
@@ -6889,7 +6914,8 @@ export const STRINGS = {
       saveNewPasswordBtn: 'Save new password',
       confirmEmailLabel: 'Confirm your e-mail',
       confirmEmailTitle: 'Link sent to {email}',
-      confirmEmailBody: "Tap the link in the e-mail to activate the account, then sign in here. If it doesn't arrive in a few minutes, check your spam.",
+      confirmEmailBody: "Tap the link in the e-mail to activate the account. Then just come back to the app: it signs you in on its own. If it doesn't arrive in a few minutes, check your spam.",
+      confirmEmailEntering: 'Email confirmed. Signing you in…',
       errNameRequired: 'Please enter your name.',
       errInvalidEmail: 'Please enter a valid e-mail.',
       errEmailInUse: 'There is already an account with this e-mail.',
