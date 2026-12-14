@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { parseConfirmLink, IOS_APP_URL } from '../src/auth/confirmLink.js'
 import { isIosLike } from '../src/utils/saveMethod.js'
+import { confirmationRedirect } from '../api/auth-email-hook.js'
 
 let failures = 0
 function check(name, cond) {
@@ -34,6 +35,22 @@ check('senha não é guardada no aparelho', !/localStorage\.setItem\([^)]*passwo
 
 const tr = readFileSync(new URL('../src/i18n/translations.js', import.meta.url), 'utf8')
 check('textos da página em pt e en', (tr.match(/emailConfirmed: \{/g) || []).length === 2)
+
+check('"Continuar" da página solta não mostra a tela de novo', parseConfirmLink('#access_token=a&type=signup', '?continuar=1') === null)
+
+// Link novo: volta pra /confirmado (página solta, fora do service worker).
+check('cadastro volta pra /confirmado', confirmationRedirect('', 'signup') === 'https://app.jesuscorner.app/confirmado')
+check('cadastro com a raiz do site também', confirmationRedirect('https://app.jesuscorner.app/', 'signup') === 'https://app.jesuscorner.app/confirmado')
+check('redefinir senha não muda', confirmationRedirect('', 'recovery') === 'https://app.jesuscorner.app')
+check('destino pedido de propósito não muda', confirmationRedirect('https://app.jesuscorner.app/x', 'signup') === 'https://app.jesuscorner.app/x')
+
+const page = readFileSync(new URL('../public/confirmado.html', import.meta.url), 'utf8')
+check('página solta abre o app pelo mesmo esquema', page.includes(`'${IOS_APP_URL}'`))
+check('página solta tira o login do endereço', /history\.replaceState/.test(page))
+const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
+check('/confirmado aponta pra página solta', vercel.rewrites.some(r => r.source === '/confirmado' && r.destination === '/confirmado.html'))
+const vite = readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8')
+check('página solta fora do precache do service worker', /globIgnores:[^\n]*confirmado\.html/.test(vite))
 
 if (failures) { console.log(`\n${failures} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')
