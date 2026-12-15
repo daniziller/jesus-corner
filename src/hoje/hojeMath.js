@@ -188,7 +188,7 @@ function buildFreePlanCard({ kind, state, ctx, nextWeekdayIdx, lang }) {
   const button = { label: tx(lang, labelKey), ...rest }
   if (extras) button.extras = [{ label: tx(lang, FREE_GOAL_EXTRA.labelKey), icon: FREE_GOAL_EXTRA.icon, action: FREE_GOAL_EXTRA.action }]
   const right = kind === 'done' ? [tx(lang, 'freeDone'), `${state.totalMinutes} min`]
-    : reading ? [`${reading.minutes} min`, tx(lang, 'freeOfReading')]
+    : reading ? [`${ctx.readingMinutes ?? reading.minutes} min`, tx(lang, 'freeOfReading')]
     : null
   return {
     kind, free: true,

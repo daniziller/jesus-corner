@@ -48,6 +48,9 @@ import { bibleFinishedIso, buildPlanCard, paraHojeRows, requestsSummary } from '
 import { pedidosApi as realPedidosApi } from '../pedidos/pedidosApi'
 import { bookNameFor } from '../utils/progress'
 import { computeProjection } from '../plan/readingProjection'
+import { getReadingGoal } from '../plan/readingGoalStore'
+import { goalProgress, goalHomeLine } from '../plan/readingGoalMath'
+import { WORDS_PER_MINUTE } from '../data/bibleBlocks'
 import TrialBanner from '../components/TrialBanner'
 
 
@@ -287,11 +290,22 @@ export default function HomeScreen({
   )
   // A meta na linha do cartão grátis: quando a leitura termina, no ritmo de
   // hoje (minutos por dia × dias marcados) — a mesma conta do Meu Plano.
+  // Com meta escolhida (Minha meta de leitura), a linha diz a data combinada
+  // e, se a pessoa ficou para trás, quantos dias de leitura. Sem meta ainda,
+  // diz quando a leitura termina no ritmo de hoje.
+  const [readingGoal, setReadingGoalState] = useState(null)
+  useEffect(() => {
+    if (!freePlan) return
+    let alive = true
+    getReadingGoal().then(g => { if (alive) setReadingGoalState(g) }).catch(err => console.error('[hoje] meta de leitura', err))
+    return () => { alive = false }
+  }, [freePlan])
   const freeGoalLine = useMemo(() => {
     if (!freePlan || hasNoPlan || !stepDays) return ''
+    if (readingGoal) return goalHomeLine(goalProgress({ goal: readingGoal, minutes: planMinutes.reading, weeklyDays: stepDays.reading, completedSet, books: session.planBooks ?? null }), lang)
     const { finishDateLabel } = computeProjection({ completedSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang })
     return finishDateLabel ? translate('hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
-  }, [freePlan, hasNoPlan, stepDays, completedSet, planMinutes.reading, lang])
+  }, [freePlan, hasNoPlan, stepDays, readingGoal, completedSet, planMinutes.reading, session.planBooks, lang])
   const todayReadingTitle = todaySession && !todaySession.needsThemePick && todaySession.type !== 'reflection'
     ? (lang === 'en' ? (todaySession.titleEn || todaySession.title) : todaySession.title) : ''
   const planCard = buildPlanCard({
@@ -303,6 +317,9 @@ export default function HomeScreen({
       readingPassage: hasNoPlan ? '' : (freePlan && todayReadingTitle) || (currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''),
       readingDonePassage: lastReadPosition?.book && lastReadPosition?.chapter ? `${bookNameFor(lastReadPosition.book, lang)} ${lastReadPosition.chapter}` : '',
       goalLine: freeGoalLine,
+      // Os minutos do trecho de hoje de verdade (livro curto e fim de livro
+      // dão dias menores que o tamanho da sessão).
+      readingMinutes: todaySession?.words ? Math.max(1, Math.round(todaySession.words / WORDS_PER_MINUTE)) : null,
     },
     nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: cardModules, stepDays, minutes: planMinutes, todayIdx: todayWeekdayIdx })?.weekdayIdx ?? null) : null,
     lang,

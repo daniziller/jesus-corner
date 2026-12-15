@@ -1,0 +1,242 @@
+// MetaLeituraScreen.jsx — "Minha meta de leitura" (pedido dela, 2026-12-15):
+// a pessoa escolhe EM QUANTO TEMPO quer ler a Bíblia (90 dias, 6 meses,
+// 1 ano, 2 anos ou outro prazo) e em que dias da semana lê; o app mostra na
+// hora quanto fica por dia e quando termina, e ao salvar esse número vira a
+// leitura de cada dia. Vale para o grátis e para o Premium. Push, sem barra
+// de abas. A conta inteira está em src/plan/readingGoalMath.js (pura,
+// testada em scripts/test-meta-leitura.mjs).
+import { useEffect, useMemo, useState } from 'react'
+import AppIcon from '../icons/AppIcon'
+import { t } from '../i18n'
+import { getStepDays } from '../routine/stepDaysStore'
+import { getReadingGoal } from '../plan/readingGoalStore'
+import { resolveMinutes } from '../meuPlano/meuPlanoMath'
+import { WEEKDAY_ABBR3, WEEKDAY_FULL } from '../routine/weeklyDaysMath'
+import {
+  GOAL_PRESETS, MIN_GOAL_DAYS, MAX_GOAL_DAYS, computeGoal, customGoalDays, goalProgress, makeGoal,
+  formatDailyMinutes, formatGoalDate, presetLabel, chaptersPerDayText, daysPerWeekText,
+} from '../plan/readingGoalMath'
+
+const FONT = 'var(--font-bento)'
+const UNITS = ['days', 'months', 'years']
+// A partir daqui (em média, por dia) a tela avisa que a meta é puxada.
+const HEAVY_MINUTES = 60
+
+export default function MetaLeituraScreen({ session, completedSet, stepMinutes, onSave, onBack }) {
+  const { lang, plan, planBooks } = session
+  const M = (k, vars) => t(`metaTx.${k}`, vars, lang)
+  const books = planBooks ?? null
+
+  // O que está salvo hoje: os dias de leitura e a meta (se houver).
+  const [loaded, setLoaded] = useState(false)
+  const [savedGoal, setSavedGoal] = useState(null)
+  const [days, setDays] = useState([true, true, true, true, true, true, true])
+  // A escolha na tela: uma meta pronta ou "outro prazo" (número + unidade).
+  const [preset, setPreset] = useState('y1')
+  const [amount, setAmount] = useState('100')
+  const [unit, setUnit] = useState('days')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    Promise.allSettled([getStepDays(), getReadingGoal()]).then(([sd, goal]) => {
+      if (!alive) return
+      if (sd.status === 'fulfilled' && sd.value?.reading?.some(Boolean)) setDays(sd.value.reading)
+      if (goal.status === 'fulfilled' && goal.value) {
+        const g = goal.value
+        setSavedGoal(g)
+        if (GOAL_PRESETS.some(p => p.id === g.preset)) setPreset(g.preset)
+        else { setPreset('custom'); setAmount(String(g.days)); setUnit('days') }
+      }
+      setLoaded(true)
+    })
+    return () => { alive = false }
+  }, [])
+
+  const goalDays = preset === 'custom' ? customGoalDays(amount, unit) : GOAL_PRESETS.find(p => p.id === preset).days
+  const validDays = goalDays != null && goalDays >= MIN_GOAL_DAYS && goalDays <= MAX_GOAL_DAYS
+  const result = useMemo(
+    () => (validDays ? computeGoal({ days: goalDays, weeklyDays: days, completedSet, books }) : null),
+    [validDays, goalDays, days, completedSet, books],
+  )
+  // Como a pessoa está em relação à meta que já tinha.
+  const minutesNow = resolveMinutes(stepMinutes, plan).reading
+  const current = useMemo(
+    () => (savedGoal ? goalProgress({ goal: savedGoal, minutes: minutesNow, weeklyDays: days, completedSet, books }) : null),
+    [savedGoal, minutesNow, days, completedSet, books],
+  )
+
+  function toggleDay(i) {
+    setDays(prev => prev.map((v, idx) => (idx === i ? !v : v)))
+  }
+
+  async function handleSave() {
+    if (saving || result?.status !== 'ok') return
+    setSaving(true)
+    setError(false)
+    try {
+      await onSave?.({ goal: makeGoal({ preset, days: goalDays }), minutes: result.minutes, readingDays: days })
+      onBack?.()
+    } catch (err) {
+      console.error('[meta de leitura] salvar', err)
+      setError(true)
+      setSaving(false)
+    }
+  }
+
+  const canSave = result?.status === 'ok' && !saving
+
+  return (
+    <div style={s.screen}>
+      <div style={s.header}>
+        <button style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
+          <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
+        </button>
+        <p style={s.title}>{M('title')}</p>
+      </div>
+
+      <div style={s.body}>
+        <p style={s.intro}>{M(books ? 'introBooks' : 'intro')}</p>
+
+        {current && current.status !== 'done' && (
+          <div style={s.note}>
+            <p style={s.noteTitle}>{current.status === 'late' ? M('currentLate') : M('current', { date: formatGoalDate(current.end, lang) })}</p>
+            {current.status === 'behind' && (
+              <p style={s.noteText}>{M(current.daysBehind === 1 ? 'currentBehindOne' : 'currentBehindMany', { n: current.daysBehind })}</p>
+            )}
+          </div>
+        )}
+
+        <div style={s.card}>
+          <p style={s.label}>{M('howLong')}</p>
+          <div style={s.options} role="radiogroup" aria-label={M('howLong')}>
+            {[...GOAL_PRESETS.map(p => ({ id: p.id, text: presetLabel(p.id, lang) })), { id: 'custom', text: M('presetCustom') }].map(o => {
+              const on = preset === o.id
+              return (
+                <button
+                  key={o.id} type="button" role="radio" aria-checked={on}
+                  style={{ ...s.option, ...(o.id === 'custom' ? s.optionWide : {}), ...(on ? s.optionOn : {}) }}
+                  onClick={() => setPreset(o.id)}
+                >
+                  {o.text}
+                </button>
+              )
+            })}
+          </div>
+          {preset === 'custom' && (
+            <div style={s.customRow}>
+              <input
+                type="text" inputMode="numeric" pattern="[0-9]*" value={amount}
+                onChange={e => setAmount(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+                style={s.amount} aria-label={M('customAmountAria')}
+              />
+              <div style={s.units} role="radiogroup" aria-label={M('customUnitAria')}>
+                {UNITS.map(u => (
+                  <button key={u} type="button" role="radio" aria-checked={unit === u} style={{ ...s.unit, ...(unit === u ? s.unitOn : {}) }} onClick={() => setUnit(u)}>
+                    {M(`unit_${u}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div style={s.card}>
+          <div style={s.cardHead}>
+            <p style={s.label}>{M('whichDays')}</p>
+            <p style={s.headRight}>{daysPerWeekText(days.filter(Boolean).length, lang)}</p>
+          </div>
+          <div style={s.days}>
+            {(WEEKDAY_ABBR3[lang] ?? WEEKDAY_ABBR3.pt).map((abbr, i) => (
+              <button
+                key={abbr} type="button" aria-pressed={days[i]}
+                aria-label={M(days[i] ? 'dayOn' : 'dayOff', { day: (WEEKDAY_FULL[lang] ?? WEEKDAY_FULL.pt)[i] })}
+                style={{ ...s.day, ...(days[i] ? s.dayOn : {}) }} onClick={() => toggleDay(i)}
+              >
+                {abbr}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* O resultado: aparece na hora, a cada toque. */}
+        <div style={s.result} aria-live="polite">
+          <p style={s.resultLabel}>{M('resultLabel')}</p>
+          {!loaded ? (
+            <div className="rb-context-skeleton" style={{ height: 78, borderRadius: 12, background: 'rgba(255,255,255,.08)' }} />
+          ) : !validDays ? (
+            <p style={s.resultMsg}>{M('invalid', { min: MIN_GOAL_DAYS, max: MAX_GOAL_DAYS / 365 })}</p>
+          ) : result.status === 'noDays' ? (
+            <p style={s.resultMsg}>{M('noDays')}</p>
+          ) : result.status === 'done' ? (
+            <p style={s.resultMsg}>{M('done')}</p>
+          ) : result.status === 'tooShort' ? (
+            <p style={s.resultMsg}>{M(result.minDays === 1 ? 'tooShortOne' : 'tooShortMany', { n: result.minDays })}</p>
+          ) : (
+            <>
+              <p style={s.big}>
+                {formatDailyMinutes(result.averageMinutes)}
+                <span style={s.bigSub}> {M('perDayAvg')}</span>
+              </p>
+              <p style={s.resultLine}>{chaptersPerDayText(result.chaptersPerDay, lang)} · {daysPerWeekText(days.filter(Boolean).length, lang)}</p>
+              {result.minutes > result.averageMinutes && <p style={s.resultLine}>{M('longest', { max: formatDailyMinutes(result.minutes) })}</p>}
+              <div style={s.resultDivider} />
+              <p style={s.finish}>{M('finishOn', { date: formatGoalDate(result.end, lang) })}</p>
+              <p style={s.resultLine}>{M(result.chapters === 1 ? 'leftOne' : 'leftMany', { n: result.chapters.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}</p>
+              {result.averageMinutes >= HEAVY_MINUTES && <p style={s.heavy}>{M('heavy')}</p>}
+            </>
+          )}
+        </div>
+
+        {error && <p style={s.error} role="alert">{M('saveError')}</p>}
+      </div>
+
+      <div style={s.footer}>
+        <button type="button" style={{ ...s.save, opacity: canSave ? 1 : 0.45, cursor: canSave ? 'pointer' : 'default' }} disabled={!canSave} onClick={handleSave}>
+          {saving ? M('saving') : M('save')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+const s = {
+  screen: { height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bento-bg)' },
+  header: { flex: 'none', display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 0' },
+  backBtn: { width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  title: { flex: 1, minWidth: 0, fontFamily: FONT, fontSize: 17, fontWeight: 800, letterSpacing: '-.5px', color: 'var(--bento-ink)', margin: 0 },
+  body: { flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '14px 20px 16px', display: 'flex', flexDirection: 'column', gap: 12 },
+  intro: { fontFamily: FONT, fontSize: 13, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t2)', margin: '0 2px' },
+  note: { borderRadius: 18, background: 'var(--bento-line)', padding: '12px 16px' },
+  noteTitle: { fontFamily: FONT, fontSize: 12.5, fontWeight: 700, lineHeight: 1.4, color: 'var(--bento-ink)', margin: 0 },
+  noteText: { fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t2)', margin: '4px 0 0' },
+  card: { borderRadius: 24, background: 'var(--bento-card)', padding: '18px 16px 16px', flexShrink: 0 },
+  cardHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' },
+  label: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 2px 12px' },
+  headRight: { fontFamily: FONT, fontSize: 11, fontWeight: 700, color: 'var(--bento-t3)', margin: '0 2px 12px' },
+  options: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 },
+  option: { height: 48, borderRadius: 15, border: 'none', background: 'var(--bento-line)', fontFamily: FONT, fontSize: 14, fontWeight: 700, color: 'var(--bento-ink)', cursor: 'pointer' },
+  optionWide: { gridColumn: '1 / -1' },
+  optionOn: { background: 'var(--bento-ink)', color: '#fff' },
+  customRow: { display: 'flex', gap: 8, marginTop: 8 },
+  amount: { width: 84, height: 48, flexShrink: 0, boxSizing: 'border-box', borderRadius: 15, border: '1.5px solid var(--bento-line)', background: '#fff', padding: '0 12px', fontFamily: FONT, fontSize: 16, fontWeight: 800, color: 'var(--bento-ink)', textAlign: 'center', outline: 'none' },
+  units: { flex: 1, minWidth: 0, display: 'flex', gap: 4, padding: 4, borderRadius: 15, background: 'var(--bento-line)' },
+  unit: { flex: 1, minWidth: 0, borderRadius: 11, border: 'none', background: 'transparent', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'var(--bento-t2)', cursor: 'pointer' },
+  unitOn: { background: '#fff', color: 'var(--bento-ink)' },
+  days: { display: 'flex', gap: 5 },
+  day: { flex: 1, minWidth: 0, height: 44, borderRadius: 13, border: 'none', background: 'var(--bento-line)', padding: 0, fontFamily: FONT, fontSize: 11.5, fontWeight: 700, color: 'var(--bento-t3)', cursor: 'pointer' },
+  dayOn: { background: 'var(--bento-accent)', color: 'var(--bento-ink)' },
+  result: { borderRadius: 24, background: 'var(--bento-ink)', padding: '18px 18px 18px', flexShrink: 0 },
+  resultLabel: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'rgba(255,255,255,.5)', margin: '0 0 10px' },
+  big: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1px', color: '#fff', margin: '0 0 8px' },
+  bigSub: { fontSize: 13, fontWeight: 600, letterSpacing: 0, color: 'rgba(255,255,255,.6)' },
+  resultLine: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'rgba(255,255,255,.65)', margin: 0 },
+  resultDivider: { height: 1, background: 'rgba(255,255,255,.1)', margin: '13px 0' },
+  finish: { fontFamily: FONT, fontSize: 15, fontWeight: 800, letterSpacing: '-.3px', color: '#fff', margin: '0 0 3px' },
+  heavy: { fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-accent)', margin: '10px 0 0' },
+  resultMsg: { fontFamily: FONT, fontSize: 13.5, fontWeight: 600, lineHeight: 1.45, color: '#fff', margin: 0 },
+  error: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-danger, #b3261e)', margin: '0 2px' },
+  footer: { flex: 'none', padding: '10px 20px calc(16px + env(safe-area-inset-bottom, 0px))' },
+  save: { width: '100%', height: 54, borderRadius: 18, border: 'none', background: 'var(--bento-accent)', fontFamily: FONT, fontSize: 14.5, fontWeight: 800, color: 'var(--bento-ink)' },
+}
