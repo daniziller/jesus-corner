@@ -179,6 +179,8 @@ const aplicacao = { text: 'Hoje eu espero sem cobrar resposta.', fulfilled: fals
 const keys = input => paraHojeRows(input).map(r => r.key)
 const h1rows = paraHojeRows({ challenge: null, summary: null, verse: versiculo, application: aplicacao })
 check('H1: versículo, aplicação, pedidos e pregação, nesta ordem', h1rows.map(r => r.key), ['verse', 'application', 'requests', 'sermon'])
+check('grátis: sem pedidos de oração nem pregação (são do Premium)', paraHojeRows({ challenge: null, summary: null, verse: versiculo, application: aplicacao, free: true }).map(r => r.key), ['verse', 'application'])
+check('grátis sem nada para hoje: nenhuma linha', paraHojeRows({ free: true }), [])
 check('versículo: entre aspas + referência abreviada', h1rows[0].subtitle, '"O Senhor estava com José e lhe mostrou sua fiel bondade." Gn 39:21')
 check('aplicação: entre aspas, botão "Cumpri"', [h1rows[1].title, h1rows[1].subtitle, h1rows[1].right], ['Sua aplicação de ontem', '"Hoje eu espero sem cobrar resposta."', { kind: 'button', label: 'Cumpri' }])
 check('pregação: texto fixo e chevron', [h1rows[3].title, h1rows[3].subtitle, h1rows[3].right.kind], ['Anotar uma pregação', 'Abre a Bíblia com a folha de anotação', 'chevron'])

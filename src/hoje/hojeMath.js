@@ -293,7 +293,10 @@ export function requestsLine(summary, lang = 'pt') {
   return tx(lang, summary.active === 1 ? 'requestsAllOne' : 'requestsAllMany', { n: summary.active })
 }
 
-export function paraHojeRows({ challenge, summary, verse, verseLoading, application, requests = null, lang = 'pt' }) {
+// `free`: a conta está no grátis — as linhas do Premium (pedidos de oração,
+// da Comunidade, e anotar uma pregação, da Biblioteca) não aparecem (pedido
+// dela, 2026-12-15: nada do Premium no Hoje de quem está no grátis).
+export function paraHojeRows({ challenge, summary, verse, verseLoading, application, requests = null, lang = 'pt', free = false }) {
   const rows = []
   if (challenge) {
     rows.push({
@@ -316,6 +319,7 @@ export function paraHojeRows({ challenge, summary, verse, verseLoading, applicat
       right: application.fulfilled ? { kind: 'done', label: tx(lang, 'applicationDone') } : { kind: 'button', label: tx(lang, 'applicationMark') },
     })
   }
+  if (free) return rows
   rows.push({ key: 'requests', title: tx(lang, 'requestsTitle'), subtitle: requestsLine(requests, lang), right: { kind: 'chevron' } })
   rows.push({ key: 'sermon', title: tx(lang, 'sermonTitle'), subtitle: tx(lang, 'sermonSub'), right: { kind: 'chevron' } })
   return rows

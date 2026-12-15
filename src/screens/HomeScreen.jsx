@@ -389,7 +389,7 @@ export default function HomeScreen({
     verse: verseData, verseLoading: loading,
     application: pinnedEntry ? { text: pinnedEntry.text, fulfilled: !!pinnedEntry.fulfilled, writtenToday: wroteApplicationToday, visible: getShowApplicationCard() } : null,
     requests: session.hasPremium ? requests : null,
-    lang,
+    lang, free: !session.hasPremium,
   })
   function handleParaHojeOpen(key) {
     if (key === 'challenge') onOpenBiblePassage?.(challengeDay.book, challengeDay.chStart)
@@ -486,14 +486,16 @@ export default function HomeScreen({
         <CartaoPlano card={planCard} onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} />
 
         {/* Bloco 3 — SUA TRILHA, com esqueleto enquanto a carga não vem. */}
-        {!gami
+        {!session.hasPremium ? null : !gami
           ? <div className="rb-context-skeleton" style={{ ...styles.skeletonBlock, height: 84 }} />
-          : trilha && (session.hasPremium
-            ? <CartaoTrilha trilha={trilha} lang={lang} onOpen={onOpenTrilha} />
-            : <CartaoTrilha trilha={trilha} lang={lang} locked onOpen={() => onNavigate?.('upgrade')} />)}
+          // A trilha é do Premium: no grátis o cartão não aparece (nada do
+          // Premium no Hoje de quem está no grátis).
+          : trilha && session.hasPremium && <CartaoTrilha trilha={trilha} lang={lang} onOpen={onOpenTrilha} />}
 
         {/* Bloco 4 — PARA HOJE (handoff-hoje-50 §6). */}
-        <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
+        {paraHoje.length > 0 && (
+          <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
+        )}
       </div>
 
       {verseOpen && verseData.text && (
