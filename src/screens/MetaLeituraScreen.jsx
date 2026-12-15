@@ -7,6 +7,7 @@
 // testada em scripts/test-meta-leitura.mjs).
 import { useEffect, useMemo, useState } from 'react'
 import AppIcon from '../icons/AppIcon'
+import ReiniciarLeituraSheet from '../components/biblia/ReiniciarLeituraSheet'
 import { t } from '../i18n'
 import { getStepDays } from '../routine/stepDaysStore'
 import { getReadingGoal } from '../plan/readingGoalStore'
@@ -22,8 +23,9 @@ const FONT = 'var(--font-bento)'
 const UNITS = ['days', 'months', 'years']
 // A partir daqui (em média, por dia) a tela avisa que a meta é puxada.
 const HEAVY_MINUTES = 60
+const NOTHING_READ = new Set()
 
-export default function MetaLeituraScreen({ session, completedSet, stepMinutes, onSave, onBack }) {
+export default function MetaLeituraScreen({ session, completedSet: readSet, stepMinutes, onSave, onRestartFromZero, onBack }) {
   const { lang, plan, planBooks } = session
   const M = (k, vars) => t(`metaTx.${k}`, vars, lang)
   const books = planBooks ?? null
@@ -48,6 +50,15 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
   // "Reiniciar": o prazo volta a contar de hoje e as pausas são apagadas.
   // Como tudo nesta tela, só vale ao salvar (e dá para desfazer antes).
   const [restarted, setRestarted] = useState(false)
+  // Ao reiniciar, a pessoa escolhe: manter o que já leu (padrão) ou zerar.
+  // Zerar não tem volta, então passa pela folha de "Reiniciar a leitura do
+  // zero" (com a senha da conta) na hora de salvar.
+  const [wipe, setWipe] = useState(false)
+  const [confirmWipe, setConfirmWipe] = useState(false)
+  const readCount = useMemo(() => [...(readSet ?? [])].filter(k => !k.endsWith(':reflection')).length, [readSet])
+  const wiping = restarted && wipe && readCount > 0
+  // Com "zerar", a conta já mostra a leitura inteira de novo.
+  const completedSet = wiping ? NOTHING_READ : readSet
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
 
@@ -107,6 +118,7 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
     setPickedNew(true)
     setPauses([])
     closePauseForm()
+    setWipe(false)
     setRestarted(true)
   }
   function undoRestart() {
@@ -114,6 +126,7 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
     setPauses(normalizePauses(savedGoal?.pauses))
     if (GOAL_PRESETS.some(p => p.id === savedGoal?.preset)) setPreset(savedGoal.preset)
     setRestarted(false)
+    setWipe(false)
   }
 
   const pauseValid = !!pauseStart && !!pauseEnd && pauseEnd >= pauseStart && pauseEnd >= todayKey
@@ -126,12 +139,15 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
     setPauses(prev => prev.filter(x => x.startKey !== p.startKey || x.endKey !== p.endKey))
   }
 
+  const payload = () => ({ goal: makeGoal({ preset, days: goalDays, pauses, keep: keepGoal }), minutes: result.minutes, readingDays: days })
+
   async function handleSave() {
     if (saving || result?.status !== 'ok') return
+    if (wiping) { setConfirmWipe(true); return }
     setSaving(true)
     setError(false)
     try {
-      await onSave?.({ goal: makeGoal({ preset, days: goalDays, pauses, keep: keepGoal }), minutes: result.minutes, readingDays: days })
+      await onSave?.(payload())
       onBack?.()
     } catch (err) {
       console.error('[meta de leitura] salvar', err)
@@ -160,6 +176,18 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
               <>
                 <p style={s.noteTitle}>{M('restartedTitle')}</p>
                 <p style={s.noteText}>{M('restartedText')}</p>
+                {readCount > 0 && (
+                  <>
+                    <p style={s.readLabel}>{M('readLabel')}</p>
+                    <div style={s.readChoice} role="radiogroup" aria-label={M('readLabel')}>
+                      <button type="button" role="radio" aria-checked={!wipe} style={{ ...s.readOption, ...(!wipe ? s.readOptionOn : {}) }} onClick={() => setWipe(false)}>{M('readKeep')}</button>
+                      <button type="button" role="radio" aria-checked={wipe} style={{ ...s.readOption, ...(wipe ? s.readOptionOn : {}) }} onClick={() => setWipe(true)}>{M('readWipe')}</button>
+                    </div>
+                    <p style={s.noteText}>
+                      {M(`${wipe ? 'readWipeHint' : 'readKeepHint'}${readCount === 1 ? 'One' : 'Many'}`, { n: readCount.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}
+                    </p>
+                  </>
+                )}
                 <button type="button" style={s.noteBtn} onClick={undoRestart}>{M('restartUndo')}</button>
               </>
             ) : (
@@ -320,9 +348,17 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
 
       <div style={s.footer}>
         <button type="button" style={{ ...s.save, opacity: canSave ? 1 : 0.45, cursor: canSave ? 'pointer' : 'default' }} disabled={!canSave} onClick={handleSave}>
-          {saving ? M('saving') : M('save')}
+          {saving ? M('saving') : M(wiping ? 'saveWipe' : 'save')}
         </button>
       </div>
+      {confirmWipe && (
+        <ReiniciarLeituraSheet
+          lang={lang}
+          onClose={() => setConfirmWipe(false)}
+          onRestart={extras => onRestartFromZero(extras, payload())}
+          onDone={() => {}}
+        />
+      )}
     </div>
   )
 }
@@ -354,6 +390,10 @@ const s = {
   day: { flex: 1, minWidth: 0, height: 44, borderRadius: 13, border: 'none', background: 'var(--bento-line)', padding: 0, fontFamily: FONT, fontSize: 11.5, fontWeight: 700, color: 'var(--bento-t3)', cursor: 'pointer' },
   dayOn: { background: 'var(--bento-accent)', color: 'var(--bento-ink)' },
   noteBtn: { marginTop: 10, height: 36, padding: '0 13px', borderRadius: 12, border: 'none', background: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: FONT, fontSize: 12, fontWeight: 700, color: 'var(--bento-ink)', cursor: 'pointer' },
+  readLabel: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '14px 0 8px' },
+  readChoice: { display: 'flex', gap: 4, padding: 4, borderRadius: 14, background: 'rgba(0,0,0,.05)', marginBottom: 6 },
+  readOption: { flex: 1, minWidth: 0, height: 38, borderRadius: 11, border: 'none', background: 'transparent', fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-t2)', cursor: 'pointer' },
+  readOptionOn: { background: '#fff', color: 'var(--bento-ink)' },
   pauseHead: { display: 'flex', alignItems: 'center', gap: 8, margin: '-4px 0 10px' },
   pauseLabel: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 0 0 2px' },
   optional: { height: 20, padding: '0 8px', borderRadius: 99, background: 'var(--bento-line)', display: 'inline-flex', alignItems: 'center', fontFamily: FONT, fontSize: 10.5, fontWeight: 700, color: 'var(--bento-t3)' },

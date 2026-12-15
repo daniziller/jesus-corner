@@ -1890,6 +1890,15 @@ export default function App() {
     }
   }
 
+  // Meta reiniciada com "zerar o que já li" (MetaLeituraScreen.jsx, já com
+  // a senha conferida pela folha de reiniciar): grava primeiro a meta — se
+  // falhar, nada foi apagado e a folha avisa — e só então zera a leitura
+  // (handleResetProgress, que leva a pessoa para a Hoje).
+  async function restartGoalFromZero(extras, payload) {
+    await saveReadingGoal(payload)
+    await handleResetProgress(extras)
+  }
+
   function finishCelebration(nextTab = 'home') {
     const done = pendingCelebrationRef.current
     if (done?.kind === 'trilha') {
@@ -3645,7 +3654,7 @@ export default function App() {
     // "Seu plano" (handoff-meu-plano-47, P6) — push a partir da linha
     // "Seu plano" do Meu Plano; sem barra de abas.
     // Minha meta de leitura — grátis e Premium (sem trava).
-    readingGoal: <MetaLeituraScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} onSave={saveReadingGoal} onBack={goBack} />,
+    readingGoal: <MetaLeituraScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} onSave={saveReadingGoal} onRestartFromZero={restartGoalFromZero} onBack={goBack} />,
     seuPlano: <SeuPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={completedSet} stepMinutes={stepMinutes} onBack={goBack} onNavigate={navigateTo} onChangeDays={() => { setAdjustOpenStep('reading'); navigateTo('adjustPlan') }} />,
     // Turno 35, Bloco 1 (handoff-meu-plano-35/) — 35c substitui a 5a por
     // inteiro: passos com dias próprios em vez de um "ritmo da semana" só;
