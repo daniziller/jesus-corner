@@ -21,6 +21,8 @@ import { getReflectionMethod } from '../reflection/reflectionMethodStore'
 import { getAllSessions } from '../metrics/sessionDurationStore'
 import { totalsForDay } from '../metrics/sessionDurationMath'
 import { computeProjection } from '../plan/readingProjection'
+import { getReadingGoal } from '../plan/readingGoalStore'
+import { activeGoal, goalMonthLabel } from '../plan/readingGoalMath'
 import { loadActiveStudy, loadStudiesSummary } from '../meuPlano/activeStudy'
 import { dateKey } from '../utils/dateKey'
 import { dayMonthLong } from '../gamification/format'
@@ -44,6 +46,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   const [studies, setStudies] = useState(null)
   const [readingSecondsToday, setReadingSecondsToday] = useState(0)
   const [tick, setTick] = useState(0) // virada de dia / volta ao primeiro plano
+  const [goal, setGoal] = useState(null) // a meta de leitura, se ainda vale
 
   useEffect(() => {
     let alive = true
@@ -51,6 +54,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
     setMethods({ prayer: getPrayerMethod(), reflection: getReflectionMethod() })
     getAllSessions().then(rows => { if (alive) setReadingSecondsToday(totalsForDay(rows, dateKey()).reading) }).catch(() => {})
     loadStudiesSummary(activeStudyId).then(s => { if (alive) setStudies(s) }).catch(() => {})
+    getReadingGoal().then(g => { if (alive) setGoal(activeGoal(g)) }).catch(() => {})
     return () => { alive = false }
   }, [activeStudyId, tick])
 
@@ -248,7 +252,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={s.planLabel}>{P('yourPlan')}</span>
                     <span style={s.planTitle}>{[planName, readingPassage ? P('passageOf', { passage: readingPassage, n: currentBlock.bookChapters }) : ''].filter(Boolean).join(' · ')}</span>
-                    <span style={s.planLine}>{seuPlanoLine(readingDays, proj?.finishDateLabel ?? null, lang)}</span>
+                    <span style={s.planLine}>{seuPlanoLine(readingDays, (goal && !hasNoPlan ? goalMonthLabel(goal, lang) : null) ?? proj?.finishDateLabel ?? null, lang)}</span>
                   </span>
                   <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
                 </button>

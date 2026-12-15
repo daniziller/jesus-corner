@@ -31,14 +31,16 @@ export function clampMinutes(n) {
 // O plano como a tela vê (salvo ou rascunho). Fontes: routine_modules,
 // *_minutes (+ fallback do plano), jc_prayer_method/jc_reflection_method,
 // step_days, reading_clock_prefs.
-export function buildPlan({ routineModules, stepMinutes, plan, prayerMethod, reflectionMethod, stepDays, clockPrefs }) {
+// `readingByGoal`: a leitura vem da meta de leitura (readingGoalMath.js) —
+// os minutos são os que a meta calculou, sem arredondar para 5 nem parar em 60.
+export function buildPlan({ routineModules, stepMinutes, plan, prayerMethod, reflectionMethod, stepDays, clockPrefs, readingByGoal = false }) {
   const enabledSet = new Set(routineModules ?? [])
   const m = resolveMinutes(stepMinutes, plan)
   const enabled = {}
   const minutes = {}
   for (const k of STEP_KEYS) {
     enabled[k] = enabledSet.has(k)
-    minutes[k] = clampMinutes(m[k])
+    minutes[k] = readingByGoal && k === 'reading' ? Math.max(1, Math.round(m[k] ?? MIN_MINUTES)) : clampMinutes(m[k])
   }
   return {
     enabled, minutes,

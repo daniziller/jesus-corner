@@ -31,9 +31,15 @@ check('totais: 45 min, 3 h, 2 h 05', [weekTotalLabel(45), weekTotalLabel(180), w
 check('altura da barra: 25→30, 30→36, 35→42, 40→48, 60+→72', [barHeight(25), barHeight(30), barHeight(35), barHeight(40), barHeight(60), barHeight(90)], [30, 36, 42, 48, 72, 72])
 check('estudo ligado sem estudo ativo não entra nos minutos', weekMinutes(saved, false), [15, 30, 15, 30, 15, 30, 0])
 check('rodapé do cartão', [weekFooter(saved, true, 'março de 2029'), weekFooter(withEnabled(saved, 'reading', false), true, 'março de 2029')], ['2 h 45 por semana · a Bíblia termina em março de 2029', '2 h por semana'])
+// Com meta de leitura, os minutos da Leitura são os da meta (sem arredondar
+// para 5 nem parar em 60); os outros passos continuam no passo de 5.
+const comMeta = buildPlan({ routineModules: ['prayer', 'reading'], stepMinutes: { reading: 24, prayer: 12 }, plan: {}, stepDays: {}, clockPrefs: {}, readingByGoal: true })
+check('meta de leitura: minutos da leitura sem arredondar', [comMeta.minutes.reading, comMeta.minutes.prayer], [24, 10])
+check('meta de leitura: passa de 60', buildPlan({ routineModules: ['reading'], stepMinutes: { reading: 164 }, plan: {}, stepDays: {}, clockPrefs: {}, readingByGoal: true }).minutes.reading, 164)
+check('sem meta: a leitura arredonda e para em 60', buildPlan({ routineModules: ['reading'], stepMinutes: { reading: 164 }, plan: {}, stepDays: {}, clockPrefs: {} }).minutes.reading, 60)
 const nenhum = buildPlan({ routineModules: ['reading'], stepMinutes: {}, plan: {}, stepDays: { reading: [false, false, false, false, false, false, false] }, clockPrefs: {} })
 check('"Minha ordem": o rodapé fala do plano, não da Bíblia', [weekFooter(saved, true, 'março de 2029', 'pt', { customPlan: true }), weekFooter(saved, true, 'March 2029', 'en', { customPlan: true }), weekFooter(saved, true, 'March 2029', 'en')], ['2 h 45 por semana · seu plano termina em março de 2029', '2 h 45 a week · your plan ends in March 2029', '2 h 45 a week · the Bible ends in March 2029'])
-check('Ajustar passa se o plano é "Minha ordem"', /weekFooter\(draft, hasActiveStudy, proj\?\.finishDateLabel \?\? null, lang, \{ customPlan: Array\.isArray\(session\.planBooks\) \}\)/.test(readFileSync(new URL('../src/screens/AjustarPlanoScreen.jsx', import.meta.url), 'utf8')), true)
+check('Ajustar passa se o plano é "Minha ordem"', /weekFooter\(draft, hasActiveStudy, finishLabel, lang, \{ customPlan: Array\.isArray\(session\.planBooks\) \}\)/.test(readFileSync(new URL('../src/screens/AjustarPlanoScreen.jsx', import.meta.url), 'utf8')), true)
 check('nenhum dia marcado', [daysWithSomethingCount(nenhum), weekFooter(nenhum, true, 'x')], [0, 'Nenhum dia marcado'])
 
 // ── escrita dos dias e resumos ─────────────────────────────────────────

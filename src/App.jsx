@@ -93,7 +93,7 @@ import {
   getBibleOrderMode, setBibleOrderMode as persistBibleOrderMode, getCustomBookOrder, setCustomBookOrder as persistCustomBookOrder,
   getPlanPosition, setPlanPosition as persistPlanPosition,
 } from './reading/bibleOrderStore'
-import { planQueue, splitPointsFor, findPlanSession, sessionAt, planTotals, resolveNextChapter } from './reading/bibleOrderMath'
+import { planQueue, splitPointsFor, findPlanSession, sessionAt, planTotals, resolveNextChapter, orderedPlanSessions } from './reading/bibleOrderMath'
 import { getStepDays, setStepDays as persistStepDays, stepsScheduledForWeekday, nextScheduledWeekday } from './routine/stepDaysStore'
 import { getStudyFinishPrefs } from './studies/studyFinishPrefsStore'
 import { WEEKDAY_FULL, goalWeekDays, sameWeekDays, countTrue } from './routine/weeklyDaysMath'
@@ -138,6 +138,9 @@ import { updateGamification } from './gamification/achievementsStore'
 import { bookInfo as gamificationBookInfo } from './data/gamificationBlocks'
 import MeuPlanoScreen from './screens/MeuPlanoScreen'
 import SeuPlanoScreen from './screens/SeuPlanoScreen'
+import MeuPlanoGratisScreen from './screens/MeuPlanoGratisScreen'
+import MetaLeituraScreen from './screens/MetaLeituraScreen'
+import { setReadingGoal as persistReadingGoal } from './plan/readingGoalStore'
 import AjustarPlanoScreen from './screens/AjustarPlanoScreen'
 import { getGroupMessagesSummary } from './groups/messagesStore'
 import { totalUnreadMessages } from './groups/messagesBadge'
@@ -575,7 +578,9 @@ export default function App() {
   // (redesign 1e/etapa 6, no lugar de Progresso), precisa estar aqui pro
   // clique ser encaminhado pra 'upgrade' em vez de abrir uma tela em
   // branco (a Biblioteca só monta pra hasPremium, ver mais abaixo).
-  const lockedTabs = hasPremium ? [] : ['routine', 'groups', 'notes']
+  // 'routine' (Meu Plano) saiu daqui em 2026-12-15: no grátis a aba abre o
+  // plano de leitura (MeuPlanoGratisScreen.jsx).
+  const lockedTabs = hasPremium ? [] : ['groups', 'notes']
   const [appLanguage, setAppLanguageState] = useState(getAppLanguage)
   const [completedSet, setCompletedSet] = useState(() => new Set())
   const [activeTab, setActiveTab] = useState('home')
@@ -1061,6 +1066,14 @@ export default function App() {
   const { blocks, sessionsByBlock } = useMemo(
     () => deriveProgress(completedSet, planId, readingOrder, stepMinutes.reading, splitPointsFor(fixedQueue.start)),
     [completedSet, planId, readingOrder, stepMinutes.reading, fixedQueue]
+  )
+  // As próximas leituras do plano de sempre, na ordem da fila — a lista
+  // "Próximas leituras" do Meu Plano do grátis (MeuPlanoGratisScreen.jsx).
+  const upcomingReadingSessions = useMemo(
+    () => (hasPremium ? [] : orderedPlanSessions({ blocks, sessionsByBlock, ...fixedQueue })
+      .filter(e => e.session.type !== 'reflection' && e.session.status !== 'done')
+      .slice(0, 12).map(e => e.session)),
+    [hasPremium, blocks, sessionsByBlock, fixedQueue]
   )
   // Total de capítulos por livro — usado pelo fluxo "onde começar" (28d/28e,
   // Bloco 6) pra saber quantos capítulos tem o livro escolhido, sem
@@ -1863,6 +1876,38 @@ export default function App() {
     for (const c of ['showOnReading', 'warnAtZero', 'askToContinue']) if (saved.clock[c] !== draft.clock[c]) clockPatch[c] = draft.clock[c]
     if (Object.keys(clockPatch).length) jobs.push(persistReadingClockPrefs(clockPatch))
     await Promise.all(jobs)
+  }
+
+  // "Salvar minha meta" (MetaLeituraScreen.jsx): a meta vira a leitura de
+  // cada dia — os minutos calculados passam a ser o tamanho da sessão e os
+  // dias escolhidos, os dias de leitura. Vale no grátis e no Premium. Grava
+  // primeiro a meta e os minutos (se o banco recusar, nada muda na tela).
+  async function saveReadingGoal({ goal, minutes, readingDays }) {
+    if (!authUser) return
+    await persistReadingGoal(goal)
+    await persistStepMinutes({ reading: minutes })
+    setStepMinutesState(prev => ({ ...prev, reading: minutes }))
+    // Quem estava "sem plano" volta a ter o plano da Bíblia.
+    if (planId === 'none') selectPlan('standard')
+    const nextStepDays = { ...(stepDays ?? await getStepDays()), reading: readingDays }
+    setStepDaysState(nextStepDays)
+    await persistStepDays({ reading: readingDays })
+    // A meta semanal acompanha os dias de leitura, como no Ajustar.
+    const goalDays = goalWeekDays(nextStepDays, routineModules, weeklyDays)
+    if (!sameWeekDays(goalDays, weeklyDays)) {
+      setWeeklyDaysState(goalDays)
+      setWeeklyGoalDaysState(countTrue(goalDays))
+      await persistWeeklyDays(goalDays)
+    }
+  }
+
+  // Meta reiniciada com "zerar o que já li" (MetaLeituraScreen.jsx, já com
+  // a senha conferida pela folha de reiniciar): grava primeiro a meta — se
+  // falhar, nada foi apagado e a folha avisa — e só então zera a leitura
+  // (handleResetProgress, que leva a pessoa para a Hoje).
+  async function restartGoalFromZero(extras, payload) {
+    await saveReadingGoal(payload)
+    await handleResetProgress(extras)
   }
 
   function finishCelebration(nextTab = 'home') {
@@ -3616,9 +3661,12 @@ export default function App() {
     // estudo com dias/minutos próprios, ordem de leitura) nascido no Bloco 1.
     routine: hasPremium
       ? <MeuPlanoScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} onNavigate={navigateTo} onStartGuided={startGuidedRoutine} onEndStudy={() => selectActiveStudy(null)} onOpenSeuPlano={() => goToTab('seuPlano')} />
-      : <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />,
+      // No grátis a aba é o plano de leitura que sai da meta (sem trava).
+      : <MeuPlanoGratisScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} upcomingSessions={upcomingReadingSessions} onNavigate={navigateTo} />,
     // "Seu plano" (handoff-meu-plano-47, P6) — push a partir da linha
     // "Seu plano" do Meu Plano; sem barra de abas.
+    // Minha meta de leitura — grátis e Premium (sem trava).
+    readingGoal: <MetaLeituraScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} onSave={saveReadingGoal} onRestartFromZero={restartGoalFromZero} onBack={goBack} />,
     seuPlano: <SeuPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={completedSet} stepMinutes={stepMinutes} onBack={goBack} onNavigate={navigateTo} onChangeDays={() => { setAdjustOpenStep('reading'); navigateTo('adjustPlan') }} />,
     // Turno 35, Bloco 1 (handoff-meu-plano-35/) — 35c substitui a 5a por
     // inteiro: passos com dias próprios em vez de um "ritmo da semana" só;
@@ -3980,7 +4028,7 @@ export default function App() {
   // ("barra de abas só em 41a") — só o hub (addStudy) mostra a barra;
   // todas as outras telas de Estudos (41b em diante) ficam empilhadas com
   // voltar, sem barra.
-  const navHidden = immersiveReading || (activeTab === 'notes' && libraryPastRoot) || ['adjustPlan', 'readingOrganize', 'studyOrganize', 'metrics', 'metricsBlocks', 'aiSettings', 'contact', 'blockedPeople', 'applicationPhrases', 'suaBiblia', 'conquistas', 'familia', 'novaConquista', 'livroCompleto', 'trilha', 'mapaTrilha', 'novaParada', 'estante', 'selo', 'seuPlano', 'chapterRoom', 'sermonNote', 'verseNote', 'monthRecap', 'prayer', 'prayerRequestDetail', 'blessing', 'readingChoice', 'physicalReading', 'readingSummary', 'reflection', 'routineComplete', 'language', 'appearance', 'groupAdmin', 'createStudy', 'studyProposal', 'createAiStudy', 'studyProposalNew', 'groupPlanProposal', 'weeklySummaryNumbers', 'weeklySummaryText', 'weeklySummaryPrayerGroup', 'admin', 'groupMessages', 'publicStudies', 'studyDay', 'studyDayComplete', 'studyDetail', 'studyComplete', 'handsFree'].includes(activeTab)
+  const navHidden = immersiveReading || (activeTab === 'notes' && libraryPastRoot) || ['adjustPlan', 'readingOrganize', 'studyOrganize', 'metrics', 'metricsBlocks', 'aiSettings', 'contact', 'blockedPeople', 'applicationPhrases', 'suaBiblia', 'conquistas', 'familia', 'novaConquista', 'livroCompleto', 'trilha', 'mapaTrilha', 'novaParada', 'estante', 'selo', 'seuPlano', 'readingGoal', 'chapterRoom', 'sermonNote', 'verseNote', 'monthRecap', 'prayer', 'prayerRequestDetail', 'blessing', 'readingChoice', 'physicalReading', 'readingSummary', 'reflection', 'routineComplete', 'language', 'appearance', 'groupAdmin', 'createStudy', 'studyProposal', 'createAiStudy', 'studyProposalNew', 'groupPlanProposal', 'weeklySummaryNumbers', 'weeklySummaryText', 'weeklySummaryPrayerGroup', 'admin', 'groupMessages', 'publicStudies', 'studyDay', 'studyDayComplete', 'studyDetail', 'studyComplete', 'handsFree'].includes(activeTab)
   const isAdminScreen = activeTab === 'admin'
 
   // Pill flutuante global (pedido dela, 2026-10-22) — qual relógio (se

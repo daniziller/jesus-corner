@@ -42,14 +42,15 @@ export default function CartaoPlano({ card, onOpenPlan, onAction }) {
 
   const navigable = card.kind !== 'error'
   const { button } = card
-  const headLabel = `${t('hojeTx.todayPlanAria', { text: [card.title, ...(card.right ?? [])].join(', ') })}${navigable ? `. ${t('hojeTx.openPlan')}` : ''}`
+  // No grátis o cartão é "Sua leitura de hoje" (card.free, ver buildFreePlanCard).
+  const headLabel = `${t(card.free ? 'hojeTx.freeTodayReadingAria' : 'hojeTx.todayPlanAria', { text: [card.title, ...(card.right ?? [])].join(', ') })}${navigable ? `. ${t(card.free ? 'hojeTx.freeOpenReading' : 'hojeTx.openPlan')}` : ''}`
   const Head = navigable ? 'button' : 'div'
 
   return (
     <div style={{ ...s.card, cursor: navigable ? 'pointer' : 'default' }} onClick={navigable ? onOpenPlan : undefined}>
       <Head type={navigable ? 'button' : undefined} style={{ ...s.head, marginBottom: card.steps.length > 0 || button ? 13 : 0 }} aria-label={navigable ? headLabel : undefined}>
         <span style={s.headLeft}>
-          <span style={s.label}>{t('hojeTx.todayPlan')}</span>
+          <span style={s.label}>{card.label ?? t('hojeTx.todayPlan')}</span>
           <span style={s.title}>{card.title}</span>
           {card.line && <span style={s.line}>{card.line}</span>}
         </span>

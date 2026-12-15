@@ -179,6 +179,8 @@ const aplicacao = { text: 'Hoje eu espero sem cobrar resposta.', fulfilled: fals
 const keys = input => paraHojeRows(input).map(r => r.key)
 const h1rows = paraHojeRows({ challenge: null, summary: null, verse: versiculo, application: aplicacao })
 check('H1: versículo, aplicação, pedidos e pregação, nesta ordem', h1rows.map(r => r.key), ['verse', 'application', 'requests', 'sermon'])
+check('grátis: sem pedidos de oração nem pregação (são do Premium)', paraHojeRows({ challenge: null, summary: null, verse: versiculo, application: aplicacao, free: true }).map(r => r.key), ['verse', 'application'])
+check('grátis sem nada para hoje: nenhuma linha', paraHojeRows({ free: true }), [])
 check('versículo: entre aspas + referência abreviada', h1rows[0].subtitle, '"O Senhor estava com José e lhe mostrou sua fiel bondade." Gn 39:21')
 check('aplicação: entre aspas, botão "Cumpri"', [h1rows[1].title, h1rows[1].subtitle, h1rows[1].right], ['Sua aplicação de ontem', '"Hoje eu espero sem cobrar resposta."', { kind: 'button', label: 'Cumpri' }])
 check('pregação: texto fixo e chevron', [h1rows[3].title, h1rows[3].subtitle, h1rows[3].right.kind], ['Anotar uma pregação', 'Abre a Bíblia com a folha de anotação', 'chevron'])
@@ -219,6 +221,32 @@ check('inglês: arias da caminhada', [weeksAria(1, 'en'), daysAria(2, 5, 'en'), 
 check('inglês: linhas do Para hoje', paraHojeRows({ summary: { seen: false, period: 'Nov 9–15' }, verse: null, verseLoading: false, application: null, requests: { active: 3, pending: 2 }, lang: 'en' }).map(r => [r.title, r.subtitle]), [['Your week summary', 'Nov 9–15 is ready'], ['Prayer requests', '2 of 3 waiting for your prayer today'], ['Take sermon notes', 'Opens the Bible with the note sheet']])
 check('inglês: pedidos — nenhum, um só orado, todos orados, sem resumo', [requestsLine({ active: 0, pending: 0 }, 'en'), requestsLine({ active: 1, pending: 0 }, 'en'), requestsLine({ active: 4, pending: 0 }, 'en'), requestsLine(null, 'en')], ['No active requests. Make the first one.', 'You prayed for your request today', 'You prayed for all 4 today', "Yours, your group's and your friends'"])
 check('inglês: cartão do plano em dia de descanso', (({ title, line, button }) => [title, line, button.label])(buildPlanCard({ loadError: false, stepDays: { prayer: [true, false, false, false, false, false, false], reading: Array(7).fill(false), study: Array(7).fill(false), reflection: Array(7).fill(false) }, routineModules: ['prayer'], state: { kind: 'rest', steps: [] }, ctx: {}, nextWeekdayIdx: 0, lang: 'en' })), ['Today is a rest day', 'Back on Monday.', 'I want to read today anyway'])
+
+// ── O cartão no grátis: "Sua leitura de hoje" (2026-12-15) ──────────────
+// Só a leitura e a meta; nada do Premium (sem passos de oração/reflexão,
+// sem "Ajustar plano", sem mãos-livres).
+const SO_LEITURA = ['reading']
+const ctxFree = { ...ctx, readingPassage: 'Gênesis 1–3', readingDonePassage: 'Gênesis 3', goalLine: 'Meta: Bíblia inteira até abril de 2028' }
+function freeCard(dayEntry, opts = {}) {
+  const sd = opts.stepDays ?? stepDays
+  const state = computeMeuPlano({ routineModules: SO_LEITURA, stepDays: sd, minutes, dayEntry, todayIdx: TUE })
+  const next = tomorrowCard({ routineModules: SO_LEITURA, stepDays: sd, minutes, todayIdx: TUE })
+  return buildPlanCard({ loadError: false, stepDays: sd, routineModules: SO_LEITURA, state, ctx: opts.ctx ?? ctxFree, nextWeekdayIdx: next?.weekdayIdx ?? null, free: true, lang: opts.lang ?? 'pt' })
+}
+const fAntes = freeCard({})
+check('grátis, antes de ler: rótulo, trecho, minutos, meta e nenhum passo listado', [fAntes.kind, fAntes.free, fAntes.label, fAntes.title, fAntes.right, fAntes.line, fAntes.steps], ['before', true, 'SUA LEITURA DE HOJE', 'Gênesis 1–3', ['15 min', 'de leitura'], 'Meta: Bíblia inteira até abril de 2028', []])
+check('grátis, antes de ler: "Ler agora" abre a leitura; embaixo só a meta', [fAntes.button.label, fAntes.button.primary, fAntes.button.action, fAntes.button.extras.map(x => [x.label, x.action])], ['Ler agora', true, 'read', [['Minha meta de leitura', 'goal']]])
+check('grátis: nenhum botão leva ao plano guiado, ao Ajustar nem ao mãos-livres', [fAntes, freeCard({ reading: true })].flatMap(c => [c.button.action, ...(c.button.extras ?? []).map(x => x.action)]).filter(a => ['plan', 'adjust', 'listen'].includes(a)), [])
+const fFeita = freeCard({ reading: true })
+check('grátis, leitura feita: mostra o que foi lido e oferece ler mais', [fFeita.kind, fFeita.title, fFeita.right, fFeita.button.label, fFeita.button.primary, fFeita.button.action], ['done', 'Gênesis 3', ['Leitura feita', '15 min'], 'Ler mais um trecho', false, 'read'])
+const fDescanso = freeCard({}, { stepDays: { ...stepDays, reading: [true, false, true, true, true, true, true] } })
+check('grátis, dia sem leitura marcada: descanso, com a volta e a meta à mão', [fDescanso.kind, fDescanso.title, fDescanso.line, fDescanso.button.label, fDescanso.button.extras[0].action], ['rest', 'Hoje é descanso', 'Volta quarta.', 'Quero ler hoje mesmo assim', 'goal'])
+const fSemDias = freeCard({}, { stepDays: { ...stepDays, reading: nenhum } })
+check('grátis, sem nenhum dia de leitura: convida a escolher a meta (e não o Ajustar, que é Premium)', [fSemDias.kind, fSemDias.title, fSemDias.button.label, fSemDias.button.action], ['noPlan', 'Escolha sua meta de leitura', 'Escolher minha meta', 'goal'])
+const fPausa = freeCard({}, { ctx: { ...ctxFree, pausedUntil: '3 de janeiro de 2027' } })
+check('grátis, hoje numa pausa da meta: cartão de pausa, com a data e a leitura à mão', [fPausa.kind, fPausa.title, fPausa.line, fPausa.right, fPausa.button.label, fPausa.button.action, fPausa.button.extras[0].action], ['rest', 'Leitura em pausa', 'Sua pausa vai até 3 de janeiro de 2027.', null, 'Quero ler hoje mesmo assim', 'read', 'goal'])
+check('grátis, pausa mas a pessoa leu hoje: mostra a leitura feita', (c => [c.kind, c.title])(freeCard({ reading: true }, { ctx: { ...ctxFree, pausedUntil: '3 de janeiro de 2027' } })), ['done', 'Gênesis 3'])
+check('grátis em inglês: rótulo e botões', (c => [c.label, c.right[1], c.button.label, c.button.extras[0].label])(freeCard({}, { lang: 'en' })), ["TODAY'S READING", 'of reading', 'Read now', 'My reading goal'])
 
 if (failures > 0) { console.error(`\n${failures} teste(s) falharam.`); process.exit(1) }
 console.log('\nTodos os testes do Hoje (parte pura) passaram.')

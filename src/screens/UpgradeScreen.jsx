@@ -289,6 +289,24 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
           <p style={s.heroSub}>{t('billing.heroSub', undefined, lang)}</p>
         </div>
 
+        {/* O plano em cada versão: o grátis tem o plano de leitura com meta;
+            o Premium, o plano guiado. É a diferença que mais confunde. */}
+        <div style={s.card}>
+          <p style={s.planLabel}>{t('billing.planCompareLabel', undefined, lang)}</p>
+          {[
+            { tier: 'free', title: 'planFreeTitle', body: 'planFreeBody' },
+            { tier: 'premium', title: 'planPremiumTitle', body: 'planPremiumBody' },
+          ].map((row, i) => (
+            <div key={row.tier} style={{ ...s.planRow, ...(i === 0 ? null : s.planRowNext) }}>
+              <div style={s.planHead}>
+                <p style={s.planTitle}>{t(`billing.${row.title}`, undefined, lang)}</p>
+                <span style={row.tier === 'premium' ? s.planTagPremium : s.planTagFree}>{t(`billing.tiers.${row.tier}`, undefined, lang)}</span>
+              </div>
+              <p style={s.planBody}>{t(`billing.${row.body}`, undefined, lang)}</p>
+            </div>
+          ))}
+        </div>
+
         {/* Comparativo das duas versões: o que o grátis tem (as duas colunas
             marcadas) e o que só o Premium tem. */}
         <div style={s.card}>
@@ -488,6 +506,14 @@ const s = {
   missionBody: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, color: 'var(--bento-t3)', lineHeight: 1.55, margin: 0 },
 
   compareRow:  { display: 'grid', gridTemplateColumns: '1fr 48px 60px', alignItems: 'center', gap: 4, padding: '8px 0', borderBottom: '1px solid var(--bento-line)' },
+  planLabel:   { margin: '0 0 10px', fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: 1.6, textTransform: 'uppercase', color: 'var(--bento-t4)' },
+  planRow:     { display: 'flex', flexDirection: 'column', gap: 4 },
+  planRowNext: { marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--bento-line)' },
+  planHead:    { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  planTitle:   { margin: 0, fontFamily: FONT, fontSize: 15, fontWeight: 800, letterSpacing: -0.2, color: 'var(--bento-ink)' },
+  planTagFree: { flexShrink: 0, padding: '3px 9px', borderRadius: 999, background: 'var(--bento-bg)', fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: 0.8, textTransform: 'uppercase', color: 'var(--bento-t3)' },
+  planTagPremium: { flexShrink: 0, padding: '3px 9px', borderRadius: 999, background: 'var(--bento-accent)', fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: 0.8, textTransform: 'uppercase', color: 'var(--bento-ink)' },
+  planBody:    { margin: 0, fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t3)' },
   compareHeadRow: { borderBottom: '1px solid var(--bento-divider)', paddingTop: 0 },
   compareLabel:{ fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.35, color: 'var(--bento-ink)' },
   compareCell: { display: 'flex', justifyContent: 'center', alignItems: 'center' },

@@ -47,6 +47,10 @@ import { recentSeals } from '../gamification/sealDetails'
 import { bibleFinishedIso, buildPlanCard, paraHojeRows, requestsSummary } from '../hoje/hojeMath'
 import { pedidosApi as realPedidosApi } from '../pedidos/pedidosApi'
 import { bookNameFor } from '../utils/progress'
+import { computeProjection } from '../plan/readingProjection'
+import { getReadingGoal } from '../plan/readingGoalStore'
+import { goalProgress, goalHomeLine, pauseOn, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
+import { WORDS_PER_MINUTE } from '../data/bibleBlocks'
 import TrialBanner from '../components/TrialBanner'
 
 
@@ -275,18 +279,52 @@ export default function HomeScreen({
   const todayWeekdayIdx = weekdayIndexMonday(new Date())
   const planMinutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
   const planDayEntry = dailyRoutine?.[todayKeyStr]
+  // No grátis o cartão é "Sua leitura de hoje": só o passo de leitura entra
+  // na conta (os outros são do plano guiado, Premium) e nada do Premium
+  // aparece — pedido dela, 2026-12-15. Ver buildFreePlanCard em hojeMath.js.
+  const freePlan = !session.hasPremium
+  const cardModules = useMemo(() => (freePlan ? ['reading'] : routineModules), [freePlan, routineModules])
   const planState = useMemo(
-    () => (stepDays ? computeMeuPlano({ routineModules, stepDays, minutes: planMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx }) : null),
-    [routineModules, stepDays, planMinutes, planDayEntry, todayWeekdayIdx],
+    () => (stepDays ? computeMeuPlano({ routineModules: cardModules, stepDays, minutes: planMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx }) : null),
+    [cardModules, stepDays, planMinutes, planDayEntry, todayWeekdayIdx],
   )
+  // A meta na linha do cartão grátis: quando a leitura termina, no ritmo de
+  // hoje (minutos por dia × dias marcados) — a mesma conta do Meu Plano.
+  // Com meta escolhida (Minha meta de leitura), a linha diz a data combinada
+  // e, se a pessoa ficou para trás, quantos dias de leitura. Sem meta ainda,
+  // diz quando a leitura termina no ritmo de hoje.
+  const [readingGoal, setReadingGoalState] = useState(null)
+  useEffect(() => {
+    if (!freePlan) return
+    let alive = true
+    getReadingGoal().then(g => { if (alive) setReadingGoalState(g) }).catch(err => console.error('[hoje] meta de leitura', err))
+    return () => { alive = false }
+  }, [freePlan])
+  const freeGoalLine = useMemo(() => {
+    if (!freePlan || hasNoPlan || !stepDays) return ''
+    if (readingGoal) return goalHomeLine(goalProgress({ goal: readingGoal, minutes: planMinutes.reading, weeklyDays: stepDays.reading, completedSet, books: session.planBooks ?? null }), lang)
+    const { finishDateLabel } = computeProjection({ completedSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang })
+    return finishDateLabel ? translate('hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
+  }, [freePlan, hasNoPlan, stepDays, readingGoal, completedSet, planMinutes.reading, session.planBooks, lang])
+  const pauseToday = freePlan && readingGoal ? pauseOn(readingGoal.pauses) : null
+  const todayReadingTitle = todaySession && !todaySession.needsThemePick && todaySession.type !== 'reflection'
+    ? (lang === 'en' ? (todaySession.titleEn || todaySession.title) : todaySession.title) : ''
   const planCard = buildPlanCard({
-    loadError: stepDaysLoadError, stepDays, routineModules, state: planState,
+    loadError: stepDaysLoadError, stepDays, routineModules: cardModules, state: planState, free: freePlan,
     ctx: {
       prayerMethod, reflectionMethod, study: activeStudy,
-      readingPassage: !hasNoPlan && currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : '',
+      // No grátis o título é o trecho inteiro de hoje ("Gênesis 1–2"), que é
+      // o que a meta pede; no plano guiado, o capítulo onde a pessoa está.
+      readingPassage: hasNoPlan ? '' : (freePlan && todayReadingTitle) || (currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''),
       readingDonePassage: lastReadPosition?.book && lastReadPosition?.chapter ? `${bookNameFor(lastReadPosition.book, lang)} ${lastReadPosition.chapter}` : '',
+      goalLine: freeGoalLine,
+      // Hoje dentro de uma pausa da meta (férias): o cartão diz até quando.
+      pausedUntil: pauseToday ? formatGoalDate(parseGoalDateKey(pauseToday.endKey), lang) : '',
+      // Os minutos do trecho de hoje de verdade (livro curto e fim de livro
+      // dão dias menores que o tamanho da sessão).
+      readingMinutes: todaySession?.words ? Math.max(1, Math.round(todaySession.words / WORDS_PER_MINUTE)) : null,
     },
-    nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules, stepDays, minutes: planMinutes, todayIdx: todayWeekdayIdx })?.weekdayIdx ?? null) : null,
+    nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: cardModules, stepDays, minutes: planMinutes, todayIdx: todayWeekdayIdx })?.weekdayIdx ?? null) : null,
     lang,
   })
   // O botão do cartão: 'start' é a MESMA função do botão do Meu Plano
@@ -296,6 +334,7 @@ export default function HomeScreen({
     else if (action === 'listen') onNavigate?.('handsFree')
     else if (action === 'read') onNavigate?.(hasNoPlan ? 'adjustPlan' : 'journey')
     else if (action === 'adjust') onNavigate?.('adjustPlan')
+    else if (action === 'goal') onNavigate?.('readingGoal')
     else if (action === 'retry') loadStepDays()
   }
 
@@ -350,7 +389,7 @@ export default function HomeScreen({
     verse: verseData, verseLoading: loading,
     application: pinnedEntry ? { text: pinnedEntry.text, fulfilled: !!pinnedEntry.fulfilled, writtenToday: wroteApplicationToday, visible: getShowApplicationCard() } : null,
     requests: session.hasPremium ? requests : null,
-    lang,
+    lang, free: !session.hasPremium,
   })
   function handleParaHojeOpen(key) {
     if (key === 'challenge') onOpenBiblePassage?.(challengeDay.book, challengeDay.chStart)
@@ -444,17 +483,19 @@ export default function HomeScreen({
 
         {/* Bloco 2 — SEU PLANO DE HOJE (handoff-hoje-50 §4). Pinta assim que
             os dias do plano chegam, sem esperar o resto da tela. */}
-        <CartaoPlano card={planCard} onOpenPlan={() => onNavigate?.('routine')} onAction={handlePlanAction} />
+        <CartaoPlano card={planCard} onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} />
 
         {/* Bloco 3 — SUA TRILHA, com esqueleto enquanto a carga não vem. */}
-        {!gami
+        {!session.hasPremium ? null : !gami
           ? <div className="rb-context-skeleton" style={{ ...styles.skeletonBlock, height: 84 }} />
-          : trilha && (session.hasPremium
-            ? <CartaoTrilha trilha={trilha} lang={lang} onOpen={onOpenTrilha} />
-            : <CartaoTrilha trilha={trilha} lang={lang} locked onOpen={() => onNavigate?.('upgrade')} />)}
+          // A trilha é do Premium: no grátis o cartão não aparece (nada do
+          // Premium no Hoje de quem está no grátis).
+          : trilha && session.hasPremium && <CartaoTrilha trilha={trilha} lang={lang} onOpen={onOpenTrilha} />}
 
         {/* Bloco 4 — PARA HOJE (handoff-hoje-50 §6). */}
-        <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
+        {paraHoje.length > 0 && (
+          <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
+        )}
       </div>
 
       {verseOpen && verseData.text && (

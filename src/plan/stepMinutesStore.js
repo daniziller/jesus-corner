@@ -20,6 +20,7 @@
 // dois — por enquanto esta coluna só existe pra 26d/15f terem onde salvar
 // e a projeção (readingProjection.js) já poder usá-la quando presente.
 import { fetchRow, updateRow } from '../backend/userDataStore'
+import { MAX_READING_MINUTES } from './readingGoalMath'
 
 const STEPS = ['prayer', 'reading', 'study', 'reflection']
 const COLUMN = { prayer: 'prayer_minutes', reading: 'reading_minutes', study: 'study_minutes', reflection: 'reflection_minutes' }
@@ -40,14 +41,17 @@ export async function getStepMinutes() {
 
 // Salva um ou mais passos de uma vez — ex: setStepMinutes({ prayer: 10,
 // reflection: 5 }). Cada valor precisa ser null (sem preferência) ou um
-// inteiro entre 0 e 60 (mesma faixa do banco).
+// inteiro entre 0 e 60 (mesma faixa do banco) — a leitura, até 600.
 export async function setStepMinutes(patch) {
   const columnPatch = {}
   for (const step of STEPS) {
     if (!(step in patch)) continue
     const value = patch[step]
-    if (value !== null && (!Number.isInteger(value) || value < 0 || value > 60)) {
-      throw new Error(`${step}_minutes precisa ser null ou um inteiro entre 0 e 60`)
+    // A leitura aceita mais que os outros passos: uma meta curta (ver
+    // readingGoalMath.js) pede dias longos — migration 0102.
+    const max = step === 'reading' ? MAX_READING_MINUTES : 60
+    if (value !== null && (!Number.isInteger(value) || value < 0 || value > max)) {
+      throw new Error(`${step}_minutes precisa ser null ou um inteiro entre 0 e ${max}`)
     }
     columnPatch[COLUMN[step]] = value
   }

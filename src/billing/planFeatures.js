@@ -13,7 +13,11 @@
 // abre de dentro do plano diário guiado (Meu Plano e o cartão do plano no
 // Hoje), que é Premium — a reflexão livre, sim, abre depois de cada
 // leitura para qualquer conta.
-export const FREE_FEATURES = ['read', 'listen', 'reflection', 'verse', 'progress']
+//
+// 'goal' (2026-12-15): o plano de leitura com meta — a pessoa escolhe o
+// prazo e os dias, o app calcula a leitura de cada dia (MetaLeituraScreen,
+// MeuPlanoGratisScreen). O plano GUIADO continua no Premium.
+export const FREE_FEATURES = ['read', 'goal', 'listen', 'reflection', 'verse', 'progress']
 
 // Premium: tudo do grátis e mais isto. Desde 2026-12-09 a trilha e as
 // métricas completas também (no grátis ficam as métricas básicas).

@@ -164,10 +164,55 @@ export function planSteps(state, ctx, lang = 'pt') {
   })
 }
 
-// O cartão inteiro, pronto pra desenhar.
-export function buildPlanCard({ loadError, stepDays, routineModules, state, ctx, nextWeekdayIdx, lang = 'pt' }) {
+// ── O cartão no grátis: "Sua leitura de hoje" ───────────────────────────
+// Pedido dela (2026-12-15): o grátis tem o plano de LEITURA (a meta e a
+// leitura do dia) e nada do Premium aparece no Hoje — sem oração guiada,
+// sem reflexão com perguntas, sem "Ajustar plano" nem mãos-livres. Quem
+// chama já passa só o passo de leitura (routineModules = ['reading']);
+// aqui o cartão troca a lista de passos por uma linha com a meta
+// (`ctx.goalLine`, "Bíblia inteira até abril de 2028") e os botões pelos
+// dois que o grátis tem: ler e mexer na meta.
+const FREE_GOAL_EXTRA = { labelKey: 'freeBtnGoal', icon: 'Calendar', action: 'goal' }
+const FREE_BUTTONS = {
+  before: { labelKey: 'freeBtnRead', primary: true, arrow: true, action: 'read', extras: true },
+  during: { labelKey: 'freeBtnContinue', primary: true, arrow: true, action: 'read', extras: true },
+  done: { labelKey: 'freeBtnMore', primary: false, arrow: false, action: 'read', extras: true },
+  rest: { labelKey: 'btnReadAnyway', primary: false, arrow: false, action: 'read', extras: true },
+  noPlan: { labelKey: 'freeBtnChoose', primary: true, arrow: true, action: 'goal' },
+  error: PLAN_BUTTONS.error,
+}
+function buildFreePlanCard({ kind: planKind, state, ctx, nextWeekdayIdx, lang }) {
+  // Hoje cai numa pausa da meta (férias): sem leitura marcada, mas quem
+  // quiser ler lê. Se a pessoa já leu hoje, o cartão mostra a leitura feita.
+  const paused = !!ctx.pausedUntil && (planKind === 'before' || planKind === 'during')
+  const kind = paused ? 'rest' : planKind
+  const withReading = kind === 'before' || kind === 'during' || kind === 'done'
+  const reading = withReading ? state.steps.find(s => s.key === 'reading') : null
+  const { labelKey, extras, ...rest } = FREE_BUTTONS[kind]
+  const button = { label: tx(lang, labelKey), ...rest }
+  if (extras) button.extras = [{ label: tx(lang, FREE_GOAL_EXTRA.labelKey), icon: FREE_GOAL_EXTRA.icon, action: FREE_GOAL_EXTRA.action }]
+  const right = kind === 'done' ? [tx(lang, 'freeDone'), `${state.totalMinutes} min`]
+    : reading ? [`${ctx.readingMinutes ?? reading.minutes} min`, tx(lang, 'freeOfReading')]
+    : null
+  return {
+    kind, free: true,
+    label: tx(lang, 'freeTodayReading'),
+    title: paused ? tx(lang, 'freePausedTitle') : kind === 'noPlan' ? tx(lang, 'freeNoPlanTitle') : planTitle(kind, state, ctx, lang),
+    right,
+    // No descanso a linha é "Volta quinta."; no resto, a meta.
+    line: paused ? tx(lang, 'freePausedLine', { date: ctx.pausedUntil })
+      : planLine(kind, nextWeekdayIdx, lang) ?? (kind === 'noPlan' ? tx(lang, 'freeNoPlanLine') : ctx.goalLine || null),
+    steps: [],
+    button,
+  }
+}
+
+// O cartão inteiro, pronto pra desenhar. `free`: a conta está no grátis
+// (ver buildFreePlanCard acima).
+export function buildPlanCard({ loadError, stepDays, routineModules, state, ctx, nextWeekdayIdx, lang = 'pt', free = false }) {
   const kind = planCardKind({ loadError, stepDays, routineModules, state })
   if (kind === 'loading') return { kind }
+  if (free) return buildFreePlanCard({ kind, state, ctx, nextWeekdayIdx, lang })
   const withSteps = kind === 'before' || kind === 'during' || kind === 'done'
   return {
     kind,
@@ -248,7 +293,10 @@ export function requestsLine(summary, lang = 'pt') {
   return tx(lang, summary.active === 1 ? 'requestsAllOne' : 'requestsAllMany', { n: summary.active })
 }
 
-export function paraHojeRows({ challenge, summary, verse, verseLoading, application, requests = null, lang = 'pt' }) {
+// `free`: a conta está no grátis — as linhas do Premium (pedidos de oração,
+// da Comunidade, e anotar uma pregação, da Biblioteca) não aparecem (pedido
+// dela, 2026-12-15: nada do Premium no Hoje de quem está no grátis).
+export function paraHojeRows({ challenge, summary, verse, verseLoading, application, requests = null, lang = 'pt', free = false }) {
   const rows = []
   if (challenge) {
     rows.push({
@@ -271,6 +319,7 @@ export function paraHojeRows({ challenge, summary, verse, verseLoading, applicat
       right: application.fulfilled ? { kind: 'done', label: tx(lang, 'applicationDone') } : { kind: 'button', label: tx(lang, 'applicationMark') },
     })
   }
+  if (free) return rows
   rows.push({ key: 'requests', title: tx(lang, 'requestsTitle'), subtitle: requestsLine(requests, lang), right: { kind: 'chevron' } })
   rows.push({ key: 'sermon', title: tx(lang, 'sermonTitle'), subtitle: tx(lang, 'sermonSub'), right: { kind: 'chevron' } })
   return rows
