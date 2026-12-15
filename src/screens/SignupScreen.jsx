@@ -27,6 +27,7 @@ import { hasPendingTrial, bindPendingTrialToEmail, clearPendingTrial } from '../
 import { TRIAL_DAYS } from '../billing/trialMath'
 import { recordConsents, PURPOSES, flushPendingConsents, needsConsentRefresh } from '../privacy/consent'
 import ConsentChoices, { EMPTY_CHOICES, requiredChecked, consentRecords } from '../privacy/ConsentChoices'
+import { pendingCampaignCode } from '../analytics/campaignCode'
 import { migrateGuestRow, hasGuestRow, peekGuestRow, updateRow } from '../backend/userDataStore'
 import { clearGuestInviteState } from '../onboarding/guestInviteStore'
 import { AccountShell, AccountField, AccountPasswordField, AccountPrimaryButton, AccountError, SentCard, formatCountdown, FONT, ui } from './accountUi'
@@ -50,6 +51,9 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
   // idade, termos e dados sobre a fé (obrigatórios) e escrita assistida e
   // e-mails (opcionais), cada um na sua caixa, todos desmarcados.
   const [consent, setConsent] = useState(EMPTY_CHOICES)
+  // Chegou por um link de anúncio (analytics/campaignCode.js): a caixa de
+  // campanhas aparece e o código segue no registro de consentimento.
+  const [campaignCode] = useState(() => pendingCampaignCode())
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [confirmationEmail, setConfirmationEmail] = useState(null)
@@ -110,7 +114,7 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
       // sem isso, o handleAuthenticated do AuthScreen chamaria
       // needsConsentRefresh() antes da linha existir no banco.
       await recordConsents([
-        ...consentRecords(consent),
+        ...consentRecords(consent, { campaignCode }),
         { purpose: PURPOSES.PUBLIC_PROFILE, granted: false },
       ], { pendingFor: { email: user.email } })
 
@@ -190,7 +194,7 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
           <AccountPasswordField label={L('passwordLabel')} value={password} onChange={setPassword} height={50} autoComplete="new-password" hint={L('passwordHint')} />
         </div>
 
-        <ConsentChoices value={consent} onChange={setConsent} lang={lang} />
+        <ConsentChoices value={consent} onChange={setConsent} lang={lang} campaign={!!campaignCode} />
 
         <AccountError text={error} style={{ margin: 0 }} />
         {/* Enter no formulário envia; o botão visível fica no rodapé. */}

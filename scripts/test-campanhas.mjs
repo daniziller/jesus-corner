@@ -80,5 +80,134 @@ const api = ler('api/admin/campaigns.js')
 check('o servidor exige acesso ao painel e usa as mesmas contas', [/requireCampaignAccess\(req, res\)/.test(api), /buildReport\(/.test(api), /validateLink\(/.test(api)], [true, true, true])
 check('o servidor nunca devolve conta, e-mail ou nome de pessoa', /user_id\s*:|email\s*:/.test(api.split('return res.status(200)').slice(1).join('')), false)
 
+// ── Passo 2: o código chega ao cadastro ─────────────────────────────────
+const { storedCampaign, parseStoredCampaign, searchWithoutCampaign, CAMPAIGN_TTL_DAYS } = await import('../src/analytics/campaignCode.js')
+const DIA = 24 * 60 * 60 * 1000
+const agora = Date.UTC(2026, 11, 15)
+check('código guardado no aparelho vale por 30 dias', [
+  CAMPAIGN_TTL_DAYS,
+  parseStoredCampaign(storedCampaign('VD01', agora), agora + 29 * DIA),
+  parseStoredCampaign(storedCampaign('VD01', agora), agora + 31 * DIA),
+], [30, 'VD01', ''])
+check('aparelho: lixo, formato errado ou data no futuro não viram código', [
+  parseStoredCampaign('', agora), parseStoredCampaign('{', agora), parseStoredCampaign('"VD01"', agora),
+  parseStoredCampaign(JSON.stringify({ code: 'vd-01', at: agora }), agora),
+  parseStoredCampaign(storedCampaign('VD01', agora + DIA), agora),
+], ['', '', '', '', ''])
+check('o ?c= sai do endereço e o resto fica', [searchWithoutCampaign('?c=VD01'), searchWithoutCampaign('?c=VD01&lang=en'), searchWithoutCampaign('?checkout=success')], ['', '?lang=en', '?checkout=success'])
+const main = ler('src/main.jsx')
+check('o app guarda o código ao abrir, antes de montar a tela', main.indexOf('captureCampaignFromUrl()\n') > 0 && main.indexOf('captureCampaignFromUrl()\n') < main.indexOf('createRoot('), true)
+
+// A caixa do cadastro
+const caixas = ler('src/privacy/ConsentChoices.jsx')
+check('a caixa de campanhas nasce desmarcada e só aparece para quem veio de anúncio', [
+  /EMPTY_CHOICES = \{[^}]*campaign: false/.test(caixas),
+  /\{campaign && <Row checked=\{!!value\.campaign\}/.test(caixas),
+  /campaign = false \}\)/.test(caixas),
+], [true, true, true])
+check('a caixa de campanhas não é obrigatória', /return c\.adult && c\.terms && c\.sensitive\n/.test(caixas), true)
+check('o código só segue no registro quando existe', /\.\.\.\(campaignCode \? \[\{ purpose: PURPOSES\.CAMPAIGN_MEASUREMENT, granted: !!c\.campaign, campaignCode \}\] : \[\]\)/.test(caixas), true)
+check('cadastro e entrada por Google/Apple mostram a caixa; a tela de política nova, não', [
+  /campaign=\{!!campaignCode\}/.test(ler('src/screens/SignupScreen.jsx')),
+  /campaign=\{!!campaignCode\}/.test(ler('src/screens/LoginScreen.jsx')),
+  /campaign/.test(ler('src/screens/ConsentRefreshScreen.jsx')),
+], [true, true, false])
+const consent = ler('src/privacy/consent.js')
+check('depois de enviado (ou guardado para a primeira entrada), o código sai do aparelho', (consent.match(/if \(carriesCampaign\) clearCampaignCode\(\)/g) ?? []).length, 2)
+check('Privacidade: só quem autorizou vê a opção, e desligar não tem volta', [
+  /if \(latest\[PURPOSES\.CAMPAIGN_MEASUREMENT\]\?\.granted\) state\[PURPOSES\.CAMPAIGN_MEASUREMENT\] = true/.test(consent),
+  /disabled=\{!campaign \|\| busy === PURPOSES\.CAMPAIGN_MEASUREMENT\}/.test(ler('src/screens/ProfileScreen.jsx')),
+], [true, true])
+
+// O servidor
+const { planCampaignConsent, applyCampaignPlan, hasCampaignAnswer, isActiveCampaign, SIGNUP_WINDOW_DAYS } = await import('../api/_lib/campaignConsent.js')
+const criada = new Date(agora - 2 * DIA).toISOString()
+const plano = (record, extra = {}) => planCampaignConsent({ record, userCreatedAt: criada, alreadyAnswered: false, now: agora, ...extra })
+check('sem caixa de campanha no envio, nada acontece', plano(undefined), { kind: 'none' })
+check('conta nova que autorizou: soma o cadastro e guarda o código', plano({ granted: true, campaignCode: 'VD01' }), { kind: 'signup', code: 'VD01', link: true })
+check('conta nova que NÃO autorizou: soma o cadastro, sem guardar na conta', plano({ granted: false, campaignCode: 'VD01' }), { kind: 'signup', code: 'VD01', link: false })
+check('código fora do formato é descartado', [plano({ granted: true, campaignCode: 'vd01' }), plano({ granted: true, campaignCode: 'VD 01' }), plano({ granted: true, campaignCode: 123 })].map(p => p.kind), ['drop', 'drop', 'drop'])
+check(`conta com mais de ${SIGNUP_WINDOW_DAYS} dias não conta como cadastro do anúncio`, plano({ granted: true, campaignCode: 'VD01' }, { userCreatedAt: new Date(agora - 8 * DIA).toISOString() }).kind, 'drop')
+check('cada conta conta uma vez só', plano({ granted: true, campaignCode: 'VD01' }, { alreadyAnswered: true }).kind, 'drop')
+check('desligar em Privacidade (sem código, desmarcada) retira', plano({ granted: false }), { kind: 'revoke' })
+check('religar sem código não grava nada', plano({ granted: true }).kind, 'drop')
+
+// Banco de mentira: registra o que foi pedido.
+function fakeDb({ origin = null, link = null, answers = [], insertFails = false } = {}) {
+  const log = []
+  const state = { origin: origin ? { ...origin } : null }
+  return {
+    log, state,
+    rpc: async (fn, args) => { log.push(['rpc', fn, args]); return { error: null } },
+    from: table => {
+      const q = { op: 'select' }
+      q.select = () => q
+      q.limit = () => Promise.resolve({ data: answers, error: null })
+      q.maybeSingle = async () => ({ data: link, error: null })
+      q.update = values => { q.op = 'update'; q.values = values; return q }
+      q.insert = async values => {
+        log.push(['insert', table, values])
+        if (insertFails) { state.origin = { user_id: values.user_id, signup_platform: 'web' }; return { error: { message: 'duplicate key' } } }
+        state.origin = { ...values }
+        return { error: null }
+      }
+      q.eq = () => q
+      q.then = (resolve, reject) => {
+        if (q.op !== 'update') return Promise.resolve({ data: [], error: null }).then(resolve, reject)
+        log.push(['update', table, q.values])
+        if (!state.origin) return Promise.resolve({ data: [], error: null }).then(resolve, reject)
+        Object.assign(state.origin, q.values)
+        return Promise.resolve({ data: [{ user_id: 'u1' }], error: null }).then(resolve, reject)
+      }
+      return q
+    },
+  }
+}
+let db = fakeDb({ origin: { user_id: 'u1', signup_platform: 'google_play' } })
+await applyCampaignPlan(db, 'u1', { kind: 'signup', code: 'VD01', link: true }, 'web')
+check('autorizou: soma o cadastro e grava o código na linha de origem que já existia', [db.log[0], db.state.origin], [['rpc', 'record_campaign_signup', { p_code: 'VD01' }], { user_id: 'u1', signup_platform: 'google_play', campaign_code: 'VD01' }])
+db = fakeDb()
+await applyCampaignPlan(db, 'u1', { kind: 'signup', code: 'VD01', link: true }, 'google_play')
+check('autorizou e a linha de origem ainda não existia: cria com a plataforma do app', db.state.origin, { user_id: 'u1', signup_platform: 'google_play', last_platform: 'google_play', campaign_code: 'VD01' })
+db = fakeDb()
+await applyCampaignPlan(db, 'u1', { kind: 'signup', code: 'VD01', link: true }, 'qualquer-coisa')
+check('plataforma desconhecida vira "unknown"', [db.state.origin.signup_platform, db.state.origin.last_platform], ['unknown', null])
+db = fakeDb({ insertFails: true })
+await applyCampaignPlan(db, 'u1', { kind: 'signup', code: 'VD01', link: true }, 'web')
+check('o app criou a linha no meio do caminho: atualiza de novo, sem trocar a origem', db.state.origin, { user_id: 'u1', signup_platform: 'web', campaign_code: 'VD01' })
+db = fakeDb({ origin: { user_id: 'u1', signup_platform: 'web' } })
+await applyCampaignPlan(db, 'u1', { kind: 'signup', code: 'VD01', link: false }, 'web')
+check('não autorizou: só a soma, nada na conta', [db.log.length, db.state.origin], [1, { user_id: 'u1', signup_platform: 'web' }])
+db = fakeDb({ origin: { user_id: 'u1', signup_platform: 'web', campaign_code: 'VD01' } })
+await applyCampaignPlan(db, 'u1', { kind: 'revoke' }, 'web')
+check('retirada: o código sai da conta e nada é somado', [db.state.origin.campaign_code, db.log.some(l => l[0] === 'rpc')], [null, false])
+db = fakeDb(); await applyCampaignPlan(db, 'u1', { kind: 'drop' }, 'web'); await applyCampaignPlan(db, 'u1', { kind: 'none' }, 'web')
+check('descartado ou sem campanha: o banco não é tocado', db.log, [])
+check('conferências antes de gravar', [
+  await hasCampaignAnswer(fakeDb({ answers: [{ id: 'x' }] }), 'u1'), await hasCampaignAnswer(fakeDb(), 'u1'),
+  await isActiveCampaign(fakeDb({ link: { code: 'VD01', archived_at: null } }), 'VD01'),
+  await isActiveCampaign(fakeDb({ link: { code: 'VD01', archived_at: '2026-12-01' } }), 'VD01'),
+  await isActiveCampaign(fakeDb(), 'VD99'),
+], [true, false, true, false, false])
+
+const registro = ler('api/record-consent.js')
+check('o registro de consentimento aceita a finalidade nova e decide antes de gravar', [
+  /'weekly_email', CAMPAIGN_PURPOSE\]/.test(registro),
+  registro.indexOf('planCampaignConsent(') < registro.indexOf("from('consents').insert(rows)"),
+  registro.indexOf('applyCampaignPlan(') > registro.indexOf("from('consents').insert(rows)"),
+], [true, true, true])
+check('caixa descartada não entra no histórico de consentimento', /campaignPlan\.kind === 'drop' \? consents\.filter\(c => c\.purpose !== CAMPAIGN_PURPOSE\) : consents/.test(registro), true)
+check('o código nunca é gravado na tabela de consentimentos', /campaignCode|campaign_code/.test(registro.slice(registro.indexOf('const rows = toRecord.map'), registro.indexOf("from('consents').insert(rows)"))), false)
+
+// O banco
+check('visita: qualquer um soma (o site não tem login); cadastro: só o servidor', [
+  /grant execute on function public\.record_campaign_visit\(text\) to anon, authenticated/.test(sql),
+  /revoke execute on function public\.record_campaign_signup\(text\) from public, anon, authenticated/.test(sql),
+  /grant execute on function public\.record_campaign_signup\(text\) to service_role/.test(sql),
+], [true, true, true])
+check('as duas somas só valem para código cadastrado e ativo', (sql.match(/where l\.code = p_code and l\.archived_at is null/g) ?? []).length, 2)
+check('as somas não devolvem nada (não dá para descobrir códigos por elas)', (sql.match(/returns void/g) ?? []).length, 2)
+check('a finalidade nova entra na lista do banco, com as antigas', /'ai_processing', 'weekly_email',\n\s*'campaign_measurement'/.test(sql), true)
+
 console.log(falhas ? `\n${falhas} teste(s) falharam.` : '\nTodos os testes de campanhas passaram.')
 process.exit(falhas ? 1 : 0)

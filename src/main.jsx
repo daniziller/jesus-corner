@@ -9,9 +9,14 @@ import EmailConfirmedPage from './screens/EmailConfirmedPage'
 import ErrorBoundary from './components/ErrorBoundary'
 import { installAiConsentInterceptor } from './privacy/aiConsentGate'
 import { rememberPlayAppLaunch } from './billing/playApp'
+import { captureCampaignFromUrl } from './analytics/campaignCode'
 
 // Antes de tudo: o referrer do app da Play só existe nesta primeira página.
 rememberPlayAppLaunch()
+
+// Chegou por um link de anúncio (?c=VD01)? Guarda o código neste aparelho
+// até o cadastro e tira do endereço (analytics/campaignCode.js).
+captureCampaignFromUrl()
 
 // Recarrega a página sozinha quando um novo service worker assume o
 // controle — achado corrigindo um caso real (2026-09-09): o registro do SW

@@ -904,6 +904,7 @@ export const STRINGS = {
       agreeToAi: 'Escrita assistida (Premium): autorizo enviar o texto que eu escrever nessas funções — perguntas, anotações, pedidos de oração — à Anthropic, nos Estados Unidos, só para gerar a resposta. Não é usado para treinar modelos. Opcional; dá para desligar em Privacidade.',
       consentRefreshDeleteNew: 'Não aceito — apagar a conta criada',
       agreeToMarketing: 'Quero receber emails com novidades e conteúdos. Opcional, e dá para cancelar quando quiser.',
+      agreeToCampaign: 'Cheguei por um anúncio: autorizo guardar na minha conta qual foi, para o Jesus\' Corner medir o resultado das campanhas. A equipe de divulgação vê apenas totais, nunca meu nome nem meu contato. Opcional; dá para retirar em Privacidade.',
       // Reapresentado a quem já tem conta quando falta consentimento
       // obrigatório ou a política mudou de versão — ver needsConsentRefresh
       // em src/privacy/consent.js.
@@ -1713,6 +1714,9 @@ export const STRINGS = {
       privacyWeeklySub: 'Só o aviso; o resumo fica no app',
       privacyMarketingLabel: 'Novidades por e-mail',
       privacyMarketingSub: 'Avisos e conteúdos da equipe',
+      privacyCampaignLabel: 'Anúncio pelo qual você chegou',
+      privacyCampaignSub: 'Fica guardado na sua conta para medir as campanhas. Desligar apaga',
+      privacyCampaignOff: 'Apagado da sua conta',
       privacyRequiredNote: 'Termos e dados sobre a sua fé são necessários para o app funcionar. Para retirar esse consentimento, exclua a conta logo abaixo — tudo o que é seu é apagado.',
       ageUnderMinError: 'O Jesus\' Corner é para maiores de 18 anos.',
       exportDataLabel: 'Baixar meus dados',
@@ -5076,6 +5080,7 @@ export const STRINGS = {
       agreeToAi: 'Assisted writing (Premium): I authorise sending the text I write in these features — questions, notes, prayer requests — to Anthropic, in the United States, only to generate the answer. It is not used to train models. Optional; you can turn it off in Privacy.',
       consentRefreshDeleteNew: "I don't accept — delete the new account",
       agreeToMarketing: 'Send me emails with news and content. Optional, and you can unsubscribe any time.',
+      agreeToCampaign: 'I came from an ad: I authorise storing which one on my account, so Jesus\' Corner can measure its campaigns. The marketing team only sees totals, never my name or contact details. Optional; you can withdraw it in Privacy.',
       consentRefreshTitle: "We've updated our terms",
       consentRefreshBody: 'We updated our Privacy Policy: each use of your data now has its own box — including assisted writing, which is optional. Confirm below to continue.',
       consentRefreshDecline: 'Sign out without accepting',
@@ -5791,6 +5796,9 @@ export const STRINGS = {
       privacyWeeklySub: 'Just the notice; the summary stays in the app',
       privacyMarketingLabel: 'News by email',
       privacyMarketingSub: 'Announcements and content from the team',
+      privacyCampaignLabel: 'The ad that brought you here',
+      privacyCampaignSub: 'Stored on your account to measure campaigns. Turning it off erases it',
+      privacyCampaignOff: 'Erased from your account',
       privacyRequiredNote: 'Terms and data about your faith are needed for the app to work. To withdraw that consent, delete your account below — everything that is yours is erased.',
       ageUnderMinError: "Jesus' Corner is for people 18 and older.",
       exportDataLabel: 'Download my data',

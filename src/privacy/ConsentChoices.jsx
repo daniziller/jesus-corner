@@ -9,6 +9,9 @@
 //     de não identificar outras pessoas nos pedidos de oração.
 //   Opcionais: escrita assistida (o texto vai para a Anthropic, nos EUA —
 //     art. 33) e e-mails de novidades.
+//   Campanhas (opcional): só aparece no cadastro de quem chegou por um link
+//     de anúncio (prop `campaign`) — autoriza ligar o código do anúncio à
+//     conta. As telas passam o código em consentRecords(c, { campaignCode }).
 import { t } from '../i18n'
 import { termsUrl, privacyUrl } from '../utils/legalLinks'
 import AppIcon from '../icons/AppIcon'
@@ -16,24 +19,28 @@ import { PURPOSES } from './consent'
 
 const FONT = 'var(--font-bento)'
 
-export const EMPTY_CHOICES = { adult: false, terms: false, sensitive: false, ai: false, marketing: false }
+export const EMPTY_CHOICES = { adult: false, terms: false, sensitive: false, ai: false, marketing: false, campaign: false }
 
 export function requiredChecked(c) {
   return c.adult && c.terms && c.sensitive
 }
 
-// O que gravar no servidor a partir das caixas.
-export function consentRecords(c) {
+// O que gravar no servidor a partir das caixas. Com campaignCode (a pessoa
+// chegou por um anúncio), a resposta da caixa de campanhas vai junto, marcada
+// ou não: o servidor soma o cadastro no total do anúncio e só guarda o
+// código na conta se ela autorizou.
+export function consentRecords(c, { campaignCode = '' } = {}) {
   return [
     { purpose: PURPOSES.ADULT, granted: c.adult },
     { purpose: PURPOSES.TERMS, granted: c.terms },
     { purpose: PURPOSES.SENSITIVE_DATA, granted: c.sensitive },
     { purpose: PURPOSES.AI_PROCESSING, granted: c.ai },
     { purpose: PURPOSES.MARKETING_EMAIL, granted: c.marketing },
+    ...(campaignCode ? [{ purpose: PURPOSES.CAMPAIGN_MEASUREMENT, granted: !!c.campaign, campaignCode }] : []),
   ]
 }
 
-export default function ConsentChoices({ value, onChange, lang }) {
+export default function ConsentChoices({ value, onChange, lang, campaign = false }) {
   const set = key => () => onChange({ ...value, [key]: !value[key] })
   const A = k => t(`auth.${k}`, undefined, lang)
   const L = k => t(`account.${k}`, undefined, lang)
@@ -53,6 +60,7 @@ export default function ConsentChoices({ value, onChange, lang }) {
       </Row>
       <Row checked={value.ai} onToggle={set('ai')}>{A('agreeToAi')}</Row>
       <Row checked={value.marketing} onToggle={set('marketing')}>{A('agreeToMarketing')}</Row>
+      {campaign && <Row checked={!!value.campaign} onToggle={set('campaign')}>{A('agreeToCampaign')}</Row>}
     </div>
   )
 }
