@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabaseClient'
 import { apiUrl } from '../lib/apiUrl'
+import { roleFromCheck } from './roleFromCheck.js'
 
 // Mesmo helper de src/billing/subscriptionStore.js — Bearer do access_token
 // da sessão atual, sem duplicar lógica de auth no client (o servidor
@@ -16,15 +17,18 @@ async function authorizedPost(path, body) {
   return res.json()
 }
 
-// Usado só no bootstrap do app pra decidir se mostra a aba Admin — nunca
-// deixa o erro subir (conta comum recebe 403, tratado aqui como
-// isAdmin:false, não como falha).
-export async function checkIsAdmin() {
+// Usado só no bootstrap do app pra decidir qual painel a conta tem — nunca
+// deixa o erro subir (conta comum recebe 403, tratado aqui como "nenhum",
+// não como falha).
+//   'admin'      o painel inteiro
+//   'campaigns'  só a área Campanhas (a agência dos anúncios)
+//   null         conta comum
+// (roleFromCheck.js lê a resposta do servidor.)
+export async function checkAdminRole() {
   try {
-    await authorizedPost('/api/admin/check')
-    return true
+    return roleFromCheck(await authorizedPost('/api/admin/check'))
   } catch {
-    return false
+    return null
   }
 }
 
@@ -90,4 +94,28 @@ export async function listAnswerReports({ filter = 'pending', limit = 50, offset
 
 export async function updateAnswerReport({ id, status }) {
   return authorizedPost('/api/admin/update-answer-report', { id, status })
+}
+
+// Área Campanhas (api/admin/campaigns.js): links de anúncio e o relatório
+// por código — só totais, nunca dados de uma pessoa.
+export async function getCampaignReport({ days = 30 } = {}) {
+  return authorizedPost('/api/admin/campaigns', { op: 'report', days })
+}
+
+export async function createCampaignLink({ name, code }) {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) throw new Error('not_authenticated')
+  const res = await fetch(apiUrl('/api/admin/campaigns'), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ op: 'create', name, code }),
+  })
+  const body = await res.json().catch(() => ({}))
+  // 400 traz o motivo (invalid_name | invalid_code | invalid_taken) para a tela.
+  if (!res.ok) throw new Error(body.error ?? `request_failed_${res.status}`)
+  return body.link
+}
+
+export async function archiveCampaignLink({ code, archived = true }) {
+  return authorizedPost('/api/admin/campaigns', { op: 'archive', code, archived })
 }

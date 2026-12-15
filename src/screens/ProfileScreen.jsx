@@ -36,7 +36,7 @@ const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
 // em vez de inventar um tratamento novo — só a moldura muda (página cheia
 // com título, sem backdrop/puxador de folha) porque aqui há espaço de
 // sobra pra mostrar tudo de uma vez, sem a gaveta "Mais opções" da folha.
-export default function ProfileScreen({ session, authUser, subscription, isAdmin, onNavigate, onLogout, onResetProgress, onChangeLanguage, onChangeReadingOrder, onSelectPace, onProfileUpdated, completedSet, gamification, onToggleTrailVisibility }) {
+export default function ProfileScreen({ session, authUser, subscription, isAdmin, isCampaignViewer, onNavigate, onLogout, onResetProgress, onChangeLanguage, onChangeReadingOrder, onSelectPace, onProfileUpdated, completedSet, gamification, onToggleTrailVisibility }) {
   const [notifications, setNotifications] = useState(false)
   const [remindersBusy, setRemindersBusy] = useState(false)
   const [remindersError, setRemindersError] = useState('')
@@ -420,6 +420,9 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
           {isAdmin && (
             <Row icon="Wrench" label={L('adminLabel')} sub={L('adminSub')} onPress={() => onNavigate('admin')} />
           )}
+          {isCampaignViewer && (
+            <Row icon="TrendingUp" label={L('campaignsPanelLabel')} sub={L('campaignsPanelSub')} onPress={() => onNavigate('admin')} />
+          )}
           <Row icon="Instagram" label={L('instagramLabel')} sub={L('instagramSub')} onPress={() => window.open('https://www.instagram.com/jesuscorner.app/', '_blank', 'noopener,noreferrer')} />
           <Row icon="Shield" label={L('privacyChoicesLabel')} sub={L('privacyChoicesSub')} onPress={() => setPrivacyOpen(v => !v)} last={false} />
           {privacyOpen && <PrivacyChoices lang={lang} />}
@@ -537,12 +540,21 @@ export function PrivacyChoices({ lang }) {
     [PURPOSES.WEEKLY_EMAIL, 'privacyWeeklyLabel', 'privacyWeeklySub'],
     [PURPOSES.MARKETING_EMAIL, 'privacyMarketingLabel', 'privacyMarketingSub'],
   ]
+  // Campanhas: só para quem autorizou no cadastro. Desligar apaga o código
+  // do anúncio da conta — por isso não dá para religar (o código se foi).
+  const campaign = state?.[PURPOSES.CAMPAIGN_MEASUREMENT]
   return (
     <div style={s.expandPanel}>
       {!state && !error && <p style={s.hintText}>{L('privacyLoading')}</p>}
       {state && items.map(([purpose, label, sub]) => (
         <Row key={purpose} label={L(label)} sub={L(sub)} right={<Switch value={!!state[purpose]} disabled={busy === purpose} onChange={() => toggle(purpose)} />} />
       ))}
+      {state && campaign !== undefined && (
+        <Row
+          label={L('privacyCampaignLabel')} sub={L(campaign ? 'privacyCampaignSub' : 'privacyCampaignOff')}
+          right={<Switch value={!!campaign} disabled={!campaign || busy === PURPOSES.CAMPAIGN_MEASUREMENT} onChange={() => toggle(PURPOSES.CAMPAIGN_MEASUREMENT)} />}
+        />
+      )}
       {error && <p style={s.errorText}>{error}</p>}
       <p style={{ ...s.hintText, textAlign: 'left' }}>{L('privacyRequiredNote')}</p>
     </div>

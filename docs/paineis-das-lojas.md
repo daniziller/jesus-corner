@@ -121,6 +121,12 @@ Notas:
   áudio não sai dele; não declarar gravações de voz.
 - **Dados de pagamento:** o cartão fica com o Google Play (ou com o Stripe
   na web); o app não recebe número de cartão.
+- **Campanhas (quando a área Campanhas for publicada):** quem chega por um
+  link de anúncio e marca a autorização no cadastro tem o código daquele
+  anúncio guardado na conta. Na linha "Atividade no app → Interações com o
+  app", acrescente a finalidade **Publicidade ou marketing** (é opcional
+  para a pessoa). Continua **não compartilhado**: a agência vê só totais.
+  O ID de publicidade continua não sendo usado.
 
 ### 2.7 Exclusão de conta
 
@@ -178,6 +184,14 @@ Conta de organização (com CNPJ/D-U-N-S) não tem essa regra.
 | Identificadores → ID do usuário | Sim | Funcionalidade do app |
 | Compras → Histórico de compras | Sim | Funcionalidade do app |
 | Dados de uso → Interação com o produto | Não | Análise (páginas visitadas, sem nome nem usuário) |
+
+Campanhas: o app do iPhone não recebe o código de anúncio (ele vem pelo
+endereço do site, e o app da loja não abre por esse endereço), então os
+rótulos acima não mudam. Continua não havendo rastreamento no sentido da
+Apple: o código é de um anúncio do próprio Jesus' Corner e não é cruzado
+com dados de outras empresas. Se um dia o app do iPhone passar a receber o
+código, declarar "Outros dados", ligado à pessoa, com a finalidade
+"Publicidade ou marketing do desenvolvedor".
 
 ### 3.2 Classificação etária (questionário novo)
 

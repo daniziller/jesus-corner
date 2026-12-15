@@ -179,7 +179,7 @@ import { getMySubscription, isPremiumActive } from './billing/subscriptionStore'
 import { resolveEntitlement } from './billing/entitlement'
 import { recordAccountPlatform } from './analytics/accountPlatform'
 import { applyPendingTrialAndLoad, trialEndSeen, markTrialEndSeen, savePendingTrial, clearPendingTrial } from './billing/trialStore'
-import { checkIsAdmin } from './admin/adminStore'
+import { checkAdminRole } from './admin/adminStore'
 import { applyPendingInvite } from './invites/inviteStore'
 import { savePendingFriendUsername, takePendingFriendLink } from './friends/inviteLinkStore'
 import FriendLinkSheet from './components/FriendLinkSheet'
@@ -195,6 +195,7 @@ import { keysForChallenge } from './groups/challengeKeys'
 // usado por quem é admin: carregado sob demanda, fica fora do arquivo
 // principal, que tem de caber no limite do modo offline (vite.config.js).
 const AdminScreen = lazy(() => import('./screens/AdminScreen'))
+const CampaignsPanelScreen = lazy(() => import('./screens/CampaignsPanelScreen'))
 
 function defaultBlockIdFor(completedSet, planId, readingOrder, readingMinutesPerDay = null) {
   return pickActiveBlock(deriveProgress(completedSet, planId, readingOrder, readingMinutesPerDay).blocks).id
@@ -535,7 +536,12 @@ export default function App() {
   // Só true pra quem está na allowlist ADMIN_EMAILS (checado no servidor,
   // ver api/_lib/adminAuth.js) — controla só se a aba Admin aparece; a
   // segurança de verdade é sempre re-checada em cada api/admin/*.js.
-  const [isAdmin, setIsAdmin] = useState(false)
+  // Qual painel a conta tem: 'admin' (tudo), 'campaigns' (só a área
+  // Campanhas — a agência dos anúncios) ou nenhum. Vem do servidor
+  // (api/admin/check.js), que é quem de fato libera ou recusa cada pedido.
+  const [adminRole, setAdminRole] = useState(null)
+  const isAdmin = adminRole === 'admin'
+  const isCampaignViewer = adminRole === 'campaigns'
   // Três tiers (ver src/billing/entitlement.js): 'free' (leitura + oração/
   // reflexão avulsas + progresso básico), 'premium' (+ voz natural, mãos-
   // livres, rotina guiada, XP/níveis/conquistas, cronológico, notas,
@@ -1207,7 +1213,7 @@ export default function App() {
         getPendingSocialCount(),
         getMyProfile(),
         getMySubscription(),
-        checkIsAdmin(),
+        checkAdminRole(),
         applyPendingInvite(),
       getMyGroups().catch(() => []),
       getMyAcceptedGroupPlans().catch(() => []),
@@ -1261,7 +1267,9 @@ export default function App() {
       setPendingGroupPlanInvites(pendingGroupPlans ?? [])
       setSubscription(finalSubscription)
       setTrial(myTrial)
-      setIsAdmin(adminStatus)
+      setAdminRole(adminStatus)
+      // Quem só tem o painel de Campanhas cai direto nele ao entrar.
+      if (adminStatus === 'campaigns') setActiveTab('admin')
       // Consentimento em dia? Se a política mudou de versão desde o último
       // "aceito", reapresenta antes de liberar o app (LGPD — não basta
       // pegar quem passa pelo login). Falha fechada, com o que o aparelho
@@ -2715,7 +2723,7 @@ export default function App() {
       getPendingSocialCount(),
       getMyProfile(),
       getMySubscription(),
-      checkIsAdmin(),
+      checkAdminRole(),
       applyPendingInvite(),
       getMyGroups().catch(() => []),
       getMyAcceptedGroupPlans().catch(() => []),
@@ -2760,7 +2768,8 @@ export default function App() {
     setPendingGroupPlanInvites(pendingGroupPlans ?? [])
     setSubscription(finalSubscription)
     setTrial(myTrial)
-    setIsAdmin(adminStatus)
+    setAdminRole(adminStatus)
+    if (adminStatus === 'campaigns') setActiveTab('admin')
   }
 
   // Chamado pelo ProfileScreen depois de salvar uma edição de perfil —
@@ -2836,7 +2845,7 @@ export default function App() {
     setMyAvatarUrl(null)
     setSubscription(null)
     setTrial(null)
-    setIsAdmin(false)
+    setAdminRole(null)
     setMyGroups([])
     setGroupPlans([])
     setPendingGroupPlanInvites([])
@@ -3952,7 +3961,7 @@ export default function App() {
     upgrade: <UpgradeScreen session={session} subscription={subscription} onSubscriptionRefreshed={refreshSubscription} onBack={goBack} />,
     // Só alcançada pelo Sidebar (telas ≥768px) — no app (<768px) o avatar
     // abre a folha ProfileSheet (renderizada fora deste mapa, ver abaixo).
-    profile: <ProfileScreen  session={session} authUser={authUser} subscription={subscription} isAdmin={isAdmin} onNavigate={navigateTo} onLogout={handleLogout} onResetProgress={handleResetProgress} onChangeLanguage={changeLanguage} onChangeReadingOrder={selectReadingOrder} onSelectPace={selectPlan} onProfileUpdated={handleProfileUpdated} completedSet={completedSet} gamification={gamification} onToggleTrailVisibility={toggleTrailVisibility} />,
+    profile: <ProfileScreen  session={session} authUser={authUser} subscription={subscription} isAdmin={isAdmin} isCampaignViewer={isCampaignViewer} onNavigate={navigateTo} onLogout={handleLogout} onResetProgress={handleResetProgress} onChangeLanguage={changeLanguage} onChangeReadingOrder={selectReadingOrder} onSelectPace={selectPlan} onProfileUpdated={handleProfileUpdated} completedSet={completedSet} gamification={gamification} onToggleTrailVisibility={toggleTrailVisibility} />,
     // Bento 19b — Idioma e versão da Bíblia, alcançada pela folha do Perfil.
     language: <LanguageSettingsScreen session={session} authUser={authUser} onBack={goBack} onChangeLanguage={changeLanguage} />,
     // 19a, "Aparência e texto" — só o tamanho do texto é um seletor de
@@ -3996,6 +4005,7 @@ export default function App() {
     // Chave só existe pra quem é admin — evita montar (e disparar as
     // buscas de) AdminScreen pra qualquer conta comum.
     ...(isAdmin ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin}><Suspense fallback={null}><AdminScreen session={session} onExitAdmin={exitAdmin} /></Suspense></AdminMfaGate> } : {}),
+    ...(isCampaignViewer ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin} variant="campaigns"><Suspense fallback={null}><CampaignsPanelScreen session={session} onOpenApp={exitAdmin} onLogout={handleLogout} /></Suspense></AdminMfaGate> } : {}),
     // Notas e Estudos são Premium — pra assinante ficam montadas persistentes
     // (display:contents, mais abaixo); pra grátis caem aqui.
     ...(hasPremium ? {} : {
@@ -4148,6 +4158,7 @@ export default function App() {
         authUser={authUser}
         subscription={subscription}
         isAdmin={isAdmin}
+        isCampaignViewer={isCampaignViewer}
         fontSizePt={fontSizePt}
         onNavigate={navigateTo}
         onClose={() => setProfileOpen(false)}

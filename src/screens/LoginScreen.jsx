@@ -10,6 +10,7 @@ import { login, loginWithProvider, enabledOAuthProviders } from '../auth/authSto
 import { authErrorMessage } from '../auth/authErrors'
 import { savePendingConsents } from '../privacy/consent'
 import ConsentChoices, { EMPTY_CHOICES, requiredChecked, consentRecords } from '../privacy/ConsentChoices'
+import { pendingCampaignCode } from '../analytics/campaignCode'
 import { t } from '../i18n'
 import { getAppLanguage } from '../i18n/appLanguageStore'
 import { AccountShell, AccountField, AccountPasswordField, AccountPrimaryButton, AccountError, FONT, ui } from './accountUi'
@@ -34,6 +35,9 @@ export default function LoginScreen({ onAuthenticated, onBack, onGoSignup, onGoF
   // sessão (flushPendingConsents, em AuthScreen/App).
   const [consentFor, setConsentFor] = useState(null)
   const [consent, setConsent] = useState(EMPTY_CHOICES)
+  // Conta nova por Google/Apple de quem chegou por um link de anúncio: a
+  // caixa de campanhas aparece aqui também (o servidor só conta conta nova).
+  const [campaignCode] = useState(() => pendingCampaignCode())
 
   async function submit(e) {
     e.preventDefault()
@@ -65,7 +69,7 @@ export default function LoginScreen({ onAuthenticated, onBack, onGoSignup, onGoF
   async function withProvider(provider) {
     setError('')
     if (!requiredChecked(consent)) { setConsentFor(provider); return }
-    savePendingConsents(consentRecords(consent), { provider })
+    savePendingConsents(consentRecords(consent, { campaignCode }), { provider })
     try {
       await loginWithProvider(provider)
     } catch (err) {
@@ -82,7 +86,7 @@ export default function LoginScreen({ onAuthenticated, onBack, onGoSignup, onGoF
           <>
             <p style={styles.title}>{L('oauthConsentTitle', { provider: providerName })}</p>
             <p style={styles.subtitle}>{L('oauthConsentBody')}</p>
-            <ConsentChoices value={consent} onChange={setConsent} lang={lang} />
+            <ConsentChoices value={consent} onChange={setConsent} lang={lang} campaign={!!campaignCode} />
             <AccountError text={error} />
           </>
         )}

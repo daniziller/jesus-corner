@@ -11,6 +11,8 @@ import { supabase } from '../lib/supabaseClient'
 import { POLICY_VERSION } from './policyVersion.js'
 import { apiUrl } from '../lib/apiUrl'
 import { normEmail, pendingBelongsTo } from '../auth/pendingForAccount.js'
+import { clearCampaignCode } from '../analytics/campaignCode.js'
+import { currentPlatform } from '../analytics/accountPlatform'
 export { POLICY_VERSION }
 
 export const PURPOSES = {
@@ -31,6 +33,11 @@ export const PURPOSES = {
   AI_PROCESSING: 'ai_processing',
   // E-mail do resumo semanal — opt-out (sem linha = recebe).
   WEEKLY_EMAIL: 'weekly_email',
+  // Campanhas: ligar à conta o código do anúncio pelo qual a pessoa chegou
+  // (analytics/campaignCode.js). A caixa só aparece no cadastro de quem veio
+  // por um link de anúncio; o código vai junto no registro (campaignCode).
+  // Retirar em Privacidade apaga o código da conta (api/_lib/campaignConsent.js).
+  CAMPAIGN_MEASUREMENT: 'campaign_measurement',
 }
 
 export const REQUIRED_PURPOSES = [PURPOSES.TERMS, PURPOSES.SENSITIVE_DATA, PURPOSES.ADULT]
@@ -95,8 +102,12 @@ export async function flushPendingConsents() {
 export async function recordConsents(consents, { silent = true, pendingFor = null } = {}) {
   try {
     const { data: { session } } = await supabase.auth.getSession()
+    // O código do anúncio segue dentro do registro (enviado agora ou
+    // guardado para a primeira entrada): sai do aparelho, para outra conta
+    // criada aqui depois não herdar.
+    const carriesCampaign = consents.some(c => c.campaignCode)
     if (!session) {
-      if (pendingFor) writePending(consents, pendingFor)
+      if (pendingFor) { writePending(consents, pendingFor); if (carriesCampaign) clearCampaignCode() }
       throw new Error('not_authenticated')
     }
 
@@ -106,13 +117,14 @@ export async function recordConsents(consents, { silent = true, pendingFor = nul
         Authorization: `Bearer ${session.access_token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ consents, policyVersion: POLICY_VERSION }),
+      body: JSON.stringify({ consents, policyVersion: POLICY_VERSION, ...(carriesCampaign ? { platform: currentPlatform() } : {}) }),
     })
     // 409: este app é de uma versão da política anterior à do servidor
     // (bundle velho em cache) — quem chama recarrega a página em vez de
     // mostrar "tenta de novo", que nunca daria certo.
     if (res.status === 409) throw new Error('policy_version_mismatch')
     if (!res.ok) throw new Error(`record_consent_failed_${res.status}`)
+    if (carriesCampaign) clearCampaignCode()
     return true
   } catch (err) {
     console.error('Falha ao registrar consentimento', err)
@@ -188,6 +200,9 @@ export async function getOptionalConsentState() {
   for (const [purpose, fallback] of Object.entries(DEFAULT_WHEN_MISSING)) {
     state[purpose] = latest[purpose] ? latest[purpose].granted : fallback
   }
+  // Campanhas: só entra na tela de quem autorizou no cadastro — para os
+  // demais não há nada ligado à conta, logo nada a retirar.
+  if (latest[PURPOSES.CAMPAIGN_MEASUREMENT]?.granted) state[PURPOSES.CAMPAIGN_MEASUREMENT] = true
   return state
 }
 
