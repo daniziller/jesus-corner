@@ -1,6 +1,6 @@
 // Campanhas: códigos, links e o relatório por código (src/admin/campaignMath.js).
 import fs from 'node:fs'
-import { normalizeCode, isValidCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, codeFromSearch, codeSourceFromSearch, sinceDay, brazilDay, daysBetween, planPing, TRACK_DAYS, dropPlanSwitchCancels, buildReport, reportCsvRows, dailyCsvRows, buildContacts, contactsCsvRows, cleanPhone } from '../src/admin/campaignMath.js'
+import { normalizeCode, isValidCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, codeFromSearch, codeSourceFromSearch, sinceDay, brazilDay, daysBetween, planPing, TRACK_DAYS, buildReport, revenuePlans, reportCsvRows, dailyCsvRows, buildContacts, contactsCsvRows, cleanPhone } from '../src/admin/campaignMath.js'
 
 let falhas = 0
 function check(nome, obtido, esperado) {
@@ -82,7 +82,7 @@ const relDia = buildReport({
   accounts: [
     { code: 'VD01', day: dia1, trialDay: dia1, trial: true, paid: true, converted: true },
     { code: 'VD01', day: dia2, trialDay: null, trial: false, paid: false, converted: false },
-    { code: 'VD01', day: null, trialDay: dia2, trial: true, paid: false, converted: false }, // conta antiga, teste no período
+    { code: 'VD01', day: null, trialDay: dia2, trial: true, trialLate: true, paid: false, converted: false }, // conta antiga, teste no período
     { code: 'BIO', day: null, trialDay: null, trial: true, paid: true, converted: true },     // conta e teste fora do período
   ],
   events: [
@@ -92,6 +92,7 @@ const relDia = buildReport({
     { code: 'VD01', day: dia2, kind: 'cancel', plan: 'annual', amountCents: 0, currency: 'brl' },
     { code: '', day: dia2, kind: 'renewal', plan: 'monthly', amountCents: 499, currency: 'usd' },
     { code: 'ZZ99', day: dia1, kind: 'new', plan: 'monthly', amountCents: 1990, currency: 'brl' }, // código apagado: sem origem
+    { code: '', day: dia1, kind: 'new', plan: 'monthly', amountCents: 1990, currency: 'brl' },     // quem veio do VD01 sem autorizar: o aparelho já somou no anúncio
   ],
   totalsByDay: { signups: { [dia1]: 15, [dia2]: 9 }, trials: { [dia1]: 5, [dia2]: 2 } },
 })
@@ -105,14 +106,30 @@ check('assinatura nova que só o livro de pagamentos viu também conta', relDia.
 check('uma linha por dia e por anúncio, do mais recente para o mais antigo', relDia.days.map(d => `${d.day} ${d.code || '?'}`), [`${dia2} BIO`, `${dia2} VD01`, `${dia2} ?`, `${dia1} VD01`, `${dia1} ?`])
 check('origem não identificada: o total do dia menos o que veio de anúncio', pick(relDia.unknown, ['signups', 'trials', 'renewals', 'subsMonthly']), { signups: 5, trials: 2, renewals: 1, subsMonthly: 1 })
 check('origem não identificada não tem visitas nem passos do aparelho', pick(relDia.unknown, ['visits', 'signupStarts', 'firstOpens', 'day3', 'day7']), { visits: null, signupStarts: null, firstOpens: null, day3: null, day7: null })
-check('pagamento de quem não tem código (ou de código apagado) fica sem origem', relDia.unknown.revenue, { usd: { monthly: { received: 499, refunded: 0 }, annual: { received: 0, refunded: 0 }, other: { received: 0, refunded: 0 } }, brl: { monthly: { received: 1990, refunded: 0 }, annual: { received: 0, refunded: 0 }, other: { received: 0, refunded: 0 } } })
+check('pagamento de quem não tem código (ou de código apagado) fica sem origem', relDia.unknown.revenue, { usd: { monthly: { received: 499, refunded: 0 }, annual: { received: 0, refunded: 0 }, other: { received: 0, refunded: 0 } }, brl: { monthly: { received: 3980, refunded: 0 }, annual: { received: 0, refunded: 0 }, other: { received: 0, refunded: 0 } } })
 check('moedas do relatório, real primeiro', relDia.currencies, ['brl', 'usd'])
 check('o total dos anúncios não inclui a origem não identificada', [relDia.totals.signups, relDia.totals.renewals, relDia.totals.revenue.usd], [19, 1, undefined])
 check('o relatório por dia também não leva pessoa nenhuma', /user_id|email|@/.test(JSON.stringify(relDia)), false)
-check('trocar de plano não conta como cancelamento', dropPlanSwitchCancels([
-  { user_id: 'a', kind: 'cancel', occurred_at: '2026-12-15T10:00:00Z' }, { user_id: 'a', kind: 'new', occurred_at: '2026-12-15T10:01:00Z' },
-  { user_id: 'b', kind: 'cancel', occurred_at: '2026-12-15T10:00:00Z' }, { user_id: 'b', kind: 'new', occurred_at: '2026-11-15T10:00:00Z' },
-]).filter(e => e.kind === 'cancel').map(e => e.user_id), ['b'])
+check('assinatura de quem veio do anúncio sem autorizar não conta duas vezes (anúncio + sem origem)', [vdDia.subsMonthly, relDia.unknown.subsMonthly, relDia.unknown.subsAnnual], [1, 1, 0])
+// O aparelho avisa num dia e a conta mostra o fato em outro: é a mesma pessoa.
+const desencontro = buildReport({
+  links,
+  daily: [{ code: 'VD01', day: dia2, visits: 0, signups: 1, trials: 1, subs_monthly: 1 }],
+  accounts: [{ code: 'VD01', day: dia1, trialDay: dia1, trial: true, paid: true, converted: true }],
+  events: [{ code: 'VD01', day: dia1, kind: 'new', plan: 'monthly', amountCents: 1990, currency: 'brl' }],
+  totalsByDay: { signups: { [dia1]: 1 }, trials: { [dia1]: 1 } },
+})
+const vdDes = desencontro.rows.find(r => r.code === 'VD01')
+check('a mesma pessoa em dias diferentes nas duas fontes conta uma vez só', [vdDes.signups, vdDes.trials, vdDes.subsMonthly, desencontro.unknown.signups, desencontro.unknown.trials, desencontro.unknown.subsMonthly], [1, 1, 1, 0, 0, 0])
+const soConta = buildReport({
+  links, daily: [{ code: 'VD01', day: dia1, visits: 5, signups: 1, trials: 0, subs_monthly: 0 }],
+  accounts: [{ code: 'VD01', day: dia1, trialDay: dia2, trial: true, paid: true, converted: true }, { code: 'VD01', day: dia1, trialDay: null, trial: false, paid: false, converted: false }],
+  events: [{ code: 'VD01', day: dia2, kind: 'new', plan: 'annual', amountCents: 14990, currency: 'brl' }, { code: 'VD01', day: dia2, kind: 'new', plan: 'annual', amountCents: 14990, currency: 'brl', late: true }],
+}).rows.find(r => r.code === 'VD01')
+check('o que só a conta mostra completa o total; o que veio depois da janela do aparelho soma direto', [soConta.signups, soConta.trials, soConta.subsAnnual], [2, 1, 2])
+check('troca de plano fica fora do relatório', [/filter\(e => e\.kind !== 'switch'\)/.test(ler('api/admin/campaigns.js')), buildReport({ links, events: [{ code: 'VD01', day: dia1, kind: 'switch', plan: null }] }).rows.find(r => r.code === 'VD01').cancels], [true, 0])
+const semPlano = buildReport({ links, events: [{ code: 'VD01', day: dia1, kind: 'renewal', plan: null, amountCents: 700, currency: 'brl' }] })
+check('cobrança sem plano identificado ganha coluna própria (tabela e planilha fecham com o total)', [revenuePlans(relDia), revenuePlans(semPlano)], [['monthly', 'annual'], ['monthly', 'annual', 'other']])
 
 // ── CSV ─────────────────────────────────────────────────────────────────
 const rotulos = {
@@ -163,7 +180,7 @@ check('o código some do aparelho depois da janela', [parseTrack(JSON.stringify(
 check('um aviso por dia, ou na hora quando algo muda', [shouldPing(rastro, { today: dia2 }), shouldPing({ ...rastro, lastPing: dia2 }, { today: dia2 }), shouldPing({ ...rastro, lastPing: dia2 }, { today: dia2, changed: true }), shouldPing(null, { today: dia2 })], [true, false, true, false])
 const ping = ler('api/campaign-ping.js').split('\n').filter(l => !l.trim().startsWith('//')).join('\n')
 check('o servidor confere na conta de quem chamou e não grava nada nela', [
-  /supabase\.auth\.getUser\(\)/.test(ping), /planPing\(\{ ageDays/.test(ping), /rpc\('record_campaign_event'/.test(ping),
+  /supabase\.auth\.getUser\(\)/.test(ping), /planPing\(\{ ageDays/.test(ping), /rpc\('record_campaign_events'/.test(ping),
   /account_origin|\.insert\(|\.update\(|\.upsert\(/.test(ping),
 ], [true, true, true, false])
 const consentJs = ler('src/privacy/consent.js')
@@ -243,7 +260,21 @@ check('o servidor recusa a lista para quem não pode ver', /if \(op === 'contact
 const caixasContato = ler('src/privacy/ConsentChoices.jsx')
 check('a caixa de contato e os canais nascem desmarcados; só o canal marcado é gravado', [/EMPTY_CHOICES = \{[^}]*adContact: false, adEmail: false, adPhone: false/.test(caixasContato), /\.\.\.\(c\.adContact && c\.adEmail \? \[/.test(caixasContato), /\.\.\.\(c\.adContact && c\.adPhone && cleanPhone\(c\.adPhoneNumber\) \? \[/.test(caixasContato)], [true, true, true])
 const registroContato = ler('api/record-consent.js')
-check('telefone: sem número válido não grava; desligar apaga o número', [/const dropPhone = phoneRecord\?\.granted && !phone/.test(registroContato), /from\('ad_contact_phones'\)\.delete\(\)\.eq\('user_id', userData\.user\.id\)/.test(registroContato)], [true, true])
+check('telefone: sem número válido não grava; desligar apaga o número', [/let dropPhone = Boolean\(phoneRecord\?\.granted && !phone\)/.test(registroContato), /from\('ad_contact_phones'\)\.delete\(\)\.eq\('user_id', userData\.user\.id\)/.test(registroContato)], [true, true])
+check('telefone: o número é guardado antes de registrar a autorização (sem número guardado, o canal não fica ligado)', [
+  registroContato.indexOf("from('ad_contact_phones').upsert(") > 0 && registroContato.indexOf("from('ad_contact_phones').upsert(") < registroContato.indexOf("from('consents').insert(rows)"),
+  /if \(phoneErr\) \{\n[^}]*dropPhone = true/.test(registroContato),
+  /new Set\(consents\.map\(c => c\.purpose\)\)\.size !== consents\.length/.test(registroContato),
+  /body\.phone === false && consents\.length === 1\) throw new Error\('ad_phone_not_saved'\)/.test(ler('src/privacy/consent.js')),
+], [true, true, true, true])
+check('contagem dos passos: tudo num comando só (um erro no meio não soma pela metade)', [/create or replace function public\.record_campaign_events\(p_code text, p_events text\[\]\)/.test(ler('supabase/migrations/0104_campanhas_relatorio.sql')), /array_agg\(distinct e\)/.test(ler('supabase/migrations/0104_campanhas_relatorio.sql'))], [true, true])
+const webhookStripe = ler('api/stripe-webhook.js')
+check('troca de plano: marcada no livro antes de cancelar a assinatura antiga', [
+  webhookStripe.indexOf('stripeSwitchEvent(previousId') > 0 && webhookStripe.indexOf('stripeSwitchEvent(previousId') < webhookStripe.indexOf('stripe.subscriptions.cancel(previousId)'),
+  /kind in \('new', 'renewal', 'cancel', 'refund', 'switch'\)/.test(ler('supabase/migrations/0104_campanhas_relatorio.sql')),
+], [true, true])
+const conferenciaJanelas = ler('api/billing-reconcile.js')
+check('conferência com o Stripe: anda em janelas e o marcador avança a cada janela lida', [/created: \{ gte: from, lt: to \}/.test(conferenciaJanelas), /synced_until: new Date\(to \* 1000\)/.test(conferenciaJanelas), /if \(data\) customerCache\.set/.test(conferenciaJanelas)], [true, true, true])
 check('o telefone nunca é gravado na tabela de consentimentos', /phone/.test(registroContato.slice(registroContato.indexOf('const rows = toRecord.map'), registroContato.indexOf("from('consents').insert(rows)"))), false)
 const sql5 = ler('supabase/migrations/0105_contato_publicitario.sql')
 check('banco: finalidades novas, telefone some com a conta, cada um só vê o seu', [
@@ -260,8 +291,8 @@ const sql4 = ler('supabase/migrations/0104_campanhas_relatorio.sql')
 check('os contadores novos são somas por anúncio e por dia, sem pessoa', [/add column if not exists signup_starts integer not null default 0/.test(sql4), /add column if not exists day7 /.test(sql4), /add column if not exists subs_annual /.test(sql4)], [true, true, true])
 check('cadastro iniciado: qualquer um soma; os outros passos, só o servidor', [
   /grant execute on function public\.record_campaign_signup_start\(text\) to anon, authenticated/.test(sql4),
-  /revoke execute on function public\.record_campaign_event\(text, text\) from public, anon, authenticated/.test(sql4),
-  /grant execute on function public\.record_campaign_event\(text, text\) to service_role/.test(sql4),
+  /revoke execute on function public\.record_campaign_events\(text, text\[\]\) from public, anon, authenticated/.test(sql4),
+  /grant execute on function public\.record_campaign_events\(text, text\[\]\) to service_role/.test(sql4),
 ], [true, true, true])
 check('as somas novas só valem para código cadastrado e ativo', (sql4.match(/where l\.code = p_code and l\.archived_at is null/g) ?? []).length, 3)
 check('livro de pagamentos fechado, sem repetição, e sobrevive à exclusão da conta sem dono', [

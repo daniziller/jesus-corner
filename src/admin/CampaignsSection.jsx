@@ -18,7 +18,7 @@ import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { downloadCsvRows } from './csv'
 import { getCampaignReport, createCampaignLink, archiveCampaignLink, getCampaignContacts } from './adminStore'
-import { PERIODS, NAME_MAX, UNKNOWN_CODE, normalizeCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, reportCsvRows, dailyCsvRows, contactsCsvRows } from './campaignMath'
+import { PERIODS, NAME_MAX, UNKNOWN_CODE, normalizeCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, reportCsvRows, dailyCsvRows, contactsCsvRows, revenuePlans } from './campaignMath'
 
 const FONT = 'var(--font-bento)'
 const DEFAULT_API = { getCampaignReport, createCampaignLink, archiveCampaignLink, getCampaignContacts }
@@ -69,8 +69,11 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   const dayRows = useMemo(() => (report?.daily ?? []).filter(d => d.code === UNKNOWN_CODE || (names.has(d.code) && (showArchived || !names.get(d.code).archived))), [report, names, showArchived])
 
   const activeGroup = GROUPS.find(g => g.key === group)
+  // Cobrança sem plano identificado ganha as próprias colunas quando existe,
+  // para a tabela fechar com o cartão de receita.
+  const moneyCols = revenuePlans(report).includes('other') ? [...(activeGroup.money ?? []), ['other', 'received'], ['other', 'refunded']] : activeGroup.money
   const columns = activeGroup.money
-    ? activeGroup.money.map(([plan, side]) => ({ key: `${side}-${plan}`, label: C(`money.${side}`, { plan: C(`plan.${plan}`) }), value: r => mf(r.revenue?.[currency]?.[plan]?.[side], currency), strong: r => (r.revenue?.[currency]?.[plan]?.[side] ?? 0) > 0 && side === 'received' }))
+    ? moneyCols.map(([plan, side]) => ({ key: `${side}-${plan}`, label: C(`money.${side}`, { plan: C(`plan.${plan}`) }), value: r => mf(r.revenue?.[currency]?.[plan]?.[side], currency), strong: r => (r.revenue?.[currency]?.[plan]?.[side] ?? 0) > 0 && side === 'received' }))
     : activeGroup.cols.map(k => ({ key: k, label: C(`col.${k}`), value: r => nf(r[k]), sub: k === 'signups' ? r => (r.signupRate == null ? null : pf(r.signupRate)) : k === 'trialToPaid' ? r => (r.trialToPaidRate == null ? null : pf(r.trialToPaidRate)) : null }))
   const money = (r, side) => ['monthly', 'annual', 'other'].reduce((sum, plan) => sum + (r?.revenue?.[currency]?.[plan]?.[side] ?? 0), 0)
   const hasUnknown = unknown && (['signups', 'trials', 'subsMonthly', 'subsAnnual', 'renewals', 'cancels', 'refunds'].some(k => unknown[k]) || Object.keys(unknown.revenue ?? {}).length > 0)

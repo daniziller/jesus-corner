@@ -20,17 +20,23 @@ const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SU
 
 const DAY = 86400
 // Uma fatura pode ser paga dias depois de criada (cartão recusado, nova
-// tentativa): cada execução relê uma janela para trás.
+// tentativa): com a leitura em dia, cada execução relê uma janela para trás.
 const LOOKBACK_DAYS = 35
 const FIRST_RUN_DAYS = 400
-const MAX_ITEMS = 5000
+// A leitura anda em janelas de tempo, da mais antiga para a mais nova, e o
+// marcador avança a cada janela lida por inteiro. Se o tempo acabar no meio
+// (histórico grande), a próxima execução continua de onde esta parou.
+const WINDOW_DAYS = 31
+const TIME_BUDGET_MS = 80_000
 
+// Só guarda quem foi encontrado: um cliente ainda sem conta ligada pode
+// ganhar a ligação entre uma execução e outra.
 const customerCache = new Map()
 async function userByCustomer(customerId) {
   if (!customerId) return null
   if (customerCache.has(customerId)) return customerCache.get(customerId)
   const { data } = await supabaseAdmin.from('subscriptions').select('user_id, plan').eq('stripe_customer_id', customerId).maybeSingle()
-  customerCache.set(customerId, data ?? null)
+  if (data) customerCache.set(customerId, data)
   return data ?? null
 }
 
@@ -53,50 +59,59 @@ export default async function handler(req, res) {
   }
 
   try {
-    const startedAt = Math.floor(Date.now() / 1000)
+    const clock = Date.now()
+    const startedAt = Math.floor(clock / 1000)
     const { data: state, error: stateErr } = await supabaseAdmin.from('billing_sync_state').select('synced_until').eq('provider', 'stripe').maybeSingle()
     if (stateErr) throw new Error(stateErr.message)
-    const since = state?.synced_until
-      ? Math.floor(Date.parse(state.synced_until) / 1000) - LOOKBACK_DAYS * DAY
-      : startedAt - FIRST_RUN_DAYS * DAY
+    const marker = state?.synced_until ? Math.floor(Date.parse(state.synced_until) / 1000) : null
+    // Em dia (marcador a menos de um dia de agora): relê a janela para trás.
+    // Ainda lendo o histórico: continua do marcador.
+    const since = marker === null ? startedAt - FIRST_RUN_DAYS * DAY
+      : startedAt - marker <= DAY ? marker - LOOKBACK_DAYS * DAY
+      : marker
 
-    const rows = []
-    let invoices = 0, refunds = 0, unowned = 0
+    let invoices = 0, refunds = 0, unowned = 0, found = 0, saved = 0, caughtUp = false
 
-    for await (const invoice of stripe.invoices.list({ status: 'paid', created: { gte: since }, limit: 100 })) {
-      if (++invoices > MAX_ITEMS) break
-      const userId = userIdFromStripeInvoice(invoice) ?? (await userByCustomer(typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id))?.user_id
-      if (!userId) { unowned += 1; continue }
-      const row = stripeInvoiceEvent(invoice, userId)
-      if (row) rows.push(row)
-    }
+    for (let from = since; from < startedAt; from += WINDOW_DAYS * DAY) {
+      const to = Math.min(from + WINDOW_DAYS * DAY, startedAt)
+      const rows = []
 
-    for await (const refund of stripe.refunds.list({ created: { gte: since }, limit: 100, expand: ['data.charge'] })) {
-      if (++refunds > MAX_ITEMS) break
-      const customerId = typeof refund.charge?.customer === 'string' ? refund.charge.customer : refund.charge?.customer?.id
-      const owner = await userByCustomer(customerId)
-      if (!owner?.user_id) { unowned += 1; continue }
-      // O plano do reembolso é o da última cobrança daquela conta.
-      const { data: last } = await supabaseAdmin.from('billing_events').select('plan')
-        .eq('user_id', owner.user_id).eq('provider', 'stripe').in('kind', ['new', 'renewal'])
-        .lte('occurred_at', new Date(refund.created * 1000).toISOString())
-        .order('occurred_at', { ascending: false }).limit(1)
-      const fromThisRun = [...rows].reverse().find(r => r.user_id === owner.user_id && r.kind !== 'refund')
-      const row = stripeRefundEvent(refund, { userId: owner.user_id, plan: last?.[0]?.plan ?? fromThisRun?.plan ?? owner.plan })
-      if (row) rows.push(row)
-    }
+      for await (const invoice of stripe.invoices.list({ status: 'paid', created: { gte: from, lt: to }, limit: 100 })) {
+        invoices += 1
+        const userId = userIdFromStripeInvoice(invoice) ?? (await userByCustomer(typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id))?.user_id
+        if (!userId) { unowned += 1; continue }
+        const row = stripeInvoiceEvent(invoice, userId)
+        if (row) rows.push(row)
+      }
 
-    const fresh = await onlyNew(rows)
-    const saved = await recordBillingEvents(supabaseAdmin, fresh)
+      for await (const refund of stripe.refunds.list({ created: { gte: from, lt: to }, limit: 100, expand: ['data.charge'] })) {
+        refunds += 1
+        const customerId = typeof refund.charge?.customer === 'string' ? refund.charge.customer : refund.charge?.customer?.id
+        const owner = await userByCustomer(customerId)
+        if (!owner?.user_id) { unowned += 1; continue }
+        // O plano do reembolso é o da última cobrança daquela conta.
+        const { data: last } = await supabaseAdmin.from('billing_events').select('plan')
+          .eq('user_id', owner.user_id).eq('provider', 'stripe').in('kind', ['new', 'renewal'])
+          .lte('occurred_at', new Date(refund.created * 1000).toISOString())
+          .order('occurred_at', { ascending: false }).limit(1)
+        const fromThisRun = [...rows].reverse().find(r => r.user_id === owner.user_id && r.kind !== 'refund')
+        const row = stripeRefundEvent(refund, { userId: owner.user_id, plan: last?.[0]?.plan ?? fromThisRun?.plan ?? owner.plan })
+        if (row) rows.push(row)
+      }
 
-    // Só avança o marcador quando leu tudo (sem estourar o teto).
-    if (invoices <= MAX_ITEMS && refunds <= MAX_ITEMS) {
+      const fresh = await onlyNew(rows)
+      found += fresh.length
+      saved += await recordBillingEvents(supabaseAdmin, fresh)
+
+      // Janela lida por inteiro: o marcador avança até o fim dela.
       const { error: saveErr } = await supabaseAdmin.from('billing_sync_state')
-        .upsert({ provider: 'stripe', synced_until: new Date(startedAt * 1000).toISOString(), updated_at: new Date().toISOString() })
+        .upsert({ provider: 'stripe', synced_until: new Date(to * 1000).toISOString(), updated_at: new Date().toISOString() })
       if (saveErr) throw new Error(saveErr.message)
+      caughtUp = to >= startedAt
+      if (!caughtUp && Date.now() - clock > TIME_BUDGET_MS) break
     }
 
-    return res.status(200).json({ ok: true, invoices, refunds, new: fresh.length, saved, unowned })
+    return res.status(200).json({ ok: true, invoices, refunds, new: found, saved, unowned, caughtUp })
   } catch (err) {
     console.error('[billing-reconcile]', err?.message ?? err)
     return res.status(500).json({ error: 'reconcile_failed' })

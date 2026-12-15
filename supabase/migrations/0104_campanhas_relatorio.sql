@@ -76,23 +76,30 @@ revoke execute on function public.campaign_code_active(text) from public;
 grant execute on function public.campaign_code_active(text) to anon, authenticated;
 
 -- Os outros passos: só o servidor soma (api/campaign-ping.js, pela service
--- role), depois de conferir na conta de quem chamou que o passo aconteceu
--- de verdade. É uma soma: não guarda de quem foi.
-create or replace function public.record_campaign_event(p_code text, p_event text)
+-- role), depois de conferir na conta de quem chamou que cada passo aconteceu
+-- de verdade. É uma soma: não guarda de quem foi. Recebe todos os passos de
+-- uma vez e soma num único comando — ou entram todos, ou nenhum (um erro no
+-- meio não deixa metade somada para contar de novo na tentativa seguinte).
+create or replace function public.record_campaign_events(p_code text, p_events text[])
 returns void
 language plpgsql security definer set search_path = public
 as $$
+declare
+  ok constant text[] := array['first_open', 'day3', 'day7', 'trial', 'sub_monthly', 'sub_annual'];
+  ev text[];
 begin
   if p_code is null or p_code !~ '^[A-Z0-9]{2,12}$' then
     return;
   end if;
-  if p_event is null or p_event not in ('first_open', 'day3', 'day7', 'trial', 'sub_monthly', 'sub_annual') then
+  -- Cada passo no máximo uma vez por chamada, e só os conhecidos.
+  select coalesce(array_agg(distinct e), '{}') into ev from unnest(coalesce(p_events, '{}')) as e where e = any (ok);
+  if cardinality(ev) = 0 then
     return;
   end if;
   insert into public.campaign_daily (code, day, first_opens, day3, day7, trials, subs_monthly, subs_annual)
   select l.code, (now() at time zone 'America/Sao_Paulo')::date,
-    (p_event = 'first_open')::int, (p_event = 'day3')::int, (p_event = 'day7')::int,
-    (p_event = 'trial')::int, (p_event = 'sub_monthly')::int, (p_event = 'sub_annual')::int
+    ('first_open' = any (ev))::int, ('day3' = any (ev))::int, ('day7' = any (ev))::int,
+    ('trial' = any (ev))::int, ('sub_monthly' = any (ev))::int, ('sub_annual' = any (ev))::int
   from public.campaign_links l
   where l.code = p_code and l.archived_at is null
   on conflict (code, day) do update set
@@ -105,8 +112,8 @@ begin
 end;
 $$;
 
-revoke execute on function public.record_campaign_event(text, text) from public, anon, authenticated;
-grant execute on function public.record_campaign_event(text, text) to service_role;
+revoke execute on function public.record_campaign_events(text, text[]) from public, anon, authenticated;
+grant execute on function public.record_campaign_events(text, text[]) to service_role;
 
 -- ── Livro de pagamentos ─────────────────────────────────────────────────
 --
@@ -114,6 +121,10 @@ grant execute on function public.record_campaign_event(text, text) to service_ro
 --            'renewal'  cobrança de renovação
 --            'cancel'   a pessoa cancelou (a renovação foi desligada)
 --            'refund'   reembolso
+--            'switch'   troca de plano no Stripe: a assinatura antiga é
+--                       encerrada para entrar a nova. Não é cancelamento e
+--                       não entra no relatório; a linha existe para o aviso
+--                       de encerramento não virar um 'cancel'.
 --   amount_cents  o valor cobrado (new/renewal) ou devolvido (refund), em
 --                 centavos, sempre positivo. No Stripe é o valor pago de
 --                 verdade; nas lojas é o preço que o cliente pagou, antes
@@ -130,7 +141,7 @@ create table if not exists public.billing_events (
   event_key text not null unique,
   user_id uuid references auth.users (id) on delete set null,
   provider text not null check (provider in ('stripe', 'google_play', 'apple')),
-  kind text not null check (kind in ('new', 'renewal', 'cancel', 'refund')),
+  kind text not null check (kind in ('new', 'renewal', 'cancel', 'refund', 'switch')),
   plan text check (plan in ('monthly', 'annual')),
   amount_cents integer not null default 0 check (amount_cents >= 0),
   currency text check (currency is null or currency ~ '^[a-z]{3}$'),

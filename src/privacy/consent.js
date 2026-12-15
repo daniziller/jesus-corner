@@ -140,13 +140,17 @@ export async function recordConsents(consents, { silent = true, pendingFor = nul
     if (res.status === 409) throw new Error('policy_version_mismatch')
     if (!res.ok) throw new Error(`record_consent_failed_${res.status}`)
     if (carriesCampaign) clearCampaignCode()
+    const asksPhone = consents.some(c => c.purpose === PURPOSES.AD_CONTACT_PHONE && c.granted)
+    const body = campaignCode || asksPhone ? await res.json().catch(() => ({})) : {}
     if (campaignCode) {
       // O servidor diz se contou este cadastro para o anúncio (só conta
       // nova, uma vez, com código ativo). Se não contou, não há o que seguir.
-      const body = await res.json().catch(() => ({}))
       if (body.campaign === false) clearCampaignTrack()
       else { startCampaignTrack(campaignCode, { userId: session.user.id }); pingCampaign() }
     }
+    // O canal telefone não ficou ligado (número recusado ou não gravado): o
+    // resto do envio valeu, mas quem pediu só isso precisa saber.
+    if (asksPhone && body.phone === false && consents.length === 1) throw new Error('ad_phone_not_saved')
     return true
   } catch (err) {
     console.error('Falha ao registrar consentimento', err)

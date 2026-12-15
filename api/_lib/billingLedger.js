@@ -84,6 +84,15 @@ export function stripeCancelEvent(subscription, { userId, plan, eventCreatedSeco
   return row({ key: `stripe:cancel:${subscription.id}`, userId, provider: 'stripe', kind: 'cancel', plan, at })
 }
 
+// Trocar de plano cancela a assinatura antiga e cria outra: não é a pessoa
+// desistindo. O webhook grava esta linha ANTES de cancelar a antiga; ela
+// ocupa a chave do cancelamento, então o aviso que chega em seguida não
+// vira um 'cancel'. O relatório ignora 'switch'.
+export function stripeSwitchEvent(previousSubscriptionId, { userId, eventCreatedSeconds }) {
+  if (!previousSubscriptionId || !userId) return null
+  return row({ key: `stripe:cancel:${previousSubscriptionId}`, userId, provider: 'stripe', kind: 'switch', plan: null, at: (eventCreatedSeconds ?? Date.now() / 1000) * 1000 })
+}
+
 // ── Google Play ─────────────────────────────────────────────────────────
 // Tipos do aviso (subscriptionNotification.notificationType):
 //   1 RECOVERED  2 RENEWED  3 CANCELED  4 PURCHASED  7 RESTARTED

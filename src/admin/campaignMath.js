@@ -123,7 +123,7 @@ export function daysBetween(fromDay, toDay) {
 //   hasTrial  a conta começou o teste grátis
 //   subPlan   'monthly' | 'annual' quando a conta tem assinatura paga ativa
 //
-// Devolve { events: [nomes para record_campaign_event], counted, done }.
+// Devolve { events: [nomes para record_campaign_events], counted, done }.
 export const TRACK_DAYS = 30
 export function planPing({ ageDays, counted = [], hasTrial = false, subPlan = null }) {
   const seen = new Set(Array.isArray(counted) ? counted.filter(c => typeof c === 'string') : [])
@@ -173,21 +173,6 @@ function mergeMoney(into, from) {
   return into
 }
 
-// Trocar de plano no Stripe cancela a assinatura antiga e cria outra: não é
-// um cancelamento de verdade. Sai da conta o "cancel" de quem tem um "new"
-// a menos de um dia de distância. events: linhas de billing_events
-// ({ user_id, kind, occurred_at, ... }).
-export function dropPlanSwitchCancels(events) {
-  const DAY = 86400000
-  const news = new Map()
-  for (const e of events ?? []) {
-    if (e.kind !== 'new') continue
-    if (!news.has(e.user_id)) news.set(e.user_id, [])
-    news.get(e.user_id).push(Date.parse(e.occurred_at))
-  }
-  return (events ?? []).filter(e => e.kind !== 'cancel' || !(news.get(e.user_id) ?? []).some(t => Math.abs(t - Date.parse(e.occurred_at)) < DAY))
-}
-
 // links:    campaign_links ({ code, name, created_at, archived_at })
 // daily:    campaign_daily do período ({ code, day, visits, signups,
 //           signup_starts, first_opens, day3, day7, trials, subs_monthly,
@@ -196,10 +181,13 @@ export function dropPlanSwitchCancels(events) {
 //           { code, day (dia do cadastro; null = fora do período),
 //             trialDay (dia em que começou o teste, se foi no período),
 //             trial (começou o teste), paid (assina hoje),
-//             converted (fez o teste e virou assinatura paga) }
+//             converted (fez o teste e virou assinatura paga),
+//             trialLate (o teste começou depois dos TRACK_DAYS em que o
+//             aparelho avisa: o contador do anúncio não tem como tê-lo) }
 //           Sem `day` (formato antigo) a conta vale como "do período".
 // events:   billing_events do período, já com o código de quem autorizou
-//           ({ code ('' = sem código), day, kind, plan, amountCents, currency })
+//           ({ code ('' = sem código), day, kind, plan, amountCents, currency,
+//             late (aconteceu depois dos TRACK_DAYS do cadastro) })
 // totalsByDay: { signups: { dia: n }, trials: { dia: n } } de TODAS as
 //           contas, para a linha "origem não identificada".
 export function buildReport({ links = [], daily = [], accounts = [], events = [], totalsByDay = null } = {}) {
@@ -230,6 +218,7 @@ export function buildReport({ links = [], daily = [], accounts = [], events = []
   const linkedSignups = new Map(), linkedTrials = new Map()
   const bump = (map, code, day) => map.set(`${code}|${day}`, (map.get(`${code}|${day}`) ?? 0) + 1)
   const perCode = new Map(links.map(l => [l.code, { linked: 0, paid: 0, trialsLinked: 0, trialToPaid: 0 }]))
+  const lateAdds = [] // [code, dia, soma]: entram depois da comparação com o aparelho
   for (const a of accounts) {
     const agg = perCode.get(a.code)
     if (!agg) continue
@@ -243,45 +232,87 @@ export function buildReport({ links = [], daily = [], accounts = [], events = []
     if (trialDay) {
       agg.trialsLinked += 1
       if (a.converted ?? (a.trial && a.paid)) agg.trialToPaid += 1
-      bump(linkedTrials, a.code, trialDay)
+      // Depois da janela do aparelho, só a conta sabe: soma direto.
+      if (a.trialLate) lateAdds.push([a.code, trialDay, 'trials'])
+      else bump(linkedTrials, a.code, trialDay)
     }
   }
-  for (const [key, n] of linkedSignups) { const [code, day] = key.split('|'); const c = cell(code, day); c.signups = Math.max(c.signups, n) }
-  for (const [key, n] of linkedTrials) { const [code, day] = key.split('|'); const c = cell(code, day); c.trials = Math.max(c.trials, n) }
+  // As duas fontes contam a mesma pessoa, às vezes em dias diferentes (o
+  // aparelho avisa quando o app abre; a conta guarda o dia do fato). Então a
+  // comparação é pelo total do anúncio no período, nunca dia a dia: só o que
+  // FALTAR no total entra, nos dias em que as contas mostram mais.
+  const topUp = (metric, linked) => {
+    const byCode = new Map()
+    for (const [key, n] of linked) {
+      const [code, day] = key.split('|')
+      if (!byCode.has(code)) byCode.set(code, [])
+      byCode.get(code).push([day, n])
+    }
+    for (const [code, list] of byCode) {
+      let counted = 0
+      for (const c of cells.values()) if (c.code === code) counted += c[metric]
+      let missing = list.reduce((sum, [, n]) => sum + n, 0) - counted
+      for (const [day, n] of list.sort((a, b) => a[0].localeCompare(b[0]))) {
+        if (missing <= 0) break
+        const c = cell(code, day)
+        const add = Math.min(missing, Math.max(0, n - c[metric]))
+        c[metric] += add
+        missing -= add
+      }
+    }
+  }
+  topUp('signups', linkedSignups)
+  topUp('trials', linkedTrials)
 
-  // O livro de pagamentos: contagens e dinheiro. Assinaturas novas nunca
-  // ficam abaixo do que o livro mostra para aquele dia.
-  const ledgerNew = new Map()
+  // O livro de pagamentos: contagens e dinheiro. Assinaturas novas de um
+  // anúncio nunca ficam abaixo do que o livro mostra para ele no período.
+  const ledgerNew = { subsMonthly: new Map(), subsAnnual: new Map() }
+  const allNew = { subsMonthly: {}, subsAnnual: {} } // todas as contas, por dia
   for (const e of events) {
+    if (!['new', 'renewal', 'cancel', 'refund'].includes(e.kind)) continue
     const code = known.has(e.code) ? e.code : UNKNOWN_CODE
     const c = cell(code, e.day)
-    if (e.kind === 'new') bump(ledgerNew, `${code}|${e.day}`, e.plan === 'annual' ? 'subsAnnual' : 'subsMonthly')
-    else if (e.kind === 'renewal') c.renewals += 1
+    if (e.kind === 'new') {
+      const metric = e.plan === 'annual' ? 'subsAnnual' : 'subsMonthly'
+      allNew[metric][e.day] = (allNew[metric][e.day] ?? 0) + 1
+      if (code !== UNKNOWN_CODE && e.late) lateAdds.push([code, e.day, metric])
+      else if (code !== UNKNOWN_CODE) bump(ledgerNew[metric], code, e.day)
+    } else if (e.kind === 'renewal') c.renewals += 1
     else if (e.kind === 'cancel') c.cancels += 1
     else if (e.kind === 'refund') c.refunds += 1
     addMoney(c.revenue, e)
   }
-  for (const [key, n] of ledgerNew) {
-    const [code, day, metric] = key.split('|')
-    const c = cell(code, day)
-    c[metric] = Math.max(c[metric], n)
-  }
+  topUp('subsMonthly', ledgerNew.subsMonthly)
+  topUp('subsAnnual', ledgerNew.subsAnnual)
+  for (const [code, day, metric] of lateAdds) cell(code, day)[metric] += 1
 
-  // Origem não identificada: o total do dia menos o que veio de anúncio.
-  if (totalsByDay) {
-    const fromAds = { signups: new Map(), trials: new Map() }
+  // Origem não identificada: o total de todas as contas menos o que já está
+  // nos anúncios. A conta fecha no período (o total nunca passa de "todas
+  // menos anúncios"), e o que sobra fica nos dias em que o total do dia é
+  // maior que o dos anúncios.
+  const restOf = (metric, totalByDay) => {
+    const fromAds = new Map()
+    let adsTotal = 0
     for (const c of cells.values()) {
       if (c.code === UNKNOWN_CODE) continue
-      fromAds.signups.set(c.day, (fromAds.signups.get(c.day) ?? 0) + c.signups)
-      fromAds.trials.set(c.day, (fromAds.trials.get(c.day) ?? 0) + c.trials)
+      fromAds.set(c.day, (fromAds.get(c.day) ?? 0) + c[metric])
+      adsTotal += c[metric]
     }
-    for (const metric of ['signups', 'trials']) {
-      for (const [day, total] of Object.entries(totalsByDay[metric] ?? {})) {
-        const rest = Math.max(0, (Number(total) || 0) - (fromAds[metric].get(day) ?? 0))
-        if (rest) cell(UNKNOWN_CODE, day)[metric] = rest
-      }
+    const days = Object.entries(totalByDay ?? {}).map(([day, n]) => [day, Number(n) || 0]).sort((a, b) => a[0].localeCompare(b[0]))
+    let left = Math.max(0, days.reduce((sum, [, n]) => sum + n, 0) - adsTotal)
+    for (const [day, total] of days) {
+      if (left <= 0) break
+      const rest = Math.min(left, Math.max(0, total - (fromAds.get(day) ?? 0)))
+      if (rest) cell(UNKNOWN_CODE, day)[metric] = rest
+      left -= rest
     }
   }
+  if (totalsByDay) {
+    restOf('signups', totalsByDay.signups)
+    restOf('trials', totalsByDay.trials)
+  }
+  restOf('subsMonthly', allNew.subsMonthly)
+  restOf('subsAnnual', allNew.subsAnnual)
 
   const sumCells = code => {
     const total = { ...zeroMetrics(), revenue: {} }
@@ -340,33 +371,42 @@ const CSV_METRICS = ['visits', 'signupStarts', 'signups', 'firstOpens', 'day3', 
 const cents = n => Math.round(Number(n) || 0) / 100
 const blank = v => (v === null || v === undefined ? '' : v)
 
-function moneyColumns(currencies) {
-  return currencies.flatMap(cur => PLANS.flatMap(plan => [['received', plan, cur], ['refunded', plan, cur]]))
+// Os planos com valor no relatório: mensal e anual sempre; 'other' (cobrança
+// cujo plano não deu para identificar) só quando existe algum valor.
+export function revenuePlans(report) {
+  const all = [...(report?.rows ?? []), ...(report?.unknown ? [report.unknown] : [])]
+  const hasOther = all.some(r => Object.values(r.revenue ?? {}).some(byPlan => (byPlan.other?.received ?? 0) || (byPlan.other?.refunded ?? 0)))
+  return hasOther ? [...PLANS, 'other'] : PLANS
 }
-function moneyHead(currencies, L) {
-  return moneyColumns(currencies).map(([side, plan, cur]) => L[side](plan, cur.toUpperCase()))
+function moneyColumns(currencies, plans) {
+  return currencies.flatMap(cur => plans.flatMap(plan => [['received', plan, cur], ['refunded', plan, cur]]))
 }
-function moneyCells(revenue, currencies) {
-  return moneyColumns(currencies).map(([side, plan, cur]) => cents(revenue?.[cur]?.[plan]?.[side]))
+function moneyHead(currencies, plans, L) {
+  return moneyColumns(currencies, plans).map(([side, plan, cur]) => L[side](plan, cur.toUpperCase()))
+}
+function moneyCells(revenue, currencies, plans) {
+  return moneyColumns(currencies, plans).map(([side, plan, cur]) => cents(revenue?.[cur]?.[plan]?.[side]))
 }
 
 // Uma linha por anúncio (totais do período) + origem não identificada.
 export function reportCsvRows(report, L) {
   const currencies = report.currencies ?? []
+  const plans = revenuePlans(report)
   return [
-    [L.code, L.name, L.link, ...CSV_METRICS.map(k => L[k]), L.linked, L.trialToPaid, L.paid, ...moneyHead(currencies, L)],
-    ...report.rows.map(r => [r.code, r.name, r.link, ...CSV_METRICS.map(k => blank(r[k])), r.linked, r.trialToPaid, r.paid, ...moneyCells(r.revenue, currencies)]),
-    ...(report.unknown ? [['', L.unknown, '', ...CSV_METRICS.map(k => blank(report.unknown[k])), '', '', '', ...moneyCells(report.unknown.revenue, currencies)]] : []),
+    [L.code, L.name, L.link, ...CSV_METRICS.map(k => L[k]), L.linked, L.trialToPaid, L.paid, ...moneyHead(currencies, plans, L)],
+    ...report.rows.map(r => [r.code, r.name, r.link, ...CSV_METRICS.map(k => blank(r[k])), r.linked, r.trialToPaid, r.paid, ...moneyCells(r.revenue, currencies, plans)]),
+    ...(report.unknown ? [['', L.unknown, '', ...CSV_METRICS.map(k => blank(report.unknown[k])), '', '', '', ...moneyCells(report.unknown.revenue, currencies, plans)]] : []),
   ]
 }
 
 // Uma linha por dia e por anúncio (só dias com movimento).
 export function dailyCsvRows(report, L) {
   const currencies = report.currencies ?? []
+  const plans = revenuePlans(report)
   const names = new Map(report.rows.map(r => [r.code, r.name]))
   return [
-    [L.day, L.code, L.name, ...CSV_METRICS.map(k => L[k]), ...moneyHead(currencies, L)],
-    ...(report.days ?? []).map(d => [d.day, d.code, d.code === UNKNOWN_CODE ? L.unknown : (names.get(d.code) ?? ''), ...CSV_METRICS.map(k => blank(d[k])), ...moneyCells(d.revenue, currencies)]),
+    [L.day, L.code, L.name, ...CSV_METRICS.map(k => L[k]), ...moneyHead(currencies, plans, L)],
+    ...(report.days ?? []).map(d => [d.day, d.code, d.code === UNKNOWN_CODE ? L.unknown : (names.get(d.code) ?? ''), ...CSV_METRICS.map(k => blank(d[k])), ...moneyCells(d.revenue, currencies, plans)]),
   ]
 }
 

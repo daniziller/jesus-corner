@@ -22,7 +22,7 @@ import { requireCampaignAccess, canSeeAdContacts } from '../_lib/adminAuth.js'
 import { listAllUsers } from '../_lib/adminUsers.js'
 import { fetchAllPaged } from '../_lib/paged.js'
 import { brazilToday } from '../_lib/brazilDay.js'
-import { PERIODS, normalizeCode, cleanName, validateLink, campaignLink, sinceDay, buildReport, brazilDay, dropPlanSwitchCancels, buildContacts, AD_CONTACT_PURPOSES } from '../../src/admin/campaignMath.js'
+import { TRACK_DAYS, daysBetween, PERIODS, normalizeCode, cleanName, validateLink, campaignLink, sinceDay, buildReport, brazilDay, buildContacts, AD_CONTACT_PURPOSES } from '../../src/admin/campaignMath.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
@@ -44,6 +44,10 @@ async function report(days) {
   for (const r of [linksRes, dailyRes, originsRes, eventsRes, signupsRes, trialsRes]) if (r.error) throw new Error(r.error.message)
   const origins = originsRes.data ?? []
   const codeByUser = new Map(origins.map(o => [o.user_id, o.campaign_code]))
+  // O aparelho só avisa os passos nos TRACK_DAYS depois do cadastro: o que
+  // acontece depois disso só a conta (de quem autorizou) mostra.
+  const signupDay = new Map(origins.map(o => [o.user_id, brazilDay(o.created_at)]))
+  const isLate = (userId, at) => { const from = signupDay.get(userId); return Boolean(from && at) && daysBetween(from, brazilDay(at)) > TRACK_DAYS }
 
   // Testes, assinaturas e primeira cobrança só das contas com código.
   const ids = origins.map(o => o.user_id)
@@ -74,15 +78,18 @@ async function report(days) {
       day: inPeriod(brazilDay(o.created_at)),
       trialDay: started ? inPeriod(brazilDay(started)) : null,
       trial: Boolean(started),
+      trialLate: started ? isLate(o.user_id, started) : false,
       paid,
       // Fez o teste e depois pagou (assina hoje, ou já teve uma cobrança).
       converted: Boolean(started) && (paid || firstCharge.has(o.user_id)),
     }
   })
-  const events = dropPlanSwitchCancels(eventsRes.data ?? []).map(e => ({
+  // 'switch' (troca de plano) não é cancelamento: fica fora do relatório.
+  const events = (eventsRes.data ?? []).filter(e => e.kind !== 'switch').map(e => ({
     code: codeByUser.get(e.user_id) ?? '',
     day: brazilDay(e.occurred_at),
     kind: e.kind, plan: e.plan, amountCents: e.amount_cents, currency: e.currency,
+    late: e.kind === 'new' && isLate(e.user_id, e.occurred_at),
   }))
   const byDay = res => Object.fromEntries((res.data ?? []).map(r => [String(r.day).slice(0, 10), Number(r.count) || 0]))
   return buildReport({ links: linksRes.data ?? [], daily: dailyRes.data ?? [], accounts, events, totalsByDay: { signups: byDay(signupsRes), trials: byDay(trialsRes) } })

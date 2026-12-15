@@ -46,8 +46,9 @@ export default async function handler(req, res) {
     const subPlan = sub.data?.access_type === 'recurring' && sub.data?.status === 'active' ? sub.data.plan : null
 
     const plan = planPing({ ageDays, counted: (counted ?? []).slice(0, 10), hasTrial: !!trial.data, subPlan })
-    for (const event of plan.events) {
-      const { error } = await supabaseAdmin.rpc('record_campaign_event', { p_code: code, p_event: event })
+    // Tudo num comando só: ou somam todos os passos, ou nenhum.
+    if (plan.events.length) {
+      const { error } = await supabaseAdmin.rpc('record_campaign_events', { p_code: code, p_events: plan.events })
       if (error) throw new Error(error.message)
     }
     return res.status(200).json({ counted: plan.counted, done: plan.done })
