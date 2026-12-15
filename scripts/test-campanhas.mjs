@@ -209,5 +209,13 @@ check('as duas somas só valem para código cadastrado e ativo', (sql.match(/whe
 check('as somas não devolvem nada (não dá para descobrir códigos por elas)', (sql.match(/returns void/g) ?? []).length, 2)
 check('a finalidade nova entra na lista do banco, com as antigas', /'ai_processing', 'weekly_email',\n\s*'campaign_measurement'/.test(sql), true)
 
+// ── Passo 4: direitos de quem autorizou ─────────────────────────────────
+check('exportação de dados traz o código do anúncio guardado na conta', /'account_origin', '[^']*campaign_code'/.test(ler('api/export-my-data.js')), true)
+check('excluir a conta leva o código junto (a linha de origem cai em cascata)', /user_id uuid primary key references auth\.users \(id\) on delete cascade/.test(ler('supabase/migrations/0100_origem_da_conta.sql')), true)
+check('apagar um link do painel não apaga conta nenhuma (o código só sai dela)', /campaign_code text references public\.campaign_links \(code\) on delete set null/.test(sql), true)
+const colunasDaSoma = sql.slice(sql.indexOf('create table if not exists public.campaign_daily'), sql.indexOf('alter table public.campaign_daily'))
+check('as somas por anúncio não têm coluna de pessoa', /user_id|email|uuid/.test(colunasDaSoma), false)
+check('a caixa do cadastro diz o que a agência vê e onde retirar, nos dois idiomas', (ler('src/i18n/translations.js').match(/agreeToCampaign: '[^\n]*(apenas totais|only sees totals)[^\n]*(Privacidade|Privacy)\./g) ?? []).length, 2)
+
 console.log(falhas ? `\n${falhas} teste(s) falharam.` : '\nTodos os testes de campanhas passaram.')
 process.exit(falhas ? 1 : 0)

@@ -94,7 +94,12 @@ família, vício, depressão, conflito conjugal. Isso é **dado de saúde e de v
 | `contact_messages` | nome, email, mensagem livre |
 | `onboarding_events` | `session_id`, etapa, `user_id` |
 | `user_blocks` (0099) | quem a pessoa bloqueou e quando — só quem bloqueou vê; entra na exportação (só os que ela bloqueou) e some com a exclusão da conta |
+| `account_origin.campaign_code` (0103) | o código do anúncio pelo qual a pessoa chegou — **só de quem marcou a autorização no cadastro** (consentimento `campaign_measurement`, opcional e desmarcado). Entra na exportação, some com a exclusão da conta e é apagado quando a pessoa retira a autorização em Privacidade |
 | Vercel (edge) | IP de origem, país (`api/geo.js`, `invite-friend.js`) |
+
+Não identificáveis, mas ligados aos anúncios: `campaign_daily` (0103) guarda só
+somas por código e por dia — visitas ao site e cadastros —, sem ligação com
+conta nenhuma. `campaign_links` são os links que a equipe cria no painel.
 
 ### Dados sensíveis
 
@@ -121,6 +126,7 @@ Todos fora do Brasil:
 | Apple / Google | identificadores de compra |
 | API.Bible | requisições de texto bíblico |
 | Google Fonts (CDN) | **IP de todo visitante**, a cada carregamento |
+| Agência de divulgação (Aurora) | **nenhum dado pessoal**: entra no painel com conta própria e segunda etapa e vê só a área Campanhas — totais por anúncio (visitas, cadastros, testes grátis, assinaturas). O servidor recusa essa conta em todo o resto do painel (`CAMPAIGN_VIEWER_EMAILS`, `scripts/test-painel-agencia.mjs`) |
 | Anthropic (pelo Vercel AI Gateway) | trecho lido e o texto que a pessoa manda para a escrita assistida (perguntas, conversas, pedidos), só com o consentimento `ai_processing` |
 
 ---

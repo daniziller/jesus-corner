@@ -65,7 +65,7 @@ check('métricas devolvem contas, pagos e origem', /accounts: summarizeAccounts\
 check('sem a tabela, o painel não quebra (origem fora da checagem de erro)', /find\(r => r\.error\)/.test(metrics) && !/groupMembersRes, originRes\]\.find/.test(metrics), true)
 check('métricas trazem billing_provider das assinaturas', /amount_cents, current_period_end, created_at, updated_at, billing_provider'/.test(metrics), true)
 check('cartão no painel do computador e do celular', /<AccountsCard /.test(ler('src/screens/AdminScreen.jsx')) && /<AccountsCard [^>]*compact/.test(ler('src/screens/AdminMobileShell.jsx')), true)
-check('exportação de dados inclui a origem da conta', /'account_origin', 'signup_platform, last_platform, last_seen_at, created_at'/.test(ler('api/export-my-data.js')), true)
+check('exportação de dados inclui a origem da conta', /'account_origin', 'signup_platform, last_platform, last_seen_at, created_at, campaign_code'/.test(ler('api/export-my-data.js')), true)
 
 const { STRINGS } = await import('../src/i18n/translations.js').catch(() => ({}))
 if (STRINGS) {
