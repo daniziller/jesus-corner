@@ -70,13 +70,35 @@ async function logAccess(req, user, aal) {
   }
 }
 
+// Quem só vê a área Campanhas (2026-12-15): a agência que cuida dos anúncios
+// entra com a conta dela e enxerga só os totais por código de anúncio —
+// nada de pessoas, mensagens, moderação ou o resto do painel. Lista à
+// parte (CAMPAIGN_VIEWER_EMAILS, só no servidor): tirar o e-mail dela tira
+// o acesso na hora.
+function campaignViewerEmails() {
+  return (process.env.CAMPAIGN_VIEWER_EMAILS ?? '')
+    .split(',')
+    .map(e => e.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+export function isCampaignViewerEmail(email) {
+  return campaignViewerEmails().includes((email ?? '').toLowerCase())
+}
+
+// Para api/admin/campaigns.js: passa quem é admin e quem está na lista de
+// Campanhas, sempre com a segunda etapa. caller.role diz qual dos dois.
+export async function requireCampaignAccess(req, res, opts = {}) {
+  return requireAdmin(req, res, { ...opts, allowCampaignViewer: true })
+}
+
 // Em caso de falha já escreve a resposta (401/403) e devolve null — quem
 // chama só precisa fazer:
 //   const caller = await requireAdmin(req, res)
 //   if (!caller) return
 // `allowWithoutMfa`: só o /api/admin/check, que diz ao painel se falta a
 // segunda etapa. `log: false`: não registra (o próprio check).
-export async function requireAdmin(req, res, { allowWithoutMfa = false, log = true } = {}) {
+export async function requireAdmin(req, res, { allowWithoutMfa = false, log = true, allowCampaignViewer = false } = {}) {
   const authHeader = req.headers.authorization
   if (!authHeader) {
     res.status(401).json({ error: 'unauthorized' })
@@ -92,7 +114,9 @@ export async function requireAdmin(req, res, { allowWithoutMfa = false, log = tr
     return null
   }
 
-  if (!isAdminEmail(userData.user.email)) {
+  const isAdmin = isAdminEmail(userData.user.email)
+  const role = isAdmin ? 'admin' : allowCampaignViewer && isCampaignViewerEmail(userData.user.email) ? 'campaigns' : null
+  if (!role) {
     res.status(403).json({ error: 'forbidden' })
     return null
   }
@@ -104,5 +128,5 @@ export async function requireAdmin(req, res, { allowWithoutMfa = false, log = tr
   }
 
   if (log) await logAccess(req, userData.user, aal)
-  return Object.assign(userData.user, { aal })
+  return Object.assign(userData.user, { aal, role })
 }
