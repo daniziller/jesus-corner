@@ -93,7 +93,7 @@ import {
   getBibleOrderMode, setBibleOrderMode as persistBibleOrderMode, getCustomBookOrder, setCustomBookOrder as persistCustomBookOrder,
   getPlanPosition, setPlanPosition as persistPlanPosition,
 } from './reading/bibleOrderStore'
-import { planQueue, splitPointsFor, findPlanSession, sessionAt, planTotals, resolveNextChapter } from './reading/bibleOrderMath'
+import { planQueue, splitPointsFor, findPlanSession, sessionAt, planTotals, resolveNextChapter, orderedPlanSessions } from './reading/bibleOrderMath'
 import { getStepDays, setStepDays as persistStepDays, stepsScheduledForWeekday, nextScheduledWeekday } from './routine/stepDaysStore'
 import { getStudyFinishPrefs } from './studies/studyFinishPrefsStore'
 import { WEEKDAY_FULL, goalWeekDays, sameWeekDays, countTrue } from './routine/weeklyDaysMath'
@@ -138,6 +138,7 @@ import { updateGamification } from './gamification/achievementsStore'
 import { bookInfo as gamificationBookInfo } from './data/gamificationBlocks'
 import MeuPlanoScreen from './screens/MeuPlanoScreen'
 import SeuPlanoScreen from './screens/SeuPlanoScreen'
+import MeuPlanoGratisScreen from './screens/MeuPlanoGratisScreen'
 import MetaLeituraScreen from './screens/MetaLeituraScreen'
 import { setReadingGoal as persistReadingGoal } from './plan/readingGoalStore'
 import AjustarPlanoScreen from './screens/AjustarPlanoScreen'
@@ -577,7 +578,9 @@ export default function App() {
   // (redesign 1e/etapa 6, no lugar de Progresso), precisa estar aqui pro
   // clique ser encaminhado pra 'upgrade' em vez de abrir uma tela em
   // branco (a Biblioteca só monta pra hasPremium, ver mais abaixo).
-  const lockedTabs = hasPremium ? [] : ['routine', 'groups', 'notes']
+  // 'routine' (Meu Plano) saiu daqui em 2026-12-15: no grátis a aba abre o
+  // plano de leitura (MeuPlanoGratisScreen.jsx).
+  const lockedTabs = hasPremium ? [] : ['groups', 'notes']
   const [appLanguage, setAppLanguageState] = useState(getAppLanguage)
   const [completedSet, setCompletedSet] = useState(() => new Set())
   const [activeTab, setActiveTab] = useState('home')
@@ -1063,6 +1066,14 @@ export default function App() {
   const { blocks, sessionsByBlock } = useMemo(
     () => deriveProgress(completedSet, planId, readingOrder, stepMinutes.reading, splitPointsFor(fixedQueue.start)),
     [completedSet, planId, readingOrder, stepMinutes.reading, fixedQueue]
+  )
+  // As próximas leituras do plano de sempre, na ordem da fila — a lista
+  // "Próximas leituras" do Meu Plano do grátis (MeuPlanoGratisScreen.jsx).
+  const upcomingReadingSessions = useMemo(
+    () => (hasPremium ? [] : orderedPlanSessions({ blocks, sessionsByBlock, ...fixedQueue })
+      .filter(e => e.session.type !== 'reflection' && e.session.status !== 'done')
+      .slice(0, 12).map(e => e.session)),
+    [hasPremium, blocks, sessionsByBlock, fixedQueue]
   )
   // Total de capítulos por livro — usado pelo fluxo "onde começar" (28d/28e,
   // Bloco 6) pra saber quantos capítulos tem o livro escolhido, sem
@@ -3650,7 +3661,8 @@ export default function App() {
     // estudo com dias/minutos próprios, ordem de leitura) nascido no Bloco 1.
     routine: hasPremium
       ? <MeuPlanoScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} onNavigate={navigateTo} onStartGuided={startGuidedRoutine} onEndStudy={() => selectActiveStudy(null)} onOpenSeuPlano={() => goToTab('seuPlano')} />
-      : <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />,
+      // No grátis a aba é o plano de leitura que sai da meta (sem trava).
+      : <MeuPlanoGratisScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} upcomingSessions={upcomingReadingSessions} onNavigate={navigateTo} />,
     // "Seu plano" (handoff-meu-plano-47, P6) — push a partir da linha
     // "Seu plano" do Meu Plano; sem barra de abas.
     // Minha meta de leitura — grátis e Premium (sem trava).
