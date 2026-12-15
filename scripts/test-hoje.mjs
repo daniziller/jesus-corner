@@ -241,6 +241,9 @@ const fDescanso = freeCard({}, { stepDays: { ...stepDays, reading: [true, false,
 check('grátis, dia sem leitura marcada: descanso, com a volta e a meta à mão', [fDescanso.kind, fDescanso.title, fDescanso.line, fDescanso.button.label, fDescanso.button.extras[0].action], ['rest', 'Hoje é descanso', 'Volta quarta.', 'Quero ler hoje mesmo assim', 'goal'])
 const fSemDias = freeCard({}, { stepDays: { ...stepDays, reading: nenhum } })
 check('grátis, sem nenhum dia de leitura: convida a escolher a meta (e não o Ajustar, que é Premium)', [fSemDias.kind, fSemDias.title, fSemDias.button.label, fSemDias.button.action], ['noPlan', 'Escolha sua meta de leitura', 'Escolher minha meta', 'goal'])
+const fPausa = freeCard({}, { ctx: { ...ctxFree, pausedUntil: '3 de janeiro de 2027' } })
+check('grátis, hoje numa pausa da meta: cartão de pausa, com a data e a leitura à mão', [fPausa.kind, fPausa.title, fPausa.line, fPausa.right, fPausa.button.label, fPausa.button.action, fPausa.button.extras[0].action], ['rest', 'Leitura em pausa', 'Sua pausa vai até 3 de janeiro de 2027.', null, 'Quero ler hoje mesmo assim', 'read', 'goal'])
+check('grátis, pausa mas a pessoa leu hoje: mostra a leitura feita', (c => [c.kind, c.title])(freeCard({ reading: true }, { ctx: { ...ctxFree, pausedUntil: '3 de janeiro de 2027' } })), ['done', 'Gênesis 3'])
 check('grátis em inglês: rótulo e botões', (c => [c.label, c.right[1], c.button.label, c.button.extras[0].label])(freeCard({}, { lang: 'en' })), ["TODAY'S READING", 'of reading', 'Read now', 'My reading goal'])
 
 if (failures > 0) { console.error(`\n${failures} teste(s) falharam.`); process.exit(1) }

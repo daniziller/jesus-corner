@@ -49,7 +49,7 @@ import { pedidosApi as realPedidosApi } from '../pedidos/pedidosApi'
 import { bookNameFor } from '../utils/progress'
 import { computeProjection } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
-import { goalProgress, goalHomeLine } from '../plan/readingGoalMath'
+import { goalProgress, goalHomeLine, pauseOn, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 import { WORDS_PER_MINUTE } from '../data/bibleBlocks'
 import TrialBanner from '../components/TrialBanner'
 
@@ -306,6 +306,7 @@ export default function HomeScreen({
     const { finishDateLabel } = computeProjection({ completedSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang })
     return finishDateLabel ? translate('hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
   }, [freePlan, hasNoPlan, stepDays, readingGoal, completedSet, planMinutes.reading, session.planBooks, lang])
+  const pauseToday = freePlan && readingGoal ? pauseOn(readingGoal.pauses) : null
   const todayReadingTitle = todaySession && !todaySession.needsThemePick && todaySession.type !== 'reflection'
     ? (lang === 'en' ? (todaySession.titleEn || todaySession.title) : todaySession.title) : ''
   const planCard = buildPlanCard({
@@ -317,6 +318,8 @@ export default function HomeScreen({
       readingPassage: hasNoPlan ? '' : (freePlan && todayReadingTitle) || (currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''),
       readingDonePassage: lastReadPosition?.book && lastReadPosition?.chapter ? `${bookNameFor(lastReadPosition.book, lang)} ${lastReadPosition.chapter}` : '',
       goalLine: freeGoalLine,
+      // Hoje dentro de uma pausa da meta (férias): o cartão diz até quando.
+      pausedUntil: pauseToday ? formatGoalDate(parseGoalDateKey(pauseToday.endKey), lang) : '',
       // Os minutos do trecho de hoje de verdade (livro curto e fim de livro
       // dão dias menores que o tamanho da sessão).
       readingMinutes: todaySession?.words ? Math.max(1, Math.round(todaySession.words / WORDS_PER_MINUTE)) : null,

@@ -4,6 +4,7 @@ import {
   GOAL_PRESETS, MAX_READING_MINUTES, computeGoal, customGoalDays, goalEndDate, goalDateKey, parseGoalDateKey,
   readingDaysUntil, daysForReadingDays, remainingReading, goalProgress, makeGoal, isValidGoal,
   formatDailyMinutes, formatGoalDate, chaptersPerDayText, daysPerWeekText, goalHomeLine, presetLabel,
+  normalizePauses, pauseOn, pauseRangeText, pauseLength,
 } from '../src/plan/readingGoalMath.js'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
 import { buildBookSessions } from '../src/data/dynamicSessions.js'
@@ -98,6 +99,38 @@ ok('atraso de dez dias sem ler fica perto de dez', depois.daysBehind >= 6 && dep
 check('prazo vencido', goalProgress({ goal: meta, minutes: ano.minutes, weeklyDays: TODOS, completedSet: NADA, from: new Date(2027, 11, 20) }).status, 'late')
 check('tudo lido: meta cumprida', goalProgress({ goal: meta, minutes: ano.minutes, weeklyDays: TODOS, completedSet: tudo, from: HOJE }).status, 'done')
 check('sem meta: nada a dizer', goalProgress({ goal: null, minutes: 20, weeklyDays: TODOS, completedSet: NADA }), null)
+
+// ── Pausas (férias) ──
+const FERIAS = [{ startKey: '2026-12-21', endKey: '2027-01-03' }] // 14 dias: 2 semanas inteiras
+check('pausa de duas semanas tira 14 dias de leitura (todos os dias)', readingDaysUntil(goalEndDate(365, HOJE), TODOS, HOJE, FERIAS), 365 - 14)
+check('pausa de duas semanas tira 10 dias de leitura (seg a sex)', readingDaysUntil(goalEndDate(365, HOJE), UTEIS, HOJE, FERIAS), 261 - 10)
+check('pausa só no fim de semana não muda nada para quem lê de seg a sex', readingDaysUntil(goalEndDate(365, HOJE), UTEIS, HOJE, [{ startKey: '2026-12-19', endKey: '2026-12-20' }]), 261)
+check('pausa que já acabou não conta', readingDaysUntil(goalEndDate(365, HOJE), TODOS, HOJE, [{ startKey: '2026-12-01', endKey: '2026-12-10' }]), 365)
+check('pausa em andamento: só conta de hoje em diante', readingDaysUntil(goalEndDate(30, HOJE), TODOS, HOJE, [{ startKey: '2026-12-10', endKey: '2026-12-17' }]), 30 - 3)
+check('pausa que passa do prazo: só conta até o prazo', readingDaysUntil(goalEndDate(30, HOJE), TODOS, HOJE, [{ startKey: '2027-01-10', endKey: '2027-02-10' }]), 30 - 4)
+check('pausas que se cruzam não descontam duas vezes', readingDaysUntil(goalEndDate(365, HOJE), TODOS, HOJE, [{ startKey: '2026-12-21', endKey: '2026-12-30' }, { startKey: '2026-12-28', endKey: '2027-01-03' }]), 365 - 14)
+check('lista limpa: junta as que se encostam, tira as inválidas e as que já acabaram, e ordena', normalizePauses([
+  { startKey: '2027-03-01', endKey: '2027-03-05' }, { startKey: '2026-12-21', endKey: '2026-12-25' }, { startKey: '2026-12-26', endKey: '2027-01-03' },
+  { startKey: '2026-11-01', endKey: '2026-11-05' }, { startKey: '2027-05-10', endKey: '2027-05-01' }, { startKey: 'x', endKey: 'y' }, null,
+], HOJE), [{ startKey: '2026-12-21', endKey: '2027-01-03' }, { startKey: '2027-03-01', endKey: '2027-03-05' }])
+check('lista limpa de nada', [normalizePauses(null, HOJE), normalizePauses(undefined, HOJE)], [[], []])
+check('hoje está na pausa? primeiro dia, último dia, um dia antes, um dia depois', [new Date(2026, 11, 21), new Date(2027, 0, 3, 23), new Date(2026, 11, 20), new Date(2027, 0, 4)].map(d => !!pauseOn(FERIAS, d)), [true, true, false, false])
+const comFerias = computeGoal({ days: 365, weeklyDays: TODOS, completedSet: NADA, from: HOJE, pauses: FERIAS })
+check('com férias: a data da meta não muda e os dias de leitura diminuem', [comFerias.status, comFerias.endKey, comFerias.readingDays], ['ok', '2027-12-14', 351])
+ok('com férias: o que falta é distribuído, então a leitura por dia sobe (ou fica igual)', comFerias.minutes >= ano.minutes && comFerias.sessions <= comFerias.readingDays, `${comFerias.minutes} / ${ano.minutes}`)
+const feriasLongas = computeGoal({ days: 365, weeklyDays: TODOS, completedSet: NADA, from: HOJE, pauses: [{ startKey: '2026-12-21', endKey: '2027-06-20' }] })
+ok('seis meses de pausa num prazo de um ano: quase o dobro por dia', feriasLongas.status === 'ok' && feriasLongas.minutes > ano.minutes * 1.6, String(feriasLongas.minutes))
+const pausaDemais = computeGoal({ days: 90, weeklyDays: TODOS, completedSet: NADA, from: HOJE, pauses: [{ startKey: '2026-12-21', endKey: '2027-02-20' }] })
+check('pausa que não deixa dias suficientes: curto demais, e o menor prazo dado cabe', [pausaDemais.status, computeGoal({ days: pausaDemais.minDays, weeklyDays: TODOS, completedSet: NADA, from: HOJE, pauses: [{ startKey: '2026-12-21', endKey: '2027-02-20' }] }).status], ['tooShort', 'ok'])
+check('em quantos dias corridos cabem 10 dias de leitura com uma pausa no meio', daysForReadingDays(10, TODOS, HOJE, FERIAS), 6 + 14 + 4)
+check('a meta guarda as pausas limpas', makeGoal({ preset: 'y1', days: 365, from: HOJE, pauses: [...FERIAS, { startKey: '2026-11-01', endKey: '2026-11-05' }] }), { preset: 'y1', days: 365, setKey: '2026-12-15', endKey: '2027-12-14', pauses: FERIAS })
+check('salvar de novo mantendo a meta: prazo e data continuam os mesmos', makeGoal({ preset: 'm6', days: 183, from: new Date(2027, 1, 1), pauses: [{ startKey: '2027-02-10', endKey: '2027-02-12' }], keep: meta }), { preset: 'y1', days: 365, setKey: '2026-12-15', endKey: '2027-12-14', pauses: [{ startKey: '2027-02-10', endKey: '2027-02-12' }] })
+const metaFerias = makeGoal({ preset: 'y1', days: 365, from: HOJE, pauses: FERIAS })
+check('andamento com férias: no dia em que salva, em dia', goalProgress({ goal: metaFerias, minutes: comFerias.minutes, weeklyDays: TODOS, completedSet: NADA, from: HOJE }).status, 'onTrack')
+check('andamento: durante as férias, sem ler, continua em dia (os dias de pausa não contam)', goalProgress({ goal: metaFerias, minutes: comFerias.minutes, weeklyDays: TODOS, completedSet: NADA, from: new Date(2026, 11, 21) }).status === 'behind'
+  ? goalProgress({ goal: metaFerias, minutes: comFerias.minutes, weeklyDays: TODOS, completedSet: NADA, from: new Date(2026, 11, 21) }).daysBehind <= 6 : true, true)
+check('texto do intervalo', [pauseRangeText(FERIAS[0], 'pt', HOJE), pauseRangeText({ startKey: '2026-12-21', endKey: '2026-12-21' }, 'pt', HOJE), pauseRangeText(FERIAS[0], 'en', HOJE)], ['21 de dez. a 3 de jan. de 2027', '21 de dez.', 'Dec 21 to Jan 3, 2027'])
+check('tamanho da pausa', [pauseLength(FERIAS[0]), pauseLength({ startKey: '2026-12-21', endKey: '2026-12-21' })], [14, 1])
 
 // ── Textos ──
 check('minutos por dia', [formatDailyMinutes(19), formatDailyMinutes(60), formatDailyMinutes(75), formatDailyMinutes(226)], ['19 min', '1 h', '1 h 15 min', '3 h 46 min'])

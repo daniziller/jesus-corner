@@ -67,11 +67,41 @@ export function goalEndDate(days, from = new Date()) {
   return end
 }
 
-// Quantos dias de leitura existem de `from` até `end` (os dois contam),
-// olhando só os dias da semana marcados.
-export function readingDaysUntil(end, weeklyDays, from = new Date()) {
-  const start = startOfDay(from)
-  const last = startOfDay(end)
+// ── Pausas (férias, viagem) ─────────────────────────────────────────────
+// A pessoa marca um intervalo sem leitura: [{ startKey, endKey }] (os dois
+// dias contam). Os dias de pausa saem da conta e o que falta é distribuído
+// nos outros dias — a data da meta continua a mesma.
+
+// Lista limpa: só intervalos válidos que ainda não acabaram, em ordem, com
+// os que se encostam ou se cruzam juntados num só.
+export function normalizePauses(pauses, from = new Date()) {
+  const today = startOfDay(from)
+  const ranges = (Array.isArray(pauses) ? pauses : [])
+    .map(p => ({ start: parseGoalDateKey(p?.startKey), end: parseGoalDateKey(p?.endKey) }))
+    .filter(r => r.start && r.end && r.end >= r.start && r.end >= today)
+    .sort((x, y) => x.start - y.start)
+  const merged = []
+  for (const r of ranges) {
+    const last = merged[merged.length - 1]
+    if (last && r.start - last.end <= DAY_MS) { if (r.end > last.end) last.end = r.end }
+    else merged.push({ start: r.start, end: r.end })
+  }
+  return merged.map(r => ({ startKey: goalDateKey(r.start), endKey: goalDateKey(r.end) }))
+}
+
+// A pausa que cobre `date`, ou null.
+export function pauseOn(pauses, date = new Date()) {
+  const day = startOfDay(date)
+  for (const p of Array.isArray(pauses) ? pauses : []) {
+    const start = parseGoalDateKey(p?.startKey)
+    const end = parseGoalDateKey(p?.endKey)
+    if (start && end && day >= start && day <= end) return p
+  }
+  return null
+}
+
+// Dias da semana marcados de `start` a `last` (os dois contam), sem pausas.
+function markedDaysBetween(start, last, weeklyDays) {
   const total = Math.round((last - start) / DAY_MS) + 1
   if (total <= 0) return 0
   const perWeek = weeklyDays.filter(Boolean).length
@@ -80,6 +110,20 @@ export function readingDaysUntil(end, weeklyDays, from = new Date()) {
   const first = weekdayIdx(start)
   for (let i = 0; i < rest; i++) if (weeklyDays[(first + i) % 7]) count++
   return count
+}
+
+// Quantos dias de leitura existem de `from` até `end` (os dois contam),
+// olhando só os dias da semana marcados e pulando as pausas.
+export function readingDaysUntil(end, weeklyDays, from = new Date(), pauses = null) {
+  const start = startOfDay(from)
+  const last = startOfDay(end)
+  let count = markedDaysBetween(start, last, weeklyDays)
+  for (const p of normalizePauses(pauses, from)) {
+    const pStart = parseGoalDateKey(p.startKey)
+    const pEnd = parseGoalDateKey(p.endKey)
+    count -= markedDaysBetween(pStart < start ? start : pStart, pEnd > last ? last : pEnd, weeklyDays)
+  }
+  return Math.max(0, count)
 }
 
 // Quantas sessões de leitura ainda têm capítulo por ler, com sessões de
@@ -110,22 +154,23 @@ export function remainingReading({ minutes, completedSet, books = null }) {
 }
 
 // A conta da meta. Recebe o prazo em dias corridos (`days`) OU a data final
-// (`end`), os dias da semana de leitura e o que já foi lido. Devolve:
+// (`end`), os dias da semana de leitura, as pausas e o que já foi lido.
+// Devolve:
 //   status 'ok'        — minutes (por dia de leitura), readingDays,
 //                        sessions, chapters, chaptersPerDay, end;
 //   status 'done'      — não falta nada para ler;
 //   status 'noDays'    — nenhum dia da semana marcado;
 //   status 'tooShort'  — nem com MAX_READING_MINUTES por dia cabe; `minDays`
 //                        diz o menor prazo (em dias corridos) que cabe.
-export function computeGoal({ days = null, end = null, weeklyDays, completedSet, books = null, from = new Date() }) {
+export function computeGoal({ days = null, end = null, weeklyDays, completedSet, books = null, from = new Date(), pauses = null }) {
   const endDate = end ? startOfDay(end) : goalEndDate(days, from)
   const base = { end: endDate, endKey: goalDateKey(endDate) }
   if (!weeklyDays.some(Boolean)) return { status: 'noDays', ...base }
   const atMax = remainingReading({ minutes: MAX_READING_MINUTES, completedSet, books })
   if (atMax.chapters === 0) return { status: 'done', ...base }
-  const readingDays = readingDaysUntil(endDate, weeklyDays, from)
+  const readingDays = readingDaysUntil(endDate, weeklyDays, from, pauses)
   if (atMax.sessions > readingDays) {
-    return { status: 'tooShort', ...base, readingDays, minDays: daysForReadingDays(atMax.sessions, weeklyDays, from) }
+    return { status: 'tooShort', ...base, readingDays, minDays: daysForReadingDays(atMax.sessions, weeklyDays, from, pauses) }
   }
   // Menor número de minutos com que as sessões cabem nos dias de leitura.
   // Mais minutos nunca dão mais sessões, então dá para buscar pela metade.
@@ -149,11 +194,22 @@ export function computeGoal({ days = null, end = null, weeklyDays, completedSet,
 }
 
 // Em quantos dias corridos, a partir de `from`, existem `n` dias de leitura.
-export function daysForReadingDays(n, weeklyDays, from = new Date()) {
+export function daysForReadingDays(n, weeklyDays, from = new Date(), pauses = null) {
   if (!weeklyDays.some(Boolean) || n <= 0) return 0
-  const first = weekdayIdx(startOfDay(from))
+  const start = startOfDay(from)
+  const first = weekdayIdx(start)
+  const clean = normalizePauses(pauses, from)
   let days = 0
-  for (let left = n; left > 0; days++) if (weeklyDays[(first + days) % 7]) left--
+  // (O teto só evita um laço sem fim com uma pausa absurda.)
+  for (let left = n; left > 0 && days < 40000; days++) {
+    if (!weeklyDays[(first + days) % 7]) continue
+    if (clean.length) {
+      const d = new Date(start)
+      d.setDate(d.getDate() + days)
+      if (pauseOn(clean, d)) continue
+    }
+    left--
+  }
   return days
 }
 
@@ -166,7 +222,7 @@ export function goalProgress({ goal, minutes, weeklyDays, completedSet, books = 
   if (!end) return null
   const left = remainingReading({ minutes: minutes || 1, completedSet, books })
   if (left.chapters === 0) return { status: 'done', end }
-  const readingDays = readingDaysUntil(end, weeklyDays, from)
+  const readingDays = readingDaysUntil(end, weeklyDays, from, goal.pauses)
   if (startOfDay(from) > end) return { status: 'late', end, sessions: left.sessions }
   if (left.sessions <= readingDays) return { status: 'onTrack', end, sessions: left.sessions, readingDays }
   return { status: 'behind', end, sessions: left.sessions, readingDays, daysBehind: left.sessions - readingDays }
@@ -174,9 +230,16 @@ export function goalProgress({ goal, minutes, weeklyDays, completedSet, books = 
 
 // O que vai na coluna reading_goal (jsonb). `preset`: id de GOAL_PRESETS ou
 // 'custom'; `days`: o prazo escolhido; setKey/endKey: dia em que a meta foi
-// definida e o último dia do prazo.
-export function makeGoal({ preset, days, from = new Date() }) {
-  return { preset, days, setKey: goalDateKey(from), endKey: goalDateKey(goalEndDate(days, from)) }
+// definida e o último dia do prazo; `pauses`: os intervalos sem leitura.
+// `keep`: a meta que já existia, quando a pessoa só mexeu nos dias ou nas
+// pausas — o prazo e a data continuam os mesmos (salvar de novo recalcula a
+// leitura de cada dia, não empurra a data).
+export function makeGoal({ preset, days, from = new Date(), pauses = null, keep = null }) {
+  const base = keep
+    ? { preset: keep.preset, days: keep.days, setKey: keep.setKey, endKey: keep.endKey }
+    : { preset, days, setKey: goalDateKey(from), endKey: goalDateKey(goalEndDate(days, from)) }
+  const clean = normalizePauses(pauses, from)
+  return clean.length ? { ...base, pauses: clean } : base
 }
 export function isValidGoal(goal) {
   return !!goal && typeof goal === 'object' && !!parseGoalDateKey(goal.endKey) && Number.isInteger(goal.days) && goal.days > 0
@@ -211,6 +274,26 @@ export function chaptersPerDayText(n, lang = 'pt') {
 
 export function daysPerWeekText(n, lang = 'pt') {
   return n === 7 ? tx(lang, 'everyDay') : txN(lang, 'daysPerWeek', n)
+}
+
+// "20 de dez. a 5 de jan. de 2027" — no mesmo ano de hoje, sem o ano.
+export function pauseRangeText(pause, lang = 'pt', from = new Date()) {
+  const start = parseGoalDateKey(pause?.startKey)
+  const end = parseGoalDateKey(pause?.endKey)
+  if (!start || !end) return ''
+  const locale = lang === 'en' ? 'en-US' : 'pt-BR'
+  const short = d => d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
+  const withYear = d => d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })
+  const endText = end.getFullYear() === new Date(from).getFullYear() ? short(end) : withYear(end)
+  if (pause.startKey === pause.endKey) return endText
+  return tx(lang, 'pauseRange', { start: short(start), end: endText })
+}
+
+// Quantos dias corridos a pausa tem.
+export function pauseLength(pause) {
+  const start = parseGoalDateKey(pause?.startKey)
+  const end = parseGoalDateKey(pause?.endKey)
+  return start && end ? Math.round((end - start) / DAY_MS) + 1 : 0
 }
 
 // A linha da meta no cartão do Hoje: a data combinada e, atrasada, o aviso.

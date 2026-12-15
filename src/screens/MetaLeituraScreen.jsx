@@ -15,6 +15,7 @@ import { WEEKDAY_ABBR3, WEEKDAY_FULL } from '../routine/weeklyDaysMath'
 import {
   GOAL_PRESETS, MIN_GOAL_DAYS, MAX_GOAL_DAYS, computeGoal, customGoalDays, goalProgress, makeGoal,
   formatDailyMinutes, formatGoalDate, presetLabel, chaptersPerDayText, daysPerWeekText,
+  normalizePauses, pauseRangeText, pauseLength, goalDateKey, parseGoalDateKey,
 } from '../plan/readingGoalMath'
 
 const FONT = 'var(--font-bento)'
@@ -35,6 +36,15 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
   const [preset, setPreset] = useState('y1')
   const [amount, setAmount] = useState('100')
   const [unit, setUnit] = useState('days')
+  // Pausas (férias, viagem): intervalos sem leitura. O que falta é
+  // distribuído nos outros dias e a data da meta continua a mesma.
+  const [pauses, setPauses] = useState([])
+  const [addingPause, setAddingPause] = useState(false)
+  const [pauseStart, setPauseStart] = useState('')
+  const [pauseEnd, setPauseEnd] = useState('')
+  // Com meta já salva, enquanto a pessoa não tocar num prazo, a data
+  // combinada é mantida: salvar só recalcula a leitura de cada dia.
+  const [pickedNew, setPickedNew] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
 
@@ -46,6 +56,7 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
       if (goal.status === 'fulfilled' && goal.value) {
         const g = goal.value
         setSavedGoal(g)
+        setPauses(normalizePauses(g.pauses))
         if (GOAL_PRESETS.some(p => p.id === g.preset)) setPreset(g.preset)
         else { setPreset('custom'); setAmount(String(g.days)); setUnit('days') }
       }
@@ -54,11 +65,14 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
     return () => { alive = false }
   }, [])
 
-  const goalDays = preset === 'custom' ? customGoalDays(amount, unit) : GOAL_PRESETS.find(p => p.id === preset).days
+  const todayKey = goalDateKey(new Date())
+  // Mantém a data da meta salva? Só se ela ainda não passou.
+  const keepGoal = savedGoal && !pickedNew && savedGoal.endKey >= todayKey ? savedGoal : null
+  const goalDays = keepGoal ? keepGoal.days : preset === 'custom' ? customGoalDays(amount, unit) : GOAL_PRESETS.find(p => p.id === preset).days
   const validDays = goalDays != null && goalDays >= MIN_GOAL_DAYS && goalDays <= MAX_GOAL_DAYS
   const result = useMemo(
-    () => (validDays ? computeGoal({ days: goalDays, weeklyDays: days, completedSet, books }) : null),
-    [validDays, goalDays, days, completedSet, books],
+    () => (validDays ? computeGoal({ ...(keepGoal ? { end: parseGoalDateKey(keepGoal.endKey) } : { days: goalDays }), weeklyDays: days, completedSet, books, pauses }) : null),
+    [validDays, goalDays, keepGoal, days, completedSet, books, pauses],
   )
   // Como a pessoa está em relação à meta que já tinha.
   const minutesNow = resolveMinutes(stepMinutes, plan).reading
@@ -71,12 +85,29 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
     setDays(prev => prev.map((v, idx) => (idx === i ? !v : v)))
   }
 
+  function pickPreset(id) {
+    setPreset(id)
+    setPickedNew(true)
+  }
+
+  const pauseValid = !!pauseStart && !!pauseEnd && pauseEnd >= pauseStart && pauseEnd >= todayKey
+  function addPause() {
+    if (!pauseValid) return
+    setPauses(prev => normalizePauses([...prev, { startKey: pauseStart, endKey: pauseEnd }]))
+    setAddingPause(false)
+    setPauseStart('')
+    setPauseEnd('')
+  }
+  function removePause(p) {
+    setPauses(prev => prev.filter(x => x.startKey !== p.startKey || x.endKey !== p.endKey))
+  }
+
   async function handleSave() {
     if (saving || result?.status !== 'ok') return
     setSaving(true)
     setError(false)
     try {
-      await onSave?.({ goal: makeGoal({ preset, days: goalDays }), minutes: result.minutes, readingDays: days })
+      await onSave?.({ goal: makeGoal({ preset, days: goalDays, pauses, keep: keepGoal }), minutes: result.minutes, readingDays: days })
       onBack?.()
     } catch (err) {
       console.error('[meta de leitura] salvar', err)
@@ -105,6 +136,7 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
             {current.status === 'behind' && (
               <p style={s.noteText}>{M(current.daysBehind === 1 ? 'currentBehindOne' : 'currentBehindMany', { n: current.daysBehind })}</p>
             )}
+            {keepGoal && <p style={s.noteText}>{M('keepNote')}</p>}
           </div>
         )}
 
@@ -112,19 +144,19 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
           <p style={s.label}>{M('howLong')}</p>
           <div style={s.options} role="radiogroup" aria-label={M('howLong')}>
             {[...GOAL_PRESETS.map(p => ({ id: p.id, text: presetLabel(p.id, lang) })), { id: 'custom', text: M('presetCustom') }].map(o => {
-              const on = preset === o.id
+              const on = preset === o.id && (!keepGoal || keepGoal.preset === o.id)
               return (
                 <button
                   key={o.id} type="button" role="radio" aria-checked={on}
                   style={{ ...s.option, ...(o.id === 'custom' ? s.optionWide : {}), ...(on ? s.optionOn : {}) }}
-                  onClick={() => setPreset(o.id)}
+                  onClick={() => pickPreset(o.id)}
                 >
                   {o.text}
                 </button>
               )
             })}
           </div>
-          {preset === 'custom' && (
+          {preset === 'custom' && !keepGoal && (
             <div style={s.customRow}>
               <input
                 type="text" inputMode="numeric" pattern="[0-9]*" value={amount}
@@ -160,6 +192,52 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
           </div>
         </div>
 
+        <div style={s.card}>
+          <div style={s.cardHead}>
+            <p style={s.label}>{M('pausesLabel')}</p>
+            <p style={s.headRight}>{M('pausesHint')}</p>
+          </div>
+          <p style={s.help}>{M('pausesHelp')}</p>
+          {pauses.map(p => {
+            const range = pauseRangeText(p, lang)
+            const n = pauseLength(p)
+            return (
+              <div key={`${p.startKey}:${p.endKey}`} style={s.pauseRow}>
+                <AppIcon name="Calendar" size={15} strokeWidth={2} color="var(--bento-t3)" />
+                <span style={s.pauseText}>{range}</span>
+                <span style={s.pauseDays}>{M(n === 1 ? 'pauseDaysOne' : 'pauseDaysMany', { n })}</span>
+                <button type="button" style={s.pauseRemove} onClick={() => removePause(p)} aria-label={M('pauseRemoveAria', { range })}>
+                  <AppIcon name="X" size={14} strokeWidth={2.2} color="var(--bento-ink)" />
+                </button>
+              </div>
+            )
+          })}
+          {addingPause ? (
+            <div style={s.pauseForm}>
+              <div style={s.pauseFields}>
+                <label style={s.pauseField}>
+                  <span style={s.pauseFieldLabel}>{M('pauseFrom')}</span>
+                  <input type="date" value={pauseStart} min={todayKey} onChange={e => { setPauseStart(e.target.value); if (!pauseEnd || pauseEnd < e.target.value) setPauseEnd(e.target.value) }} style={s.date} />
+                </label>
+                <label style={s.pauseField}>
+                  <span style={s.pauseFieldLabel}>{M('pauseTo')}</span>
+                  <input type="date" value={pauseEnd} min={pauseStart || todayKey} onChange={e => setPauseEnd(e.target.value)} style={s.date} />
+                </label>
+              </div>
+              {(pauseStart || pauseEnd) && !pauseValid && <p style={s.pauseInvalid}>{M('pauseInvalid')}</p>}
+              <div style={s.pauseActions}>
+                <button type="button" style={s.pauseCancel} onClick={() => { setAddingPause(false); setPauseStart(''); setPauseEnd('') }}>{M('pauseCancel')}</button>
+                <button type="button" style={{ ...s.pauseConfirm, opacity: pauseValid ? 1 : 0.45 }} disabled={!pauseValid} onClick={addPause}>{M('pauseConfirm')}</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" style={s.pauseAdd} onClick={() => setAddingPause(true)}>
+              <AppIcon name="Plus" size={15} strokeWidth={2.2} color="var(--bento-ink)" />
+              {M('pauseAdd')}
+            </button>
+          )}
+        </div>
+
         {/* O resultado: aparece na hora, a cada toque. */}
         <div style={s.result} aria-live="polite">
           <p style={s.resultLabel}>{M('resultLabel')}</p>
@@ -183,7 +261,11 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
               {result.minutes > result.averageMinutes && <p style={s.resultLine}>{M('longest', { max: formatDailyMinutes(result.minutes) })}</p>}
               <div style={s.resultDivider} />
               <p style={s.finish}>{M('finishOn', { date: formatGoalDate(result.end, lang) })}</p>
-              <p style={s.resultLine}>{M(result.chapters === 1 ? 'leftOne' : 'leftMany', { n: result.chapters.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}</p>
+              <p style={s.resultLine}>
+                {M(result.chapters === 1 ? 'leftOne' : 'leftMany', { n: result.chapters.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}
+                {' · '}
+                {M(result.readingDays === 1 ? 'readingDaysOne' : 'readingDaysMany', { n: result.readingDays.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}
+              </p>
               {result.averageMinutes >= HEAVY_MINUTES && <p style={s.heavy}>{M('heavy')}</p>}
             </>
           )}
@@ -227,6 +309,21 @@ const s = {
   days: { display: 'flex', gap: 5 },
   day: { flex: 1, minWidth: 0, height: 44, borderRadius: 13, border: 'none', background: 'var(--bento-line)', padding: 0, fontFamily: FONT, fontSize: 11.5, fontWeight: 700, color: 'var(--bento-t3)', cursor: 'pointer' },
   dayOn: { background: 'var(--bento-accent)', color: 'var(--bento-ink)' },
+  help: { fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t3)', margin: '-4px 2px 12px' },
+  pauseRow: { display: 'flex', alignItems: 'center', gap: 9, height: 46, padding: '0 6px 0 12px', borderRadius: 14, background: 'var(--bento-line)', marginBottom: 8 },
+  pauseText: { flex: 1, minWidth: 0, fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  pauseDays: { flexShrink: 0, fontFamily: FONT, fontSize: 11.5, fontWeight: 600, color: 'var(--bento-t3)' },
+  pauseRemove: { width: 34, height: 34, flexShrink: 0, borderRadius: 11, border: 'none', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  pauseAdd: { width: '100%', height: 46, borderRadius: 15, border: 'none', background: 'var(--bento-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-ink)', cursor: 'pointer' },
+  pauseForm: { borderRadius: 16, background: 'var(--bento-line)', padding: 10 },
+  pauseFields: { display: 'flex', gap: 8 },
+  pauseField: { flex: 1, minWidth: 0, display: 'block' },
+  pauseFieldLabel: { display: 'block', fontFamily: FONT, fontSize: 10.5, fontWeight: 700, color: 'var(--bento-t3)', margin: '0 2px 5px' },
+  date: { width: '100%', height: 44, boxSizing: 'border-box', borderRadius: 12, border: 'none', background: '#fff', padding: '0 8px', fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-ink)', outline: 'none', WebkitAppearance: 'none', appearance: 'none' },
+  pauseInvalid: { fontFamily: FONT, fontSize: 11.5, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-t2)', margin: '8px 2px 0' },
+  pauseActions: { display: 'flex', gap: 8, marginTop: 10 },
+  pauseCancel: { flex: 1, height: 42, borderRadius: 13, border: 'none', background: 'transparent', fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-t2)', cursor: 'pointer' },
+  pauseConfirm: { flex: 1, height: 42, borderRadius: 13, border: 'none', background: 'var(--bento-ink)', fontFamily: FONT, fontSize: 13, fontWeight: 700, color: '#fff', cursor: 'pointer' },
   result: { borderRadius: 24, background: 'var(--bento-ink)', padding: '18px 18px 18px', flexShrink: 0 },
   resultLabel: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'rgba(255,255,255,.5)', margin: '0 0 10px' },
   big: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1px', color: '#fff', margin: '0 0 8px' },

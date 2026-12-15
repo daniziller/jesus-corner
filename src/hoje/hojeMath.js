@@ -181,7 +181,11 @@ const FREE_BUTTONS = {
   noPlan: { labelKey: 'freeBtnChoose', primary: true, arrow: true, action: 'goal' },
   error: PLAN_BUTTONS.error,
 }
-function buildFreePlanCard({ kind, state, ctx, nextWeekdayIdx, lang }) {
+function buildFreePlanCard({ kind: planKind, state, ctx, nextWeekdayIdx, lang }) {
+  // Hoje cai numa pausa da meta (férias): sem leitura marcada, mas quem
+  // quiser ler lê. Se a pessoa já leu hoje, o cartão mostra a leitura feita.
+  const paused = !!ctx.pausedUntil && (planKind === 'before' || planKind === 'during')
+  const kind = paused ? 'rest' : planKind
   const withReading = kind === 'before' || kind === 'during' || kind === 'done'
   const reading = withReading ? state.steps.find(s => s.key === 'reading') : null
   const { labelKey, extras, ...rest } = FREE_BUTTONS[kind]
@@ -193,10 +197,11 @@ function buildFreePlanCard({ kind, state, ctx, nextWeekdayIdx, lang }) {
   return {
     kind, free: true,
     label: tx(lang, 'freeTodayReading'),
-    title: kind === 'noPlan' ? tx(lang, 'freeNoPlanTitle') : planTitle(kind, state, ctx, lang),
+    title: paused ? tx(lang, 'freePausedTitle') : kind === 'noPlan' ? tx(lang, 'freeNoPlanTitle') : planTitle(kind, state, ctx, lang),
     right,
     // No descanso a linha é "Volta quinta."; no resto, a meta.
-    line: planLine(kind, nextWeekdayIdx, lang) ?? (kind === 'noPlan' ? tx(lang, 'freeNoPlanLine') : ctx.goalLine || null),
+    line: paused ? tx(lang, 'freePausedLine', { date: ctx.pausedUntil })
+      : planLine(kind, nextWeekdayIdx, lang) ?? (kind === 'noPlan' ? tx(lang, 'freeNoPlanLine') : ctx.goalLine || null),
     steps: [],
     button,
   }
