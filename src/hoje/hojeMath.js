@@ -164,10 +164,50 @@ export function planSteps(state, ctx, lang = 'pt') {
   })
 }
 
-// O cartão inteiro, pronto pra desenhar.
-export function buildPlanCard({ loadError, stepDays, routineModules, state, ctx, nextWeekdayIdx, lang = 'pt' }) {
+// ── O cartão no grátis: "Sua leitura de hoje" ───────────────────────────
+// Pedido dela (2026-12-15): o grátis tem o plano de LEITURA (a meta e a
+// leitura do dia) e nada do Premium aparece no Hoje — sem oração guiada,
+// sem reflexão com perguntas, sem "Ajustar plano" nem mãos-livres. Quem
+// chama já passa só o passo de leitura (routineModules = ['reading']);
+// aqui o cartão troca a lista de passos por uma linha com a meta
+// (`ctx.goalLine`, "Bíblia inteira até abril de 2028") e os botões pelos
+// dois que o grátis tem: ler e mexer na meta.
+const FREE_GOAL_EXTRA = { labelKey: 'freeBtnGoal', icon: 'Calendar', action: 'goal' }
+const FREE_BUTTONS = {
+  before: { labelKey: 'freeBtnRead', primary: true, arrow: true, action: 'read', extras: true },
+  during: { labelKey: 'freeBtnContinue', primary: true, arrow: true, action: 'read', extras: true },
+  done: { labelKey: 'freeBtnMore', primary: false, arrow: false, action: 'read', extras: true },
+  rest: { labelKey: 'btnReadAnyway', primary: false, arrow: false, action: 'read', extras: true },
+  noPlan: { labelKey: 'freeBtnChoose', primary: true, arrow: true, action: 'goal' },
+  error: PLAN_BUTTONS.error,
+}
+function buildFreePlanCard({ kind, state, ctx, nextWeekdayIdx, lang }) {
+  const withReading = kind === 'before' || kind === 'during' || kind === 'done'
+  const reading = withReading ? state.steps.find(s => s.key === 'reading') : null
+  const { labelKey, extras, ...rest } = FREE_BUTTONS[kind]
+  const button = { label: tx(lang, labelKey), ...rest }
+  if (extras) button.extras = [{ label: tx(lang, FREE_GOAL_EXTRA.labelKey), icon: FREE_GOAL_EXTRA.icon, action: FREE_GOAL_EXTRA.action }]
+  const right = kind === 'done' ? [tx(lang, 'freeDone'), `${state.totalMinutes} min`]
+    : reading ? [`${reading.minutes} min`, tx(lang, 'freeOfReading')]
+    : null
+  return {
+    kind, free: true,
+    label: tx(lang, 'freeTodayReading'),
+    title: kind === 'noPlan' ? tx(lang, 'freeNoPlanTitle') : planTitle(kind, state, ctx, lang),
+    right,
+    // No descanso a linha é "Volta quinta."; no resto, a meta.
+    line: planLine(kind, nextWeekdayIdx, lang) ?? (kind === 'noPlan' ? tx(lang, 'freeNoPlanLine') : ctx.goalLine || null),
+    steps: [],
+    button,
+  }
+}
+
+// O cartão inteiro, pronto pra desenhar. `free`: a conta está no grátis
+// (ver buildFreePlanCard acima).
+export function buildPlanCard({ loadError, stepDays, routineModules, state, ctx, nextWeekdayIdx, lang = 'pt', free = false }) {
   const kind = planCardKind({ loadError, stepDays, routineModules, state })
   if (kind === 'loading') return { kind }
+  if (free) return buildFreePlanCard({ kind, state, ctx, nextWeekdayIdx, lang })
   const withSteps = kind === 'before' || kind === 'during' || kind === 'done'
   return {
     kind,
