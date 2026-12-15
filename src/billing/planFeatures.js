@@ -17,7 +17,12 @@
 // 'goal' (2026-12-15): o plano de leitura com meta — a pessoa escolhe o
 // prazo e os dias, o app calcula a leitura de cada dia (MetaLeituraScreen,
 // MeuPlanoGratisScreen). O plano GUIADO continua no Premium.
-export const FREE_FEATURES = ['read', 'goal', 'listen', 'reflection', 'verse', 'progress']
+//
+// Áudio (2026-12-15): saiu daqui. Desde a Bíblia em áudio (2026-12-09) o
+// fone da leitura e o modo Ouvir são só Premium (BibleListenProvider,
+// `allowed`) e a conta grátis não ouve nada — a lista prometia "ouvir com
+// a voz do aparelho" sem o app entregar. Decisão de produto: áudio só no Premium.
+export const FREE_FEATURES = ['read', 'goal', 'reflection', 'verse', 'progress']
 
 // Premium: tudo do grátis e mais isto. Desde 2026-12-09 a trilha e as
 // métricas completas também (no grátis ficam as métricas básicas).

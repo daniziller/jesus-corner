@@ -58,6 +58,7 @@ check('a tela compara pela mesma lista do onboarding', [/FREE_FEATURES/.test(tel
 const todas = [...FREE_FEATURES, ...PREMIUM_FEATURES]
 check('nenhum recurso nas duas listas', todas.length, new Set(todas).size)
 check('o plano de leitura com meta é grátis; o plano guiado, Premium', [FREE_FEATURES.includes('goal'), PREMIUM_FEATURES.includes('guided'), PREMIUM_FEATURES.includes('goal')], [true, true, false])
+check('áudio é só do Premium: o grátis não promete ouvir', [FREE_FEATURES.includes('listen'), !!STRINGS.pt.billing.features.listen, !!STRINGS.en.billing.features.listen, /áudio/i.test(STRINGS.pt.billing.features.voice)], [false, false, false, true])
 check('a assinatura explica o plano em cada versão', [/billing\.planCompareLabel/.test(tela), !!STRINGS.pt.billing.planFreeBody, !!STRINGS.en.billing.planPremiumBody], [true, true, true])
 check('todo recurso tem texto em pt e en', todas.filter(k => !STRINGS.pt.billing.features[k] || !STRINGS.en.billing.features[k]), [])
 check('as mesmas chaves de assinatura nos dois idiomas', Object.keys(STRINGS.pt.billing).sort(), Object.keys(STRINGS.en.billing).sort())

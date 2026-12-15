@@ -3024,7 +3024,6 @@ export const STRINGS = {
       features: {
         read: 'Ler a Bíblia inteira, no seu ritmo',
         goal: 'Plano de leitura: você escolhe o prazo e o app calcula a leitura de cada dia',
-        listen: 'Ouvir o capítulo com a voz do aparelho',
         reflection: 'Reflexão livre depois de cada leitura',
         verse: 'Versículo do dia e lembrete diário',
         progress: 'Métricas básicas: capítulos lidos, tempo com Deus e semanas na meta',
@@ -3034,7 +3033,7 @@ export const STRINGS = {
         studies: 'Estudos e planos por tema, montados sob medida para você',
         library: 'Biblioteca: grifos, notas e anotações de pregação',
         community: 'Comunidade: grupos, amigos e pedidos de oração',
-        voice: 'Voz natural e modo mãos-livres',
+        voice: 'Bíblia em áudio, voz natural e modo mãos-livres',
         chrono: 'Leitura em ordem cronológica',
         metrics: 'Métricas completas: tempo por etapa, projeção, períodos e PDF',
         trail: 'Trilha na montanha: 12 paradas e 48 desafios',
@@ -6932,7 +6931,6 @@ export const STRINGS = {
       features: {
         read: 'Read the whole Bible, at your pace',
         goal: "Reading plan: you pick the deadline and the app works out each day's reading",
-        listen: "Listen to the chapter with your device's voice",
         reflection: 'Free reflection after each reading',
         verse: 'Verse of the day and a daily reminder',
         progress: 'Basic metrics: chapters read, time with God, and weeks on target',

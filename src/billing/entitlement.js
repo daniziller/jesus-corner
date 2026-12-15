@@ -4,11 +4,13 @@
 //
 // Duas versões (pedido dela, 2026-11-18):
 //   free     — sem assinatura ativa. Leitura da Bíblia (ordem bíblica),
-//              áudio com a voz do aparelho, oração e reflexão livre
-//              avulsas, versículo do dia, lembrete e progresso básico.
+//              plano de leitura com meta, reflexão livre, versículo do
+//              dia, lembrete e progresso básico. Sem áudio e sem a etapa
+//              de oração (as duas são do Premium).
 //   premium  — qualquer assinatura ativa: tudo, IA incluída (plano diário
-//              guiado, voz natural, mãos-livres, cronológico, Biblioteca,
-//              estudos, comunidade, conquistas e os recursos de IA).
+//              guiado, Bíblia em áudio, voz natural, mãos-livres,
+//              cronológico, Biblioteca, estudos, comunidade, trilha e
+//              os recursos de IA).
 //
 // Quem assinou o antigo "Premium" (sem IA) ou um plano anual continua com
 // o preço que paga, e passa a ter tudo — não existe mais uma terceira
