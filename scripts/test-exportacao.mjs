@@ -30,6 +30,7 @@ const FORA = {
   contact_messages: 'exportado à parte, pelo e-mail',
   group_prayer_comment_likes: 'tabela que não existe mais (0052)',
   friend_email_requests: 'só um contador técnico do limite diário, apagado em 2 dias',
+  campaign_links: 'links de anúncio criados no painel; created_by só diz quem da equipe criou o link',
 }
 const exportadas = new Set(EXPORT_SOURCES.map(s => s[2]))
 check('toda tabela ligada a uma pessoa entra na exportação (ou tem motivo pra ficar de fora)', [...ligadas].filter(t => !exportadas.has(t) && !FORA[t]).sort(), [])
