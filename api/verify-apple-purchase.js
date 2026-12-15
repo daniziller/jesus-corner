@@ -12,6 +12,7 @@ import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { getSubscriptionStatuses, decodeSignedTransaction, mapAppleSubscriptionState, appleCancelAtPeriodEnd, findSubscriptionStatus, Environment } from './_lib/apple.js'
 import { findTierByAppleProductId } from '../src/billing/storeTiers.js'
+import { applePurchaseEvent, recordBillingEvents } from './_lib/billingLedger.js'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2026-06-24.dahlia' })
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
@@ -154,6 +155,16 @@ export default async function handler(req, res) {
   if (upsertErr) {
     console.error('Failed to save Apple subscription:', upsertErr.message)
     return res.status(500).json({ error: 'save_failed' })
+  }
+
+  // Livro de pagamentos (relatório de Campanhas): só a primeira transação
+  // de uma assinatura conta como nova — ver applePurchaseEvent.
+  // Compras de teste (Sandbox: TestFlight e a revisão da Apple) ficam de fora.
+  if (status === 'active' && environment !== Environment.SANDBOX) {
+    await recordBillingEvents(supabaseAdmin, applePurchaseEvent({
+      transaction: decoded,
+      sub: { user_id: caller.id, plan: tier.interval === 'year' ? 'annual' : 'monthly', amount_cents: Math.round(applePrice * 100), currency },
+    }))
   }
 
   return res.status(200).json({ ok: true, active: status === 'active' })

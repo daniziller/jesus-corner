@@ -8,6 +8,7 @@
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { getSubscriptionPurchase, playSubscriptionRow, acknowledgeSubscription } from './_lib/googlePlay.js'
+import { googlePlayEvents, recordBillingEvents } from './_lib/billingLedger.js'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2026-06-24.dahlia' })
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
@@ -92,6 +93,15 @@ export default async function handler(req, res) {
       console.error('Failed to save Google Play subscription:', upsertErr.message)
       return res.status(500).json({ error: 'save_failed' })
     }
+    // Livro de pagamentos (relatório de Campanhas). Tipo 4 = compra; a
+    // chave é o pedido, então o aviso do Play para a mesma compra não conta
+    // de novo, e restaurar uma compra antiga (pedido de renovação) entra
+    // como renovação, nunca como assinatura nova. Compra de teste não entra.
+    if (!purchase.testPurchase) await recordBillingEvents(supabaseAdmin, googlePlayEvents({
+      notificationType: 4, orderId: purchase.latestOrderId, paid: row.status === 'active',
+      sub: { user_id: caller.id, plan: row.plan, amount_cents: row.amount_cents, currency: row.currency },
+      eventTimeMs: Date.parse(purchase.startTime ?? '') || Date.now(),
+    }))
   }
 
   // Reconhece a compra só depois de gravar o acesso: sem isso o Google

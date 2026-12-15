@@ -3,58 +3,120 @@
 // src/admin/campaignMath.js.
 //
 // Quem entra: admin e quem está em CAMPAIGN_VIEWER_EMAILS (a agência), os
-// dois com a segunda etapa — requireCampaignAccess. A resposta só tem
+// dois com a segunda etapa — requireCampaignAccess. O relatório só tem
 // TOTAIS por código: nunca o id, o e-mail ou o nome de uma conta. As contas
-// são lidas aqui dentro só para somar.
+// são lidas aqui dentro só para somar. A exceção é a op 'contacts', que
+// tem regra de acesso própria.
 //
 // POST { op }
-//   'report'  { days: 7|30|90|0 }      -> { rows, totals, days, role }
+//   'report'  { days: 7|30|90|0 }      -> { rows, totals, unknown, daily, currencies, days, role }
+//             rows/totals: por anúncio; unknown: origem não identificada;
+//             daily: uma linha por dia e por anúncio
 //   'create'  { name, code }           -> { link }
 //   'archive' { code, archived: bool } -> { ok }
+//   'contacts'                         -> { contacts } — contato publicitário:
+//             nome, e-mail e telefone SÓ de quem autorizou esse contato; só
+//             admin e CAMPAIGN_CONTACT_VIEWER_EMAILS (canSeeAdContacts)
 import { createClient } from '@supabase/supabase-js'
-import { requireCampaignAccess } from '../_lib/adminAuth.js'
+import { requireCampaignAccess, canSeeAdContacts } from '../_lib/adminAuth.js'
+import { listAllUsers } from '../_lib/adminUsers.js'
 import { fetchAllPaged } from '../_lib/paged.js'
 import { brazilToday } from '../_lib/brazilDay.js'
-import { PERIODS, normalizeCode, cleanName, validateLink, campaignLink, sinceDay, buildReport } from '../../src/admin/campaignMath.js'
+import { TRACK_DAYS, daysBetween, PERIODS, normalizeCode, cleanName, validateLink, campaignLink, sinceDay, buildReport, brazilDay, buildContacts, AD_CONTACT_PURPOSES } from '../../src/admin/campaignMath.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
 async function report(days) {
   const { dateKey: todayKey } = brazilToday()
   const since = sinceDay(days, todayKey)
+  const sinceIso = since ? `${since}T03:00:00Z` : null // meia-noite de Brasília
 
-  const [linksRes, dailyRes, originsRes] = await Promise.all([
+  const [linksRes, dailyRes, originsRes, eventsRes, signupsRes, trialsRes] = await Promise.all([
     supabaseAdmin.from('campaign_links').select('code, name, created_at, archived_at').order('created_at', { ascending: false }).limit(500),
-    fetchAllPaged(supabaseAdmin, 'campaign_daily', 'code, day, visits, signups', { apply: q => (since ? q.gte('day', since) : q), order: ['code', 'day'] }),
-    fetchAllPaged(supabaseAdmin, 'account_origin', 'user_id, campaign_code, created_at', {
-      apply: q => (since ? q.not('campaign_code', 'is', null).gte('created_at', `${since}T03:00:00Z`) : q.not('campaign_code', 'is', null)),
-      order: ['user_id'],
-    }),
+    fetchAllPaged(supabaseAdmin, 'campaign_daily', 'code, day, visits, signups, signup_starts, first_opens, day3, day7, trials, subs_monthly, subs_annual', { apply: q => (since ? q.gte('day', since) : q), order: ['code', 'day'] }),
+    // Todas as contas com código (quem autorizou), não só as do período:
+    // uma renovação de hoje pode ser de quem se cadastrou meses atrás.
+    fetchAllPaged(supabaseAdmin, 'account_origin', 'user_id, campaign_code, created_at', { apply: q => q.not('campaign_code', 'is', null), order: ['user_id'] }),
+    fetchAllPaged(supabaseAdmin, 'billing_events', 'id, user_id, kind, plan, amount_cents, currency, occurred_at', { apply: q => (sinceIso ? q.gte('occurred_at', sinceIso) : q), order: ['id'] }),
+    supabaseAdmin.rpc('admin_signups_by_day', { p_since: since }),
+    supabaseAdmin.rpc('admin_trials_by_day', { p_since: since }),
   ])
-  for (const r of [linksRes, dailyRes, originsRes]) if (r.error) throw new Error(r.error.message)
-  const daily = dailyRes.data ?? []
+  for (const r of [linksRes, dailyRes, originsRes, eventsRes, signupsRes, trialsRes]) if (r.error) throw new Error(r.error.message)
   const origins = originsRes.data ?? []
+  const codeByUser = new Map(origins.map(o => [o.user_id, o.campaign_code]))
+  // O aparelho só avisa os passos nos TRACK_DAYS depois do cadastro: o que
+  // acontece depois disso só a conta (de quem autorizou) mostra.
+  const signupDay = new Map(origins.map(o => [o.user_id, brazilDay(o.created_at)]))
+  const isLate = (userId, at) => { const from = signupDay.get(userId); return Boolean(from && at) && daysBetween(from, brazilDay(at)) > TRACK_DAYS }
 
-  // Testes e assinaturas só das contas com código (quem autorizou).
+  // Testes, assinaturas e primeira cobrança só das contas com código.
   const ids = origins.map(o => o.user_id)
-  const trialIds = new Set()
+  const trialStart = new Map()
   const paidIds = new Set()
+  const firstCharge = new Set()
   for (let i = 0; i < ids.length; i += 200) {
     const slice = ids.slice(i, i + 200)
-    const [trials, subs] = await Promise.all([
-      supabaseAdmin.from('premium_trials').select('user_id').in('user_id', slice),
+    const [trials, subs, charges] = await Promise.all([
+      supabaseAdmin.from('premium_trials').select('user_id, started_at').in('user_id', slice),
       supabaseAdmin.from('subscriptions').select('user_id, access_type, status').in('user_id', slice),
+      supabaseAdmin.from('billing_events').select('user_id').eq('kind', 'new').in('user_id', slice),
     ])
-    if (trials.error) throw new Error(trials.error.message)
-    if (subs.error) throw new Error(subs.error.message)
-    for (const t of trials.data ?? []) trialIds.add(t.user_id)
+    for (const r of [trials, subs, charges]) if (r.error) throw new Error(r.error.message)
+    for (const t of trials.data ?? []) trialStart.set(t.user_id, t.started_at)
     // Mesmo critério do cartão "Contas e origem": assinatura recorrente ativa.
     for (const s of subs.data ?? []) if (s.access_type === 'recurring' && s.status === 'active') paidIds.add(s.user_id)
+    for (const c of charges.data ?? []) firstCharge.add(c.user_id)
   }
 
-  // Daqui para fora, só o código e dois sim/não por conta — sem id.
-  const accounts = origins.map(o => ({ code: o.campaign_code, trial: trialIds.has(o.user_id), paid: paidIds.has(o.user_id) }))
-  return buildReport({ links: linksRes.data ?? [], daily, accounts })
+  // Daqui para fora, só o código, datas e sim/não por conta — sem id.
+  const inPeriod = day => (day && (!since || day >= since) ? day : null)
+  const accounts = origins.map(o => {
+    const started = trialStart.get(o.user_id)
+    const paid = paidIds.has(o.user_id)
+    return {
+      code: o.campaign_code,
+      day: inPeriod(brazilDay(o.created_at)),
+      trialDay: started ? inPeriod(brazilDay(started)) : null,
+      trial: Boolean(started),
+      trialLate: started ? isLate(o.user_id, started) : false,
+      paid,
+      // Fez o teste e depois pagou (assina hoje, ou já teve uma cobrança).
+      converted: Boolean(started) && (paid || firstCharge.has(o.user_id)),
+    }
+  })
+  // 'switch' (troca de plano) não é cancelamento: fica fora do relatório.
+  const events = (eventsRes.data ?? []).filter(e => e.kind !== 'switch').map(e => ({
+    code: codeByUser.get(e.user_id) ?? '',
+    day: brazilDay(e.occurred_at),
+    kind: e.kind, plan: e.plan, amountCents: e.amount_cents, currency: e.currency,
+    late: e.kind === 'new' && isLate(e.user_id, e.occurred_at),
+  }))
+  const byDay = res => Object.fromEntries((res.data ?? []).map(r => [String(r.day).slice(0, 10), Number(r.count) || 0]))
+  return buildReport({ links: linksRes.data ?? [], daily: dailyRes.data ?? [], accounts, events, totalsByDay: { signups: byDay(signupsRes), trials: byDay(trialsRes) } })
+}
+
+// A lista de contato publicitário: só quem autorizou, com o canal escolhido.
+// Sem o anúncio de ninguém.
+async function contacts() {
+  const consentsRes = await fetchAllPaged(supabaseAdmin, 'consents', 'id, user_id, purpose, granted, created_at', { apply: q => q.in('purpose', AD_CONTACT_PURPOSES), order: ['created_at', 'id'] })
+  if (consentsRes.error) throw new Error(consentsRes.error.message)
+  const ids = [...new Set((consentsRes.data ?? []).filter(c => c.granted).map(c => c.user_id))]
+  if (!ids.length) return []
+  const phones = [], profiles = []
+  for (let i = 0; i < ids.length; i += 200) {
+    const slice = ids.slice(i, i + 200)
+    const [ph, pr] = await Promise.all([
+      supabaseAdmin.from('ad_contact_phones').select('user_id, phone').in('user_id', slice),
+      supabaseAdmin.from('profiles').select('user_id, name, deleted_at').in('user_id', slice),
+    ])
+    if (ph.error) throw new Error(ph.error.message)
+    if (pr.error) throw new Error(pr.error.message)
+    phones.push(...(ph.data ?? []))
+    profiles.push(...(pr.data ?? []))
+  }
+  const wanted = new Set(ids)
+  const users = (await listAllUsers()).filter(u => wanted.has(u.id)).map(u => ({ id: u.id, email: u.email, name: u.user_metadata?.name ?? '' }))
+  return buildContacts({ consents: consentsRes.data ?? [], phones, profiles, users })
 }
 
 export default async function handler(req, res) {
@@ -69,8 +131,13 @@ export default async function handler(req, res) {
   try {
     if (op === 'report') {
       const days = PERIODS.includes(Number(body.days)) ? Number(body.days) : 30
-      const { rows, totals } = await report(days)
-      return res.status(200).json({ rows, totals, days, role: caller.role })
+      const { rows, totals, unknown, days: daily, currencies } = await report(days)
+      return res.status(200).json({ rows, totals, unknown, daily, currencies, days, role: caller.role, contacts: canSeeAdContacts(caller.email) })
+    }
+
+    if (op === 'contacts') {
+      if (!canSeeAdContacts(caller.email)) return res.status(403).json({ error: 'forbidden' })
+      return res.status(200).json({ contacts: await contacts() })
     }
 
     if (op === 'create') {

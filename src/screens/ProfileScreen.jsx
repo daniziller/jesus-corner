@@ -8,7 +8,8 @@ import { termsUrl, privacyUrl } from '../utils/legalLinks'
 import { getManageSubscriptionUrl } from '../billing/subscriptionStore'
 import { canManageSubscription, subscriptionSub } from './profileSubscription'
 import { exportMyData, deleteMyAccount } from '../privacy/privacyStore'
-import { getOptionalConsentState, setConsent, PURPOSES } from '../privacy/consent'
+import { getOptionalConsentState, setConsent, setAdContactPhone, getAdContactPhone, PURPOSES } from '../privacy/consent'
+import { cleanPhone } from '../admin/campaignMath'
 import { isUnderMinAge } from '../privacy/minAge'
 import { calculateAge, ageToApproxBirthdate } from '../utils/age'
 import { getShowApplicationCard, setShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
@@ -543,6 +544,25 @@ export function PrivacyChoices({ lang }) {
   // Campanhas: só para quem autorizou no cadastro. Desligar apaga o código
   // do anúncio da conta — por isso não dá para religar (o código se foi).
   const campaign = state?.[PURPOSES.CAMPAIGN_MEASUREMENT]
+  // Contato publicitário (2026-12-15): um botão por canal. O de WhatsApp ou
+  // telefone pede o número antes de ligar; desligar apaga o número.
+  const [adPhone, setAdPhone] = useState('')
+  const [adPhoneDraft, setAdPhoneDraft] = useState('')
+  const [askPhone, setAskPhone] = useState(false)
+  useEffect(() => { getAdContactPhone().then(setAdPhone).catch(() => {}) }, [])
+  async function saveAdPhone(granted) {
+    const phone = granted ? cleanPhone(adPhoneDraft) : ''
+    if (granted && !phone) { setError(L('privacyAdPhoneInvalid')); return }
+    setBusy(PURPOSES.AD_CONTACT_PHONE); setError('')
+    try {
+      await setAdContactPhone(granted, phone)
+      setState(prev => ({ ...prev, [PURPOSES.AD_CONTACT_PHONE]: granted }))
+      setAdPhone(phone); setAskPhone(false); setAdPhoneDraft('')
+    } catch {
+      setError(L('privacySaveError'))
+    } finally { setBusy('') }
+  }
+  const adPhoneOn = !!state?.[PURPOSES.AD_CONTACT_PHONE]
   return (
     <div style={s.expandPanel}>
       {!state && !error && <p style={s.hintText}>{L('privacyLoading')}</p>}
@@ -554,6 +574,27 @@ export function PrivacyChoices({ lang }) {
           label={L('privacyCampaignLabel')} sub={L(campaign ? 'privacyCampaignSub' : 'privacyCampaignOff')}
           right={<Switch value={!!campaign} disabled={!campaign || busy === PURPOSES.CAMPAIGN_MEASUREMENT} onChange={() => toggle(PURPOSES.CAMPAIGN_MEASUREMENT)} />}
         />
+      )}
+      {state && (
+        <>
+          <Row
+            label={L('privacyAdEmailLabel')} sub={L('privacyAdEmailSub')}
+            right={<Switch value={!!state[PURPOSES.AD_CONTACT_EMAIL]} disabled={busy === PURPOSES.AD_CONTACT_EMAIL} onChange={() => toggle(PURPOSES.AD_CONTACT_EMAIL)} />}
+          />
+          <Row
+            label={L('privacyAdPhoneLabel')} sub={adPhoneOn && adPhone ? L('privacyAdPhoneOn', { phone: adPhone }) : L('privacyAdPhoneSub')}
+            right={<Switch value={adPhoneOn} disabled={busy === PURPOSES.AD_CONTACT_PHONE} onChange={() => (adPhoneOn ? saveAdPhone(false) : setAskPhone(v => !v))} />}
+          />
+          {askPhone && !adPhoneOn && (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }} data-bloco="telefone-contato">
+              <label style={{ ...s.fieldWrap, flex: '1 1 180px' }}>
+                <span style={s.adPhoneLabel}>{L('privacyAdPhoneField')}</span>
+                <input style={s.adPhoneInput} type="tel" inputMode="tel" autoComplete="tel" maxLength={22} value={adPhoneDraft} placeholder="(11) 98888-7777" onChange={e => setAdPhoneDraft(e.target.value)} />
+              </label>
+              <button type="button" style={s.adPhoneBtn} disabled={busy === PURPOSES.AD_CONTACT_PHONE} onClick={() => saveAdPhone(true)}>{L('privacyAdPhoneSave')}</button>
+            </div>
+          )}
+        </>
       )}
       {error && <p style={s.errorText}>{error}</p>}
       <p style={{ ...s.hintText, textAlign: 'left' }}>{L('privacyRequiredNote')}</p>
@@ -754,6 +795,9 @@ const s = {
   // lightFieldLabel/lightSecondaryBtn abaixo (cores originais de
   // ProfileSheet.jsx, pensadas pra fundo claro).
   fieldWrap: { display: 'flex', flexDirection: 'column', gap: 5 },
+  adPhoneLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--bento-t3)' },
+  adPhoneInput: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bento-divider)', borderRadius: 12, padding: '11px 14px', fontFamily: FONT, fontSize: 13.5, fontWeight: 600, color: 'var(--bento-ink)', outline: 'none', background: 'var(--bento-line)' },
+  adPhoneBtn: { border: 'none', borderRadius: 12, background: 'var(--bento-ink)', padding: '12px 16px', fontFamily: FONT, fontSize: 13, fontWeight: 800, color: '#fff', cursor: 'pointer' },
   fieldLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,.5)' },
   lightFieldLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--bento-t4)' },
   lightSecondaryBtn: { flex: 1, border: 'none', borderRadius: 12, padding: '11px 12px', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'var(--bento-t3)', background: 'var(--bento-line)', cursor: 'pointer' },

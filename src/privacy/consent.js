@@ -12,6 +12,7 @@ import { POLICY_VERSION } from './policyVersion.js'
 import { apiUrl } from '../lib/apiUrl'
 import { normEmail, pendingBelongsTo } from '../auth/pendingForAccount.js'
 import { clearCampaignCode } from '../analytics/campaignCode.js'
+import { startCampaignTrack, clearCampaignTrack, pingCampaign } from '../analytics/campaignTrack.js'
 import { currentPlatform } from '../analytics/accountPlatform'
 export { POLICY_VERSION }
 
@@ -38,6 +39,12 @@ export const PURPOSES = {
   // por um link de anúncio; o código vai junto no registro (campaignCode).
   // Retirar em Privacidade apaga o código da conta (api/_lib/campaignConsent.js).
   CAMPAIGN_MEASUREMENT: 'campaign_measurement',
+  // Contato publicitário (2026-12-15): aceitar contato da equipe de
+  // divulgação, um canal por finalidade. O nome e o contato escolhido vão
+  // para a lista que a agência vê (api/admin/campaigns.js, op 'contacts').
+  // O de telefone leva o número junto no registro (`phone`).
+  AD_CONTACT_EMAIL: 'ad_contact_email',
+  AD_CONTACT_PHONE: 'ad_contact_phone',
 }
 
 export const REQUIRED_PURPOSES = [PURPOSES.TERMS, PURPOSES.SENSITIVE_DATA, PURPOSES.ADULT]
@@ -106,8 +113,16 @@ export async function recordConsents(consents, { silent = true, pendingFor = nul
     // guardado para a primeira entrada): sai do aparelho, para outra conta
     // criada aqui depois não herdar.
     const carriesCampaign = consents.some(c => c.campaignCode)
+    // Os passos seguintes (abrir o app, voltar no 3º e no 7º dia, teste,
+    // assinatura) são contados por anúncio a partir deste aparelho — ver
+    // analytics/campaignTrack.js. O código passa a ficar preso a esta conta.
+    const campaignCode = consents.find(c => c.campaignCode)?.campaignCode
     if (!session) {
-      if (pendingFor) { writePending(consents, pendingFor); if (carriesCampaign) clearCampaignCode() }
+      if (pendingFor) {
+        writePending(consents, pendingFor)
+        if (carriesCampaign) clearCampaignCode()
+        if (campaignCode) startCampaignTrack(campaignCode, pendingFor)
+      }
       throw new Error('not_authenticated')
     }
 
@@ -125,6 +140,17 @@ export async function recordConsents(consents, { silent = true, pendingFor = nul
     if (res.status === 409) throw new Error('policy_version_mismatch')
     if (!res.ok) throw new Error(`record_consent_failed_${res.status}`)
     if (carriesCampaign) clearCampaignCode()
+    const asksPhone = consents.some(c => c.purpose === PURPOSES.AD_CONTACT_PHONE && c.granted)
+    const body = campaignCode || asksPhone ? await res.json().catch(() => ({})) : {}
+    if (campaignCode) {
+      // O servidor diz se contou este cadastro para o anúncio (só conta
+      // nova, uma vez, com código ativo). Se não contou, não há o que seguir.
+      if (body.campaign === false) clearCampaignTrack()
+      else { startCampaignTrack(campaignCode, { userId: session.user.id }); pingCampaign() }
+    }
+    // O canal telefone não ficou ligado (número recusado ou não gravado): o
+    // resto do envio valeu, mas quem pediu só isso precisa saber.
+    if (asksPhone && body.phone === false && consents.length === 1) throw new Error('ad_phone_not_saved')
     return true
   } catch (err) {
     console.error('Falha ao registrar consentimento', err)
@@ -193,7 +219,7 @@ export async function needsConsentRefresh(userId) {
 
 // Estado atual das finalidades opcionais, com o padrão de cada uma quando
 // ainda não há linha — para a tela de Privacidade.
-const DEFAULT_WHEN_MISSING = { marketing_email: false, public_profile: false, ai_processing: false, weekly_email: true }
+const DEFAULT_WHEN_MISSING = { marketing_email: false, public_profile: false, ai_processing: false, weekly_email: true, ad_contact_email: false, ad_contact_phone: false }
 export async function getOptionalConsentState() {
   const latest = await getMyConsents()
   const state = {}
@@ -211,4 +237,17 @@ export async function getOptionalConsentState() {
 export async function setConsent(purpose, granted) {
   if (REQUIRED_PURPOSES.includes(purpose)) throw new Error('required_purpose')
   await recordConsents([{ purpose, granted }], { silent: false })
+}
+
+// Contato publicitário por WhatsApp/telefone: ligar exige o número (o
+// servidor recusa sem um número válido); desligar apaga o número.
+export async function setAdContactPhone(granted, phone = '') {
+  await recordConsents([{ purpose: PURPOSES.AD_CONTACT_PHONE, granted, ...(granted ? { phone } : {}) }], { silent: false })
+}
+
+// O número guardado para esse contato ('' se não há) — tela Privacidade.
+export async function getAdContactPhone() {
+  const { data, error } = await supabase.from('ad_contact_phones').select('phone').maybeSingle()
+  if (error) throw new Error(`ad_contact_phone_read_failed: ${error.message}`)
+  return data?.phone ?? ''
 }

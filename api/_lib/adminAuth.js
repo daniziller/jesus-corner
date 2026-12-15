@@ -86,6 +86,23 @@ export function isCampaignViewerEmail(email) {
   return campaignViewerEmails().includes((email ?? '').toLowerCase())
 }
 
+// A lista de contato publicitário (nome, e-mail e telefone de quem
+// autorizou esse contato) é a única parte de Campanhas com dados de
+// pessoas. Por isso tem lista própria: estar em CAMPAIGN_VIEWER_EMAILS dá o
+// relatório; só quem também está em CAMPAIGN_CONTACT_VIEWER_EMAILS vê os
+// contatos. Admin sempre vê.
+function campaignContactViewerEmails() {
+  return (process.env.CAMPAIGN_CONTACT_VIEWER_EMAILS ?? '')
+    .split(',')
+    .map(e => e.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+export function canSeeAdContacts(email) {
+  const mine = (email ?? '').toLowerCase()
+  return isAdminEmail(mine) || (isCampaignViewerEmail(mine) && campaignContactViewerEmails().includes(mine))
+}
+
 // Para api/admin/campaigns.js: passa quem é admin e quem está na lista de
 // Campanhas, sempre com a segunda etapa. caller.role diz qual dos dois.
 export async function requireCampaignAccess(req, res, opts = {}) {

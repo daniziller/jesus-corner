@@ -15,6 +15,7 @@ import SignupScreen from './screens/SignupScreen'
 import ConsentRefreshScreen from './screens/ConsentRefreshScreen'
 import AiConsentSheet from './privacy/AiConsentSheet'
 import { needsConsentRefresh, flushPendingConsents } from './privacy/consent'
+import { pingCampaign } from './analytics/campaignTrack'
 import LanguageSelectScreen from './screens/LanguageSelectScreen'
 import { migrateGuestRow, resetSessionGuard } from './backend/userDataStore'
 import { migrateGuestExtraTables } from './backend/guestTableStore'
@@ -563,6 +564,22 @@ export default function App() {
     document.addEventListener('visibilitychange', onVisible)
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [entitlement.onTrial, entitlement.trialEndsAt])
+  // Campanhas: quem chegou por um link de anúncio avisa os passos depois
+  // do cadastro — abriu o app, voltou no 3º/7º dia, começou o teste,
+  // assinou (analytics/campaignTrack.js). Ao entrar e ao voltar pro app é
+  // no máximo um aviso por dia; quando o teste ou a assinatura muda, avisa
+  // na hora. Sem código de anúncio no aparelho, não faz nada.
+  const campaignPingKey = `${trial?.started_at ?? ''}|${subscription?.status ?? ''}|${subscription?.plan ?? ''}`
+  const lastCampaignPingKey = useRef(null)
+  useEffect(() => {
+    if (!bootstrapped || !authUser) return
+    const changed = lastCampaignPingKey.current !== null && lastCampaignPingKey.current !== campaignPingKey
+    lastCampaignPingKey.current = campaignPingKey
+    pingCampaign({ changed })
+    const onVisible = () => { if (document.visibilityState === 'visible') pingCampaign() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [bootstrapped, authUser, campaignPingKey])
   // Lido dentro de timers (runGamificationCheck) — o valor da renderização
   // em que o timer nasceu pode já estar velho quando ele dispara.
   const hasPremiumRef = useRef(hasPremium)

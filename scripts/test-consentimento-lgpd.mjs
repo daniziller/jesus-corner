@@ -108,7 +108,7 @@ check('portão falha fechado (sem leitura e sem confirmação neste aparelho = p
 const app = ler('src/App.jsx') + ler('src/screens/AuthScreen.jsx')
 check('ninguém mais engole o erro do portão como "não precisa"', /needsConsentRefresh\(\)\.catch\(\(\) => false\)/.test(app), false)
 const choices = ler('src/privacy/ConsentChoices.jsx')
-check('caixas começam todas desmarcadas', /EMPTY_CHOICES = \{ adult: false, terms: false, sensitive: false, ai: false, marketing: false, campaign: false \}/.test(choices), true)
+check('caixas começam todas desmarcadas', /EMPTY_CHOICES = \{ adult: false, terms: false, sensitive: false, ai: false, marketing: false, campaign: false, adContact: false, adEmail: false, adPhone: false, adPhoneNumber: '' \}/.test(choices), true)
 check('a dos dados sobre a fé vem destacada', /highlight kicker=\{A\('sensitiveKicker'\)\}/.test(choices), true)
 check('cadastro, política atualizada e Google/Apple usam as mesmas caixas', ['src/screens/SignupScreen.jsx', 'src/screens/ConsentRefreshScreen.jsx', 'src/screens/LoginScreen.jsx'].map(f => /<ConsentChoices /.test(ler(f))), [true, true, true])
 check('Google/Apple: consentimento guardado antes de sair pro provedor, preso a ele', /savePendingConsents\(consentRecords\(consent, \{ campaignCode \}\), \{ provider \}\)\n\s*try \{/.test(ler('src/screens/LoginScreen.jsx')), true)

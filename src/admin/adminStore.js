@@ -102,6 +102,12 @@ export async function getCampaignReport({ days = 30 } = {}) {
   return authorizedPost('/api/admin/campaigns', { op: 'report', days })
 }
 
+// Contato publicitário: nome, e-mail e telefone só de quem autorizou esse
+// contato. O servidor só responde para quem pode ver (ver canSeeAdContacts).
+export async function getCampaignContacts() {
+  return authorizedPost('/api/admin/campaigns', { op: 'contacts' })
+}
+
 export async function createCampaignLink({ name, code }) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('not_authenticated')
