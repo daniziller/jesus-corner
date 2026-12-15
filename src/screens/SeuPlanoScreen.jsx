@@ -10,6 +10,9 @@ import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { getStepDays } from '../routine/stepDaysStore'
 import { computeProjection } from '../plan/readingProjection'
+import { getReadingGoal } from '../plan/readingGoalStore'
+import { activeGoal, goalProgress, pauseOn, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
+import { goalStatusText } from '../meuPlano/planoGratisMath'
 import { getUseLearnedPace } from '../reading/readingPaceStore'
 import { getMyReminderSchedule } from '../notifications/pushStore'
 import { resolveMinutes, stepName, readingPlanName } from '../meuPlano/meuPlanoMath'
@@ -25,12 +28,14 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
   const [stepDays, setStepDays] = useState(null)
   const [useLearnedPace, setUseLearnedPace] = useState(false)
   const [reminder, setReminder] = useState(null)
+  const [goal, setGoal] = useState(null) // a meta de leitura, se ainda vale
 
   useEffect(() => {
     let alive = true
     getStepDays().then(d => { if (alive) setStepDays(d) }).catch(err => console.error('[seu plano] dias', err))
     getUseLearnedPace().then(v => { if (alive) setUseLearnedPace(!!v) }).catch(() => {})
     getMyReminderSchedule().then(r => { if (alive) setReminder(r) }).catch(() => {})
+    getReadingGoal().then(g => { if (alive) setGoal(activeGoal(g)) }).catch(() => {})
     return () => { alive = false }
   }, [])
 
@@ -38,6 +43,11 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
   const rows = useMemo(() => (stepDays ? computeWeekRows({ stepDays, routineModules, minutes, dailyRoutine, lang }) : []), [stepDays, routineModules, minutes, dailyRoutine, lang])
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
   const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks }) : null
+  // Com meta de leitura, a data é a combinada (e a tela diz se está em dia).
+  const goalInfo = goal && stepDays && !hasNoPlan ? goalProgress({ goal, minutes: minutes.reading, weeklyDays: stepDays.reading, completedSet, books: session.planBooks ?? null }) : null
+  const goalDate = goal ? formatGoalDate(parseGoalDateKey(goal.endKey), lang) : ''
+  const goalPause = goal ? pauseOn(goal.pauses) : null
+  const goalStatus = goalStatusText({ progress: goalInfo, pausedUntil: goalPause ? formatGoalDate(parseGoalDateKey(goalPause.endKey), lang) : '', lang })
   const planName = readingPlanName({ planBooks: session.planBooks, hasNoPlan }, lang)
   const bar = Math.round((Math.min(chaptersRead, BIBLE_CHAPTERS) / BIBLE_CHAPTERS) * 100)
 
@@ -70,7 +80,13 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
           {/* Esqueleto só enquanto os dias carregam; carregados sem projeção
               (sem plano, sem dia de leitura), nada — antes o esqueleto
               pulsava para sempre. Sem dia marcado, diz isso. */}
-          {proj?.finishDateLabel ? (
+          {goalInfo ? (
+            <>
+              <div style={s.divider} />
+              <p style={s.finish}>{goalInfo.status === 'done' ? goalStatus : P('goalFinish', { date: goalDate })}</p>
+              {goalInfo.status !== 'done' && <p style={s.pace}>{goalStatus}</p>}
+            </>
+          ) : proj?.finishDateLabel ? (
             <>
               <div style={s.divider} />
               <p style={s.finish}>{P('finishesIn', { date: proj.finishDateLabel })}</p>
@@ -129,6 +145,15 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
         </button>
 
         <div style={s.list}>
+          {!hasNoPlan && (
+            <button type="button" style={{ ...s.row, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('readingGoal')}>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={s.rowTitle}>{P('goalRow')}</span>
+                <span style={s.rowSub}>{goal ? P('goalRowSet', { date: goalDate }) : P('goalRowUnset')}</span>
+              </span>
+              <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
+            </button>
+          )}
           <button type="button" style={{ ...s.row, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('readingOrganize')}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={s.rowTitle}>{P('organizeReading')}</span>

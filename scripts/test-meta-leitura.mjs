@@ -4,7 +4,7 @@ import {
   GOAL_PRESETS, MAX_READING_MINUTES, computeGoal, customGoalDays, goalEndDate, goalDateKey, parseGoalDateKey,
   readingDaysUntil, daysForReadingDays, remainingReading, goalProgress, makeGoal, isValidGoal,
   formatDailyMinutes, formatGoalDate, chaptersPerDayText, daysPerWeekText, goalHomeLine, presetLabel,
-  normalizePauses, pauseOn, pauseRangeText, pauseLength,
+  normalizePauses, pauseOn, pauseRangeText, pauseLength, activeGoal, goalMonthLabel,
 } from '../src/plan/readingGoalMath.js'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
 import { buildBookSessions } from '../src/data/dynamicSessions.js'
@@ -22,6 +22,12 @@ const UTEIS = [true, true, true, true, true, false, false]
 const NADA = new Set()
 // Terça, 15 de dezembro de 2026.
 const HOJE = new Date(2026, 11, 15, 10, 30)
+
+// ── Meta ativa ──
+check('meta com prazo à frente vale', !!activeGoal({ days: 365, endKey: '2027-12-14' }, HOJE), true)
+check('meta que termina hoje ainda vale', !!activeGoal({ days: 1, endKey: '2026-12-15' }, HOJE), true)
+check('meta com prazo vencido ou inválida não vale', [activeGoal({ days: 30, endKey: '2026-12-14' }, HOJE), activeGoal(null, HOJE), activeGoal({ endKey: '2027-01-01' }, HOJE)], [null, null, null])
+check('mês e ano da meta', [goalMonthLabel({ endKey: '2027-12-14' }), goalMonthLabel({ endKey: '2027-12-14' }, 'en'), goalMonthLabel(null)], ['dezembro de 2027', 'December 2027', null])
 
 // ── Datas e dias de leitura ──
 check('prazo de 365 dias: hoje é o dia 1, termina em 14/12/2027', goalDateKey(goalEndDate(365, HOJE)), '2027-12-14')

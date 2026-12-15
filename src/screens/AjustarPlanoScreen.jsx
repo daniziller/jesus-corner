@@ -21,6 +21,8 @@ import { getReflectionMethod } from '../reflection/reflectionMethodStore'
 import { getReadingClockPrefs } from '../reading/readingClockPrefsStore'
 import { getMyReminderSchedule } from '../notifications/pushStore'
 import { computeProjection } from '../plan/readingProjection'
+import { getReadingGoal } from '../plan/readingGoalStore'
+import { activeGoal, computeGoal, goalMonthLabel, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 import { WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
 import { loadActiveStudy } from '../meuPlano/activeStudy'
 import WeekdayChipRow from '../components/WeekdayChipRow'
@@ -55,6 +57,8 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   const [saveError, setSaveError] = useState(false)
   const [leaveAsk, setLeaveAsk] = useState(false)
   const [clockOpen, setClockOpen] = useState(false)
+  // A meta de leitura, se ainda vale: os minutos da Leitura vêm dela.
+  const [goal, setGoal] = useState(null)
   // A carga do salvo pode falhar (sem rede): sem isto a tela ficava no
   // esqueleto para sempre, sem aviso nem como tentar de novo.
   const [loadError, setLoadError] = useState(false)
@@ -78,10 +82,12 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
       const est = estimateReadingPace(sessions)
       setPace(on && !est.isColdStart ? est : null)
     }).catch(() => {})
-    Promise.all([getStepDays(), getReadingClockPrefs().catch(() => ({})), loadActiveStudy(activeStudyId, lang).catch(() => null)])
-      .then(([stepDays, clockPrefs, study]) => {
+    Promise.all([getStepDays(), getReadingClockPrefs().catch(() => ({})), loadActiveStudy(activeStudyId, lang).catch(() => null), getReadingGoal().catch(() => null)])
+      .then(([stepDays, clockPrefs, study, savedGoal]) => {
         if (!alive) return
-        const fresh = buildPlan({ routineModules, stepMinutes, plan, prayerMethod: getPrayerMethod(), reflectionMethod: getReflectionMethod(), stepDays, clockPrefs })
+        const g = hasNoPlan ? null : activeGoal(savedGoal)
+        setGoal(g)
+        const fresh = buildPlan({ routineModules, stepMinutes, plan, prayerMethod: getPrayerMethod(), reflectionMethod: getReflectionMethod(), stepDays, clockPrefs, readingByGoal: !!g })
         setSaved(fresh)
         setActiveStudy(study)
         const d = draftState?.draft ? reconcileDraft(draftState.draft, draftState.saved, fresh) : fresh
@@ -106,6 +112,8 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   const proj = draft && draft.enabled.reading && !hasNoPlan
     ? computeProjection({ completedSet, readingMinutesPerDay: draft.minutes.reading, weeklyDays: draft.stepDays.reading, lang, books: session.planBooks })
     : null
+  // Com meta de leitura, a data do rodapé é a da meta.
+  const finishLabel = (goal && draft?.enabled.reading ? goalMonthLabel(goal, lang) : null) ?? proj?.finishDateLabel ?? null
   const readingPassage = !hasNoPlan && currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''
   const summaryCtx = { readingPassage, study: activeStudy ? { title: activeStudy.title, dayN: activeStudy.dayN, dayTotal: activeStudy.dayTotal } : null }
 
@@ -153,6 +161,12 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
     if (emptying && !canDisable(draft, key)) { setWarningKey(key); return }
     setWarningKey(null)
     const r = withDayToggled(draft, key, idx)
+    // Com meta de leitura, mudar os dias recalcula os minutos: a data da
+    // meta fica, o que muda é quanto se lê em cada dia.
+    if (key === 'reading' && goal && !r.disabled) {
+      const calc = computeGoal({ end: parseGoalDateKey(goal.endKey), weeklyDays: r.plan.stepDays.reading, completedSet, books: session.planBooks ?? null, pauses: goal.pauses })
+      if (calc.status === 'ok') r.plan = { ...r.plan, minutes: { ...r.plan.minutes, reading: calc.minutes } }
+    }
     update(r.plan)
     if (r.disabled) setOpenKey(null)
   }
@@ -228,7 +242,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                   </div>
                 ))}
               </div>
-              <p style={s.weekFooter}>{weekFooter(draft, hasActiveStudy, proj?.finishDateLabel ?? null, lang, { customPlan: Array.isArray(session.planBooks) })}</p>
+              <p style={s.weekFooter}>{weekFooter(draft, hasActiveStudy, finishLabel, lang, { customPlan: Array.isArray(session.planBooks) })}</p>
             </div>
 
             <p style={s.sectionLabel}>{P('ajStepsLabel')}</p>
@@ -287,6 +301,12 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                   {open && !(key === 'study' && !activeStudy) && (
                     <div style={s.section}>
                       <p style={s.sectionTitle}>{P('ajHowLong')}</p>
+                      {key === 'reading' && goal ? (
+                        <div style={s.timeRow}>
+                          <span style={s.timeHint}>{P('ajGoalHint')}</span>
+                          <span style={s.stepValue}><span style={s.stepNum}>{draft.minutes.reading}</span><span style={s.stepUnit}> min</span></span>
+                        </div>
+                      ) : (
                       <div style={s.timeRow}>
                         <span style={s.timeHint}>{timeHint(key) ?? ''}</span>
                         <div style={s.stepper}>
@@ -299,6 +319,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                           </button>
                         </div>
                       </div>
+                      )}
                     </div>
                   )}
                   {open && !(key === 'study' && !activeStudy) && (
@@ -311,8 +332,17 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                       {key === 'reading' && <p style={s.daysNote}>{P('ajOtherDaysStudy')}</p>}
                     </div>
                   )}
+                  {open && key === 'reading' && !hasNoPlan && (
+                    <button type="button" style={s.shortcut} onClick={() => onNavigate?.('readingGoal')}>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={s.shortcutTitle}>{P('goalRow')}</span>
+                        <span style={s.shortcutSub}>{goal ? P('goalRowSet', { date: formatGoalDate(parseGoalDateKey(goal.endKey), lang) }) : P('goalRowUnset')}</span>
+                      </span>
+                      <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
+                    </button>
+                  )}
                   {open && (key === 'reading' || key === 'study') && (
-                    <button type="button" style={{ ...s.shortcut, ...(key === 'study' && !activeStudy ? { marginTop: 14 } : {}) }} onClick={() => onNavigate?.(key === 'reading' ? 'readingOrganize' : 'studyOrganize')}>
+                    <button type="button" style={{ ...s.shortcut, ...(key === 'study' && !activeStudy ? { marginTop: 14 } : {}), ...(key === 'reading' && !hasNoPlan ? { marginTop: 0 } : {}) }} onClick={() => onNavigate?.(key === 'reading' ? 'readingOrganize' : 'studyOrganize')}>
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={s.shortcutTitle}>{P(key === 'reading' ? 'organizeReading' : 'ajOrganizeStudy')}</span>
                         <span style={s.shortcutSub}>{P(key === 'reading' ? 'organizeReadingSub' : 'ajOrganizeStudySub')}</span>

@@ -241,6 +241,16 @@ export function makeGoal({ preset, days, from = new Date(), pauses = null, keep 
   const clean = normalizePauses(pauses, from)
   return clean.length ? { ...base, pauses: clean } : base
 }
+// A meta que ainda vale: válida e com o prazo de hoje em diante (null se
+// não há meta ou o prazo já passou).
+export function activeGoal(goal, from = new Date()) {
+  return isValidGoal(goal) && goal.endKey >= goalDateKey(from) ? goal : null
+}
+// "dezembro de 2027" — o mesmo formato de "termina em …" do plano.
+export function goalMonthLabel(goal, lang = 'pt') {
+  const end = parseGoalDateKey(goal?.endKey)
+  return end ? end.toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { month: 'long', year: 'numeric' }) : null
+}
 export function isValidGoal(goal) {
   return !!goal && typeof goal === 'object' && !!parseGoalDateKey(goal.endKey) && Number.isInteger(goal.days) && goal.days > 0
 }

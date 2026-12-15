@@ -731,6 +731,8 @@ export const STRINGS = {
       saveWipe: 'Salvar e zerar a leitura',
     },
     planoTx: {
+      goalRow: 'Minha meta de leitura', goalRowSet: 'Terminar até {date}', goalRowUnset: 'Escolha um prazo e o app calcula a leitura de cada dia', goalFinish: 'Meta: terminar até {date}',
+      ajGoalHint: 'Calculado pela sua meta. Se você mudar os dias, o app recalcula.',
       freeGoalLabel: 'MINHA META', freeGoalTitle: 'Bíblia inteira até {date}', freeGoalTitleBooks: 'Seu plano até {date}',
       freeGoalProgress: '{percent}% · {read} de {total} capítulos', freeGoalProgressAria: '{percent}% lido',
       freeGoalOnTrack: 'Você está em dia com a meta.', freeGoalBehindOne: 'Você está 1 dia de leitura atrás. Ajuste a meta ou leia um pouco mais.', freeGoalBehindMany: 'Você está {n} dias de leitura atrás. Ajuste a meta ou leia um pouco mais.',
@@ -4830,6 +4832,8 @@ export const STRINGS = {
       saveWipe: 'Save and reset reading',
     },
     planoTx: {
+      goalRow: 'My reading goal', goalRowSet: 'Finish by {date}', goalRowUnset: 'Choose a time frame and the app works out each day\'s reading', goalFinish: 'Goal: finish by {date}',
+      ajGoalHint: 'Worked out from your goal. If you change the days, the app recalculates.',
       freeGoalLabel: 'MY GOAL', freeGoalTitle: 'The whole Bible by {date}', freeGoalTitleBooks: 'Your plan by {date}',
       freeGoalProgress: '{percent}% · {read} of {total} chapters', freeGoalProgressAria: '{percent}% read',
       freeGoalOnTrack: 'You are on track with your goal.', freeGoalBehindOne: 'You are 1 reading day behind. Adjust the goal or read a little more.', freeGoalBehindMany: 'You are {n} reading days behind. Adjust the goal or read a little more.',
