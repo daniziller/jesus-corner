@@ -126,7 +126,7 @@ Todos fora do Brasil:
 | Apple / Google | identificadores de compra |
 | API.Bible | requisições de texto bíblico |
 | Google Fonts (CDN) | **IP de todo visitante**, a cada carregamento |
-| Agência de divulgação (Aurora) | **nenhum dado pessoal**: entra no painel com conta própria e segunda etapa e vê só a área Campanhas — totais por anúncio (visitas, cadastros, testes grátis, assinaturas). O servidor recusa essa conta em todo o resto do painel (`CAMPAIGN_VIEWER_EMAILS`, `scripts/test-painel-agencia.mjs`) |
+| Agência de divulgação (Aurora) | entra no painel com conta própria e segunda etapa e vê só a área Campanhas. **Relatório: nenhum dado pessoal** — somas por anúncio e por dia (visitas, cadastros iniciados e concluídos, primeira abertura, volta no 3º e no 7º dia, testes grátis, assinaturas, renovações, cancelamentos, receita). **Contato publicitário: nome, e-mail e/ou telefone só de quem autorizou esse contato**, pelo canal escolhido (finalidades `ad_contact_email` e `ad_contact_phone`, opcionais e desmarcadas no cadastro; a pessoa desliga em Privacidade e o telefone é apagado). A lista não diz de qual anúncio a pessoa veio e só abre para quem está também em `CAMPAIGN_CONTACT_VIEWER_EMAILS`; cada abertura fica no registro de acessos do painel. Nessa lista a agência atua como operadora, em nome do Jesus' Corner, só para esse contato. O servidor recusa essa conta em todo o resto do painel (`CAMPAIGN_VIEWER_EMAILS`, `scripts/test-painel-agencia.mjs`) |
 | Anthropic (pelo Vercel AI Gateway) | trecho lido e o texto que a pessoa manda para a escrita assistida (perguntas, conversas, pedidos), só com o consentimento `ai_processing` |
 
 ---
@@ -383,3 +383,36 @@ antes de confirmar.
   já existe em `src/privacy/consent.js`, mas nada chama ainda — a base atual
   aceitou só o checkbox antigo. Falta um modal no login quando faltar
   consentimento obrigatório ou quando a versão da política mudar.
+
+## Campanhas: o que é medido e como (2026-12-15)
+
+Pedido da agência de divulgação: acompanhar, por anúncio e por dia, o caminho
+de quem chega por um link de anúncio até a assinatura.
+
+- **Somas sem ligação com a conta (valem para todo mundo que veio do
+  anúncio).** Visitas ao site, cadastros iniciados e concluídos, primeira
+  abertura do app, volta no 3º e no 7º dia, teste grátis começado e
+  assinatura nova. O código do anúncio fica só no aparelho da pessoa, por até
+  30 dias depois do cadastro (`src/analytics/campaignTrack.js`). Quando o app
+  abre, o servidor confere na conta de quem chamou o que aconteceu e soma
+  "mais 1" no anúncio (`api/campaign-ping.js`, tabela `campaign_daily`). Nada
+  é gravado na conta: o servidor não fica sabendo de qual anúncio ela veio.
+- **Dados ligados à conta (só para quem autorizou no cadastro).** Renovações,
+  cancelamentos, testes que viraram assinatura e receita dependem de saber de
+  qual anúncio é a conta — isso só existe para quem marcou a caixa
+  `campaign_measurement` (o código fica em `account_origin.campaign_code` e
+  sai dali quando a pessoa desliga em Privacidade). O resto aparece no
+  relatório como "origem não identificada".
+- **Livro de pagamentos (`billing_events`).** Uma linha por cobrança,
+  renovação, cancelamento e reembolso, com valor, plano e data. Base legal:
+  execução do contrato e obrigação de guardar registro financeiro. Entra na
+  exportação de dados da pessoa. Ao excluir a conta, a linha fica sem dono
+  (`user_id` nulo): sobra valor, plano e data, sem ligação com ninguém.
+- **UTM.** O link do anúncio pode levar o código em `?c=` ou em
+  `utm_content`/`utm_campaign`/`utm_id`. Uma UTM só é aceita se o código
+  estiver cadastrado no painel (`campaign_code_active`), para a caixa de
+  campanhas não aparecer para quem veio de outro lugar.
+- **O que não dá para medir.** Instalações (ficam no Play Console, que recebe
+  o código pelo link da loja) e a origem de quem instala o app pela loja antes
+  de criar a conta ou troca de aparelho: nesses casos o código se perde e a
+  conta entra em "origem não identificada".

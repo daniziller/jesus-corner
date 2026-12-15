@@ -12,14 +12,18 @@
 //   Campanhas (opcional): só aparece no cadastro de quem chegou por um link
 //     de anúncio (prop `campaign`) — autoriza ligar o código do anúncio à
 //     conta. As telas passam o código em consentRecords(c, { campaignCode }).
+//   Contato publicitário (opcional): aceitar contato da equipe de
+//     divulgação. Marcada, abre a escolha do canal — e-mail e/ou WhatsApp
+//     ou telefone, os dois desmarcados. Sem canal escolhido, nada é gravado.
 import { t } from '../i18n'
 import { termsUrl, privacyUrl } from '../utils/legalLinks'
 import AppIcon from '../icons/AppIcon'
 import { PURPOSES } from './consent'
+import { cleanPhone } from '../admin/campaignMath'
 
 const FONT = 'var(--font-bento)'
 
-export const EMPTY_CHOICES = { adult: false, terms: false, sensitive: false, ai: false, marketing: false, campaign: false }
+export const EMPTY_CHOICES = { adult: false, terms: false, sensitive: false, ai: false, marketing: false, campaign: false, adContact: false, adEmail: false, adPhone: false, adPhoneNumber: '' }
 
 export function requiredChecked(c) {
   return c.adult && c.terms && c.sensitive
@@ -37,6 +41,11 @@ export function consentRecords(c, { campaignCode = '' } = {}) {
     { purpose: PURPOSES.AI_PROCESSING, granted: c.ai },
     { purpose: PURPOSES.MARKETING_EMAIL, granted: c.marketing },
     ...(campaignCode ? [{ purpose: PURPOSES.CAMPAIGN_MEASUREMENT, granted: !!c.campaign, campaignCode }] : []),
+    // Contato publicitário: só vai no registro o canal que a pessoa marcou
+    // (a caixa e o canal nascem desmarcados; sem eles, nada muda no que ela
+    // já tinha escolhido antes). O telefone só conta com um número válido.
+    ...(c.adContact && c.adEmail ? [{ purpose: PURPOSES.AD_CONTACT_EMAIL, granted: true }] : []),
+    ...(c.adContact && c.adPhone && cleanPhone(c.adPhoneNumber) ? [{ purpose: PURPOSES.AD_CONTACT_PHONE, granted: true, phone: cleanPhone(c.adPhoneNumber) }] : []),
   ]
 }
 
@@ -61,7 +70,38 @@ export default function ConsentChoices({ value, onChange, lang, campaign = false
       <Row checked={value.ai} onToggle={set('ai')}>{A('agreeToAi')}</Row>
       <Row checked={value.marketing} onToggle={set('marketing')}>{A('agreeToMarketing')}</Row>
       {campaign && <Row checked={!!value.campaign} onToggle={set('campaign')}>{A('agreeToCampaign')}</Row>}
+      <Row checked={!!value.adContact} onToggle={set('adContact')}>{A('agreeToAdContact')}</Row>
+      {value.adContact && (
+        <div style={styles.sub} data-bloco="contato-publicitario">
+          <p style={styles.subTitle}>{A('adContactHow')}</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Chip on={!!value.adEmail} onToggle={set('adEmail')}>{A('adContactEmail')}</Chip>
+            <Chip on={!!value.adPhone} onToggle={set('adPhone')}>{A('adContactPhone')}</Chip>
+          </div>
+          {!value.adEmail && !value.adPhone && <p style={styles.hint}>{A('adContactPick')}</p>}
+          {value.adPhone && (
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={styles.subLabel}>{A('adContactPhoneLabel')}</span>
+              <input
+                style={styles.input} type="tel" inputMode="tel" autoComplete="tel" maxLength={22}
+                value={value.adPhoneNumber ?? ''} placeholder={A('adContactPhonePlaceholder')}
+                onChange={e => onChange({ ...value, adPhoneNumber: e.target.value })}
+              />
+              <span style={styles.hint}>{A(value.adPhoneNumber && !cleanPhone(value.adPhoneNumber) ? 'adContactPhoneInvalid' : 'adContactPhoneHint')}</span>
+            </label>
+          )}
+        </div>
+      )}
     </div>
+  )
+}
+
+function Chip({ on, onToggle, children }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={on} onClick={onToggle} style={{ ...styles.chip, ...(on ? styles.chipOn : null) }}>
+      {on && <AppIcon name="Check" size={12} strokeWidth={3} color="#fff" />}
+      {children}
+    </button>
   )
 }
 
@@ -92,4 +132,10 @@ const styles = {
   text: { fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t2)', margin: 0 },
   hint: { fontFamily: FONT, fontSize: 11.5, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-t3)', margin: '6px 0 0' },
   link: { color: 'var(--bento-accent)', fontWeight: 700, textDecoration: 'none' },
+  sub: { borderRadius: 20, background: 'var(--bento-card)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10, marginTop: -2 },
+  subTitle: { fontFamily: FONT, fontSize: 12, fontWeight: 700, lineHeight: 1.3, color: 'var(--bento-ink)', margin: 0 },
+  subLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--bento-t3)' },
+  chip: { display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', borderRadius: 999, background: 'var(--bento-line)', padding: '9px 14px', fontFamily: FONT, fontSize: 12, fontWeight: 700, color: 'var(--bento-t2)', cursor: 'pointer' },
+  chipOn: { background: 'var(--bento-ink)', color: '#fff' },
+  input: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bento-divider)', borderRadius: 12, background: 'var(--bento-line)', padding: '11px 12px', fontFamily: FONT, fontSize: 14, fontWeight: 600, color: 'var(--bento-ink)', outline: 'none' },
 }

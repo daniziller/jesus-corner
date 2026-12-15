@@ -6,7 +6,7 @@
 // para ligar o código à conta; a resposta e o código seguem juntos no
 // registro de consentimento (src/privacy/consent.js → api/record-consent.js).
 // Nada vai para o servidor antes do cadastro.
-import { codeFromSearch, isValidCode } from '../admin/campaignMath.js'
+import { codeSourceFromSearch, isValidCode } from '../admin/campaignMath.js'
 
 export const CAMPAIGN_KEY = 'jc_campaign'
 export const CAMPAIGN_TTL_DAYS = 30
@@ -36,11 +36,23 @@ export function searchWithoutCampaign(search) {
 
 // Chamado uma vez, quando o app abre (src/main.jsx). Um código novo no
 // endereço substitui o anterior: vale o último anúncio clicado.
+//
+// Com ?c= (link da área Campanhas) o código é guardado na hora. Quando ele
+// vem de uma UTM (utm_content, utm_campaign ou utm_id), o app antes
+// pergunta ao banco se é um código cadastrado — UTM é usada por muita
+// coisa que não é anúncio nosso, e a caixa de campanhas no cadastro só
+// deve aparecer para quem veio mesmo de um.
 export function captureCampaignFromUrl() {
   try {
     const { search, pathname, hash } = window.location
-    const code = codeFromSearch(search)
+    const { code, source } = codeSourceFromSearch(search)
     if (!code) return ''
+    if (source === 'utm') {
+      import('../lib/supabaseClient').then(({ supabase }) => supabase.rpc('campaign_code_active', { p_code: code }))
+        .then(({ data }) => { if (data === true) localStorage.setItem(CAMPAIGN_KEY, storedCampaign(code)) })
+        .catch(() => {})
+      return code
+    }
     localStorage.setItem(CAMPAIGN_KEY, storedCampaign(code))
     window.history.replaceState(window.history.state, '', `${pathname}${searchWithoutCampaign(search)}${hash}`)
     return code

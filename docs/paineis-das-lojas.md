@@ -126,6 +126,13 @@ Notas:
   anúncio guardado na conta. Na linha "Atividade no app → Interações com o
   app", acrescente a finalidade **Publicidade ou marketing** (é opcional
   para a pessoa). Continua **não compartilhado**: a agência vê só totais.
+- **Contato publicitário (2026-12-15):** quem marca, no cadastro ou em
+  Privacidade, que aceita contato da equipe de divulgação tem o nome e o
+  canal escolhido (e-mail e/ou telefone) repassados à agência que cuida da
+  divulgação. No formulário, em "Informações pessoais", marque **Nome**,
+  **Endereço de e-mail** e **Número de telefone** com a finalidade
+  **Publicidade ou marketing**, como **opcional** e **compartilhado** (só de
+  quem autorizou). O telefone passa a ser coletado (antes não era).
   O ID de publicidade continua não sendo usado.
 
 ### 2.7 Exclusão de conta

@@ -58,10 +58,38 @@ export function campaignLink(code, path = '/') {
 
 // Lê o código de um endereço (o site e o app usam no passo 2). Devolve ''
 // quando não há código ou ele não tem o formato certo.
+//
+// Vale o ?c= do link criado na área Campanhas. Sem ele, vale o código que a
+// agência puser na UTM do anúncio (utm_content, utm_campaign ou utm_id,
+// nessa ordem): "vd-01" e "VD_01" viram VD01. Só conta se o código estiver
+// cadastrado — quem confere é o banco.
+export const UTM_KEYS = ['utm_content', 'utm_campaign', 'utm_id']
+const lettersAndDigits = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]/g, '')
+// { code, source }: source 'c' (link da área Campanhas) ou 'utm'.
+export function codeSourceFromSearch(search) {
+  const params = new URLSearchParams(String(search ?? ''))
+  const raw = params.get('c')
+  if (raw !== null) {
+    const code = normalizeCode(raw)
+    return isValidCode(code) && code === String(raw ?? '').trim().toUpperCase() ? { code, source: 'c' } : { code: '', source: '' }
+  }
+  for (const key of UTM_KEYS) {
+    const value = params.get(key)
+    if (!value) continue
+    const code = normalizeCode(value)
+    // Uma UTM longa demais seria cortada em 12 e viraria outro código.
+    if (isValidCode(code) && code.length === lettersAndDigits(value).length) return { code, source: 'utm' }
+  }
+  return { code: '', source: '' }
+}
 export function codeFromSearch(search) {
-  const raw = new URLSearchParams(String(search ?? '')).get('c')
-  const code = normalizeCode(raw)
-  return isValidCode(code) && code === String(raw ?? '').trim().toUpperCase() ? code : ''
+  return codeSourceFromSearch(search).code
+}
+
+// O mesmo link, já com as UTMs que a Meta e o Google Ads leem (o código vai
+// em utm_content, que é o campo "por anúncio").
+export function campaignLinkWithUtm(code, source = 'meta') {
+  return `${campaignLink(code)}&utm_source=${encodeURIComponent(source)}&utm_medium=paid&utm_content=${encodeURIComponent(code)}`
 }
 
 export function sinceDay(days, todayKey) {
@@ -71,44 +99,330 @@ export function sinceDay(days, todayKey) {
   return d.toISOString().slice(0, 10)
 }
 
-const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null)
-
-// links:    campaign_links ({ code, name, created_at, archived_at })
-// daily:    campaign_daily do período ({ code, visits, signups })
-// accounts: contas com código no período ({ code, trial, paid }) — só de
-//           quem autorizou; trial = começou o teste grátis, paid = assina hoje.
-export function buildReport({ links = [], daily = [], accounts = [] }) {
-  const by = new Map(links.map(l => [l.code, { code: l.code, name: l.name, createdAt: l.created_at ?? null, archived: Boolean(l.archived_at), link: campaignLink(l.code), visits: 0, signups: 0, linked: 0, trials: 0, paid: 0 }]))
-  for (const d of daily) {
-    const row = by.get(d.code)
-    if (!row) continue
-    row.visits += Number(d.visits) || 0
-    row.signups += Number(d.signups) || 0
-  }
-  for (const a of accounts) {
-    const row = by.get(a.code)
-    if (!row) continue
-    row.linked += 1
-    if (a.trial) row.trials += 1
-    if (a.paid) row.paid += 1
-  }
-  const rows = [...by.values()].map(r => ({
-    ...r,
-    // Uma conta autorizada sempre é um cadastro: se o contador do dia
-    // falhou, o total de cadastros nunca fica abaixo das contas ligadas.
-    signups: Math.max(r.signups, r.linked),
-    signupRate: pct(Math.max(r.signups, r.linked), r.visits),
-    paidRate: pct(r.paid, r.linked),
-  }))
-  rows.sort((a, b) => Number(a.archived) - Number(b.archived) || b.signups - a.signups || b.visits - a.visits || a.code.localeCompare(b.code))
-  const totals = rows.reduce((t, r) => ({ visits: t.visits + r.visits, signups: t.signups + r.signups, linked: t.linked + r.linked, trials: t.trials + r.trials, paid: t.paid + r.paid }), { visits: 0, signups: 0, linked: 0, trials: 0, paid: 0 })
-  return { rows, totals: { ...totals, signupRate: pct(totals.signups, totals.visits), paidRate: pct(totals.paid, totals.linked) } }
+// O dia (AAAA-MM-DD) de um instante no fuso de Brasília (UTC-3, sem horário
+// de verão) — o mesmo "dia" das somas do banco.
+const BRAZIL_OFFSET_MS = 3 * 60 * 60 * 1000
+export function brazilDay(instant) {
+  const ms = instant instanceof Date ? instant.getTime() : typeof instant === 'number' ? instant : Date.parse(instant)
+  return Number.isFinite(ms) ? new Date(ms - BRAZIL_OFFSET_MS).toISOString().slice(0, 10) : null
+}
+export function daysBetween(fromDay, toDay) {
+  const a = Date.parse(`${fromDay}T00:00:00Z`), b = Date.parse(`${toDay}T00:00:00Z`)
+  return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86400000) : null
 }
 
-// Linhas do CSV (a 1ª é o cabeçalho). `head`: os rótulos, na ordem.
-export function reportCsvRows(report, head) {
+// ── Os passos que o app avisa (api/campaign-ping.js) ────────────────────
+//
+// O aparelho de quem chegou por um anúncio guarda o código por até
+// TRACK_DAYS dias depois do cadastro e avisa o servidor quando abre o app.
+// O servidor confere NA CONTA o que aconteceu e soma no anúncio — uma soma,
+// sem guardar de quem foi. `counted` (o que este aparelho já avisou) evita
+// somar duas vezes.
+//
+//   ageDays   dias desde o cadastro (0 = o dia do cadastro), em Brasília
+//   hasTrial  a conta começou o teste grátis
+//   subPlan   'monthly' | 'annual' quando a conta tem assinatura paga ativa
+//
+// Devolve { events: [nomes para record_campaign_event], counted, done }.
+export const TRACK_DAYS = 30
+export function planPing({ ageDays, counted = [], hasTrial = false, subPlan = null }) {
+  const seen = new Set(Array.isArray(counted) ? counted.filter(c => typeof c === 'string') : [])
+  if (!Number.isInteger(ageDays) || ageDays < 0 || ageDays > TRACK_DAYS) return { events: [], counted: [...seen], done: true }
+  const events = []
+  const mark = (flag, event) => { if (!seen.has(flag)) { seen.add(flag); events.push(event) } }
+  mark('first', 'first_open')
+  if (ageDays === 3) mark('d3', 'day3')
+  if (ageDays === 7) mark('d7', 'day7')
+  if (hasTrial) mark('trial', 'trial')
+  if (subPlan === 'monthly' || subPlan === 'annual') mark('sub', subPlan === 'annual' ? 'sub_annual' : 'sub_monthly')
+  return { events, counted: [...seen], done: false }
+}
+
+// ── O relatório ─────────────────────────────────────────────────────────
+
+const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null)
+
+// As somas por anúncio e por dia. `revenue` fica à parte (tem moeda e plano).
+export const METRICS = ['visits', 'signupStarts', 'signups', 'firstOpens', 'day3', 'day7', 'trials', 'subsMonthly', 'subsAnnual', 'renewals', 'cancels', 'refunds']
+// O que o anúncio não tem como informar para a linha "origem não
+// identificada" (visitas e passos do aparelho só existem com código).
+export const UNKNOWN_BLANK = ['visits', 'signupStarts', 'firstOpens', 'day3', 'day7']
+export const PLANS = ['monthly', 'annual']
+export const UNKNOWN_CODE = ''
+
+const zeroMetrics = () => Object.fromEntries(METRICS.map(k => [k, 0]))
+const emptyMoney = () => ({ monthly: { received: 0, refunded: 0 }, annual: { received: 0, refunded: 0 }, other: { received: 0, refunded: 0 } })
+
+function addMoney(revenue, e) {
+  const amount = Number(e.amountCents) || 0
+  if (!amount || !['new', 'renewal', 'refund'].includes(e.kind)) return
+  const currency = /^[a-z]{3}$/.test(String(e.currency ?? '')) ? e.currency : 'brl'
+  const byPlan = (revenue[currency] ??= emptyMoney())
+  const plan = PLANS.includes(e.plan) ? e.plan : 'other'
+  byPlan[plan][e.kind === 'refund' ? 'refunded' : 'received'] += amount
+}
+
+function mergeMoney(into, from) {
+  for (const [currency, byPlan] of Object.entries(from ?? {})) {
+    const target = (into[currency] ??= emptyMoney())
+    for (const plan of Object.keys(target)) {
+      target[plan].received += byPlan[plan]?.received ?? 0
+      target[plan].refunded += byPlan[plan]?.refunded ?? 0
+    }
+  }
+  return into
+}
+
+// Trocar de plano no Stripe cancela a assinatura antiga e cria outra: não é
+// um cancelamento de verdade. Sai da conta o "cancel" de quem tem um "new"
+// a menos de um dia de distância. events: linhas de billing_events
+// ({ user_id, kind, occurred_at, ... }).
+export function dropPlanSwitchCancels(events) {
+  const DAY = 86400000
+  const news = new Map()
+  for (const e of events ?? []) {
+    if (e.kind !== 'new') continue
+    if (!news.has(e.user_id)) news.set(e.user_id, [])
+    news.get(e.user_id).push(Date.parse(e.occurred_at))
+  }
+  return (events ?? []).filter(e => e.kind !== 'cancel' || !(news.get(e.user_id) ?? []).some(t => Math.abs(t - Date.parse(e.occurred_at)) < DAY))
+}
+
+// links:    campaign_links ({ code, name, created_at, archived_at })
+// daily:    campaign_daily do período ({ code, day, visits, signups,
+//           signup_starts, first_opens, day3, day7, trials, subs_monthly,
+//           subs_annual })
+// accounts: contas com código — só de quem autorizou:
+//           { code, day (dia do cadastro; null = fora do período),
+//             trialDay (dia em que começou o teste, se foi no período),
+//             trial (começou o teste), paid (assina hoje),
+//             converted (fez o teste e virou assinatura paga) }
+//           Sem `day` (formato antigo) a conta vale como "do período".
+// events:   billing_events do período, já com o código de quem autorizou
+//           ({ code ('' = sem código), day, kind, plan, amountCents, currency })
+// totalsByDay: { signups: { dia: n }, trials: { dia: n } } de TODAS as
+//           contas, para a linha "origem não identificada".
+export function buildReport({ links = [], daily = [], accounts = [], events = [], totalsByDay = null } = {}) {
+  const known = new Map(links.map(l => [l.code, l]))
+  const cells = new Map() // `${code}|${day}` -> { day, code, ...METRICS, revenue }
+  const cell = (code, day) => {
+    const key = `${code}|${day}`
+    if (!cells.has(key)) cells.set(key, { day, code, ...zeroMetrics(), revenue: {} })
+    return cells.get(key)
+  }
+  const NO_DAY = '0000-00-00' // somas sem dia (formato antigo dos testes) entram só no total
+
+  for (const d of daily) {
+    if (!known.has(d.code)) continue
+    const c = cell(d.code, d.day ? String(d.day).slice(0, 10) : NO_DAY)
+    c.visits += Number(d.visits) || 0
+    c.signupStarts += Number(d.signup_starts) || 0
+    c.signups += Number(d.signups) || 0
+    c.firstOpens += Number(d.first_opens) || 0
+    c.day3 += Number(d.day3) || 0
+    c.day7 += Number(d.day7) || 0
+    c.trials += Number(d.trials) || 0
+    c.subsMonthly += Number(d.subs_monthly) || 0
+    c.subsAnnual += Number(d.subs_annual) || 0
+  }
+
+  // O que as contas autorizadas mostram, por dia: nunca menos que isso.
+  const linkedSignups = new Map(), linkedTrials = new Map()
+  const bump = (map, code, day) => map.set(`${code}|${day}`, (map.get(`${code}|${day}`) ?? 0) + 1)
+  const perCode = new Map(links.map(l => [l.code, { linked: 0, paid: 0, trialsLinked: 0, trialToPaid: 0 }]))
+  for (const a of accounts) {
+    const agg = perCode.get(a.code)
+    if (!agg) continue
+    const inPeriod = a.day !== null
+    if (inPeriod) {
+      agg.linked += 1
+      if (a.paid) agg.paid += 1
+      bump(linkedSignups, a.code, a.day ?? NO_DAY)
+    }
+    const trialDay = a.trialDay ?? (a.trial && inPeriod && a.day === undefined ? NO_DAY : null)
+    if (trialDay) {
+      agg.trialsLinked += 1
+      if (a.converted ?? (a.trial && a.paid)) agg.trialToPaid += 1
+      bump(linkedTrials, a.code, trialDay)
+    }
+  }
+  for (const [key, n] of linkedSignups) { const [code, day] = key.split('|'); const c = cell(code, day); c.signups = Math.max(c.signups, n) }
+  for (const [key, n] of linkedTrials) { const [code, day] = key.split('|'); const c = cell(code, day); c.trials = Math.max(c.trials, n) }
+
+  // O livro de pagamentos: contagens e dinheiro. Assinaturas novas nunca
+  // ficam abaixo do que o livro mostra para aquele dia.
+  const ledgerNew = new Map()
+  for (const e of events) {
+    const code = known.has(e.code) ? e.code : UNKNOWN_CODE
+    const c = cell(code, e.day)
+    if (e.kind === 'new') bump(ledgerNew, `${code}|${e.day}`, e.plan === 'annual' ? 'subsAnnual' : 'subsMonthly')
+    else if (e.kind === 'renewal') c.renewals += 1
+    else if (e.kind === 'cancel') c.cancels += 1
+    else if (e.kind === 'refund') c.refunds += 1
+    addMoney(c.revenue, e)
+  }
+  for (const [key, n] of ledgerNew) {
+    const [code, day, metric] = key.split('|')
+    const c = cell(code, day)
+    c[metric] = Math.max(c[metric], n)
+  }
+
+  // Origem não identificada: o total do dia menos o que veio de anúncio.
+  if (totalsByDay) {
+    const fromAds = { signups: new Map(), trials: new Map() }
+    for (const c of cells.values()) {
+      if (c.code === UNKNOWN_CODE) continue
+      fromAds.signups.set(c.day, (fromAds.signups.get(c.day) ?? 0) + c.signups)
+      fromAds.trials.set(c.day, (fromAds.trials.get(c.day) ?? 0) + c.trials)
+    }
+    for (const metric of ['signups', 'trials']) {
+      for (const [day, total] of Object.entries(totalsByDay[metric] ?? {})) {
+        const rest = Math.max(0, (Number(total) || 0) - (fromAds[metric].get(day) ?? 0))
+        if (rest) cell(UNKNOWN_CODE, day)[metric] = rest
+      }
+    }
+  }
+
+  const sumCells = code => {
+    const total = { ...zeroMetrics(), revenue: {} }
+    for (const c of cells.values()) {
+      if (c.code !== code) continue
+      for (const k of METRICS) total[k] += c[k]
+      mergeMoney(total.revenue, c.revenue)
+    }
+    return total
+  }
+
+  const rows = links.map(l => {
+    const sums = sumCells(l.code)
+    const agg = perCode.get(l.code)
+    const signups = Math.max(sums.signups, agg.linked)
+    return {
+      code: l.code, name: l.name, createdAt: l.created_at ?? null, archived: Boolean(l.archived_at), link: campaignLink(l.code),
+      ...sums, signups,
+      subs: sums.subsMonthly + sums.subsAnnual,
+      linked: agg.linked, paid: agg.paid, trialToPaid: agg.trialToPaid,
+      signupRate: pct(signups, sums.visits),
+      paidRate: pct(agg.paid, agg.linked),
+      trialToPaidRate: pct(agg.trialToPaid, agg.trialsLinked),
+    }
+  })
+  rows.sort((a, b) => Number(a.archived) - Number(b.archived) || b.signups - a.signups || b.visits - a.visits || a.code.localeCompare(b.code))
+
+  const sumRows = list => {
+    const t = { ...zeroMetrics(), subs: 0, linked: 0, paid: 0, trialToPaid: 0, revenue: {} }
+    let trialsLinked = 0
+    for (const r of list) {
+      for (const k of [...METRICS, 'subs', 'linked', 'paid', 'trialToPaid']) t[k] += r[k]
+      mergeMoney(t.revenue, r.revenue)
+      trialsLinked += perCode.get(r.code)?.trialsLinked ?? 0
+    }
+    return { ...t, signupRate: pct(t.signups, t.visits), paidRate: pct(t.paid, t.linked), trialToPaidRate: pct(t.trialToPaid, trialsLinked) }
+  }
+
+  const unknownSums = sumCells(UNKNOWN_CODE)
+  const unknown = { code: UNKNOWN_CODE, ...unknownSums, subs: unknownSums.subsMonthly + unknownSums.subsAnnual }
+  for (const k of UNKNOWN_BLANK) unknown[k] = null
+
+  const days = [...cells.values()]
+    .filter(c => c.day !== NO_DAY && (METRICS.some(k => c[k]) || Object.keys(c.revenue).length))
+    .map(c => (c.code === UNKNOWN_CODE ? { ...c, ...Object.fromEntries(UNKNOWN_BLANK.map(k => [k, null])) } : c))
+    .sort((a, b) => b.day.localeCompare(a.day) || Number(a.code === UNKNOWN_CODE) - Number(b.code === UNKNOWN_CODE) || a.code.localeCompare(b.code))
+
+  const currencies = [...new Set([...rows, unknown].flatMap(r => Object.keys(r.revenue)))].sort((a, b) => Number(b === 'brl') - Number(a === 'brl') || a.localeCompare(b))
+  return { rows, unknown, totals: sumRows(rows), days, currencies }
+}
+
+// ── Planilhas ───────────────────────────────────────────────────────────
+// `L`: os rótulos ({ code, name, link, unknown, visits, ..., received:
+// (plano, moeda) => texto, refunded: (plano, moeda) => texto }).
+const CSV_METRICS = ['visits', 'signupStarts', 'signups', 'firstOpens', 'day3', 'day7', 'trials', 'subsMonthly', 'subsAnnual', 'renewals', 'cancels', 'refunds']
+const cents = n => Math.round(Number(n) || 0) / 100
+const blank = v => (v === null || v === undefined ? '' : v)
+
+function moneyColumns(currencies) {
+  return currencies.flatMap(cur => PLANS.flatMap(plan => [['received', plan, cur], ['refunded', plan, cur]]))
+}
+function moneyHead(currencies, L) {
+  return moneyColumns(currencies).map(([side, plan, cur]) => L[side](plan, cur.toUpperCase()))
+}
+function moneyCells(revenue, currencies) {
+  return moneyColumns(currencies).map(([side, plan, cur]) => cents(revenue?.[cur]?.[plan]?.[side]))
+}
+
+// Uma linha por anúncio (totais do período) + origem não identificada.
+export function reportCsvRows(report, L) {
+  const currencies = report.currencies ?? []
   return [
-    head,
-    ...report.rows.map(r => [r.code, r.name, r.link, r.visits, r.signups, r.linked, r.trials, r.paid]),
+    [L.code, L.name, L.link, ...CSV_METRICS.map(k => L[k]), L.linked, L.trialToPaid, L.paid, ...moneyHead(currencies, L)],
+    ...report.rows.map(r => [r.code, r.name, r.link, ...CSV_METRICS.map(k => blank(r[k])), r.linked, r.trialToPaid, r.paid, ...moneyCells(r.revenue, currencies)]),
+    ...(report.unknown ? [['', L.unknown, '', ...CSV_METRICS.map(k => blank(report.unknown[k])), '', '', '', ...moneyCells(report.unknown.revenue, currencies)]] : []),
   ]
+}
+
+// Uma linha por dia e por anúncio (só dias com movimento).
+export function dailyCsvRows(report, L) {
+  const currencies = report.currencies ?? []
+  const names = new Map(report.rows.map(r => [r.code, r.name]))
+  return [
+    [L.day, L.code, L.name, ...CSV_METRICS.map(k => L[k]), ...moneyHead(currencies, L)],
+    ...(report.days ?? []).map(d => [d.day, d.code, d.code === UNKNOWN_CODE ? L.unknown : (names.get(d.code) ?? ''), ...CSV_METRICS.map(k => blank(d[k])), ...moneyCells(d.revenue, currencies)]),
+  ]
+}
+
+// ── Contato publicitário ────────────────────────────────────────────────
+// contacts: [{ name, email, phone, byEmail, byPhone, since }] — só de quem
+// autorizou. O e-mail só sai para quem escolheu e-mail; o telefone, para
+// quem escolheu telefone/WhatsApp.
+export function contactsCsvRows(contacts, L) {
+  return [
+    [L.name, L.email, L.phone, L.channels, L.since],
+    ...contacts.map(c => [
+      c.name ?? '', c.byEmail ? (c.email ?? '') : '', c.byPhone ? (c.phone ?? '') : '',
+      [c.byEmail ? L.channelEmail : null, c.byPhone ? L.channelPhone : null].filter(Boolean).join(' + '),
+      c.since ?? '',
+    ]),
+  ]
+}
+
+export const AD_CONTACT_PURPOSES = ['ad_contact_email', 'ad_contact_phone']
+
+// Monta a lista a partir do registro de consentimento (vale a resposta mais
+// recente de cada pessoa em cada canal). Entra quem tem pelo menos um canal
+// ligado; telefone sem número guardado não conta como canal.
+//   consents: [{ user_id, purpose, granted, created_at }] em ordem de data
+//   phones:   [{ user_id, phone }]   profiles: [{ user_id, name, deleted_at }]
+//   users:    [{ id, email, name }]
+export function buildContacts({ consents = [], phones = [], profiles = [], users = [] } = {}) {
+  const latest = new Map()
+  for (const c of [...consents].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))) {
+    if (!AD_CONTACT_PURPOSES.includes(c.purpose)) continue
+    if (!latest.has(c.user_id)) latest.set(c.user_id, {})
+    latest.get(c.user_id)[c.purpose] = c
+  }
+  const phoneOf = new Map(phones.map(p => [p.user_id, p.phone]))
+  const profileOf = new Map(profiles.map(p => [p.user_id, p]))
+  const userOf = new Map(users.map(u => [u.id, u]))
+  const out = []
+  for (const [userId, answers] of latest) {
+    const user = userOf.get(userId)
+    const profile = profileOf.get(userId)
+    if (!user || profile?.deleted_at) continue
+    const byEmail = answers.ad_contact_email?.granted === true && !!user.email
+    const phone = phoneOf.get(userId) ?? ''
+    const byPhone = answers.ad_contact_phone?.granted === true && !!phone
+    if (!byEmail && !byPhone) continue
+    const since = [byEmail ? answers.ad_contact_email.created_at : null, byPhone ? answers.ad_contact_phone.created_at : null].filter(Boolean).sort()[0]
+    out.push({ name: profile?.name || user.name || '', email: byEmail ? user.email : '', phone: byPhone ? phone : '', byEmail, byPhone, since: String(since ?? '').slice(0, 10) })
+  }
+  return out.sort((a, b) => b.since.localeCompare(a.since) || a.name.localeCompare(b.name))
+}
+
+// Telefone do contato publicitário: só dígitos, com + opcional na frente.
+// '' quando não parece um telefone (de 10 a 15 dígitos).
+export function cleanPhone(raw) {
+  const text = String(raw ?? '').trim()
+  const digits = text.replace(/\D/g, '')
+  if (digits.length < 10 || digits.length > 15) return ''
+  return `${text.startsWith('+') ? '+' : ''}${digits}`
 }

@@ -31,6 +31,10 @@
       "schedule": "*/15 * * * *"
     },
     {
+      "path": "/api/billing-reconcile",
+      "schedule": "17 * * * *"
+    },
+    {
       "path": "/api/expire-access-grants",
       "schedule": "0 6 * * *"
     },
@@ -63,6 +67,9 @@
     },
     "api/retention.js": {
       "maxDuration": 60
+    },
+    "api/billing-reconcile.js": {
+      "maxDuration": 120
     },
     "api/delete-account.js": {
       "maxDuration": 60

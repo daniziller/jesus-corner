@@ -73,6 +73,22 @@ check('Campanhas com a segunda etapa: passa do portão e responde como "campaign
 const comumCamp = await call('campaigns.js', comum.aal2, { op: 'report', days: 30 })
 check('conta comum em Campanhas: 403', [comumCamp.code, comumCamp.body], [403, { error: 'forbidden' }])
 
+// Contato publicitário: a única lista com pessoas. Estar em Campanhas não
+// basta — precisa estar também em CAMPAIGN_CONTACT_VIEWER_EMAILS.
+delete process.env.CAMPAIGN_CONTACT_VIEWER_EMAILS
+const semLista = await call('campaigns.js', agencia.aal2, { op: 'contacts' })
+check('agência sem permissão de contato: o relatório diz que não vê e a lista responde 403', [comMfa.body?.contacts, semLista.code, semLista.body], [false, 403, { error: 'forbidden' }])
+process.env.CAMPAIGN_CONTACT_VIEWER_EMAILS = 'agencia@teste.dev, leitora@teste.dev'
+const comLista = await call('campaigns.js', agencia.aal2, { op: 'contacts' })
+const comListaRel = await call('campaigns.js', agencia.aal2, { op: 'report', days: 30 })
+check('agência com permissão de contato: vê a lista', [comLista.code, Array.isArray(comLista.body?.contacts), comListaRel.body?.contacts], [200, true, true])
+const listaSemMfa = await call('campaigns.js', agencia.aal1, { op: 'contacts' })
+check('lista de contato sem a segunda etapa: 403', [listaSemMfa.code, listaSemMfa.body], [403, { error: 'mfa_required' }])
+const comumLista = await call('campaigns.js', comum.aal2, { op: 'contacts' })
+check('estar só na lista de contato, sem Campanhas, não dá acesso', [comumLista.code, comumLista.body], [403, { error: 'forbidden' }])
+const donaLista = await call('campaigns.js', dona.aal2, { op: 'contacts' })
+check('a dona sempre vê a lista de contato', [donaLista.code, Array.isArray(donaLista.body?.contacts)], [200, true])
+
 // Tirar o e-mail da lista tira o acesso na hora.
 process.env.CAMPAIGN_VIEWER_EMAILS = ''
 const fora = await call('campaigns.js', agencia.aal2, { op: 'report', days: 30 })

@@ -11,6 +11,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { POLICY_VERSION } from '../src/privacy/policyVersion.js'
 import { CAMPAIGN_PURPOSE, planCampaignConsent, hasCampaignAnswer, isActiveCampaign, applyCampaignPlan } from './_lib/campaignConsent.js'
+import { cleanPhone } from '../src/admin/campaignMath.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
@@ -21,7 +22,12 @@ const supabaseAdmin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_RO
 // resumo semanal. Ver src/privacy/consent.js e a migração 0083.
 // campaign_measurement: ligar à conta o código do anúncio pelo qual a pessoa
 // chegou (área Campanhas; api/_lib/campaignConsent.js e a migração 0103).
-const PURPOSES = ['terms', 'sensitive_data', 'adult', 'marketing_email', 'public_profile', 'ai_processing', 'weekly_email', CAMPAIGN_PURPOSE]
+// ad_contact_email / ad_contact_phone: aceitar contato da equipe de
+// divulgação, por canal (migração 0105). O de telefone vem com o número
+// (`phone`), que fica em ad_contact_phones; sem número válido não é gravado,
+// e desligar apaga o número.
+const AD_PHONE_PURPOSE = 'ad_contact_phone'
+const PURPOSES = ['terms', 'sensitive_data', 'adult', 'marketing_email', 'public_profile', 'ai_processing', 'weekly_email', CAMPAIGN_PURPOSE, 'ad_contact_email', AD_PHONE_PURPOSE]
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' })
@@ -79,8 +85,15 @@ export default async function handler(req, res) {
       campaignPlan = { kind: 'drop' }
     }
   }
-  const toRecord = campaignPlan.kind === 'drop' ? consents.filter(c => c.purpose !== CAMPAIGN_PURPOSE) : consents
-  if (!toRecord.length) return res.status(200).json({ ok: true, recorded: 0 })
+  // Contato por telefone: só vale com um número que pareça telefone.
+  const phoneRecord = consents.find(c => c.purpose === AD_PHONE_PURPOSE)
+  const phone = phoneRecord?.granted ? cleanPhone(phoneRecord.phone) : ''
+  const dropPhone = phoneRecord?.granted && !phone
+  const toRecord = consents.filter(c => !(campaignPlan.kind === 'drop' && c.purpose === CAMPAIGN_PURPOSE) && !(dropPhone && c.purpose === AD_PHONE_PURPOSE))
+  // `campaign`: se este envio contou como cadastro vindo de anúncio — o app
+  // usa para seguir (ou não) os passos seguintes (analytics/campaignTrack.js).
+  const campaign = campaignRecord?.campaignCode ? campaignPlan.kind === 'signup' : undefined
+  if (!toRecord.length) return res.status(200).json({ ok: true, recorded: 0, campaign })
 
   const rows = toRecord.map(c => ({
     user_id: userData.user.id,
@@ -97,11 +110,23 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'insert_failed' })
   }
 
+  // O número acompanha a autorização: liga, guarda; desliga, apaga.
+  if (phoneRecord && !dropPhone) {
+    const change = phoneRecord.granted
+      ? supabaseAdmin.from('ad_contact_phones').upsert({ user_id: userData.user.id, phone, updated_at: new Date().toISOString() })
+      : supabaseAdmin.from('ad_contact_phones').delete().eq('user_id', userData.user.id)
+    const { error: phoneErr } = await change
+    if (phoneErr) {
+      console.error('record-consent: telefone de contato não gravado:', phoneErr.message)
+      return res.status(500).json({ error: 'phone_save_failed' })
+    }
+  }
+
   try {
     await applyCampaignPlan(supabaseAdmin, userData.user.id, campaignPlan, platform)
   } catch (err) {
     console.error('record-consent: campanha não aplicada:', err.message)
   }
 
-  return res.status(200).json({ ok: true, recorded: rows.length })
+  return res.status(200).json({ ok: true, recorded: rows.length, campaign })
 }

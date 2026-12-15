@@ -3,9 +3,12 @@
 // anúncios enxerga (CAMPAIGN_VIEWER_EMAILS — api/_lib/adminAuth.js), então
 // vive num arquivo próprio, sem nada do resto do AdminScreen.
 //
-// Só totais: visitas, cadastros, testes grátis e assinaturas por código.
-// Nenhum nome, e-mail ou conta chega aqui — o servidor
-// (api/admin/campaigns.js) já devolve somado.
+// O relatório segue os quatro blocos que a agência pediu, por anúncio e por
+// dia: visitas e cadastros · uso do app · Premium · receita. São só somas —
+// nenhum nome, e-mail ou conta chega aqui; o servidor
+// (api/admin/campaigns.js) já devolve somado. A única lista com pessoas é a
+// de contato publicitário, no fim da tela: só quem autorizou esse contato,
+// e só para quem o servidor libera (ContactsCard).
 //
 // `compact`: a versão do celular (cartões no lugar da tabela).
 // `api`: de onde vêm os dados — o padrão é o servidor; a pré-visualização
@@ -14,16 +17,29 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { downloadCsvRows } from './csv'
-import { getCampaignReport, createCampaignLink, archiveCampaignLink } from './adminStore'
-import { PERIODS, NAME_MAX, normalizeCode, cleanName, validateLink, suggestCode, campaignLink, reportCsvRows } from './campaignMath'
+import { getCampaignReport, createCampaignLink, archiveCampaignLink, getCampaignContacts } from './adminStore'
+import { PERIODS, NAME_MAX, UNKNOWN_CODE, normalizeCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, reportCsvRows, dailyCsvRows, contactsCsvRows } from './campaignMath'
 
 const FONT = 'var(--font-bento)'
-const DEFAULT_API = { getCampaignReport, createCampaignLink, archiveCampaignLink }
+const DEFAULT_API = { getCampaignReport, createCampaignLink, archiveCampaignLink, getCampaignContacts }
+
+// Os quatro blocos do relatório e as colunas de cada um. `money`: colunas de
+// receita ([plano, lado]); as outras são campos da linha.
+export const GROUPS = [
+  { key: 'acquisition', cols: ['visits', 'signupStarts', 'signups', 'linked'] },
+  { key: 'usage', cols: ['firstOpens', 'day3', 'day7'] },
+  { key: 'premium', cols: ['trials', 'subsMonthly', 'subsAnnual', 'renewals', 'cancels', 'trialToPaid'] },
+  { key: 'revenue', money: [['monthly', 'received'], ['monthly', 'refunded'], ['annual', 'received'], ['annual', 'refunded']] },
+]
+const DAY_PAGE = 60
 
 export default function CampaignsSection({ lang, compact = false, api = DEFAULT_API }) {
   const C = useCallback((key, vars) => t(`admin.campaigns.${key}`, vars, lang), [lang])
-  const nf = n => Number(n ?? 0).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR')
-  const pf = n => (n == null ? '–' : `${Number(n).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR', { maximumFractionDigits: 1 })}%`)
+  const locale = lang === 'en' ? 'en-US' : 'pt-BR'
+  const nf = n => (n == null ? '–' : Number(n).toLocaleString(locale))
+  const pf = n => (n == null ? '–' : `${Number(n).toLocaleString(locale, { maximumFractionDigits: 1 })}%`)
+  const mf = (cents, cur) => (Number(cents) || 0) === 0 ? '–' : (Number(cents) / 100).toLocaleString(locale, { style: 'currency', currency: (cur || 'brl').toUpperCase() })
+  const df = day => { const [y, m, d] = String(day).split('-'); return lang === 'en' ? `${m}/${d}/${y}` : `${d}/${m}/${y}` }
 
   const [days, setDays] = useState(30)
   const [report, setReport] = useState(null)
@@ -31,16 +47,33 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   const [creating, setCreating] = useState(false)
   const [copied, setCopied] = useState('')
   const [showArchived, setShowArchived] = useState(false)
+  const [group, setGroup] = useState('acquisition')
+  const [view, setView] = useState('ads')
+  const [currencyPick, setCurrencyPick] = useState('')
+  const [dayLimit, setDayLimit] = useState(DAY_PAGE)
 
   const load = useCallback(() => {
     setError(false)
     return api.getCampaignReport({ days }).then(setReport).catch(() => setError(true))
   }, [api, days])
   useEffect(() => { load() }, [load])
+  useEffect(() => { setDayLimit(DAY_PAGE) }, [days, view, showArchived])
 
   const rows = useMemo(() => (report?.rows ?? []).filter(r => showArchived || !r.archived), [report, showArchived])
   const archivedCount = (report?.rows ?? []).filter(r => r.archived).length
   const totals = report?.totals
+  const unknown = report?.unknown
+  const currencies = report?.currencies?.length ? report.currencies : ['brl']
+  const currency = currencies.includes(currencyPick) ? currencyPick : currencies[0]
+  const names = useMemo(() => new Map((report?.rows ?? []).map(r => [r.code, r])), [report])
+  const dayRows = useMemo(() => (report?.daily ?? []).filter(d => d.code === UNKNOWN_CODE || (names.has(d.code) && (showArchived || !names.get(d.code).archived))), [report, names, showArchived])
+
+  const activeGroup = GROUPS.find(g => g.key === group)
+  const columns = activeGroup.money
+    ? activeGroup.money.map(([plan, side]) => ({ key: `${side}-${plan}`, label: C(`money.${side}`, { plan: C(`plan.${plan}`) }), value: r => mf(r.revenue?.[currency]?.[plan]?.[side], currency), strong: r => (r.revenue?.[currency]?.[plan]?.[side] ?? 0) > 0 && side === 'received' }))
+    : activeGroup.cols.map(k => ({ key: k, label: C(`col.${k}`), value: r => nf(r[k]), sub: k === 'signups' ? r => (r.signupRate == null ? null : pf(r.signupRate)) : k === 'trialToPaid' ? r => (r.trialToPaidRate == null ? null : pf(r.trialToPaidRate)) : null }))
+  const money = (r, side) => ['monthly', 'annual', 'other'].reduce((sum, plan) => sum + (r?.revenue?.[currency]?.[plan]?.[side] ?? 0), 0)
+  const hasUnknown = unknown && (['signups', 'trials', 'subsMonthly', 'subsAnnual', 'renewals', 'cancels', 'refunds'].some(k => unknown[k]) || Object.keys(unknown.revenue ?? {}).length > 0)
 
   function copy(url, code) {
     const done = () => { setCopied(code); setTimeout(() => setCopied(c => (c === code ? '' : c)), 1800) }
@@ -48,10 +81,18 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
     else window.prompt(C('copyFallback'), url)
   }
 
-  function download() {
+  // Os rótulos das planilhas (todas as colunas, não só o bloco aberto).
+  const csvLabels = () => ({
+    code: C('csvCode'), name: C('csvName'), link: C('csvLink'), day: C('csvDay'), unknown: C('unknownName'),
+    ...Object.fromEntries(['visits', 'signupStarts', 'signups', 'firstOpens', 'day3', 'day7', 'trials', 'subsMonthly', 'subsAnnual', 'renewals', 'cancels', 'refunds', 'linked', 'trialToPaid', 'paid'].map(k => [k, C(`col.${k}`)])),
+    received: (plan, cur) => `${C('money.received', { plan: C(`plan.${plan}`) })} (${cur})`,
+    refunded: (plan, cur) => `${C('money.refunded', { plan: C(`plan.${plan}`) })} (${cur})`,
+  })
+  function download(kind) {
     if (!report) return
-    const head = ['csvCode', 'csvName', 'csvLink', 'colVisits', 'colSignups', 'colLinked', 'colTrials', 'colPaid'].map(k => C(k))
-    downloadCsvRows(`campanhas-${days || 'tudo'}.csv`, reportCsvRows({ ...report, rows }, head))
+    const scoped = { ...report, rows, days: dayRows }
+    if (kind === 'days') downloadCsvRows(`campanhas-por-dia-${days || 'tudo'}.csv`, dailyCsvRows(scoped, csvLabels()))
+    else downloadCsvRows(`campanhas-${days || 'tudo'}.csv`, reportCsvRows(scoped, csvLabels()))
   }
 
   async function toggleArchive(row) {
@@ -62,11 +103,23 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   }
 
   const stats = [
-    { key: 'visits', label: C('colVisits'), value: nf(totals?.visits), sub: C('statVisitsSub'), dark: true },
-    { key: 'signups', label: C('colSignups'), value: nf(totals?.signups), sub: C('statRate', { pct: pf(totals?.signupRate) }) },
-    { key: 'trials', label: C('colTrials'), value: nf(totals?.trials), sub: C('statAmongLinked', { n: nf(totals?.linked) }) },
-    { key: 'paid', label: C('colPaid'), value: nf(totals?.paid), sub: C('statPaidRate', { pct: pf(totals?.paidRate) }), accent: true },
+    { key: 'visits', label: C('col.visits'), value: nf(totals?.visits), sub: C('statVisitsSub'), dark: true },
+    { key: 'signupStarts', label: C('col.signupStarts'), value: nf(totals?.signupStarts), sub: C('statDone', { n: nf(totals?.signups) }) },
+    { key: 'signups', label: C('col.signups'), value: nf(totals?.signups), sub: C('statRate', { pct: pf(totals?.signupRate) }) },
+    { key: 'firstOpens', label: C('col.firstOpens'), value: nf(totals?.firstOpens), sub: C('statReturn', { d3: nf(totals?.day3), d7: nf(totals?.day7) }) },
+    { key: 'trials', label: C('col.trials'), value: nf(totals?.trials), sub: C('statTrialToPaid', { n: nf(totals?.trialToPaid) }) },
+    { key: 'subs', label: C('statNewSubs'), value: nf(totals?.subs), sub: C('statPlans', { m: nf(totals?.subsMonthly), a: nf(totals?.subsAnnual) }) },
+    { key: 'renewals', label: C('col.renewals'), value: nf(totals?.renewals), sub: C('statCancels', { n: nf(totals?.cancels) }) },
+    { key: 'revenue', label: C('statRevenue'), value: mf(money(totals, 'received'), currency), sub: C('statRefunded', { v: mf(money(totals, 'refunded'), currency) }), accent: true },
   ]
+
+  const tableRows = view === 'days'
+    ? dayRows.slice(0, dayLimit).map(d => ({ id: `${d.day}|${d.code}`, row: d, day: d.day, ad: d.code === UNKNOWN_CODE ? null : names.get(d.code) }))
+    : [
+      ...rows.map(r => ({ id: r.code, row: r, ad: r })),
+      ...(hasUnknown ? [{ id: 'unknown', row: unknown, ad: null }] : []),
+    ]
+  const grid = { gridTemplateColumns: `${view === 'days' ? '84px ' : ''}minmax(0, 1fr) repeat(${columns.length}, ${columns.length > 4 ? 84 : 104}px)` }
 
   return (
     <div style={{ ...s.body, ...(compact ? s.bodyCompact : null) }}>
@@ -87,10 +140,16 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
             <button key={p} type="button" aria-pressed={days === p} style={{ ...s.chip, ...(days === p ? s.chipOn : null) }} onClick={() => setDays(p)}>{C(`period.${p}`)}</button>
           ))}
         </div>
-        <button type="button" style={s.ghostBtn} onClick={download} disabled={!rows.length}>
-          <AppIcon name="Download" size={14} color="var(--bento-t2)" />
-          {C('downloadBtn')}
-        </button>
+        <div style={s.chips}>
+          <button type="button" style={s.ghostBtn} onClick={() => download('ads')} disabled={!rows.length}>
+            <AppIcon name="Download" size={14} color="var(--bento-t2)" />
+            {C('downloadBtn')}
+          </button>
+          <button type="button" style={s.ghostBtn} onClick={() => download('days')} disabled={!dayRows.length}>
+            <AppIcon name="Download" size={14} color="var(--bento-t2)" />
+            {C('downloadDaysBtn')}
+          </button>
+        </div>
       </div>
 
       {error && <p style={s.error}>{C('loadError')}</p>}
@@ -100,7 +159,7 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
         <>
           <div style={{ ...s.stats, ...(compact ? s.statsCompact : null) }}>
             {stats.map(st => (
-              <div key={st.key} style={{ ...s.stat, ...(st.dark ? s.statDark : null) }}>
+              <div key={st.key} style={{ ...s.stat, ...(st.dark ? s.statDark : null) }} data-stat={st.key}>
                 <p style={{ ...s.statLabel, ...(st.dark ? { color: 'rgba(255,255,255,.5)' } : null) }}>{st.label}</p>
                 <p style={{ ...s.statValue, ...(st.dark ? { color: '#fff' } : null), ...(st.accent ? { color: 'var(--bento-accent)' } : null) }}>{st.value}</p>
                 <p style={{ ...s.statSub, ...(st.dark ? { color: 'rgba(255,255,255,.6)' } : null) }}>{st.sub}</p>
@@ -109,8 +168,12 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
           </div>
 
           <div style={s.card}>
-            <div style={s.cardHead}>
-              <p style={s.kicker}>{C('tableTitle')}</p>
+            <div style={{ ...s.cardHead, flexWrap: 'wrap' }}>
+              <div style={s.chips} role="group" aria-label={C('viewLabel')}>
+                {['ads', 'days'].map(v => (
+                  <button key={v} type="button" aria-pressed={view === v} style={{ ...s.tab, ...(view === v ? s.tabOn : null) }} onClick={() => setView(v)}>{C(`view.${v}`)}</button>
+                ))}
+              </div>
               {archivedCount > 0 && (
                 <button type="button" style={s.linkBtn} onClick={() => setShowArchived(v => !v)}>
                   {showArchived ? C('hideArchived') : C('showArchived', { n: archivedCount })}
@@ -118,7 +181,17 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
               )}
             </div>
 
-            {rows.length === 0 ? (
+            <div style={{ ...s.chips, margin: '10px 0 4px' }} role="group" aria-label={C('groupLabel')}>
+              {GROUPS.map(g => (
+                <button key={g.key} type="button" aria-pressed={group === g.key} style={{ ...s.chipSmall, ...(group === g.key ? s.chipOn : null) }} onClick={() => setGroup(g.key)}>{C(`group.${g.key}`)}</button>
+              ))}
+              {group === 'revenue' && currencies.length > 1 && currencies.map(cur => (
+                <button key={cur} type="button" aria-pressed={currency === cur} style={{ ...s.chipSmall, ...(currency === cur ? s.chipOn : null) }} onClick={() => setCurrencyPick(cur)}>{cur.toUpperCase()}</button>
+              ))}
+            </div>
+            <p style={s.groupNote}>{C(`groupNote.${group}`)}</p>
+
+            {rows.length === 0 && view === 'ads' ? (
               <div style={s.empty}>
                 <AppIcon name="Megaphone" size={24} color="var(--bento-t4)" />
                 <p style={s.emptyTitle}>{C('emptyTitle')}</p>
@@ -128,16 +201,21 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
                   {C('createBtn')}
                 </button>
               </div>
+            ) : tableRows.length === 0 ? (
+              <p style={s.hint}>{C('emptyDays')}</p>
             ) : compact ? (
               <div style={{ display: 'flex', flexDirection: 'column' }} data-celular="">
-                {rows.map((r, i) => (
-                  <div key={r.code} style={{ ...s.mRow, ...(i === 0 ? { borderTop: 'none', paddingTop: 8 } : null), ...(r.archived ? { opacity: 0.55 } : null) }}>
-                    <AdCell row={r} C={C} copied={copied === r.code} onCopy={() => copy(r.link, r.code)} onArchive={() => toggleArchive(r)} />
-                    <div style={s.mNums}>
-                      {[['colVisits', r.visits], ['colSignups', r.signups], ['colTrials', r.trials], ['colPaid', r.paid]].map(([k, v]) => (
-                        <div key={k} style={s.mNum}>
-                          <p style={{ ...s.mNumValue, ...(k === 'colPaid' && v > 0 ? { color: 'var(--bento-accent)' } : null) }}>{nf(v)}</p>
-                          <p style={s.mNumLabel}>{C(k)}</p>
+                {tableRows.map(({ id, row, ad, day }, i) => (
+                  <div key={id} style={{ ...s.mRow, ...(i === 0 ? { borderTop: 'none', paddingTop: 8 } : null), ...(ad?.archived ? { opacity: 0.55 } : null) }}>
+                    {day && <p style={s.dayTag}>{df(day)}</p>}
+                    {!ad ? <UnknownCell C={C} /> : view === 'days'
+                      ? <div style={s.adTop}><span style={s.code}>{ad.code}</span><span style={s.adName}>{ad.name}</span></div>
+                      : <AdCell row={ad} C={C} copied={copied === ad.code} onCopy={() => copy(ad.link, ad.code)} onArchive={() => toggleArchive(ad)} />}
+                    <div style={{ ...s.mNums, gridTemplateColumns: `repeat(${columns.length > 4 ? 3 : columns.length === 3 ? 3 : 2}, minmax(0, 1fr))` }}>
+                      {columns.map(col => (
+                        <div key={col.key} style={s.mNum}>
+                          <p style={{ ...s.mNumValue, ...(col.strong?.(row) ? { color: 'var(--bento-accent)' } : null) }}>{col.value(row)}</p>
+                          <p style={s.mNumLabel}>{col.label}</p>
                         </div>
                       ))}
                     </div>
@@ -145,34 +223,50 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
                 ))}
               </div>
             ) : (
-              <div role="table" aria-label={C('tableTitle')}>
-                <div role="row" style={{ ...s.tRow, ...s.tHead }}>
+              <div role="table" aria-label={C(`view.${view}`)}>
+                <div role="row" style={{ ...s.tRow, ...grid, ...s.tHead }}>
+                  {view === 'days' && <span role="columnheader" style={s.th}>{C('csvDay')}</span>}
                   <span role="columnheader" style={s.th}>{C('colAd')}</span>
-                  {['colVisits', 'colSignups', 'colLinked', 'colTrials', 'colPaid'].map(k => <span key={k} role="columnheader" style={{ ...s.th, textAlign: 'right' }}>{C(k)}</span>)}
+                  {columns.map(col => <span key={col.key} role="columnheader" style={{ ...s.th, textAlign: 'right' }}>{col.label}</span>)}
                 </div>
-                {rows.map(r => (
-                  <div key={r.code} role="row" style={{ ...s.tRow, ...(r.archived ? { opacity: 0.55 } : null) }}>
+                {tableRows.map(({ id, row, ad, day }) => (
+                  <div key={id} role="row" style={{ ...s.tRow, ...grid, ...(ad?.archived ? { opacity: 0.55 } : null) }} data-linha={id}>
+                    {day && <span role="cell" style={s.dayCell}>{df(day)}</span>}
                     <span role="cell" style={{ minWidth: 0 }}>
-                      <AdCell row={r} C={C} copied={copied === r.code} onCopy={() => copy(r.link, r.code)} onArchive={() => toggleArchive(r)} />
+                      {!ad ? <UnknownCell C={C} /> : view === 'days'
+                        ? <div style={s.adTop}><span style={s.code}>{ad.code}</span><span style={s.adName}>{ad.name}</span></div>
+                        : <AdCell row={ad} C={C} copied={copied === ad.code} onCopy={() => copy(ad.link, ad.code)} onArchive={() => toggleArchive(ad)} />}
                     </span>
-                    <span role="cell" style={s.td}>{nf(r.visits)}</span>
-                    <span role="cell" style={s.td}>{nf(r.signups)}<small style={s.tdSub}>{pf(r.signupRate)}</small></span>
-                    <span role="cell" style={s.td}>{nf(r.linked)}</span>
-                    <span role="cell" style={s.td}>{nf(r.trials)}</span>
-                    <span role="cell" style={{ ...s.td, ...(r.paid > 0 ? { color: 'var(--bento-accent)' } : null) }}>{nf(r.paid)}<small style={s.tdSub}>{pf(r.paidRate)}</small></span>
+                    {columns.map(col => (
+                      <span key={col.key} role="cell" style={{ ...s.td, ...(col.strong?.(row) ? { color: 'var(--bento-accent)' } : null) }}>
+                        {col.value(row)}
+                        {col.sub?.(row) && <small style={s.tdSub}>{col.sub(row)}</small>}
+                      </span>
+                    ))}
                   </div>
                 ))}
+                {view === 'ads' && rows.length > 1 && (
+                  <div role="row" style={{ ...s.tRow, ...grid, ...s.tTotal }} data-linha="total">
+                    <span role="cell" style={s.totalLabel}>{C('totalRow')}</span>
+                    {columns.map(col => <span key={col.key} role="cell" style={s.td}>{col.value(totals)}</span>)}
+                  </div>
+                )}
               </div>
+            )}
+            {view === 'days' && dayRows.length > dayLimit && (
+              <button type="button" style={{ ...s.linkBtn, marginTop: 12 }} onClick={() => setDayLimit(n => n + DAY_PAGE)}>{C('showMoreDays', { n: dayRows.length - dayLimit })}</button>
             )}
           </div>
 
           <div style={s.legend}>
             <p style={s.kicker}>{C('legendTitle')}</p>
-            {['Visits', 'Signups', 'Linked', 'Trials', 'Paid'].map(k => (
-              <p key={k} style={s.legendRow}><strong style={s.legendTerm}>{C(`col${k}`)}</strong> {C(`legend${k}`)}</p>
+            {['visits', 'signupStarts', 'signups', 'linked', 'firstOpens', 'day3', 'trials', 'subsMonthly', 'renewals', 'cancels', 'trialToPaid', 'revenue', 'unknown', 'installs'].map(k => (
+              <p key={k} style={s.legendRow}><strong style={s.legendTerm}>{C(`legendTerm.${k}`)}</strong> {C(`legend.${k}`)}</p>
             ))}
             <p style={s.legendNote}>{C('legendPrivacy')}</p>
           </div>
+
+          <ContactsCard C={C} api={api} compact={compact} canSee={report.contacts === true} />
         </>
       )}
 
@@ -185,6 +279,73 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
           copied={copied}
           onClose={created => { setCreating(false); if (created) load() }}
         />
+      )}
+    </div>
+  )
+}
+
+function UnknownCell({ C }) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div style={s.adTop}>
+        <span style={{ ...s.code, background: 'var(--bento-line)', color: 'var(--bento-t2)' }}>?</span>
+        <span style={s.adName}>{C('unknownName')}</span>
+      </div>
+      <p style={s.unknownHint}>{C('unknownHint')}</p>
+    </div>
+  )
+}
+
+// Contato publicitário: a única lista com pessoas desta área. Só entra quem
+// marcou, no cadastro ou em Privacidade, que aceita esse contato — com o
+// canal que escolheu. A lista só é pedida ao servidor quando alguém clica
+// (cada pedido fica no registro de acessos do painel) e não traz de qual
+// anúncio a pessoa veio.
+function ContactsCard({ C, api, compact, canSee }) {
+  const [list, setList] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  if (!canSee) return null
+
+  async function open() {
+    setBusy(true); setError(false)
+    try { setList((await api.getCampaignContacts()).contacts ?? []) } catch { setError(true) } finally { setBusy(false) }
+  }
+  function download() {
+    downloadCsvRows('contato-publicitario.csv', contactsCsvRows(list ?? [], { name: C('contacts.name'), email: C('contacts.email'), phone: C('contacts.phone'), channels: C('contacts.channels'), since: C('contacts.since'), channelEmail: C('contacts.channelEmail'), channelPhone: C('contacts.channelPhone') }))
+  }
+  const channels = c => [c.byEmail ? C('contacts.channelEmail') : null, c.byPhone ? C('contacts.channelPhone') : null].filter(Boolean).join(' · ')
+
+  return (
+    <div style={s.card} data-cartao="contatos">
+      <div style={{ ...s.cardHead, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ minWidth: 0 }}>
+          <p style={s.kicker}>{C('contacts.title')}</p>
+          <p style={{ ...s.groupNote, margin: '8px 0 0' }}>{C('contacts.subtitle')}</p>
+        </div>
+        {list === null
+          ? <button type="button" style={s.ghostBtn} onClick={open} disabled={busy}>{busy ? C('contacts.loading') : C('contacts.open')}</button>
+          : <button type="button" style={s.ghostBtn} onClick={download} disabled={!list.length}><AppIcon name="Download" size={14} color="var(--bento-t2)" />{C('contacts.download')}</button>}
+      </div>
+      {error && <p style={{ ...s.error, marginTop: 10 }}>{C('contacts.error')}</p>}
+      {list && list.length === 0 && <p style={s.hint}>{C('contacts.empty')}</p>}
+      {list && list.length > 0 && (
+        <div role="table" aria-label={C('contacts.title')} style={{ marginTop: 8 }}>
+          {!compact && (
+            <div role="row" style={{ ...s.tRow, ...s.cGrid, ...s.tHead }}>
+              {['name', 'email', 'phone', 'channels'].map(k => <span key={k} role="columnheader" style={s.th}>{C(`contacts.${k}`)}</span>)}
+            </div>
+          )}
+          {list.slice(0, 50).map((c, i) => (
+            <div key={i} role="row" style={compact ? s.mRow : { ...s.tRow, ...s.cGrid }}>
+              <span role="cell" style={s.cName}>{c.name || '–'}</span>
+              <span role="cell" style={s.cText}>{c.byEmail ? c.email : '–'}</span>
+              <span role="cell" style={s.cText}>{c.byPhone && c.phone ? c.phone : '–'}</span>
+              <span role="cell" style={s.cText}>{channels(c)}</span>
+            </div>
+          ))}
+          {list.length > 50 && <p style={s.hint}>{C('contacts.more', { n: list.length - 50 })}</p>}
+        </div>
       )}
     </div>
   )
@@ -258,6 +419,15 @@ function CreateLinkDialog({ C, existingCodes, create, onCopy, copied, onClose })
               <AppIcon name={copied === done.code ? 'Check' : 'Copy'} size={15} color="var(--bento-ink)" />
               {copied === done.code ? C('copied') : C('copyLink')}
             </button>
+            <div style={{ ...s.linkBox, background: 'var(--bento-line)' }}>
+              <span style={{ ...s.linkBoxLabel, color: 'var(--bento-t4)' }}>{C('utmLabel')}</span>
+              <span style={{ ...s.linkBoxText, color: 'var(--bento-ink)', fontSize: 11.5 }}>{campaignLinkWithUtm(done.code)}</span>
+              <button type="button" style={{ ...s.miniBtn, alignSelf: 'flex-start', background: 'var(--bento-card)' }} onClick={() => onCopy(campaignLinkWithUtm(done.code), `${done.code}-utm`)}>
+                <AppIcon name={copied === `${done.code}-utm` ? 'Check' : 'Copy'} size={12} color={copied === `${done.code}-utm` ? '#2E8B57' : 'var(--bento-t3)'} />
+                {copied === `${done.code}-utm` ? C('copied') : C('copy')}
+              </button>
+              <span style={s.fieldHint}>{C('utmHint')}</span>
+            </div>
             <p style={s.dialogHint}>{C('createdHint')}</p>
           </>
         ) : (
@@ -314,8 +484,20 @@ const s = {
   card:        { borderRadius: 24, background: 'var(--bento-card)', padding: '18px 20px' },
   cardHead:    { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, margin: '0 0 6px' },
   kicker:      { font: `800 10.5px/1 ${FONT}`, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: 0 },
-  tRow:        { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 76px 96px 96px 76px 96px', alignItems: 'center', gap: 8, padding: '13px 0', borderTop: '1px solid var(--bento-line)' },
+  tRow:        { display: 'grid', alignItems: 'center', gap: 8, padding: '13px 0', borderTop: '1px solid var(--bento-line)' },
   tHead:       { borderTop: 'none', padding: '8px 0 10px' },
+  tTotal:      { borderTop: '2px solid var(--bento-divider)' },
+  totalLabel:  { font: `800 11px/1 ${FONT}`, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--bento-t3)' },
+  tab:         { border: 'none', background: 'none', borderRadius: 10, padding: '8px 12px', font: `800 13px/1 ${FONT}`, color: 'var(--bento-t4)', cursor: 'pointer' },
+  tabOn:       { background: 'var(--bento-line)', color: 'var(--bento-ink)' },
+  chipSmall:   { border: 'none', background: 'var(--bento-line)', borderRadius: 999, padding: '7px 12px', font: `700 11.5px/1 ${FONT}`, color: 'var(--bento-t3)', cursor: 'pointer' },
+  groupNote:   { font: `500 12px/1.45 ${FONT}`, color: 'var(--bento-t3)', margin: '6px 0 4px' },
+  dayCell:     { font: `700 12px/1 ${FONT}`, color: 'var(--bento-t2)', fontVariantNumeric: 'tabular-nums' },
+  dayTag:      { font: `800 11px/1 ${FONT}`, color: 'var(--bento-t3)', margin: 0 },
+  unknownHint: { font: `500 11.5px/1.35 ${FONT}`, color: 'var(--bento-t3)', margin: '6px 0 0' },
+  cGrid:       { gridTemplateColumns: 'minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .9fr)' },
+  cName:       { font: `700 13px/1.25 ${FONT}`, color: 'var(--bento-ink)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  cText:       { font: `500 12.5px/1.25 ${FONT}`, color: 'var(--bento-t2)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   th:          { font: `700 10px/1.2 ${FONT}`, letterSpacing: '.3px', textTransform: 'uppercase', color: 'var(--bento-t4)' },
   td:          { font: `800 15px/1 ${FONT}`, color: 'var(--bento-ink)', textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 },
   tdSub:       { font: `600 10.5px/1 ${FONT}`, color: 'var(--bento-t4)' },
@@ -327,7 +509,7 @@ const s = {
   adLink:      { font: '500 11.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace', color: 'var(--bento-t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 },
   miniBtn:     { flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4, border: 'none', borderRadius: 7, background: 'var(--bento-line)', padding: '4px 8px', font: `700 10.5px/1 ${FONT}`, color: 'var(--bento-t2)', cursor: 'pointer' },
   mRow:        { display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 0', borderTop: '1px solid var(--bento-line)' },
-  mNums:       { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 },
+  mNums:       { display: 'grid', gap: 6 },
   mNum:        { borderRadius: 12, background: 'var(--bento-line)', padding: '9px 8px', minWidth: 0 },
   mNumValue:   { font: `800 16px/1 ${FONT}`, color: 'var(--bento-ink)', margin: '0 0 5px' },
   mNumLabel:   { font: `600 9.5px/1.15 ${FONT}`, color: 'var(--bento-t3)', margin: 0 },

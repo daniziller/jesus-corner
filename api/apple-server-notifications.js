@@ -8,6 +8,7 @@
 // a forma de extrair os campos da notificação decodificada.
 import { createClient } from '@supabase/supabase-js'
 import { decodeSignedNotification, decodeSignedTransaction, getSubscriptionStatuses, mapAppleSubscriptionState, appleCancelAtPeriodEnd, findSubscriptionStatus, Environment } from './_lib/apple.js'
+import { appleEvents, recordBillingEvents } from './_lib/billingLedger.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
@@ -66,7 +67,7 @@ export default async function handler(req, res) {
   // não pode falhar por isso.
   const { data: rows, error: findErr } = await supabaseAdmin
     .from('subscriptions')
-    .select('user_id')
+    .select('user_id, plan, amount_cents, currency')
     .eq('apple_original_transaction_id', originalTransactionId)
     .limit(1)
   const existing = rows?.[0] ?? null
@@ -92,6 +93,17 @@ export default async function handler(req, res) {
     console.error('Failed to update subscription from Apple notification:', updateErr.message)
     return res.status(500).json({ error: 'update_failed' })
   }
+
+  // Livro de pagamentos (relatório de Campanhas): assinatura nova,
+  // renovação, cancelamento e reembolso. Nunca lança. Compras de teste
+  // (Sandbox) ficam de fora.
+  if (environment !== Environment.SANDBOX) await recordBillingEvents(supabaseAdmin, appleEvents({
+    notificationType: notification.notificationType,
+    subtype: notification.subtype,
+    transaction,
+    sub: existing,
+    signedDateMs: Number(notification.signedDate) || Date.now(),
+  }))
 
   return res.status(200).json({ received: true })
 }

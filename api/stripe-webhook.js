@@ -12,6 +12,7 @@ export const config = { api: { bodyParser: false } }
 
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
+import { stripeCancelEvent, recordBillingEvents } from './_lib/billingLedger.js'
 
 // apiVersion fixado pra bater com o que a conta Stripe já usa (checado via
 // header stripe-version numa chamada de teste) — evita o SDK e a conta
@@ -87,6 +88,11 @@ async function upsertFromSubscription(subscription, eventCreatedSeconds) {
   // Falhou: responde erro pro Stripe tentar de novo (ver o catch do
   // handler) — antes respondia "ok" e o pagante ficava sem acesso.
   if (error) throw new Error(`Failed to upsert subscription: ${error.message}`)
+
+  // Livro de pagamentos (relatório de Campanhas): anota o cancelamento. As
+  // cobranças e os reembolsos entram por api/billing-reconcile.js. Nunca
+  // lança — o acesso acima já está gravado.
+  await recordBillingEvents(supabaseAdmin, stripeCancelEvent(subscription, { userId, plan, eventCreatedSeconds }))
 }
 
 export default async function handler(req, res) {

@@ -28,6 +28,7 @@ import { TRIAL_DAYS } from '../billing/trialMath'
 import { recordConsents, PURPOSES, flushPendingConsents, needsConsentRefresh } from '../privacy/consent'
 import ConsentChoices, { EMPTY_CHOICES, requiredChecked, consentRecords } from '../privacy/ConsentChoices'
 import { pendingCampaignCode } from '../analytics/campaignCode'
+import { recordCampaignSignupStart } from '../analytics/campaignTrack'
 import { migrateGuestRow, hasGuestRow, peekGuestRow, updateRow } from '../backend/userDataStore'
 import { clearGuestInviteState } from '../onboarding/guestInviteStore'
 import { AccountShell, AccountField, AccountPasswordField, AccountPrimaryButton, AccountError, SentCard, formatCountdown, FONT, ui } from './accountUi'
@@ -43,6 +44,8 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
   // 'signup_completed' logo abaixo, pra medir quem abre esta tela mas
   // desiste antes de terminar.
   useEffect(() => { trackOnboardingEvent('signup') }, [])
+  // Campanhas: "cadastro iniciado" de quem chegou por um link de anúncio.
+  useEffect(() => { recordCampaignSignupStart() }, [])
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')

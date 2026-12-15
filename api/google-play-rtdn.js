@@ -11,6 +11,7 @@
 // depois, é a opção mais correta.
 import { createClient } from '@supabase/supabase-js'
 import { getSubscriptionPurchase, playSubscriptionState, playSubscriptionRow, acknowledgeSubscription } from './_lib/googlePlay.js'
+import { googlePlayEvents, googlePlayVoidedEvent, recordBillingEvents } from './_lib/billingLedger.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
@@ -38,9 +39,22 @@ export default async function handler(req, res) {
   // Notificações de teste (enviadas pelo botão "testar" do Play Console) e
   // de produto avulso não têm token de assinatura — só confirma recebimento.
   const purchaseToken = notification.subscriptionNotification?.purchaseToken
+  const eventTimeMs = Number(notification.eventTimeMillis) || Date.now()
   if (!purchaseToken) {
+    // Compra anulada (reembolso pelo Google ou pelo Console): só anota no
+    // livro de pagamentos. productType 1 = assinatura.
+    const voided = notification.voidedPurchaseNotification
+    if (voided?.purchaseToken && voided.orderId && Number(voided.productType ?? 1) === 1) {
+      try {
+        const { data: sub } = await supabaseAdmin.from('subscriptions').select('user_id, plan, amount_cents, currency').eq('google_play_purchase_token', voided.purchaseToken).maybeSingle()
+        await recordBillingEvents(supabaseAdmin, googlePlayVoidedEvent({ orderId: voided.orderId, sub, eventTimeMs }))
+      } catch (err) {
+        console.error('Failed to record Play voided purchase:', err?.message ?? err)
+      }
+    }
     return res.status(200).json({ received: true })
   }
+  const notificationType = Number(notification.subscriptionNotification?.notificationType)
 
   // Nunca confia no tipo da notificação sozinho — sempre re-busca o estado
   // real na API antes de gravar (mesma filosofia do stripe-webhook.js, que
@@ -77,7 +91,10 @@ export default async function handler(req, res) {
   if (!existing) {
     const created = await createRowFromPurchase(purchase, purchaseToken)
     if (created === 'error') return res.status(500).json({ error: 'create_failed' })
-    if (created === 'created') await acknowledgeQuietly(purchase, purchaseToken)
+    if (created === 'created') {
+      await acknowledgeQuietly(purchase, purchaseToken)
+      await recordLedger({ purchaseToken, purchase, notificationType, status, eventTimeMs })
+    }
     return res.status(200).json({ received: true })
   }
 
@@ -97,8 +114,22 @@ export default async function handler(req, res) {
   // Segunda chance do reconhecimento, caso a confirmação do app tenha
   // gravado o acesso mas falhado no acknowledge.
   await acknowledgeQuietly(purchase, purchaseToken)
+  await recordLedger({ purchaseToken, purchase, notificationType, status, eventTimeMs })
 
   return res.status(200).json({ received: true })
+}
+
+// Livro de pagamentos (relatório de Campanhas): compra, renovação,
+// cancelamento e reembolso. Nunca lança — o acesso já está gravado.
+async function recordLedger({ purchaseToken, purchase, notificationType, status, eventTimeMs }) {
+  // Compra de teste (testador de licença): não é receita.
+  if (purchase?.testPurchase) return
+  try {
+    const { data: sub } = await supabaseAdmin.from('subscriptions').select('user_id, plan, amount_cents, currency').eq('google_play_purchase_token', purchaseToken).maybeSingle()
+    await recordBillingEvents(supabaseAdmin, googlePlayEvents({ notificationType, orderId: purchase?.latestOrderId, paid: status === 'active', sub, eventTimeMs }))
+  } catch (err) {
+    console.error('Failed to record Play billing event:', err?.message ?? err)
+  }
 }
 
 async function acknowledgeQuietly(purchase, purchaseToken) {
