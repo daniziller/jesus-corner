@@ -214,10 +214,16 @@ os termos de uso dizem.
 - URL de suporte: https://jesuscorner.app/#contato
 - URL de marketing: https://jesuscorner.app
 - URL da política de privacidade: https://jesuscorner.app/privacidade
-- Termos de uso (License Agreement, em App Information): **personalizado**,
-  com o link https://jesuscorner.app/termos — ou deixe o padrão da Apple e
-  ponha o link dos termos no fim da descrição. A Apple exige um dos dois em
-  app com assinatura.
+- Termos de uso: o contrato (License Agreement, em App Information) fica no
+  padrão da Apple, e o **fim da descrição**, em cada idioma da página da
+  loja, leva estas três linhas. Sem elas a Apple devolve o envio sozinha
+  (regra 3.1.2, app com assinatura), antes de alguém avaliar:
+
+  ```
+  Termos de uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+  Termos do Jesus' Corner: https://jesuscorner.app/termos
+  Política de privacidade: https://jesuscorner.app/privacidade
+  ```
 - Criptografia (export compliance): já respondido no app
   (`ITSAppUsesNonExemptEncryption = false` no `Info.plist`; só usa HTTPS).
   O painel não pergunta mais a cada versão.
