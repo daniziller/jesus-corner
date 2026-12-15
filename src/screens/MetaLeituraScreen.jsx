@@ -45,6 +45,9 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
   // Com meta já salva, enquanto a pessoa não tocar num prazo, a data
   // combinada é mantida: salvar só recalcula a leitura de cada dia.
   const [pickedNew, setPickedNew] = useState(false)
+  // "Reiniciar": o prazo volta a contar de hoje e as pausas são apagadas.
+  // Como tudo nesta tela, só vale ao salvar (e dá para desfazer antes).
+  const [restarted, setRestarted] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
 
@@ -74,6 +77,11 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
     () => (validDays ? computeGoal({ ...(keepGoal ? { end: parseGoalDateKey(keepGoal.endKey) } : { days: goalDays }), weeklyDays: days, completedSet, books, pauses }) : null),
     [validDays, goalDays, keepGoal, days, completedSet, books, pauses],
   )
+  // A mesma conta sem as pausas, para mostrar o que elas mudaram.
+  const noPauses = useMemo(
+    () => (validDays && pauses.length ? computeGoal({ ...(keepGoal ? { end: parseGoalDateKey(keepGoal.endKey) } : { days: goalDays }), weeklyDays: days, completedSet, books }) : null),
+    [validDays, goalDays, keepGoal, days, completedSet, books, pauses.length],
+  )
   // Como a pessoa está em relação à meta que já tinha.
   const minutesNow = resolveMinutes(stepMinutes, plan).reading
   const current = useMemo(
@@ -90,13 +98,29 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
     setPickedNew(true)
   }
 
+  function closePauseForm() {
+    setAddingPause(false)
+    setPauseStart('')
+    setPauseEnd('')
+  }
+  function restart() {
+    setPickedNew(true)
+    setPauses([])
+    closePauseForm()
+    setRestarted(true)
+  }
+  function undoRestart() {
+    setPickedNew(false)
+    setPauses(normalizePauses(savedGoal?.pauses))
+    if (GOAL_PRESETS.some(p => p.id === savedGoal?.preset)) setPreset(savedGoal.preset)
+    setRestarted(false)
+  }
+
   const pauseValid = !!pauseStart && !!pauseEnd && pauseEnd >= pauseStart && pauseEnd >= todayKey
   function addPause() {
     if (!pauseValid) return
     setPauses(prev => normalizePauses([...prev, { startKey: pauseStart, endKey: pauseEnd }]))
-    setAddingPause(false)
-    setPauseStart('')
-    setPauseEnd('')
+    closePauseForm()
   }
   function removePause(p) {
     setPauses(prev => prev.filter(x => x.startKey !== p.startKey || x.endKey !== p.endKey))
@@ -132,11 +156,25 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
 
         {current && current.status !== 'done' && (
           <div style={s.note}>
-            <p style={s.noteTitle}>{current.status === 'late' ? M('currentLate') : M('current', { date: formatGoalDate(current.end, lang) })}</p>
-            {current.status === 'behind' && (
-              <p style={s.noteText}>{M(current.daysBehind === 1 ? 'currentBehindOne' : 'currentBehindMany', { n: current.daysBehind })}</p>
+            {restarted ? (
+              <>
+                <p style={s.noteTitle}>{M('restartedTitle')}</p>
+                <p style={s.noteText}>{M('restartedText')}</p>
+                <button type="button" style={s.noteBtn} onClick={undoRestart}>{M('restartUndo')}</button>
+              </>
+            ) : (
+              <>
+                <p style={s.noteTitle}>{current.status === 'late' ? M('currentLate') : M('current', { date: formatGoalDate(current.end, lang) })}</p>
+                {current.status === 'behind' && (
+                  <p style={s.noteText}>{M(current.daysBehind === 1 ? 'currentBehindOne' : 'currentBehindMany', { n: current.daysBehind })}</p>
+                )}
+                {keepGoal && <p style={s.noteText}>{M('keepNote')}</p>}
+                <button type="button" style={s.noteBtn} onClick={restart}>
+                  <AppIcon name="RotateCcw" size={13} strokeWidth={2.2} color="var(--bento-ink)" />
+                  {M('restart')}
+                </button>
+              </>
             )}
-            {keepGoal && <p style={s.noteText}>{M('keepNote')}</p>}
           </div>
         )}
 
@@ -193,11 +231,15 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
         </div>
 
         <div style={s.card}>
-          <div style={s.cardHead}>
-            <p style={s.label}>{M('pausesLabel')}</p>
-            <p style={s.headRight}>{M('pausesHint')}</p>
+          <div style={s.pauseHead}>
+            <p style={s.pauseLabel}>{M('pausesLabel')}</p>
+            <span style={s.optional}>{M('pausesOptional')}</span>
+            <span style={{ flex: 1 }} />
+            <button type="button" style={{ ...s.pausePlus, opacity: addingPause ? 0.35 : 1 }} disabled={addingPause} onClick={() => setAddingPause(true)} aria-label={M('pauseAdd')}>
+              <AppIcon name="Plus" size={17} strokeWidth={2.4} color="#fff" />
+            </button>
           </div>
-          <p style={s.help}>{M('pausesHelp')}</p>
+          <p style={{ ...s.help, marginBottom: pauses.length || addingPause ? 12 : 0 }}>{M('pausesHelp')}</p>
           {pauses.map(p => {
             const range = pauseRangeText(p, lang)
             const n = pauseLength(p)
@@ -212,7 +254,7 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
               </div>
             )
           })}
-          {addingPause ? (
+          {addingPause && (
             <div style={s.pauseForm}>
               <div style={s.pauseFields}>
                 <label style={s.pauseField}>
@@ -226,15 +268,17 @@ export default function MetaLeituraScreen({ session, completedSet, stepMinutes, 
               </div>
               {(pauseStart || pauseEnd) && !pauseValid && <p style={s.pauseInvalid}>{M('pauseInvalid')}</p>}
               <div style={s.pauseActions}>
-                <button type="button" style={s.pauseCancel} onClick={() => { setAddingPause(false); setPauseStart(''); setPauseEnd('') }}>{M('pauseCancel')}</button>
+                <button type="button" style={s.pauseCancel} onClick={closePauseForm}>{M('pauseCancel')}</button>
                 <button type="button" style={{ ...s.pauseConfirm, opacity: pauseValid ? 1 : 0.45 }} disabled={!pauseValid} onClick={addPause}>{M('pauseConfirm')}</button>
               </div>
             </div>
-          ) : (
-            <button type="button" style={s.pauseAdd} onClick={() => setAddingPause(true)}>
-              <AppIcon name="Plus" size={15} strokeWidth={2.2} color="var(--bento-ink)" />
-              {M('pauseAdd')}
-            </button>
+          )}
+          {pauses.length > 0 && result?.status === 'ok' && noPauses?.status === 'ok' && (
+            <p style={s.pauseEffect} aria-live="polite">
+              {result.averageMinutes === noPauses.averageMinutes
+                ? M('pauseEffectSame', { now: formatDailyMinutes(result.averageMinutes) })
+                : M('pauseEffect', { now: formatDailyMinutes(result.averageMinutes), before: formatDailyMinutes(noPauses.averageMinutes) })}
+            </p>
           )}
         </div>
 
@@ -309,13 +353,18 @@ const s = {
   days: { display: 'flex', gap: 5 },
   day: { flex: 1, minWidth: 0, height: 44, borderRadius: 13, border: 'none', background: 'var(--bento-line)', padding: 0, fontFamily: FONT, fontSize: 11.5, fontWeight: 700, color: 'var(--bento-t3)', cursor: 'pointer' },
   dayOn: { background: 'var(--bento-accent)', color: 'var(--bento-ink)' },
-  help: { fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t3)', margin: '-4px 2px 12px' },
+  noteBtn: { marginTop: 10, height: 36, padding: '0 13px', borderRadius: 12, border: 'none', background: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: FONT, fontSize: 12, fontWeight: 700, color: 'var(--bento-ink)', cursor: 'pointer' },
+  pauseHead: { display: 'flex', alignItems: 'center', gap: 8, margin: '-4px 0 10px' },
+  pauseLabel: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 0 0 2px' },
+  optional: { height: 20, padding: '0 8px', borderRadius: 99, background: 'var(--bento-line)', display: 'inline-flex', alignItems: 'center', fontFamily: FONT, fontSize: 10.5, fontWeight: 700, color: 'var(--bento-t3)' },
+  pausePlus: { width: 36, height: 36, flexShrink: 0, borderRadius: 12, border: 'none', background: 'var(--bento-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  pauseEffect: { fontFamily: FONT, fontSize: 12, fontWeight: 700, lineHeight: 1.45, color: 'var(--bento-ink)', margin: '4px 2px 0' },
+  help: { fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t3)', margin: '0 2px 12px' },
   pauseRow: { display: 'flex', alignItems: 'center', gap: 9, height: 46, padding: '0 6px 0 12px', borderRadius: 14, background: 'var(--bento-line)', marginBottom: 8 },
   pauseText: { flex: 1, minWidth: 0, fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   pauseDays: { flexShrink: 0, fontFamily: FONT, fontSize: 11.5, fontWeight: 600, color: 'var(--bento-t3)' },
   pauseRemove: { width: 34, height: 34, flexShrink: 0, borderRadius: 11, border: 'none', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
-  pauseAdd: { width: '100%', height: 46, borderRadius: 15, border: 'none', background: 'var(--bento-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-ink)', cursor: 'pointer' },
-  pauseForm: { borderRadius: 16, background: 'var(--bento-line)', padding: 10 },
+  pauseForm: { borderRadius: 16, background: 'var(--bento-line)', padding: 10, marginBottom: 8 },
   pauseFields: { display: 'flex', gap: 8 },
   pauseField: { flex: 1, minWidth: 0, display: 'block' },
   pauseFieldLabel: { display: 'block', fontFamily: FONT, fontSize: 10.5, fontWeight: 700, color: 'var(--bento-t3)', margin: '0 2px 5px' },
