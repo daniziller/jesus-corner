@@ -1695,6 +1695,8 @@ export const STRINGS = {
       contactSub: 'Dúvidas, sugestões ou problemas',
       adminLabel: 'Admin',
       adminSub: 'Métricas, usuários e mensagens',
+      campaignsPanelLabel: 'Campanhas',
+      campaignsPanelSub: 'Resultado dos anúncios e links',
       instagramLabel: 'Instagram',
       instagramSub: '@jesuscorner.app',
       privacyLabel: 'Política de Privacidade',
@@ -3557,6 +3559,7 @@ export const STRINGS = {
         loading: 'Conferindo…',
         enrollTitle: 'Proteja o painel',
         enrollBody: 'O painel mostra dados das pessoas, então pede um segundo passo além da senha. Abra um app autenticador (Google Authenticator, 1Password, Authy), leia o código abaixo e digite os 6 números que aparecerem.',
+        enrollBodyCampaigns: 'Este painel pede um segundo passo além da senha. Abra um app autenticador (Google Authenticator, 1Password, Authy), leia o código abaixo e digite os 6 números que aparecerem.',
         verifyTitle: 'Código do autenticador',
         verifyBody: 'Digite os 6 números que o seu app autenticador mostra agora para o Jesus\' Corner.',
         qrAlt: 'QR code para o app autenticador',
@@ -3695,6 +3698,7 @@ export const STRINGS = {
       // com 9 seções, 5 reais e 4 que o mockup nomeia mas não desenha.
       // Área Campanhas (2026-12-15) — CampaignsSection.jsx. Só totais por
       // código de anúncio; é a única parte do painel que a agência vê.
+      campaignsPanel: { caption: 'Campanhas', openApp: 'Abrir o app', logout: 'Sair' },
       campaigns: {
         title: 'Campanhas',
         subtitle: 'Cadastros, testes grátis e assinaturas por anúncio. Só totais, sem dados de pessoas.',
@@ -5777,6 +5781,8 @@ export const STRINGS = {
       contactSub: 'Questions, suggestions, or issues',
       adminLabel: 'Admin',
       adminSub: 'Metrics, users, and messages',
+      campaignsPanelLabel: 'Campaigns',
+      campaignsPanelSub: 'Ad results and links',
       instagramLabel: 'Instagram',
       instagramSub: '@jesuscorner.app',
       privacyLabel: 'Privacy Policy',
@@ -7431,6 +7437,7 @@ export const STRINGS = {
         loading: 'Checking…',
         enrollTitle: 'Protect the panel',
         enrollBody: "The panel shows people's data, so it asks for a second step besides your password. Open an authenticator app (Google Authenticator, 1Password, Authy), scan the code below and type the 6 digits it shows.",
+        enrollBodyCampaigns: 'This panel asks for a second step besides your password. Open an authenticator app (Google Authenticator, 1Password, Authy), scan the code below and type the 6 digits it shows.',
         verifyTitle: 'Authenticator code',
         verifyBody: "Type the 6 digits your authenticator app shows right now for Jesus' Corner.",
         qrAlt: 'QR code for the authenticator app',
@@ -7566,6 +7573,7 @@ export const STRINGS = {
       },
       // New sidebar shell (Bloco 14, quadros 23a-23d) — 232px sidebar with
       // 9 sections, 5 real and 4 the mockup names but doesn't design.
+      campaignsPanel: { caption: 'Campaigns', openApp: 'Open the app', logout: 'Log out' },
       campaigns: {
         title: 'Campaigns',
         subtitle: 'Sign-ups, free trials and subscriptions per ad. Totals only, no personal data.',

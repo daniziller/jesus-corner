@@ -36,7 +36,7 @@ const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
 // em vez de inventar um tratamento novo — só a moldura muda (página cheia
 // com título, sem backdrop/puxador de folha) porque aqui há espaço de
 // sobra pra mostrar tudo de uma vez, sem a gaveta "Mais opções" da folha.
-export default function ProfileScreen({ session, authUser, subscription, isAdmin, onNavigate, onLogout, onResetProgress, onChangeLanguage, onChangeReadingOrder, onSelectPace, onProfileUpdated, completedSet, gamification, onToggleTrailVisibility }) {
+export default function ProfileScreen({ session, authUser, subscription, isAdmin, isCampaignViewer, onNavigate, onLogout, onResetProgress, onChangeLanguage, onChangeReadingOrder, onSelectPace, onProfileUpdated, completedSet, gamification, onToggleTrailVisibility }) {
   const [notifications, setNotifications] = useState(false)
   const [remindersBusy, setRemindersBusy] = useState(false)
   const [remindersError, setRemindersError] = useState('')
@@ -419,6 +419,9 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
           <Row icon="Mail" label={L('contactLabel')} sub={L('contactSub')} onPress={() => onNavigate('contact')} />
           {isAdmin && (
             <Row icon="Wrench" label={L('adminLabel')} sub={L('adminSub')} onPress={() => onNavigate('admin')} />
+          )}
+          {isCampaignViewer && (
+            <Row icon="TrendingUp" label={L('campaignsPanelLabel')} sub={L('campaignsPanelSub')} onPress={() => onNavigate('admin')} />
           )}
           <Row icon="Instagram" label={L('instagramLabel')} sub={L('instagramSub')} onPress={() => window.open('https://www.instagram.com/jesuscorner.app/', '_blank', 'noopener,noreferrer')} />
           <Row icon="Shield" label={L('privacyChoicesLabel')} sub={L('privacyChoicesSub')} onPress={() => setPrivacyOpen(v => !v)} last={false} />

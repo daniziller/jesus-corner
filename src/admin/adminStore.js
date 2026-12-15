@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabaseClient'
 import { apiUrl } from '../lib/apiUrl'
+import { roleFromCheck } from './roleFromCheck.js'
 
 // Mesmo helper de src/billing/subscriptionStore.js — Bearer do access_token
 // da sessão atual, sem duplicar lógica de auth no client (o servidor
@@ -16,15 +17,18 @@ async function authorizedPost(path, body) {
   return res.json()
 }
 
-// Usado só no bootstrap do app pra decidir se mostra a aba Admin — nunca
-// deixa o erro subir (conta comum recebe 403, tratado aqui como
-// isAdmin:false, não como falha).
-export async function checkIsAdmin() {
+// Usado só no bootstrap do app pra decidir qual painel a conta tem — nunca
+// deixa o erro subir (conta comum recebe 403, tratado aqui como "nenhum",
+// não como falha).
+//   'admin'      o painel inteiro
+//   'campaigns'  só a área Campanhas (a agência dos anúncios)
+//   null         conta comum
+// (roleFromCheck.js lê a resposta do servidor.)
+export async function checkAdminRole() {
   try {
-    await authorizedPost('/api/admin/check')
-    return true
+    return roleFromCheck(await authorizedPost('/api/admin/check'))
   } catch {
-    return false
+    return null
   }
 }
 

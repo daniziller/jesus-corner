@@ -24,7 +24,8 @@ const auth = ler('api/_lib/adminAuth.js')
 check('sem aal2: 403 mfa_required', /if \(!allowWithoutMfa && adminMfaRequired\(\) && aal !== 'aal2'\) \{\n\s*res\.status\(403\)\.json\(\{ error: 'mfa_required' \}\)/.test(auth), true)
 check('cada acesso fica registrado (quem, endpoint, operação, de quem)', [/from\('admin_access_log'\)\.insert\(\{/.test(auth), /if \(log\) await logAccess\(req, userData\.user, aal\)/.test(auth)], [true, true])
 const checkSrc = ler('api/admin/check.js')
-check('só o /check passa sem a segunda etapa (é ele que avisa que falta)', /requireAdmin\(req, res, \{ allowWithoutMfa: true, log: false \}\)/.test(checkSrc), true)
+check('só o /check passa sem a segunda etapa (é ele que avisa que falta)', /requireAdmin\(req, res, \{ allowWithoutMfa: true, log: false, allowCampaignViewer: true \}\)/.test(checkSrc), true)
+check('o /check diz o papel, e isAdmin só vale para a lista de admins', /json\(\{ isAdmin: caller\.role === 'admin', role: caller\.role, mfaRequired: adminMfaRequired\(\), aal: caller\.aal \}\)/.test(checkSrc), true)
 const outros = readdirSync(new URL('../api/admin/', import.meta.url)).filter(f => f !== 'check.js' && f.endsWith('.js'))
 check('nenhum outro endpoint do painel dispensa a segunda etapa', outros.filter(f => /allowWithoutMfa/.test(ler(`api/admin/${f}`))), [])
 // Campanhas é o único endpoint que também atende a agência dos anúncios
@@ -35,6 +36,27 @@ check('nenhum endpoint do painel fica sem requireAdmin', outros.filter(f => !SO_
 check('só Campanhas aceita a lista da agência', outros.filter(f => /requireCampaignAccess|allowCampaignViewer/.test(ler(`api/admin/${f}`))), SO_CAMPANHAS)
 check('Campanhas exige o acesso logo na entrada', /const caller = await requireCampaignAccess\(req, res\)\n\s*if \(!caller\) return/.test(ler('api/admin/campaigns.js')), true)
 check('a lista da agência só vale quando o endpoint pede, e não dispensa a segunda etapa', [/const role = isAdmin \? 'admin' : allowCampaignViewer && isCampaignViewerEmail\(userData\.user\.email\) \? 'campaigns' : null/.test(auth), /return requireAdmin\(req, res, \{ \.\.\.opts, allowCampaignViewer: true \}\)/.test(auth)], [true, true])
+// ── Quem só vê Campanhas (a agência) ────────────────────────────────────
+const { roleFromCheck } = await import('../src/admin/roleFromCheck.js')
+check('o app lê o papel que o servidor mandou', [
+  roleFromCheck({ isAdmin: true, role: 'admin' }), roleFromCheck({ isAdmin: false, role: 'campaigns' }),
+  roleFromCheck({ isAdmin: true }), roleFromCheck({ isAdmin: false }), roleFromCheck({ role: 'outro' }), roleFromCheck({ isAdmin: true, role: 'outro' }), roleFromCheck(null),
+], ['admin', 'campaigns', 'admin', null, null, null, null])
+const appSrc = ler('src/App.jsx')
+check('conta de Campanhas nunca vira admin no app', [/const isAdmin = adminRole === 'admin'\n/.test(appSrc), /const isCampaignViewer = adminRole === 'campaigns'\n/.test(appSrc), /setIsAdmin/.test(appSrc)], [true, true, false])
+check('o painel de Campanhas também fica atrás da segunda etapa e não monta o painel do admin', /\.\.\.\(isCampaignViewer \? \{ admin: <AdminMfaGate lang=\{session\.lang\} onExit=\{exitAdmin\} variant="campaigns"><Suspense fallback=\{null\}><CampaignsPanelScreen /.test(appSrc), true)
+const painel = ler('src/screens/CampaignsPanelScreen.jsx')
+check('a tela da agência só importa a área Campanhas do painel', (painel.match(/^import .*$/gm) ?? []).filter(l => /admin\/|AdminScreen|AdminMobileShell/.test(l)), ["import CampaignsSection from '../admin/CampaignsSection'"])
+check('a área Campanhas só fala com o endpoint de Campanhas', (ler('src/admin/CampaignsSection.jsx').match(/from '\.\/adminStore'/g) ?? []).length <= 1 && !/getAdminMetrics|listContactMessages|getModerationQueue|searchUsers/.test(ler('src/admin/CampaignsSection.jsx')), true)
+const env = { ...process.env }
+process.env.ADMIN_EMAILS = 'dona@teste.dev'
+process.env.CAMPAIGN_VIEWER_EMAILS = ' Agencia@Teste.dev , outra@teste.dev'
+const { isAdminEmail, isCampaignViewerEmail } = await import('../api/_lib/adminAuth.js')
+check('listas separadas: estar na de Campanhas não dá admin', [isCampaignViewerEmail('agencia@teste.dev'), isAdminEmail('agencia@teste.dev'), isCampaignViewerEmail('dona@teste.dev'), isCampaignViewerEmail(''), isCampaignViewerEmail(null)], [true, false, false, false, false])
+delete process.env.CAMPAIGN_VIEWER_EMAILS
+check('sem a lista configurada, ninguém entra por ela', isCampaignViewerEmail('agencia@teste.dev'), false)
+process.env.ADMIN_EMAILS = env.ADMIN_EMAILS ?? ''; if (env.ADMIN_EMAILS === undefined) delete process.env.ADMIN_EMAILS
+
 check('o painel fica atrás da tela da segunda etapa', /<AdminMfaGate lang=\{session\.lang\} onExit=\{exitAdmin\}><Suspense fallback=\{null\}><AdminScreen /.test(ler('src/App.jsx')), true)
 check('registro de acesso guardado 24 meses', /table: 'admin_access_log',\n\s*days: 730/.test(ler('api/retention.js')), true)
 

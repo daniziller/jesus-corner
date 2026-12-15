@@ -43,7 +43,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h)
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
 
 export default function ProfileSheet({
-  open, session, authUser, subscription, isAdmin, fontSizePt,
+  open, session, authUser, subscription, isAdmin, isCampaignViewer, fontSizePt,
   onNavigate, onClose, onLogout, onResetProgress, onChangeReadingOrder, onSelectPace, onProfileUpdated,
   completedSet, gamification, onToggleTrailVisibility,
 }) {
@@ -393,6 +393,7 @@ export default function ProfileSheet({
                 right={<Switch value={showApplicationCard} onChange={() => { const next = !showApplicationCard; setShowApplicationCardState(next); setShowApplicationCard(next) }} />}
               />
               {isAdmin && <Row icon="Wrench" label={L('adminLabel')} sub={L('adminSub')} onPress={() => go('admin')} />}
+              {isCampaignViewer && <Row icon="TrendingUp" label={L('campaignsPanelLabel')} sub={L('campaignsPanelSub')} onPress={() => go('admin')} />}
               <Row icon="Instagram" label={L('instagramLabel')} sub={L('instagramSub')} onPress={() => window.open('https://www.instagram.com/jesuscorner.app/', '_blank', 'noopener,noreferrer')} />
               {/* Lista de quem a pessoa bloqueou, com "Desbloquear" (Apple
                   1.2). Faltava aqui: no celular o Perfil é esta folha, e a

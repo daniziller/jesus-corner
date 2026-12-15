@@ -21,7 +21,9 @@ async function checkAdmin() {
   return res.json()
 }
 
-export default function AdminMfaGate({ lang, onExit, children }) {
+// variant 'campaigns': o painel de quem só vê Campanhas — mesmo portão, com
+// o texto de cadastro sem falar em dados das pessoas (esse painel não mostra).
+export default function AdminMfaGate({ lang, onExit, children, variant = 'admin' }) {
   const L = k => t(`admin.mfa.${k}`, undefined, lang)
   const [stage, setStage] = useState('loading') // loading | ok | verify | enroll | error
   const [factorId, setFactorId] = useState(null)
@@ -76,7 +78,7 @@ export default function AdminMfaGate({ lang, onExit, children }) {
         {(stage === 'enroll' || stage === 'verify') && (
           <>
             <p style={styles.title}>{L(stage === 'enroll' ? 'enrollTitle' : 'verifyTitle')}</p>
-            <p style={styles.body}>{L(stage === 'enroll' ? 'enrollBody' : 'verifyBody')}</p>
+            <p style={styles.body}>{L(stage === 'enroll' ? (variant === 'campaigns' ? 'enrollBodyCampaigns' : 'enrollBody') : 'verifyBody')}</p>
             {stage === 'enroll' && qr && <img src={qr} alt={L('qrAlt')} style={styles.qr} />}
             {stage === 'enroll' && secret && <p style={styles.secret}>{L('secretLabel')} <code>{secret}</code></p>}
             <input
