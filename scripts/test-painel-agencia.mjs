@@ -12,6 +12,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE
 process.env.ADMIN_EMAILS = 'dona@teste.dev'
 process.env.CAMPAIGN_VIEWER_EMAILS = 'agencia@teste.dev'
 delete process.env.ADMIN_REQUIRE_MFA
+delete process.env.ADMIN_MFA_EXEMPT_EMAILS
 // Chaves de mentira só para os módulos carregarem; nenhum pedido sai daqui
 // (a agência é barrada antes, e nada do que passa chama esses serviços).
 for (const k of ['STRIPE_SECRET_KEY', 'RESEND_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'CRON_SECRET']) process.env[k] ||= 'chave-de-teste'
@@ -88,6 +89,18 @@ const comumLista = await call('campaigns.js', comum.aal2, { op: 'contacts' })
 check('estar só na lista de contato, sem Campanhas, não dá acesso', [comumLista.code, comumLista.body], [403, { error: 'forbidden' }])
 const donaLista = await call('campaigns.js', dona.aal2, { op: 'contacts' })
 check('a dona sempre vê a lista de contato', [donaLista.code, Array.isArray(donaLista.body?.contacts)], [200, true])
+
+// Conta dispensada da segunda etapa (ADMIN_MFA_EXEMPT_EMAILS): só ela entra
+// sem o código; a agência continua precisando.
+const donaSemCodigoAntes = await call('campaigns.js', dona.aal1, { op: 'report', days: 30 })
+process.env.ADMIN_MFA_EXEMPT_EMAILS = 'dona@teste.dev'
+const donaSemCodigo = await call('campaigns.js', dona.aal1, { op: 'report', days: 30 })
+const donaCk = await call('check.js', dona.aal1)
+const agenciaSemCodigo = await call('campaigns.js', agencia.aal1, { op: 'report', days: 30 })
+const agenciaCk = await call('check.js', agencia.aal1)
+check('conta dispensada entra sem a segunda etapa; antes da dispensa, não entrava', [donaSemCodigoAntes.code, donaSemCodigoAntes.body, donaSemCodigo.code, donaCk.body?.mfaRequired], [403, { error: 'mfa_required' }, 200, false])
+check('a dispensa de uma conta não vale para a agência', [agenciaSemCodigo.code, agenciaSemCodigo.body, agenciaCk.body?.mfaRequired], [403, { error: 'mfa_required' }, true])
+delete process.env.ADMIN_MFA_EXEMPT_EMAILS
 
 // Tirar o e-mail da lista tira o acesso na hora.
 process.env.CAMPAIGN_VIEWER_EMAILS = ''

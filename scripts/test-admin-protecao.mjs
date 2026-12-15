@@ -2,7 +2,7 @@
 // (revisão de LGPD, 2026-11-18 — art. 37 e 46).
 // node scripts/test-admin-protecao.mjs
 import { readFileSync, readdirSync } from 'node:fs'
-const { tokenAal, adminMfaRequired } = await import('../api/_lib/adminAuth.js')
+const { tokenAal, adminMfaRequired, mfaRequiredFor } = await import('../api/_lib/adminAuth.js')
 
 let failures = 0
 function check(label, actual, expected) {
@@ -19,13 +19,18 @@ check('segunda etapa ligada por padrão', adminMfaRequired(), true)
 process.env.ADMIN_REQUIRE_MFA = 'false'
 check('ADMIN_REQUIRE_MFA=false desliga (emergência)', adminMfaRequired(), false)
 delete process.env.ADMIN_REQUIRE_MFA
+delete process.env.ADMIN_MFA_EXEMPT_EMAILS
+check('sem lista de dispensa, a segunda etapa vale para qualquer conta', [mfaRequiredFor('dona@exemplo.com'), mfaRequiredFor('agencia@exemplo.com'), mfaRequiredFor(null)], [true, true, true])
+process.env.ADMIN_MFA_EXEMPT_EMAILS = ' Dona@Exemplo.com , '
+check('só a conta da lista é dispensada; as outras continuam com a segunda etapa', [mfaRequiredFor('dona@exemplo.com'), mfaRequiredFor('DONA@exemplo.com'), mfaRequiredFor('agencia@exemplo.com'), mfaRequiredFor(''), mfaRequiredFor(null)], [false, false, true, true, true])
+delete process.env.ADMIN_MFA_EXEMPT_EMAILS
 
 const auth = ler('api/_lib/adminAuth.js')
-check('sem aal2: 403 mfa_required', /if \(!allowWithoutMfa && adminMfaRequired\(\) && aal !== 'aal2'\) \{\n\s*res\.status\(403\)\.json\(\{ error: 'mfa_required' \}\)/.test(auth), true)
+check('sem aal2: 403 mfa_required', /if \(!allowWithoutMfa && mfaRequiredFor\(userData\.user\.email\) && aal !== 'aal2'\) \{\n\s*res\.status\(403\)\.json\(\{ error: 'mfa_required' \}\)/.test(auth), true)
 check('cada acesso fica registrado (quem, endpoint, operação, de quem)', [/from\('admin_access_log'\)\.insert\(\{/.test(auth), /if \(log\) await logAccess\(req, userData\.user, aal\)/.test(auth)], [true, true])
 const checkSrc = ler('api/admin/check.js')
 check('só o /check passa sem a segunda etapa (é ele que avisa que falta)', /requireAdmin\(req, res, \{ allowWithoutMfa: true, log: false, allowCampaignViewer: true \}\)/.test(checkSrc), true)
-check('o /check diz o papel, e isAdmin só vale para a lista de admins', /json\(\{ isAdmin: caller\.role === 'admin', role: caller\.role, mfaRequired: adminMfaRequired\(\), aal: caller\.aal \}\)/.test(checkSrc), true)
+check('o /check diz o papel, e isAdmin só vale para a lista de admins', /json\(\{ isAdmin: caller\.role === 'admin', role: caller\.role, mfaRequired: mfaRequiredFor\(caller\.email\), aal: caller\.aal \}\)/.test(checkSrc), true)
 const outros = readdirSync(new URL('../api/admin/', import.meta.url)).filter(f => f !== 'check.js' && f.endsWith('.js'))
 check('nenhum outro endpoint do painel dispensa a segunda etapa', outros.filter(f => /allowWithoutMfa/.test(ler(`api/admin/${f}`))), [])
 // Campanhas é o único endpoint que também atende a agência dos anúncios
