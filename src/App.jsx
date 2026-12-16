@@ -193,6 +193,11 @@ import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThis
 import { avatarInitialsOf } from './utils/avatarInitials'
 import { keysForChallenge } from './groups/challengeKeys'
 
+// Telas em colunas no laptop (o Hoje redesenhado e as que já eram lista +
+// detalhe: Comunidade e Estudos): ganham a coluna larga
+// (--wide-width em index.css) em vez da padrão de 760px.
+const WIDE_TABS = new Set(['home', 'groups', 'studies'])
+
 // O painel admin (com o AdminMobileShell) tem cerca de 225 KB e só é
 // usado por quem é admin: carregado sob demanda, fica fora do arquivo
 // principal, que tem de caber no limite do modo offline (vite.config.js).
@@ -4101,7 +4106,7 @@ export default function App() {
 
         {/* Conteúdo da tela ativa */}
         <div className="app-content">
-          <div className="app-content-inner">
+          <div className="app-content-inner" data-wide={WIDE_TABS.has(activeTab) ? '' : undefined}>
             {activeTab !== 'prayer' && activeTab !== 'reflection' && !(hasPremium && (activeTab === 'notes' || activeTab === 'studies')) && screens[activeTab]}
 
             {/* Oração, Reflexão, Notas e Estudos ficam sempre montadas

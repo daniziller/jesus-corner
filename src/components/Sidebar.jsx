@@ -14,9 +14,6 @@ import NotificationBell from './NotificationBell'
 const TAB_IDS = ['home', 'routine', 'journey', 'notes', 'groups']
 const TAB_ICONS = { home: 'Home', journey: 'BookOpen', routine: 'ClipboardList', groups: 'Users', notes: 'Library' }
 
-const a11yBtnStyle = { width: 30, height: 30, borderRadius: '50%', border: '1px solid var(--bento-line)', background: 'var(--bento-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, transition: 'background .15s, border-color .15s' }
-const a11yBtnActiveStyle = { background: 'var(--bento-ink)', border: 'none' }
-
 // Selo de destaque pra aba principal (Bíblia) — mesma ideia do círculo
 // elevado no BottomNav mobile, só sem a elevação (não faz sentido numa
 // lista vertical). Bento não usa gradiente (ver index.css) — laranja
@@ -28,37 +25,20 @@ const sidebarFeaturedIconWrap = { position: 'relative', display: 'inline-flex', 
 export default function Sidebar({ activeTab, onNavigate, onBack, canGoBack, avatarInitials, avatarUrl, userName, groupsHasPending, disabledTabs = [], pendingCount = 0, lang, largeText, onToggleLargeText }) {
   return (
     <nav className="sidebar">
-      <div className="sidebar-brand" style={{ justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }} onClick={() => onNavigate('home')}>
+      {/* Marca à esquerda; "Voltar" num botão redondo à direita, que aparece
+          e some sem empurrar a lista de abas (mesma pilha de navegação do
+          AppHeader do celular — ver App.jsx, tabHistory/goBack). */}
+      <div className="sidebar-brand">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', minWidth: 0 }} onClick={() => onNavigate('home')}>
           <BrandMark size={34} />
           <BrandLogo size={17} letterSpacing="-.8px" />
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            style={{ ...a11yBtnStyle, ...(largeText ? a11yBtnActiveStyle : null) }}
-            onClick={onToggleLargeText}
-            aria-pressed={largeText}
-            aria-label={t('a11y.largeTextToggle', undefined, lang)}
-            title={t('a11y.largeTextToggle', undefined, lang)}
-          >
-            <AppIcon name="Type" size={16} color={largeText ? 'white' : 'var(--bento-t3)'} />
+        {canGoBack && (
+          <button className="sidebar-tool" onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} title={t('a11y.goBack', undefined, lang)}>
+            <AppIcon name="ArrowLeft" size={16} color="var(--bento-t2)" />
           </button>
-          <NotificationBell pendingCount={pendingCount} onNavigate={onNavigate} lang={lang} />
-        </div>
+        )}
       </div>
-
-      {/* Botão "Voltar" global — mesma pilha de navegação do AppHeader
-          (celular), só que sempre visível como item de lista aqui, já que
-          não tem espaço apertado de header pra disputar (ver App.jsx,
-          tabHistory/goBack). Só aparece quando há pra onde voltar. */}
-      {canGoBack && (
-        <button className="sidebar-item" onClick={onBack} style={{ marginBottom: 2 }}>
-          <span style={{ position: 'relative', display: 'inline-flex' }}>
-            <AppIcon name="ArrowLeft" size={18} color="var(--bento-t4)" />
-          </span>
-          <span>{t('a11y.goBack', undefined, lang)}</span>
-        </button>
-      )}
 
       <div className="sidebar-nav">
         {TAB_IDS.map(id => {
@@ -89,10 +69,24 @@ export default function Sidebar({ activeTab, onNavigate, onBack, canGoBack, avat
         })}
       </div>
 
-      <button className="sidebar-profile" onClick={() => onNavigate('profile')}>
-        <div className="sidebar-avatar">{avatarUrl ? <img src={avatarUrl} alt="" /> : avatarInitials}</div>
-        <span className="sidebar-username">{userName}</span>
-      </button>
+      {/* Rodapé: a pessoa logada e, ao lado, texto grande e avisos (o
+          painel do sino abre para cima). */}
+      <div className="sidebar-foot">
+        <button className={`sidebar-profile ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => onNavigate('profile')}>
+          <div className="sidebar-avatar">{avatarUrl ? <img src={avatarUrl} alt="" /> : avatarInitials}</div>
+          <span className="sidebar-username">{userName}</span>
+        </button>
+        <button
+          className={`sidebar-tool ${largeText ? 'on' : ''}`}
+          onClick={onToggleLargeText}
+          aria-pressed={largeText}
+          aria-label={t('a11y.largeTextToggle', undefined, lang)}
+          title={t('a11y.largeTextToggle', undefined, lang)}
+        >
+          <AppIcon name="Type" size={16} color={largeText ? 'white' : 'var(--bento-t3)'} />
+        </button>
+        <NotificationBell pendingCount={pendingCount} onNavigate={onNavigate} lang={lang} placement="up" />
+      </div>
     </nav>
   )
 }

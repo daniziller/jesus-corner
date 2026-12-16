@@ -25,7 +25,7 @@ const FONT = 'var(--font-bento)'
 // Passos já mostrados como feitos nesta sessão do app ("dia:passo").
 let shownDone = null
 
-export default function CartaoPlano({ card, onOpenPlan, onAction }) {
+export default function CartaoPlano({ card, onOpenPlan, onAction, wide = false }) {
   const day = dateKey()
   const [settled, setSettled] = useState(false)
   const doneIds = (card.steps ?? []).filter(s => s.done).map(s => `${day}:${s.key}`)
@@ -47,7 +47,7 @@ export default function CartaoPlano({ card, onOpenPlan, onAction }) {
   const Head = navigable ? 'button' : 'div'
 
   return (
-    <div style={{ ...s.card, cursor: navigable ? 'pointer' : 'default' }} onClick={navigable ? onOpenPlan : undefined}>
+    <div style={{ ...s.card, ...(wide ? s.cardWide : null), cursor: navigable ? 'pointer' : 'default' }} onClick={navigable ? onOpenPlan : undefined}>
       <Head type={navigable ? 'button' : undefined} style={{ ...s.head, marginBottom: card.steps.length > 0 || button ? 13 : 0 }} aria-label={navigable ? headLabel : undefined}>
         <span style={s.headLeft}>
           <span style={s.label}>{card.label ?? t('hojeTx.todayPlan')}</span>
@@ -87,25 +87,29 @@ export default function CartaoPlano({ card, onOpenPlan, onAction }) {
         </ul>
       )}
 
-      {button && (
-        <button
-          type="button" style={button.primary ? s.primary : s.secondary}
-          onClick={e => { e.stopPropagation(); onAction?.(button.action) }}
-        >
-          {button.label}
-          {button.arrow && <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-ink)" />}
-        </button>
-      )}
-      {button?.extras && (
-        <div style={s.extras}>
-          {button.extras.map(x => (
-            <button key={x.action} type="button" style={s.extra} onClick={e => { e.stopPropagation(); onAction?.(x.action) }}>
-              <AppIcon name={x.icon} size={14} strokeWidth={2} color="rgba(255,255,255,.75)" />
-              <span>{x.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      {/* No laptop (wide) o botão e os dois menores ficam na mesma linha —
+          um botão laranja de ponta a ponta numa coluna de 600px pesa demais. */}
+      <div style={wide ? s.actionsWide : undefined}>
+        {button && (
+          <button
+            type="button" style={{ ...(button.primary ? s.primary : s.secondary), ...(wide && button.extras ? s.primaryWide : null) }}
+            onClick={e => { e.stopPropagation(); onAction?.(button.action) }}
+          >
+            {button.label}
+            {button.arrow && <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-ink)" />}
+          </button>
+        )}
+        {button?.extras && (
+          <div style={wide ? s.extrasWide : s.extras}>
+            {button.extras.map(x => (
+              <button key={x.action} type="button" style={wide ? s.extraWide : s.extra} onClick={e => { e.stopPropagation(); onAction?.(x.action) }}>
+                <AppIcon name={x.icon} size={14} strokeWidth={2} color="rgba(255,255,255,.75)" />
+                <span>{x.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -131,4 +135,10 @@ const s = {
   secondary: { ...btn, background: 'rgba(255,255,255,.08)', color: '#fff' },
   extras: { display: 'flex', gap: 8, marginTop: 8 },
   extra: { flex: 1, minWidth: 0, height: 40, borderRadius: 14, border: 'none', background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'rgba(255,255,255,.8)', cursor: 'pointer', whiteSpace: 'nowrap' },
+  // ── Laptop (wide) ──
+  cardWide: { padding: '22px 24px 24px' },
+  actionsWide: { display: 'flex', gap: 8, alignItems: 'stretch', marginTop: 4 },
+  primaryWide: { flex: '1.25 1 0', width: 'auto', minWidth: 0 },
+  extrasWide: { flex: '2 1 0', minWidth: 0, display: 'flex', gap: 8 },
+  extraWide: { flex: 1, minWidth: 0, height: 54, borderRadius: 18, border: 'none', background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'rgba(255,255,255,.8)', cursor: 'pointer', whiteSpace: 'nowrap' },
 }

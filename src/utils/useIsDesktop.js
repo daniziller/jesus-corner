@@ -14,3 +14,20 @@ export function useIsDesktop() {
   }, [])
   return isDesktop
 }
+
+// Telas redesenhadas em colunas para laptop (dezembro de 2026): a partir de
+// 1180px de janela sobram ~930px ao lado da Sidebar, o bastante para duas
+// colunas. Abaixo disso (tablet, janela estreita) a tela fica em uma coluna,
+// no desenho do celular. Mesmo número de --wide em index.css.
+export const WIDE_MIN_WIDTH = 1180
+export function useIsWide() {
+  const query = `(min-width: ${WIDE_MIN_WIDTH}px)`
+  const [isWide, setIsWide] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const handler = e => setIsWide(e.matches)
+    mq.addEventListener('change', handler)
+    return () => mq.removeEventListener('change', handler)
+  }, [query])
+  return isWide
+}

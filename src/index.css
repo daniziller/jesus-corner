@@ -535,9 +535,36 @@ body {
 .sidebar-brand {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 9px;
+  min-height: 34px;
+  padding: 4px 6px 4px 8px;
+  margin-bottom: 22px;
+}
+/* Botões redondos da Sidebar: voltar (ao lado da marca) e texto grande
+   (no rodapé, junto do sino). */
+.sidebar-tool {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  background: var(--bento-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  padding: 6px 8px 20px;
+  transition: background 0.15s;
+}
+.sidebar-tool:hover { background: var(--bento-sand); }
+.sidebar-tool.on { background: var(--bento-ink); }
+.sidebar-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bento-line);
 }
 .sidebar-nav {
   display: flex;
@@ -567,7 +594,9 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
   border-radius: 12px;
   border: none;
   background: none;
@@ -576,6 +605,7 @@ body {
   text-align: left;
 }
 .sidebar-profile:hover { background: var(--bento-line); }
+.sidebar-profile.active { background: var(--bento-sand); }
 .sidebar-avatar {
   width: 32px;
   height: 32px;
@@ -653,20 +683,32 @@ body {
 }
 
 /* ── Responsive (tablet/desktop, ≥768px — abandona a moldura de celular
-   por um shell com navegação lateral) ── */
+   por um shell com navegação lateral) ──
+   Dezembro de 2026 (layout para laptop): o app ocupa a janela inteira, com
+   o fundo Bento de ponta a ponta — antes ficava preso em 1200px, com faixas
+   cinzas dos lados e vãos brancos em volta da coluna. A coluna de conteúdo
+   tem duas larguras: a padrão (760px, uma coluna confortável para as telas
+   que continuam no desenho do celular) e a larga (1160px, para as telas já
+   redesenhadas em colunas — marcadas com data-wide em App.jsx). */
 @media (min-width: 768px) {
   :root {
-    --max-width: 1200px;
+    /* Largura da coluna padrão — também usada pelas folhas e barras fixas
+       (maxWidth: var(--max-width)), que antes abriam com 1200px. */
+    --max-width: 760px;
+    --wide-width: 1160px;
   }
   #root {
+    max-width: none;
     height: 100vh;
     border-radius: 0;
     margin-top: 0;
     box-shadow: none;
+    background: var(--bento-bg);
   }
   body {
     padding: 0;
     align-items: stretch;
+    background: var(--bento-bg);
   }
   .app-shell {
     flex-direction: row;
@@ -682,25 +724,42 @@ body {
     height: 100vh;
     background: var(--bento-card);
     border-right: 1px solid var(--bento-line);
-    padding: 22px 16px;
-    gap: 8px;
+    padding: 22px 16px 16px;
   }
   .app-content {
     display: flex;
     justify-content: center;
+    background: var(--bento-bg);
   }
   .app-content-inner {
     width: 100%;
-    max-width: 900px;
+    max-width: var(--max-width);
+  }
+  .app-content-inner[data-wide] {
+    max-width: var(--wide-width);
   }
   /* Painel admin (23a-d, Bloco 14) — "roda na web em 1280px", mais largo
-     que o resto do app (900px) e com sidebar própria, não a do app (ver
+     que o resto do app e com sidebar própria, não a do app (ver
      .admin-active abaixo/isAdminScreen em App.jsx). */
   html.admin-active {
     --max-width: 1280px;
   }
+  html.admin-active #root {
+    max-width: 1280px;
+  }
   html.admin-active .app-content-inner {
     max-width: none;
+  }
+}
+
+/* Laptop (≥1180px, mesmo corte de useIsWide): o conteúdo ganha 10% de
+   tamanho. Os quadros foram desenhados para um celular na mão; a um braço
+   de distância, numa tela de 13–15", 11–13px ficam miúdos. Mesma técnica do
+   "Aparência e texto" (zoom em .app-content-inner), multiplicada por ele —
+   a Sidebar e as folhas ficam como estão. O painel admin fica de fora. */
+@media (min-width: 1180px) {
+  html:not(.admin-active) .app-content-inner {
+    zoom: calc(var(--text-zoom, 1) * 1.1);
   }
 }
 
