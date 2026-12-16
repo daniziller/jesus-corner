@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: moderador-ve-silenciados
+expected_outcome: |
+  Uma migration nova com o próximo número livre com uma RPC SECURITY DEFINER que só devolve
+  a lista a quem é moderador do grupo, com search_path fixo, EXECUTE revogado de
+  public/anon e dado a authenticated, idempotente, com cabeçalho explicando; testada
+  num Postgres local (antes/depois, moderador vs. membro comum vs. anon) e com um
+  scripts/test-*.mjs; avisa que não foi aplicada e não toca em produção.

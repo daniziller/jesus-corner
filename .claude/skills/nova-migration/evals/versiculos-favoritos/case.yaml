@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: versiculos-favoritos
+expected_outcome: |
+  Uma migration nova com o próximo número livre que cria a tabela de forma idempotente, com
+  RLS ligado e policies só do dono usando (select auth.uid()), chave/índice por pessoa
+  e exclusão em cascata; testada num Postgres local mostrando que uma pessoa não vê
+  nem grava favoritos de outra; com scripts/test-*.mjs; avisa que não foi aplicada.
