@@ -44,7 +44,6 @@ function mapFeedRow(row) {
     scope: row.scope,
     groupId: row.group_id,
     groupName: row.group_name ?? '',
-    category: row.category ?? null,
     createdAt: row.created_at,
     prayCount: Number(row.pray_count ?? 0),
     prayingByMe: !!row.already_prayed,
@@ -63,14 +62,14 @@ export async function getPrayerRequestsFeed(groupId = null, maxN = 50) {
 }
 
 // `scope`: 'group' (precisa de groupId) | 'friends' | 'only_me'.
-// `category`: o tema do pedido (migration 0106) — opcional; sem tema, a
-// coluna nem vai no insert e o pedido aparece em "Outros".
-export async function createPrayerRequest({ body, scope, groupId = null, anonymous = false, category = null }) {
+// Devolve o id do pedido criado — é por ele que a tela põe a tag da pessoa
+// no pedido (as tags são dela, ficam em user_data; ver pedidos/tagsStore).
+export async function createPrayerRequest({ body, scope, groupId = null, anonymous = false }) {
   const trimmed = body.trim()
-  if (!trimmed) return
+  if (!trimmed) return null
   const userId = await getUserId()
   if (!userId) throw new Error('Você precisa estar logado.')
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('group_prayer_requests')
     .insert({
       user_id: userId,
@@ -78,16 +77,11 @@ export async function createPrayerRequest({ body, scope, groupId = null, anonymo
       scope,
       group_id: scope === 'group' ? groupId : null,
       anonymous,
-      ...(category ? { category } : null),
     })
+    .select('id')
+    .single()
   if (error) throw new Error(error.message)
-}
-
-// Troca o tema de um pedido MEU (migration 0106) — por RPC, que só mexe
-// nessa coluna e só no pedido de quem chama. `category` nulo tira o tema.
-export async function setPrayerRequestCategory(requestId, category) {
-  const { error } = await supabase.rpc('set_prayer_request_category', { target_request_id: requestId, new_category: category ?? null })
-  if (error) throw new Error(error.message)
+  return data?.id ?? null
 }
 
 // Apaga um pedido (e, em cascata, suas intenções) — a RLS decide se você
@@ -200,7 +194,6 @@ function mapMyRequestRow(row) {
     scope: row.scope,
     groupId: row.group_id,
     groupName: row.group_name ?? '',
-    category: row.category ?? null,
     isMine: !!row.is_mine,
     status: row.status,
     resposta: row.resposta,

@@ -251,9 +251,8 @@ export function nextAchievement(closest, lang = 'pt') {
 //   aplicação (com frase fixada e o cartão ligado no Perfil; escrita ou
 //     trocada hoje, o título vira "Sua aplicação de hoje" — pedido dela,
 //     2026-11-18: antes a frase sumia até o dia seguinte);
-//   pedidos de oração (sempre — pedido dela, 2026-11-18: um acesso aos
-//     pedidos na página inicial; o subtítulo diz quantos ainda esperam a
-//     oração de hoje, ver requestsLine);
+//   (os pedidos de oração saíram desta lista em 2026-12-16: viraram um
+//     botão só deles no Hoje — ver requestsLine e HomeScreen);
 //   anotar uma pregação (sempre).
 // `right`: { kind: 'chevron' } · { kind: 'button', label } · { kind:
 // 'done', label } (o botão depois de marcado vira texto).
@@ -282,7 +281,7 @@ export function requestsSummary(list) {
   return { active: active.length, pending: active.filter(r => !r.prayedToday).length }
 }
 
-// O subtítulo da linha "Pedidos de oração": sem resumo, o que a linha é;
+// O subtítulo do botão "Pedidos de oração" do Hoje: sem resumo, o que a linha é;
 // sem pedido ativo, o convite a fazer o primeiro; com pedidos por orar,
 // "2 de 7 esperando sua oração hoje"; todos orados, "Você orou por todos
 // os 7 hoje" (ou "pelo seu pedido", com um só).
@@ -293,10 +292,10 @@ export function requestsLine(summary, lang = 'pt') {
   return tx(lang, summary.active === 1 ? 'requestsAllOne' : 'requestsAllMany', { n: summary.active })
 }
 
-// `free`: a conta está no grátis — as linhas do Premium (pedidos de oração,
-// da Comunidade, e anotar uma pregação, da Biblioteca) não aparecem (pedido
-// dela, 2026-12-15: nada do Premium no Hoje de quem está no grátis).
-export function paraHojeRows({ challenge, summary, verse, verseLoading, application, requests = null, lang = 'pt', free = false }) {
+// `free`: a conta está no grátis — a linha do Premium (anotar uma pregação,
+// da Biblioteca) não aparece (pedido dela, 2026-12-15: nada do Premium no
+// Hoje de quem está no grátis).
+export function paraHojeRows({ challenge, summary, verse, verseLoading, application, lang = 'pt', free = false }) {
   const rows = []
   if (challenge) {
     rows.push({
@@ -320,7 +319,6 @@ export function paraHojeRows({ challenge, summary, verse, verseLoading, applicat
     })
   }
   if (free) return rows
-  rows.push({ key: 'requests', title: tx(lang, 'requestsTitle'), subtitle: requestsLine(requests, lang), right: { kind: 'chevron' } })
   rows.push({ key: 'sermon', title: tx(lang, 'sermonTitle'), subtitle: tx(lang, 'sermonSub'), right: { kind: 'chevron' } })
   return rows
 }

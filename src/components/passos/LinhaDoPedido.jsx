@@ -6,8 +6,7 @@
 //
 // Pedido dela (2026-12-16): o pedido é clicável — o toque no texto abre o
 // pedido (`onOpen`) por cima da oração; o check continua sendo só o
-// "orei". `tag` troca o que vai em cima do texto (dentro de um grupo, o
-// tema no lugar do nome do grupo — ver pedidoTag).
+// "orei".
 //
 // Privacidade: de cada pedido só aparecem o texto, a origem e QUANTAS
 // pessoas oraram — nunca quem.
@@ -17,9 +16,9 @@ import { t, currentLanguage } from '../../i18n'
 
 const FONT = 'var(--font-bento)'
 
-export default function LinhaDoPedido({ pedido: p, sessionMarks, onOrar, onDesfazer, onOpen, tag, first = false }) {
+export default function LinhaDoPedido({ pedido: p, sessionMarks, onOrar, onDesfazer, onOpen, first = false }) {
   const lang = currentLanguage()
-  const origin = tag ?? originLabel(p, lang)
+  const origin = originLabel(p, lang)
   // Com `onOpen`, o texto inteiro é um botão que abre o pedido.
   const Box = onOpen ? 'button' : 'div'
 

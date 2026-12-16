@@ -11,6 +11,7 @@ import { FAMILIES, degrauName } from '../data/achievements.js'
 import { familyState, oracaoStats } from '../gamification/familiesMath.js'
 import { formatInt } from '../gamification/format.js'
 import { tr, trN } from '../i18n/tr.js'
+import { EMPTY_TAGS, tagOf } from './tagsMath.js'
 
 const tx = (lang, key, vars) => tr(lang, `pedidosTx.${key}`, vars)
 const txN = (lang, base, n, vars) => trN(lang, `pedidosTx.${base}`, n, { n: formatInt(n, lang), ...vars })
@@ -36,7 +37,6 @@ export function mergePedidos({ mine, feed, intentions, todayKey }) {
   const prayedToday = (id, fallback) => (today ? today.has(id) : !!fallback)
   const out = (mine ?? []).map(r => ({
     ...r,
-    category: r.category ?? null,
     origin: r.isMine ? 'mine' : 'group',
     authorName: '',
     anonymous: false,
@@ -50,7 +50,6 @@ export function mergePedidos({ mine, feed, intentions, todayKey }) {
       status: r.status ?? 'open', resposta: null, notaResposta: null,
       createdAt: r.createdAt, respondidoEm: null,
       prayCount: r.prayCount, diasOrados: 0, prayedEver: !!r.prayedEver, commentCount: 0,
-      category: r.category ?? null,
       origin: 'friend', authorName: r.anonymous ? '' : (r.authorName ?? ''), anonymous: !!r.anonymous,
       prayedToday: prayedToday(r.id, r.prayingByMe),
     })
@@ -134,48 +133,36 @@ export function countsForOthers(p) {
   return !p.isMine
 }
 
-// ── Os temas ────────────────────────────────────────────────────────────
+// ── As tags e os grupos ─────────────────────────────────────────────────
 // Pedido dela (2026-12-16): os pedidos dentro do plano viravam "uma lista
-// enorme". Cada pedido passa a ter um TEMA, escolhido por quem pede (e que
-// só quem pediu troca). Um pedido sem tema — todos os de antes — conta
-// como "Outros".
-
-export const CATEGORIES = ['saude', 'familia', 'trabalho', 'espiritual', 'relacionamentos', 'outros']
-export const DEFAULT_CATEGORY = 'outros'
-
-export function categoryOf(p) {
-  return CATEGORIES.includes(p?.category) ? p.category : DEFAULT_CATEGORY
-}
-
-export function categoryLabel(key, lang = 'pt') {
-  return tx(lang, `cat_${CATEGORIES.includes(key) ? key : DEFAULT_CATEGORY}`)
-}
-
-// Os blocos de "Tema" (fazer um pedido; trocar o tema de um pedido meu).
-export function categoryOptions(lang = 'pt') {
-  return CATEGORIES.map(key => ({ key, title: categoryLabel(key, lang) }))
-}
+// enorme". Agora se separam pelas TAGS que a própria pessoa cria (tagsMath:
+// são só dela, editáveis) e, à parte, pelos GRUPOS em que foram feitos.
 
 // Feito num grupo? Esses pedidos — os meus e os dos outros — ficam à
-// parte, por grupo, fora dos temas (pedido dela, 2026-12-16).
+// parte, por grupo, e não levam tag.
 export function isGroupPedido(p) {
   return p?.scope === 'group' && !!p.groupId
 }
 
-// Os pedidos ativos, em seções: primeiro os TEMAS (os meus pedidos e os
-// dos amigos, na ordem de CATEGORIES, só os temas que têm pedido), depois
-// os GRUPOS (um por grupo, na ordem em que aparecem na lista). Cada seção
-// traz o seu contador curto ("1 de 3").
-export function pedidoSections(list, lang = 'pt') {
+export const NO_TAG_KEY = 'semtag'
+
+// Os pedidos ativos, em seções: primeiro as TAGS da pessoa (na ordem em
+// que ela criou, só as que têm pedido), depois "Sem tag" (os pedidos dela e
+// os de amigos em que ela ainda não pôs tag), depois os GRUPOS (um por
+// grupo, na ordem em que aparecem na lista). Cada seção traz o seu
+// contador curto ("1 de 3").
+export function pedidoSections(list, tags = EMPTY_TAGS, lang = 'pt') {
   const active = activePedidos(list)
   const section = (key, kind, title, rows) => {
     const prayed = rows.filter(r => r.prayedToday).length
     return { key, kind, title, rows, total: rows.length, prayed, counter: tx(lang, 'sectionCounter', { prayed, total: rows.length }), done: prayed === rows.length }
   }
   const personal = active.filter(p => !isGroupPedido(p))
-  const themes = CATEGORIES
-    .map(cat => section(`tema:${cat}`, 'theme', categoryLabel(cat, lang), personal.filter(p => categoryOf(p) === cat)))
+  const tagged = (tags?.tags ?? [])
+    .map(tag => section(`tag:${tag.id}`, 'tag', tag.name, personal.filter(p => tagOf(tags, p.id)?.id === tag.id)))
     .filter(sec => sec.total > 0)
+  const untagged = personal.filter(p => !tagOf(tags, p.id))
+  const personalSections = untagged.length ? [...tagged, section(NO_TAG_KEY, 'notag', tx(lang, 'noTag'), untagged)] : tagged
   const byGroup = new Map()
   for (const p of active) {
     if (!isGroupPedido(p)) continue
@@ -183,21 +170,12 @@ export function pedidoSections(list, lang = 'pt') {
     byGroup.get(p.groupId).push(p)
   }
   const groups = [...byGroup].map(([id, rows]) => section(`grupo:${id}`, 'group', rows.find(r => r.groupName)?.groupName || tx(lang, 'group'), rows))
-  return { themes, groups }
+  return { personal: personalSections, groups }
 }
 
-// O que vai em cima de cada pedido, dentro de uma seção. Num TEMA: de quem
-// é ("Meu", o nome do amigo, "Anônimo"). Num GRUPO, o nome do grupo já
-// está no título da seção: aí aparece o tema do pedido (e "Meu" na frente,
-// se for meu); sem tema, "Meu" ou o nome do grupo.
-export function pedidoTag(p, sectionKind, lang = 'pt') {
-  const origin = originLabel(p, lang)
-  if (sectionKind !== 'group') return origin
-  const cat = categoryOf(p)
-  const theme = cat === DEFAULT_CATEGORY ? '' : categoryLabel(cat, lang)
-  if (p.isMine) return { kind: 'mine', text: theme ? `${origin.text} · ${theme}` : origin.text }
-  return { kind: 'group', text: theme || origin.text }
-}
+// Só "Sem tag", sem grupo: a pessoa ainda não separou nada — a lista
+// simples, sem cabeçalho de seção.
+const isPlain = all => all.length === 1 && all[0].key === NO_TAG_KEY
 
 // ── A lista da Súplica (S2) ─────────────────────────────────────────────
 
@@ -209,21 +187,20 @@ export function prayedCounter(prayed, total, lang = 'pt') {
 }
 
 // O cartão "Pedidos de oração" da Súplica: os pedidos ativos em seções que
-// abrem e fecham — os temas e, à parte, os grupos (`groups`). Uma seção
-// aberta de cada vez (`open`); sem escolha, abre a primeira que ainda tem
-// pedido sem "orei" hoje (ou a primeira, se já orei por todos). Aberta,
-// mostra cinco pedidos — com mais, a linha "Ver os {n} pedidos" abre a
-// folha da Súplica naquela seção.
+// abrem e fecham — as tags da pessoa ("Sem tag" por último) e, à parte, os
+// grupos (`groups`). Uma seção aberta de cada vez (`open`); sem escolha,
+// abre a primeira que ainda tem pedido sem "orei" hoje (ou a primeira, se
+// já orei por todos). Aberta, mostra cinco pedidos — com mais, a linha
+// "Ver os {n} pedidos" abre a folha da Súplica naquela seção.
 //
-// `flat`: sem tema nenhum escolhido e sem pedido de grupo, há só a seção
-// "Outros" — aí o cartão é a lista simples de antes, sem cabeçalho.
-// Sem pedido nenhum, `empty`.
-export function suplicaView(list, { lang = 'pt', open } = {}) {
+// `flat`: sem tag nenhuma em uso e sem pedido de grupo — o cartão é a
+// lista simples, sem cabeçalho. Sem pedido nenhum, `empty`.
+export function suplicaView(list, { lang = 'pt', open, tags = EMPTY_TAGS } = {}) {
   const active = activePedidos(list)
   const total = active.length
-  const { themes, groups } = pedidoSections(list, lang)
-  const all = [...themes, ...groups]
-  const flat = all.length === 1 && all[0].key === `tema:${DEFAULT_CATEGORY}`
+  const { personal, groups } = pedidoSections(list, tags, lang)
+  const all = [...personal, ...groups]
+  const flat = isPlain(all)
   // `open` nulo: a pessoa fechou todas. Indefinido (ou uma seção que não
   // existe mais): a escolha é do cartão.
   const auto = (all.find(sec => !sec.done) ?? all[0])?.key ?? null
@@ -235,7 +212,7 @@ export function suplicaView(list, { lang = 'pt', open } = {}) {
     more: sec.key === current && sec.total > SUPLICA_LIMIT ? tx(lang, 'seeAllRequests', { n: sec.total }) : null,
   })
   return {
-    themes: themes.map(shape),
+    personal: personal.map(shape),
     groups: groups.map(shape),
     flat,
     current,
@@ -251,41 +228,40 @@ export function suplicaView(list, { lang = 'pt', open } = {}) {
 // o relógio e trocava de tela. Agora abrem uma folha por cima da Súplica,
 // com o relógio da etapa dentro dela, as abas e o mesmo "orei".
 
-// As abas da folha: "Todos" sempre; depois uma por TEMA que tem pedido e
-// uma por GRUPO (dentro da oração, uma aba vazia é só ruído). Com uma aba
-// só — ou só "Todos" e uma seção —, a folha não mostra abas. Sem
-// "Respondidos": na Súplica se ora pelos pedidos ativos.
-export function suplicaSheetTabs(list, lang = 'pt') {
-  const { themes, groups } = pedidoSections(list, lang)
+// As abas da folha: "Todos" sempre; depois uma por TAG que tem pedido,
+// "Sem tag" e uma por GRUPO (dentro da oração, uma aba vazia é só ruído).
+// Com uma seção só, a folha não mostra abas. Sem "Respondidos": na Súplica
+// se ora pelos pedidos ativos.
+export function suplicaSheetTabs(list, tags = EMPTY_TAGS, lang = 'pt') {
+  const { personal, groups } = pedidoSections(list, tags, lang)
   const count = n => formatInt(n, lang)
   return [
     { key: 'todos', label: `${tx(lang, 'tab_todos')} · ${count(activePedidos(list).length)}` },
-    ...[...themes, ...groups].map(sec => ({ key: sec.key, label: `${sec.title} · ${count(sec.total)}` })),
+    ...[...personal, ...groups].map(sec => ({ key: sec.key, label: `${sec.title} · ${count(sec.total)}` })),
   ]
 }
 
 // O que a folha mostra na aba escolhida: em "Todos", todas as seções, uma
-// embaixo da outra, cada uma com o seu título; numa aba de tema ou de
+// embaixo da outra, cada uma com o seu título; numa aba de tag ou de
 // grupo, só aquela seção. `groupsLabel` marca onde começam os grupos. O
 // contador é o de TODOS os ativos ("2 de 7 orados", o mesmo do cartão) e,
 // quando já orei por todos hoje, a frase `allPrayed` vem no lugar dele.
-// Uma aba que não existe mais (o último pedido daquele tema saiu) cai em
-// "Todos".
-export function suplicaSheetView(list, tab = 'todos', lang = 'pt') {
-  const { themes, groups } = pedidoSections(list, lang)
-  const all = [...themes, ...groups]
-  const tabs = suplicaSheetTabs(list, lang)
+// Uma aba que não existe mais (a tag foi apagada, o último pedido saiu)
+// cai em "Todos".
+export function suplicaSheetView(list, { tab = 'todos', tags = EMPTY_TAGS, lang = 'pt' } = {}) {
+  const { personal, groups } = pedidoSections(list, tags, lang)
+  const all = [...personal, ...groups]
+  const tabs = suplicaSheetTabs(list, tags, lang)
   const current = tabs.some(x => x.key === tab) ? tab : 'todos'
   const active = activePedidos(list)
   const prayed = active.filter(r => r.prayedToday).length
   const shown = current === 'todos' ? all : all.filter(sec => sec.key === current)
-  // Só "Outros", sem grupo: a lista simples, sem título de seção.
-  const plain = all.length === 1 && all[0].key === `tema:${DEFAULT_CATEGORY}`
+  const plain = isPlain(all)
   return {
     tabs: all.length > 1 ? tabs : [],
     current,
     sections: shown.map(sec => ({ key: sec.key, kind: sec.kind, title: plain || current !== 'todos' ? null : sec.title, counter: sec.counter, rows: sec.rows })),
-    groupsLabel: current === 'todos' && themes.length > 0 && groups.length > 0 ? tx(lang, 'fromGroups') : null,
+    groupsLabel: current === 'todos' && personal.length > 0 && groups.length > 0 ? tx(lang, 'fromGroups') : null,
     total: active.length,
     empty: active.length === 0,
     counter: active.length ? prayedCounter(prayed, active.length, lang) : null,
@@ -293,32 +269,38 @@ export function suplicaSheetView(list, tab = 'todos', lang = 'pt') {
   }
 }
 
-// ── O pedido aberto, dentro da oração ───────────────────────────────────
+// ── O pedido aberto ─────────────────────────────────────────────────────
 // Pedido dela (2026-12-16): os pedidos da Súplica não eram clicáveis. O
-// toque no texto abre o pedido por cima da oração, com o relógio correndo:
-// de quem é, o tema, o pedido inteiro, a linha de apoio e o "orei". Num
-// pedido MEU e ativo aparecem também "Trocar o tema" e "Como Deus
-// respondeu?". Os comentários ficam na tela do pedido — a linha diz que
-// abrir pausa a oração.
-export function pedidoDetail(p, { sessionMarks, now = Date.now(), lang = 'pt' } = {}) {
+// toque no texto abre o pedido numa folha — na Súplica, por cima da
+// oração, com o relógio correndo; na lista de pedidos, por cima da lista.
+// Nela: de quem é, a tag, o pedido inteiro, a linha de apoio e o "orei".
+// `canTag`: os blocos de tag (todo pedido ativo que não é de grupo — meu
+// ou de amigo). Num pedido MEU: "Como Deus respondeu?" (ativo) e "Apagar
+// pedido" (`canDelete` — quando ela quiser, inclusive os que publicou num
+// grupo). Os comentários ficam na tela do pedido.
+//
+// `sessionMarks`: as marcas feitas nesta oração — só na Súplica o "orei"
+// desfaz. Fora dela (sem `sessionMarks`), orado hoje fica como está.
+export function pedidoDetail(p, { tags = EMPTY_TAGS, sessionMarks, now = Date.now(), lang = 'pt' } = {}) {
   const origin = originLabel(p, lang)
-  const group = isGroupPedido(p) ? (p.groupName || tx(lang, 'group')) : ''
+  const inGroup = isGroupPedido(p)
+  const tag = inGroup ? null : tagOf(tags, p.id)
   const action = suplicaToggle(p, sessionMarks)
-  const mineOpen = !!p.isMine && p.status !== 'closed'
+  const open = p.status !== 'closed'
   return {
     origin,
-    // "Saúde" · "Saúde · Grupo da célula" (o grupo só quando o pedido é meu:
-    // nos outros o nome do grupo já é a origem).
-    meta: [categoryLabel(categoryOf(p), lang), origin.kind === 'mine' ? group : ''].filter(Boolean).join(' · '),
+    // Ao lado da origem: a tag do pedido; num pedido MEU feito em grupo, o
+    // nome do grupo (nos dos outros ele já é a origem).
+    meta: tag?.name ?? (inGroup && origin.kind === 'mine' ? (p.groupName || tx(lang, 'group')) : ''),
+    tagId: tag?.id ?? null,
     body: p.body,
     support: supportLine(p, { now, lang }),
     prayed: !!p.prayedToday,
-    // Orado hoje, antes desta oração: fica como está (fora da Súplica nada
-    // desmarca).
     locked: action === null,
     button: tx(lang, p.prayedToday ? (action === 'desfazer' ? 'detailUndo' : 'detailPrayedToday') : 'detailPray'),
-    canEditTheme: mineOpen,
-    canAnswer: mineOpen,
+    canTag: open && !inGroup,
+    canAnswer: !!p.isMine && open,
+    canDelete: !!p.isMine,
     comments: commentsLine(p.commentCount, lang) ? tx(lang, 'commentsN', { n: formatInt(p.commentCount, lang) }) : tx(lang, 'comments'),
   }
 }
@@ -340,6 +322,32 @@ export function pedidosOfTab(list, tab) {
   if (tab === 'grupo') return active.filter(r => r.origin === 'group')
   if (tab === 'amigos') return active.filter(r => r.origin === 'friend')
   return active
+}
+
+// A aba Ativos da lista, filtrada por tag: as opções ("Todas", cada tag que
+// tem pedido e "Sem tag" — só quando há pelo menos uma tag em uso; senão
+// não há o que filtrar) e os pedidos da opção escolhida. Os pedidos de
+// grupo só aparecem em "Todas" (e na aba "Do grupo"): eles não levam tag.
+// Um filtro que não existe mais cai em "Todas".
+export function ativosByTag(list, tags = EMPTY_TAGS, filter = 'todas', lang = 'pt') {
+  const active = activePedidos(list)
+  const { personal } = pedidoSections(list, tags, lang)
+  const usable = personal.some(sec => sec.kind === 'tag')
+  const options = usable
+    ? [{ key: 'todas', label: tx(lang, 'tagAll') }, ...personal.map(sec => ({ key: sec.key, label: `${sec.title} · ${formatInt(sec.total, lang)}` }))]
+    : []
+  const current = options.some(o => o.key === filter) ? filter : 'todas'
+  return { options, current, rows: current === 'todas' ? active : personal.find(sec => sec.key === current).rows }
+}
+
+// O que vai em cima de um pedido na lista: a origem e, se a pessoa pôs uma
+// tag nele, a tag ("Meu · Família").
+export function pedidoLabel(p, tags = EMPTY_TAGS, lang = 'pt') {
+  const origin = originLabel(p, lang)
+  // Um pedido meu feito num grupo diz em qual: "Meu · Grupo Semente".
+  if (isGroupPedido(p)) return origin.kind === 'mine' && p.groupName ? { kind: origin.kind, text: `${origin.text} · ${p.groupName}` } : origin
+  const tag = tagOf(tags, p.id)
+  return tag ? { kind: origin.kind, text: `${origin.text} · ${tag.name}` } : origin
 }
 
 // As abas, com a contagem: "Ativos · 3" | "Respondidos · 12" | "Do grupo ·
@@ -378,11 +386,12 @@ export function answeredBlock(list, lang = 'pt') {
   return { total: all.length, more: all.length > 2 ? tx(lang, 'seeAllN', { n: formatInt(all.length, lang) }) : null, rows: all.slice(0, 2).map(p => answeredRow(p, lang)) }
 }
 
-// O que o toque no cartão abre (fora do botão "orei"): um pedido meu,
-// ativo, abre "Como Deus respondeu?" (O3); os outros — de outra pessoa, ou
-// já respondidos — abrem o detalhe, onde ficam os comentários.
+// O que o toque no cartão abre (fora do botão "orei"): um pedido ativo —
+// meu ou de outra pessoa — abre a folha do pedido (pedidoDetail: tag,
+// "orei", "Como Deus respondeu?", apagar, comentários); um já respondido
+// abre o detalhe, onde ficam os comentários.
 export function cardTap(p) {
-  return p.isMine && p.status !== 'closed' ? 'responder' : 'detalhe'
+  return p.status !== 'closed' ? 'folha' : 'detalhe'
 }
 
 // O cartão "orações pelos outros": quantas vezes orei por pedidos de
@@ -421,14 +430,31 @@ export const DEFAULT_WHO_SEES = 'only_me'
 
 const peopleCount = (n, lang) => txN(lang, 'people', n ?? 0)
 
-// Os blocos de "Quem vê", na ordem: "Só eu" primeiro, depois os grupos da
-// pessoa e "Meus amigos".
-export function whoSeesOptions({ groups = [], memberCounts = {}, friendsCount = 0, lang = 'pt' } = {}) {
-  return [
-    { key: 'only_me', title: tx(lang, 'onlyMe'), sub: tx(lang, 'inJournal') },
-    ...groups.map(g => ({ key: `group:${g.groupId}`, title: g.name, sub: peopleCount(memberCounts[g.groupId], lang) })),
-    { key: 'friends', title: tx(lang, 'myFriends'), sub: peopleCount(friendsCount, lang) },
-  ]
+// "Quem vê" (pedido dela, 2026-12-16): três blocos, sempre os mesmos —
+// "Só eu", "Meus amigos" e "Grupo". Com "Grupo", a pessoa escolhe QUAL
+// grupo (`groupOptions`); com um grupo só, ele já vem escolhido. A escolha
+// é 'only_me' | 'friends' | 'group' (grupo ainda não escolhido) |
+// 'group:<id>'.
+export function whoSeesOptions({ groups = [], memberCounts = {}, friendsCount = 0, choice = DEFAULT_WHO_SEES, lang = 'pt' } = {}) {
+  const inGroup = choice === 'group' || choice.startsWith('group:')
+  return {
+    options: [
+      { key: 'only_me', title: tx(lang, 'onlyMe'), sub: tx(lang, 'inJournal'), on: choice === 'only_me' },
+      { key: 'friends', title: tx(lang, 'myFriends'), sub: peopleCount(friendsCount, lang), on: choice === 'friends' },
+      { key: 'group', title: tx(lang, 'aGroup'), sub: groups.length ? txN(lang, 'groupsCount', groups.length) : tx(lang, 'noGroupsShort'), on: inGroup },
+    ],
+    groupOptions: inGroup ? groups.map(g => ({ key: `group:${g.groupId}`, title: g.name, sub: peopleCount(memberCounts[g.groupId], lang), on: choice === `group:${g.groupId}` })) : [],
+    noGroups: inGroup && groups.length === 0 ? tx(lang, 'noGroupsNote') : null,
+  }
+}
+
+// O toque num bloco de "Quem vê". Em "Grupo": mantém o grupo já escolhido;
+// com um grupo só, escolhe ele; senão fica em 'group' até a pessoa dizer
+// qual.
+export function pickWhoSees(key, { groups = [], choice = DEFAULT_WHO_SEES } = {}) {
+  if (key !== 'group') return key
+  if (choice.startsWith('group:')) return choice
+  return groups.length === 1 ? `group:${groups[0].groupId}` : 'group'
 }
 
 // Os dois estados da folha, pelo que está escolhido em "Quem vê": com "Só
@@ -436,31 +462,31 @@ export function whoSeesOptions({ groups = [], memberCounts = {}, friendsCount = 
 // amigos", publicado ("Publicar pedido") — e aí aparecem o cartão
 // "Publicar sem meu nome" e o aviso de que só o número de quem orou é
 // mostrado. O botão fica desabilitado com o campo vazio (ou acima do
-// limite).
+// limite) e enquanto "Grupo" está escolhido sem dizer qual. `showTags`: a
+// linha das tags — os pedidos feitos em grupo não levam tag.
 export function requestFormState({ body = '', choice = DEFAULT_WHO_SEES, lang = 'pt' } = {}) {
   const used = body.trim().length
   const publishing = choice !== 'only_me'
+  const inGroup = choice === 'group' || choice.startsWith('group:')
   return {
     publishing,
     showAnonymous: publishing,
+    showTags: !inGroup,
     button: tx(lang, publishing ? 'publish' : 'keep'),
     note: tx(lang, publishing ? 'notePublish' : 'noteKeep'),
     counter: `${formatInt(used, lang)} / ${MAX_PEDIDO}`,
     over: used > MAX_PEDIDO,
-    canSubmit: used > 0 && used <= MAX_PEDIDO,
+    canSubmit: used > 0 && used <= MAX_PEDIDO && choice !== 'group',
   }
 }
 
 // O que vai para a gravação. Um pedido só é publicado se a pessoa escolheu
-// um grupo (ou os amigos); "Só eu" nunca leva grupo nem anonimato. O tema
-// é opcional: sem escolha (ou com um valor que não existe) vai nulo, e o
-// pedido aparece em "Outros".
-export function requestPayload({ body, choice = DEFAULT_WHO_SEES, anonymous = false, category = null }) {
+// um grupo (ou os amigos); "Só eu" nunca leva grupo nem anonimato.
+export function requestPayload({ body, choice = DEFAULT_WHO_SEES, anonymous = false }) {
   const text = String(body ?? '').trim()
-  const theme = CATEGORIES.includes(category) ? category : null
-  if (choice.startsWith('group:')) return { body: text, scope: 'group', groupId: choice.slice('group:'.length), anonymous: !!anonymous, category: theme }
-  if (choice === 'friends') return { body: text, scope: 'friends', groupId: null, anonymous: !!anonymous, category: theme }
-  return { body: text, scope: 'only_me', groupId: null, anonymous: false, category: theme }
+  if (choice.startsWith('group:')) return { body: text, scope: 'group', groupId: choice.slice('group:'.length), anonymous: !!anonymous }
+  if (choice === 'friends') return { body: text, scope: 'friends', groupId: null, anonymous: !!anonymous }
+  return { body: text, scope: 'only_me', groupId: null, anonymous: false }
 }
 
 // ── Como Deus respondeu? (O3) ───────────────────────────────────────────

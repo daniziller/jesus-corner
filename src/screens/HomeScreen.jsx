@@ -47,7 +47,7 @@ import { computeBibleProgress } from '../gamification/bibleProgressMath'
 import { bookInfo } from '../data/gamificationBlocks'
 import { loadGamificationStats } from '../gamification/evaluate'
 import { recentSeals } from '../gamification/sealDetails'
-import { bibleFinishedIso, buildPlanCard, paraHojeRows, requestsSummary } from '../hoje/hojeMath'
+import { bibleFinishedIso, buildPlanCard, paraHojeRows, requestsSummary, requestsLine } from '../hoje/hojeMath'
 import { pedidosApi as realPedidosApi } from '../pedidos/pedidosApi'
 import { bookNameFor } from '../utils/progress'
 import { computeProjection } from '../plan/readingProjection'
@@ -365,13 +365,13 @@ export default function HomeScreen({
     }
   }
 
-  // Pedidos de oração no Hoje (pedido dela, 2026-11-18): a linha em "Para
-  // hoje" diz quantos pedidos ainda esperam a oração de hoje. Pedidos são
-  // da Comunidade (Premium): sem assinatura a linha fica genérica e leva ao
-  // aviso do Premium. A Home monta de novo a cada visita (screens[activeTab]
+  // Pedidos de oração no Hoje (pedido dela, 2026-12-16): um botão só deles
+  // — chega-se aos pedidos sem passar pelo plano — que diz quantos ainda
+  // esperam a oração de hoje. Pedidos são da Comunidade (Premium): no
+  // grátis o botão não aparece. A Home monta de novo a cada visita (screens[activeTab]
   // em App.jsx), então o resumo é relido ao voltar — orar na Súplica ou na
   // lista muda o número; `active` só pesa enquanto ela está na frente.
-  // Falha de leitura: linha genérica.
+  // Falha de leitura: o botão fica com a frase genérica.
   const [requests, setRequests] = useState(null)
   useEffect(() => {
     if (!active || !session.hasPremium) return
@@ -392,7 +392,6 @@ export default function HomeScreen({
     summary: latestSummary ? { seen: !!latestSummary.seen, period: recapPeriodLabel(latestSummary, lang) } : null,
     verse: verseData, verseLoading: loading,
     application: pinnedEntry ? { text: pinnedEntry.text, fulfilled: !!pinnedEntry.fulfilled, writtenToday: wroteApplicationToday, visible: getShowApplicationCard() } : null,
-    requests: session.hasPremium ? requests : null,
     lang, free: !session.hasPremium,
   })
   function handleParaHojeOpen(key) {
@@ -400,7 +399,6 @@ export default function HomeScreen({
     else if (key === 'summary') onOpenWeeklySummary?.(latestSummary.weekKey)
     else if (key === 'verse') { if (verseData.text) setVerseOpen(true) }
     else if (key === 'application') onNavigate?.('applicationPhrases')
-    else if (key === 'requests') onNavigate?.('prayerRequests')
     else if (key === 'sermon') onOpenSermonNote?.()
   }
   function handleParaHojeAction(key) {
@@ -493,6 +491,22 @@ export default function HomeScreen({
   const blocoTrilha = !session.hasPremium ? null : !gami
     ? <div className="rb-context-skeleton" style={{ ...styles.skeletonBlock, height: 84 }} />
     : trilha && <CartaoTrilha trilha={trilha} lang={lang} onOpen={onOpenTrilha} />
+  // O botão "Pedidos de oração" (só Premium): leva à lista de pedidos, a
+  // mesma que a Súplica mostra dentro do plano.
+  const blocoPedidos = session.hasPremium && (
+    <button type="button" style={styles.requests} onClick={() => onNavigate?.('prayerRequests')}>
+      <span style={styles.requestsIcon} aria-hidden="true">
+        <AppIcon name="HandHeart" size={20} strokeWidth={2} color="var(--bento-accent)" />
+      </span>
+      <span style={styles.requestsText}>
+        <span style={styles.requestsTitle}>{translate('hojeTx.requestsTitle', undefined, lang)}</span>
+        <span style={styles.requestsSub}>{requestsLine(requests, lang)}</span>
+      </span>
+      <span style={styles.requestsGo} aria-hidden="true">
+        <AppIcon name="ArrowRight" size={16} strokeWidth={2.6} color="var(--bento-ink)" />
+      </span>
+    </button>
+  )
   // Bloco 4 — PARA HOJE (handoff-hoje-50 §6).
   const blocoParaHoje = paraHoje.length > 0 && (
     <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
@@ -541,6 +555,7 @@ export default function HomeScreen({
               {blocoPlano}
             </div>
             <div style={styles.colAside}>
+              {blocoPedidos}
               {blocoParaHoje}
               {blocoTrilha}
             </div>
@@ -552,6 +567,7 @@ export default function HomeScreen({
           {blocoBiblia}
           {blocoQuadrados}
           {blocoPlano}
+          {blocoPedidos}
           {blocoTrilha}
           {blocoParaHoje}
         </div>
@@ -603,6 +619,14 @@ const styles = {
   },
 
   skeletonBlock: { borderRadius: 24, background: 'var(--bento-line)' },
+
+  // O botão "Pedidos de oração": um cartão de tinta, com a seta laranja.
+  requests: { width: '100%', minHeight: 72, border: 'none', borderRadius: 24, background: 'var(--bento-ink)', padding: '14px 14px 14px 16px', display: 'flex', alignItems: 'center', gap: 13, cursor: 'pointer', textAlign: 'left', boxSizing: 'border-box' },
+  requestsIcon: { width: 44, height: 44, flexShrink: 0, borderRadius: 15, background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  requestsText: { flex: 1, minWidth: 0 },
+  requestsTitle: { display: 'block', fontFamily: FONT, fontSize: 15.5, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-.3px', color: '#fff', margin: '0 0 4px' },
+  requestsSub: { display: 'block', fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.3, color: 'rgba(255,255,255,.6)' },
+  requestsGo: { width: 40, height: 40, flexShrink: 0, borderRadius: 14, background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 
   // ── Laptop (useIsWide): duas colunas ──
   headerWide: { flex: 'none', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: '36px 36px 0' },

@@ -7,8 +7,9 @@
 //
 // De cima para baixo: o título com o relógio da etapa; a frase de apoio e
 // o contador ("2 de 7 orados" — ou "Você orou por todos os pedidos de
-// hoje."); as abas (pedido dela, 2026-12-16): Todos, uma por TEMA que tem
-// pedido e uma por GRUPO — só quando há mais de uma seção; as linhas, com
+// hoje."); as abas (pedido dela, 2026-12-16): Todos, uma por TAG da pessoa
+// que tem pedido, "Sem tag" e uma por GRUPO — só quando há mais de uma
+// seção — e a pílula "Editar tags", sempre à vista; as linhas, com
 // o mesmo check "orei" do cartão (marca e, só nesta oração, desmarca) — o
 // toque no texto abre o pedido por cima desta folha; "Fazer um pedido",
 // que abre a folha de pedido por cima desta; e "Voltar à oração". Em
@@ -17,7 +18,7 @@
 // saída secundária, avisando que pausa a oração.
 //
 // `initialTab`: a seção de onde a pessoa veio ("Ver os {n} pedidos" de um
-// tema ou de um grupo, no cartão).
+// tag ou de um grupo, no cartão).
 //
 // Privacidade: de cada pedido só aparecem o texto, a origem e QUANTAS
 // pessoas oraram — nunca quem.
@@ -26,15 +27,15 @@ import AppIcon from '../../icons/AppIcon'
 import FolhaInferior from '../FolhaInferior'
 import AbasDePedidos from '../pedidos/AbasDePedidos'
 import LinhaDoPedido from './LinhaDoPedido'
-import { suplicaSheetView, pedidoTag } from '../../pedidos/pedidosMath.js'
+import { suplicaSheetView } from '../../pedidos/pedidosMath.js'
 import { t, currentLanguage } from '../../i18n'
 
 const FONT = 'var(--font-bento)'
 
-export default function FolhaPedidosDaSuplica({ list, loading, error, sessionMarks, clock, initialTab = 'todos', onOrar, onDesfazer, onAdd, onOpenPedido, onOpenFullList, onClose }) {
+export default function FolhaPedidosDaSuplica({ list, tags, loading, error, sessionMarks, clock, initialTab = 'todos', onOrar, onDesfazer, onAdd, onOpenPedido, onEditTags, onOpenFullList, onClose }) {
   const lang = currentLanguage()
   const [tab, setTab] = useState(initialTab)
-  const view = suplicaSheetView(list, tab, lang)
+  const view = suplicaSheetView(list, { tab, tags, lang })
 
   return (
     <FolhaInferior onClose={onClose} labelledBy="suplica-folha-titulo" fixed form>
@@ -60,6 +61,15 @@ export default function FolhaPedidosDaSuplica({ list, loading, error, sessionMar
         <AbasDePedidos tabs={view.tabs} current={view.current} onChange={setTab} label={t('passosTx.requestsTitle')} />
       )}
 
+      {onEditTags && (
+        <div style={s.tagsRow}>
+          <button type="button" style={s.tagsEdit} onClick={onEditTags}>
+            <AppIcon name="Pencil" size={12} strokeWidth={2.4} color="var(--bento-sand-icon)" />
+            <span>{t(tags?.tags.length ? 'pedidosTx.editTags' : 'pedidosTx.createTags')}</span>
+          </button>
+        </div>
+      )}
+
       <section style={s.card} role={view.tabs.length > 0 ? 'tabpanel' : undefined}>
         {loading ? (
           <p style={s.note}>{t('passosTx.loadingRequests')}</p>
@@ -81,7 +91,7 @@ export default function FolhaPedidosDaSuplica({ list, loading, error, sessionMar
               )}
               {sec.rows.map((p, j) => (
                 <LinhaDoPedido
-                  key={p.id} pedido={p} tag={pedidoTag(p, sec.kind, lang)} first={j === 0 && (i === 0 || !!sec.title)}
+                  key={p.id} pedido={p} first={j === 0 && (i === 0 || !!sec.title)}
                   sessionMarks={sessionMarks} onOrar={onOrar} onDesfazer={onDesfazer} onOpen={onOpenPedido}
                 />
               ))}
@@ -128,7 +138,9 @@ const s = {
 
   card: { borderRadius: 24, background: 'var(--bento-card)', padding: '14px 16px 4px', margin: '10px 0 0' },
   note: { fontFamily: FONT, fontSize: 13, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t3)', margin: 0, padding: '2px 0 13px' },
-  // Em "Todos": o título de cada seção (tema ou grupo) e o contador dela.
+  tagsRow: { display: 'flex', justifyContent: 'flex-end', margin: '10px 0 0' },
+  tagsEdit: { height: 30, border: 'none', borderRadius: 99, background: 'var(--bento-sand)', padding: '0 12px', display: 'flex', alignItems: 'center', gap: 6, fontFamily: FONT, fontSize: 11.5, fontWeight: 800, lineHeight: 1, color: 'var(--bento-sand-icon)', cursor: 'pointer', whiteSpace: 'nowrap' },
+  // Em "Todos": o título de cada seção (tag ou grupo) e o contador dela.
   sectionHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, margin: '14px 0 10px', padding: '14px 0 0', borderTop: '1px solid var(--bento-line)' },
   sectionHeadFirst: { margin: '0 0 10px', padding: 0, borderTop: 'none' },
   sectionTitle: { flex: 1, minWidth: 0, fontFamily: FONT, fontSize: 14, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-.2px', color: 'var(--bento-ink)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },

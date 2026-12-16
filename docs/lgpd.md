@@ -112,7 +112,8 @@ conta nenhuma. `campaign_links` são os links que a equipe cria no painel.
 | a existência da conta | convicção religiosa |
 | `user_data.notes` | reflexões pessoais em texto livre |
 | `user_data.prayer_requests` | pedidos privados |
-| `group_prayer_requests` · `group_prayer_comments` | pedidos e comentários compartilhados com o grupo — saúde, vida íntima. Desde 16/12/2026 cada pedido pode levar um **tema** escolhido por quem pede (`category`: saúde, família, trabalho e finanças, vida espiritual, relacionamentos, outros) — é só um rótulo para organizar a lista, visto por quem já vê o pedido; entra na exportação e sai com o pedido |
+| `user_data.prayer_tags` | as tags que a pessoa cria para separar os pedidos de oração (o nome de cada tag e em qual tag ela pôs cada pedido, dela ou de amigos). Só a própria pessoa lê; quem fez o pedido não vê. Entra na exportação e sai com a conta |
+| `group_prayer_requests` · `group_prayer_comments` | pedidos e comentários compartilhados com o grupo — saúde, vida íntima |
 | `user_data.completed_keys` · `studies_completed` | padrão de leitura, que revela intensidade da prática |
 | `friend_activity` | atividade religiosa exposta a terceiros |
 | `text_ai_chats` | conversas com a IA sobre o texto bíblico (pergunta e resposta por extenso, pode conter desabafo pessoal) e, das perguntas sobre um trecho, a pergunta escrita; do pedido de oração assistido só marcadores (`[pedido de oração]`/`[rascunho]`), nunca o texto. Guardado por **60 dias** (`api/retention.js`), entra na exportação de dados e sai com a exclusão da conta (`on delete cascade`) |

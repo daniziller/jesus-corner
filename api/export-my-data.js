@@ -44,7 +44,7 @@ export const EXPORT_SOURCES = [
   ['comunidade', 'ultima_leitura_das_mensagens', 'message_reads', 'group_id, last_read_at', 'user_id', ['group_id']],
   ['comunidade', 'recados_no_grupo', 'group_comments', 'group_id, body, anonymous, pinned, created_at', 'user_id', ['id']],
   ['comunidade', 'curtidas_em_recados', 'group_comment_likes', '*', 'user_id', ['created_at']],
-  ['comunidade', 'pedidos_de_oracao', 'group_prayer_requests', 'id, scope, group_id, body, category, anonymous, status, resposta, nota_resposta, respondido_em, created_at', 'user_id', ['id']],
+  ['comunidade', 'pedidos_de_oracao', 'group_prayer_requests', 'id, scope, group_id, body, anonymous, status, resposta, nota_resposta, respondido_em, created_at', 'user_id', ['id']],
   ['comunidade', 'oracoes_pelos_pedidos_de_outros', 'group_prayer_intentions', 'prayer_request_id, prayed_date, created_at', 'user_id', ['created_at']],
   ['comunidade', 'comentarios_em_pedidos', 'group_prayer_comments', 'prayer_request_id, body, created_at', 'user_id', ['id']],
   ['comunidade', 'posts_na_sala_do_capitulo', 'group_chapter_posts', 'group_id, book, chapter, body, quote_text, quote_ref, anonymous, created_at', 'user_id', ['id']],

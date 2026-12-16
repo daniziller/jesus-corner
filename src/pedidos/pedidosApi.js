@@ -7,7 +7,8 @@
 // marcas de "orei" — é por elas, no dia do aparelho, que se sabe se já
 // orei hoje (o servidor compara com o dia dele, em UTC). Nada aqui lê quem
 // orou por um pedido: só a contagem.
-import { getMyPrayerRequests, getPrayerRequestsFeed, getMyPrayerIntentions, getMyPrayerRequestIds, setPrayerRequestCategory } from '../groups/prayerRequestsStore'
+import { getMyPrayerRequests, getPrayerRequestsFeed, getMyPrayerIntentions, getMyPrayerRequestIds, deletePrayerRequest } from '../groups/prayerRequestsStore'
+import { loadPrayerTags, changePrayerTags } from './tagsStore'
 import { dateKey } from '../utils/dateKey'
 import { mergePedidos, othersPrayedCount } from './pedidosMath.js'
 import { orarPor, desfazerOrei } from './orei'
@@ -32,6 +33,9 @@ export const pedidosApi = {
   },
   orar: orarPor,
   desfazer: desfazerOrei,
-  // Troca o tema de um pedido meu.
-  setCategory: (request, category) => setPrayerRequestCategory(request.id, category),
+  // As tags da pessoa (só dela): { tags, byRequest }.
+  loadTags: loadPrayerTags,
+  changeTags: changePrayerTags,
+  // Apaga um pedido meu (a RLS decide; some para todo mundo).
+  remove: request => deletePrayerRequest(request.id),
 }
