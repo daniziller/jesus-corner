@@ -56,7 +56,7 @@ check('invite_friend_to_group: o resto continua (membro, amizade aceita, convite
 const limpeza = bloco('delete from public.reading_group_members m')
 check('convites pendentes antigos de não moderador a removido são apagados', [/m\.status = 'invited'/.test(limpeza), /a\.action = 'removed_member'/.test(limpeza), /not public\.is_group_moderator\(m\.group_id, m\.invited_by\)/.test(limpeza)], [true, true, true])
 const pessoas = ler('src/components/comunidade/GrupoPessoas.jsx')
-check('app: mensagem própria quando o convite é recusado por isso', [/includes\('removed_from_group'\) \? 'inviteRemovedMember' : 'actionFailed'/.test(pessoas), !!STRINGS.pt.community.inviteRemovedMember, !!STRINGS.en.community.inviteRemovedMember], [true, true, true])
+check('app: mensagem própria quando o convite é recusado por isso', [/includes\('removed_from_group'\) \? 'inviteRemovedMember' : (?:'actionFailed'|roleErrorKey\(msg\))/.test(pessoas), !!STRINGS.pt.community.inviteRemovedMember, !!STRINGS.en.community.inviteRemovedMember], [true, true, true])
 
 if (failures) { console.log(`\n${failures} teste(s) falharam.`); process.exit(1) }
 console.log('\nTodos os testes das decisões da comunidade passaram.')

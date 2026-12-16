@@ -73,6 +73,8 @@ function describeModerationAction(h, lang) {
   if (action === 'blocked_account') return M('modAction.blockedAccount', { actor: actorName }, lang)
   if (action === 'archived' || action === 'kept_message') return M('modAction.archived', { group: groupName }, lang)
   if (action === 'ended_group') return M('modAction.endedGroup', undefined, lang)
+  if (action === 'promoted_moderator') return M('modAction.promotedModerator', { actor: actorName, group: groupName }, lang)
+  if (action === 'demoted_moderator') return M('modAction.demotedModerator', { actor: actorName, group: groupName }, lang)
   if (action === 'viewed_as_user') return M('modAction.viewedAsUser', { actor: actorName }, lang)
   if (action === 'deleted_account_on_request') return M('modAction.deletedAccountOnRequest', { actor: actorName }, lang)
   if (action.startsWith('muted_user')) {
