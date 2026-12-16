@@ -292,6 +292,30 @@ export function removableMemberIds(members, myUserId) {
   return new Set((members ?? []).filter(m => m.role !== 'moderator' && m.userId !== myUserId).map(m => m.userId))
 }
 
+// Quem pode trocar o papel de quem (mesma regra de set_group_member_role,
+// migração 0109). Tornar moderador: qualquer moderador. Tirar a moderação
+// de outra pessoa: só quem criou o grupo, enquanto ainda modera; se quem
+// criou já saiu, qualquer moderador. Quem criou nunca perde a moderação
+// por aqui, e o grupo nunca fica sem moderador.
+export function canChangeRole(member, { members, myUserId, isModerator, createdBy }) {
+  if (!isModerator || !member || member.userId === myUserId) return false
+  if (member.role !== 'moderator') return true
+  if (member.userId === createdBy) return false
+  const list = members ?? []
+  const creatorModerates = !!createdBy && list.some(m => m.userId === createdBy && m.role === 'moderator')
+  if (creatorModerates && myUserId !== createdBy) return false
+  return list.some(m => m.role === 'moderator' && m.userId !== member.userId)
+}
+
+// Erro da troca de papel → chave do texto (community.*).
+export function roleErrorKey(message) {
+  const msg = String(message ?? '')
+  if (msg.includes('only_creator_demotes')) return 'demoteOnlyCreator'
+  if (msg.includes('cannot_demote_creator')) return 'demoteCreator'
+  if (msg.includes('last_moderator')) return 'demoteLastModerator'
+  return 'actionFailed'
+}
+
 // Curtir ou descurtir um recado da lista (e o mesmo de volta, se a
 // gravação falhar — é só alternar de novo).
 export function toggleLike(comments, id) {

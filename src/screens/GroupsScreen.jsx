@@ -319,7 +319,7 @@ function GroupDetailView({ groupId, groupName, readingMode, lang, authUser, hasA
   const common = { lang, groupId, groupName, myUserId: authUser?.id, isModerator, onBack: back }
   if (view === 'challenge') return <GrupoDesafio {...common} chapterCounts={BOOK_CHAPTER_COUNTS} blocks={ALL_BLOCKS_WITH_BOOKS} onOpenBible={onOpenBiblePassage} />
   if (view === 'talk') return <GrupoConversa {...common} members={detail.members} pinnedNotice={detail.pinnedNotice} onMembersChange={reload} />
-  if (view === 'people' || view === 'invite') return <GrupoPessoas {...common} members={detail.members} focusInvite={view === 'invite'} onChange={reload} />
+  if (view === 'people' || view === 'invite') return <GrupoPessoas {...common} members={detail.members} createdBy={detail.createdBy} focusInvite={view === 'invite'} onChange={reload} />
   return <GrupoOracao {...common} authUser={authUser} hasAI={hasAI} startWriting={view === 'writePrayer'} />
 }
 

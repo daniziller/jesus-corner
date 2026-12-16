@@ -1,7 +1,7 @@
 // GrupoPessoas.jsx — as pessoas de um grupo: quem está nele (com o selo de
-// moderador), tornar alguém moderador ou tirar a moderação (só quem
-// modera), bloquear alguém (o "…" de cada pessoa) e convidar os amigos que
-// ainda não estão no grupo.
+// moderador), tornar alguém moderador (quem modera) ou tirar a moderação
+// (quem criou o grupo), bloquear alguém (o "…" de cada pessoa) e convidar
+// os amigos que ainda não estão no grupo.
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../../i18n'
 import Cabecalho from './Cabecalho'
@@ -13,11 +13,11 @@ import { e, Esqueleto } from './estilos'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { getFriends } from '../../friends/friendsStore'
 import { setMemberRole, inviteFriendToGroup } from '../../groups/groupsStore'
-import { plural, invitableFriends, removableMemberIds } from '../../comunidade/comunidadeMath'
+import { plural, invitableFriends, removableMemberIds, canChangeRole, roleErrorKey } from '../../comunidade/comunidadeMath'
 
 const realApi = { friends: getFriends, setRole: setMemberRole, invite: inviteFriendToGroup }
 
-export default function GrupoPessoas({ lang, groupId, groupName, members, isModerator, myUserId, focusInvite = false, onBack, onChange, api = realApi, blockApi, removeApi }) {
+export default function GrupoPessoas({ lang, groupId, groupName, members, isModerator, myUserId, createdBy, focusInvite = false, onBack, onChange, api = realApi, blockApi, removeApi }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const [friends, setFriends] = useState(null)
   const [invited, setInvited] = useState([])
@@ -49,7 +49,8 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
       console.error('[grupo] pessoas', err)
       // Quem foi removido do grupo só volta por um moderador (migração
       // 0090): o convite de um membro comum é recusado com essa mensagem.
-      setFailed(String(err?.message ?? '').includes('removed_from_group') ? 'inviteRemovedMember' : 'actionFailed')
+      const msg = String(err?.message ?? '')
+      setFailed(msg.includes('removed_from_group') ? 'inviteRemovedMember' : roleErrorKey(msg))
     } finally {
       setBusy(null)
     }
@@ -72,7 +73,8 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
                 {/* O papel vai embaixo do nome: ao lado, com o botão, o nome era cortado. */}
                 {m.role === 'moderator' && <span style={e.rowSub}>{L('moderator')}</span>}
               </span>
-              {isModerator && m.userId !== myUserId && (
+              {/* Tirar a moderação de outra pessoa é só de quem criou o grupo (0109). */}
+              {canChangeRole(m, { members, myUserId, isModerator, createdBy }) && (
                 <button type="button" style={e.textBtn} disabled={busy === m.userId} onClick={() => changeRole(m)}>
                   {L(m.role === 'moderator' ? 'demote' : 'promote')}
                 </button>
