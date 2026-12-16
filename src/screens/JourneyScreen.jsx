@@ -3,7 +3,7 @@
 // flutuante (LapisFlutuante.jsx) para retomá-la. A raiz é B1
 // (handoff-biblia-52, components/biblia/BibliaRaiz.jsx): os livros estão
 // nela, por bloco — a lista de livros do testamento (39b) não existe mais.
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect } from 'react'
 import { sessionKeys } from '../utils/progress'
 import { getFreeReadingPosition } from '../bible/freeReadingPositionStore'
 import { getSelectedVersionId, getCompareVersionId } from '../bible-text/bibleVersionSelection'
@@ -18,7 +18,7 @@ import { getThemeById } from '../bible/themes'
 
 export default function JourneyScreen({
   session, authUser, stepMinutes, blocks, sessionsByBlock, browseSessionsByBlock, completedSet,
-  onToggleSession, onToggleChapter, onMarkChaptersManually, initialBlockId, entryMode, resumeSessionId, forceChapterContext, browseJumpTarget, onBrowseJumpConsumed, onNavigate, onContinueSession, onMovePlan, onGoToReflectionFrom, onExitReading, onOpenGroupRoom, onPastRootChange, onBuildThemeStudy,
+  onToggleSession, onToggleChapter, onMarkChaptersManually, initialBlockId, entryMode, resumeSessionId, forceChapterContext, browseJumpTarget, onBrowseJumpConsumed, onNavigate, onContinueSession, onMovePlan, onGoToReflectionFrom, onExitReading, onOpenGroupRoom, onPastRootChange, onViewChange, onBuildThemeStudy,
   // Toque no lápis flutuante (34e): abre a página de anotação no rascunho
   // em andamento.
   onOpenSermonNote,
@@ -76,6 +76,22 @@ export default function JourneyScreen({
     return () => onPastRootChange?.(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expandedBookKey, searchOnScreen])
+
+  // Qual tela está aberta, pro App.jsx decidir a moldura do laptop (Sidebar
+  // e coluna larga): 'text' é o texto aberto (a leitura do plano ou um
+  // capítulo de dentro do livro — BookChapterScreen avisa por
+  // onTextOpenChange). useLayoutEffect: a moldura troca antes de pintar, sem
+  // a Sidebar piscar ao abrir um capítulo.
+  const [bookTextOpen, setBookTextOpen] = useState(false)
+  const view = expandedBlockId != null ? 'text'
+    : expandedBookKey != null ? (bookTextOpen ? 'text' : 'book')
+      : themeOpenId != null ? 'theme'
+        : searchOpen != null ? 'search' : 'root'
+  useLayoutEffect(() => {
+    onViewChange?.(view)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view])
+  useLayoutEffect(() => () => onViewChange?.('root'), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // O botão "Ir para a leitura de hoje" (Rotina) chama onContinueSession
   // mesmo com a tela já montada (usuário já está na aba Bíblia) — os
@@ -261,6 +277,7 @@ export default function JourneyScreen({
           initialSessionId={expandedInitialSessionId}
           initialTextOpen={expandedInitialTextOpen}
           initialFocusVerse={expandedInitialFocusVerse}
+          onTextOpenChange={setBookTextOpen}
         />
         <LapisFlutuante lang={lang} authUser={authUser} onOpen={onOpenSermonNote} />
       </>

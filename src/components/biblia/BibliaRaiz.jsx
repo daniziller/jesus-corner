@@ -25,6 +25,7 @@
 // salva no aparelho. Em inglês a chave não aparece (sem gravação
 // autorizada) e a raiz é sempre a de ler.
 import { useMemo, useState } from 'react'
+import { useIsWide } from '../../utils/useIsDesktop'
 import { useBibleListen } from '../../audio/BibleListenProvider'
 import { formatClock, listenProgress } from '../../audio/escutaMath'
 import EscutaCapitulosSheet from '../escuta/EscutaCapitulosSheet'
@@ -51,6 +52,9 @@ export default function BibliaRaiz({
   lang, completedSet, versionId, compareId = null, onChangeVersion, onChangeCompare, sessionTitle, free, currentBook,
   onOpenSearch, onOpenSuaBiblia, onRead, onOpenFree, onOpenBook, onNavigate,
 }) {
+  // No laptop: a busca, o progresso, o "continuar" e os testamentos numa
+  // coluna que acompanha a rolagem; os livros na outra, três por linha.
+  const wide = useIsWide()
   const listen = useBibleListen()
   const [modeChoice, setModeChoice] = useState(() => readMode())
   const listening = listen.available && modeChoice === 'listen'
@@ -87,133 +91,149 @@ export default function BibliaRaiz({
   const loadingContinue = sessionTitle === undefined
   const cont = loadingContinue ? null : continueCard({ sessionTitle, free, lang, bookLabel: b => bookNameFor(b, lang) })
 
+  const chaveModo = (
+    listen.available && (
+      <div style={wide ? s.modesWide : s.modes} role="tablist" aria-label={E('modeAria')}>
+        {[['read', 'BookOpen', E('modeRead')], ['listen', 'Headphones', E('modeListen')]].map(([id, icon, text]) => {
+          const on = (id === 'listen') === listening
+          return (
+            <button key={id} type="button" role="tab" aria-selected={on} style={{ ...s.mode, ...(wide ? s.modeWide : null), ...(on ? s.modeOn : null) }} onClick={() => chooseMode(id)}>
+              <AppIcon name={icon} size={15} strokeWidth={2.2} color={on ? '#fff' : 'var(--bento-t3)'} />
+              {text}
+            </button>
+          )
+        })}
+      </div>
+    )
+  )
+  const busca = (
+    <button type="button" style={s.search} onClick={onOpenSearch}>
+      <AppIcon name="Search" size={17} strokeWidth={2} color="var(--bento-ink)" style={{ flexShrink: 0 }} />
+      <span style={s.searchText}>{B('searchHint')}</span>
+    </button>
+  )
+  const cartaoProgresso = (
+    <div style={s.progressCard} role="button" tabIndex={0} aria-label={card.aria} onClick={onOpenSuaBiblia} onKeyDown={activate(onOpenSuaBiblia)}>
+      <div style={s.progressTop} aria-hidden="true">
+        <span style={s.progressPct}>{card.percent}</span>
+        <div style={{ flex: 1, minWidth: 0, paddingBottom: 1 }}>
+          <p style={s.progressChapters}>{card.chapters}</p>
+          <p style={s.progressLine}>{card.line}</p>
+        </div>
+      </div>
+      <div style={s.blockBar} aria-hidden="true">
+        {segments.map(seg => (
+          <div key={seg.id} style={{ ...s.blockBarSeg, flex: seg.flex, background: blockToneVar(seg.id) }}>
+            {seg.started && <div style={{ ...s.blockBarFill, width: `${seg.ratio * 100}%`, background: blockColorVar(seg.id) }} />}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+  const continuar = (
+    <>
+    {loadingContinue && <div className="rb-context-skeleton" style={s.continueSkeleton} />}
+    {cont && (
+      <div style={s.continue}>
+        {cont.sessionTitle ? (
+          <div style={s.sessionRow}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p style={s.continueLabel}>{cont.label}</p>
+              <p style={s.sessionTitle}>{cont.sessionTitle}</p>
+            </div>
+            <button type="button" style={s.readBtn} onClick={onRead}>
+              {B('read')}
+              <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-ink)" />
+            </button>
+          </div>
+        ) : (
+          <button type="button" style={s.freeAlone} onClick={onOpenFree}>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ ...s.continueLabel, display: 'block' }}>{cont.label}</span>
+              <span style={{ ...s.sessionTitle, display: 'block' }}>{cont.free.passage}</span>
+              {cont.free.verse && <span style={s.freeAloneVerse}>{B('verseN', { n: cont.free.verse })}</span>}
+            </span>
+            <AppIcon name="ChevronRight" size={14} strokeWidth={2.2} color="rgba(255,255,255,.5)" />
+          </button>
+        )}
+        {cont.sessionTitle && cont.free && (
+          <button type="button" style={s.freeRow} onClick={onOpenFree}>
+            <span style={s.freeText}>
+              {B('freeReadingLabel')} · <strong style={s.freeStrong}>{cont.free.passage}</strong>{cont.free.verse ? `, ${B('verseN', { n: cont.free.verse })}` : ''}
+            </span>
+            <AppIcon name="ChevronRight" size={14} strokeWidth={2.2} color="rgba(255,255,255,.5)" />
+          </button>
+        )}
+      </div>
+    )}
+    </>
+  )
+  const testamentos = (
+    <div style={wide ? s.testamentsWide : s.testaments} role="tablist" aria-label={B('testament')}>
+      {TESTAMENTS.map(t => {
+        const on = t.id === testament
+        const tx = testamentTexts(testamentProgress(progress, t.id), lang)
+        const tp = testamentProgress(progress, t.id)
+        return (
+          <button
+            key={t.id} type="button" role="tab" aria-selected={on} aria-controls="biblia-livros"
+            aria-label={B('testamentAria', { name: t.nome, pct: tx.percent, chapters: tx.chapters, remaining: tx.remaining })}
+            style={{ ...s.testament, background: on ? 'var(--bento-ink)' : 'var(--bento-card)' }}
+            onClick={() => selectTestament(t.id)}
+          >
+            <span style={{ ...s.testamentName, color: on ? '#fff' : 'var(--bento-ink)' }}>{t.linhas[0]}<br />{t.linhas[1]}</span>
+            <span style={{ ...s.testamentPct, color: on ? 'var(--bento-accent)' : 'var(--bento-ink)' }}>
+              {tx.percent} <span style={s.testamentPctWord}>{B('readWord')}</span>
+            </span>
+            <span style={{ ...s.testamentTrack, background: on ? 'rgba(255,255,255,.14)' : 'var(--bento-line)' }}>
+              {tp.lidos > 0 && <span style={{ ...s.testamentFill, width: `${tp.percent}%` }} />}
+            </span>
+            <span style={{ ...s.testamentChapters, color: on ? 'rgba(255,255,255,.85)' : 'var(--bento-quote-ink)' }}>{tx.chapters}</span>
+            <span style={{ ...s.testamentRemaining, color: on ? 'rgba(255,255,255,.55)' : 'var(--bento-t3)' }}>{tx.remaining}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+  const livros = (
+    <div id="biblia-livros" role="tabpanel" style={s.blocks}>
+      {blocksByTestament[testament].map(({ block, bp, books }) => (
+        <div key={block.id} style={s.block}>
+          <div style={s.blockHead}>
+            <span style={{ ...s.blockSwatch, background: blockColorVar(block.id) }} />
+            <span style={s.blockName}>{blockName(block.id, lang)}</span>
+            <span style={{ ...s.blockCount, color: bp.livrosCompletos > 0 ? 'var(--bento-ink)' : 'var(--bento-t5)' }}>{blockBooksCount(bp, lang)}</span>
+          </div>
+          <div style={{ ...s.blockTrack, background: blockToneVar(block.id) }}>
+            {bp.lidos > 0 && <div style={{ ...s.blockFill, width: `${(bp.lidos / bp.total) * 100}%`, background: blockColorVar(block.id) }} />}
+          </div>
+          <div style={wide ? s.booksWide : s.books}>
+            {books.map(b => <Pastilha key={b.nome} book={b} blockId={block.id} onOpen={openBook} listening={listening} playing={listening && listen.current?.book === b.nome} />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+  const lado = listening
+    ? <ListenCard lang={lang} listen={listen} onNavigate={onNavigate} />
+    : <>{busca}{cartaoProgresso}{continuar}</>
+
   return (
     <div style={s.screen}>
-      <div style={s.header}>
-        <p style={s.title}>{B('title')}</p>
+      <div style={wide ? s.headerWide : s.header}>
+        <p style={wide ? s.titleWide : s.title}>{B('title')}</p>
+        {wide && chaveModo}
         <BibleVersionChip lang={lang} versionId={versionId} compareId={compareId} onChange={onChangeVersion} onChangeCompare={onChangeCompare} />
       </div>
 
-      <div style={s.body}>
-        {listen.available && (
-          <div style={s.modes} role="tablist" aria-label={E('modeAria')}>
-            {[['read', 'BookOpen', E('modeRead')], ['listen', 'Headphones', E('modeListen')]].map(([id, icon, text]) => {
-              const on = (id === 'listen') === listening
-              return (
-                <button key={id} type="button" role="tab" aria-selected={on} style={{ ...s.mode, ...(on ? s.modeOn : null) }} onClick={() => chooseMode(id)}>
-                  <AppIcon name={icon} size={15} strokeWidth={2.2} color={on ? '#fff' : 'var(--bento-t3)'} />
-                  {text}
-                </button>
-              )
-            })}
-          </div>
-        )}
-
-        {listening && <ListenCard lang={lang} listen={listen} onNavigate={onNavigate} />}
-
-        {!listening && <>
-        <button type="button" style={s.search} onClick={onOpenSearch}>
-          <AppIcon name="Search" size={17} strokeWidth={2} color="var(--bento-ink)" style={{ flexShrink: 0 }} />
-          <span style={s.searchText}>{B('searchHint')}</span>
-        </button>
-
-        <div style={s.progressCard} role="button" tabIndex={0} aria-label={card.aria} onClick={onOpenSuaBiblia} onKeyDown={activate(onOpenSuaBiblia)}>
-          <div style={s.progressTop} aria-hidden="true">
-            <span style={s.progressPct}>{card.percent}</span>
-            <div style={{ flex: 1, minWidth: 0, paddingBottom: 1 }}>
-              <p style={s.progressChapters}>{card.chapters}</p>
-              <p style={s.progressLine}>{card.line}</p>
-            </div>
-          </div>
-          <div style={s.blockBar} aria-hidden="true">
-            {segments.map(seg => (
-              <div key={seg.id} style={{ ...s.blockBarSeg, flex: seg.flex, background: blockToneVar(seg.id) }}>
-                {seg.started && <div style={{ ...s.blockBarFill, width: `${seg.ratio * 100}%`, background: blockColorVar(seg.id) }} />}
-              </div>
-            ))}
-          </div>
+      {wide ? (
+        <div style={s.bodyWide}>
+          <div className="biblia-lado" style={s.side}>{lado}{testamentos}</div>
+          <div style={s.main}>{livros}</div>
         </div>
-
-        {loadingContinue && <div className="rb-context-skeleton" style={s.continueSkeleton} />}
-        {cont && (
-          <div style={s.continue}>
-            {cont.sessionTitle ? (
-              <div style={s.sessionRow}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={s.continueLabel}>{cont.label}</p>
-                  <p style={s.sessionTitle}>{cont.sessionTitle}</p>
-                </div>
-                <button type="button" style={s.readBtn} onClick={onRead}>
-                  {B('read')}
-                  <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-ink)" />
-                </button>
-              </div>
-            ) : (
-              <button type="button" style={s.freeAlone} onClick={onOpenFree}>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ ...s.continueLabel, display: 'block' }}>{cont.label}</span>
-                  <span style={{ ...s.sessionTitle, display: 'block' }}>{cont.free.passage}</span>
-                  {cont.free.verse && <span style={s.freeAloneVerse}>{B('verseN', { n: cont.free.verse })}</span>}
-                </span>
-                <AppIcon name="ChevronRight" size={14} strokeWidth={2.2} color="rgba(255,255,255,.5)" />
-              </button>
-            )}
-            {cont.sessionTitle && cont.free && (
-              <button type="button" style={s.freeRow} onClick={onOpenFree}>
-                <span style={s.freeText}>
-                  {B('freeReadingLabel')} · <strong style={s.freeStrong}>{cont.free.passage}</strong>{cont.free.verse ? `, ${B('verseN', { n: cont.free.verse })}` : ''}
-                </span>
-                <AppIcon name="ChevronRight" size={14} strokeWidth={2.2} color="rgba(255,255,255,.5)" />
-              </button>
-            )}
-          </div>
-        )}
-        </>}
-
-        <div style={s.testaments} role="tablist" aria-label={B('testament')}>
-          {TESTAMENTS.map(t => {
-            const on = t.id === testament
-            const tx = testamentTexts(testamentProgress(progress, t.id), lang)
-            const tp = testamentProgress(progress, t.id)
-            return (
-              <button
-                key={t.id} type="button" role="tab" aria-selected={on} aria-controls="biblia-livros"
-                aria-label={B('testamentAria', { name: t.nome, pct: tx.percent, chapters: tx.chapters, remaining: tx.remaining })}
-                style={{ ...s.testament, background: on ? 'var(--bento-ink)' : 'var(--bento-card)' }}
-                onClick={() => selectTestament(t.id)}
-              >
-                <span style={{ ...s.testamentName, color: on ? '#fff' : 'var(--bento-ink)' }}>{t.linhas[0]}<br />{t.linhas[1]}</span>
-                <span style={{ ...s.testamentPct, color: on ? 'var(--bento-accent)' : 'var(--bento-ink)' }}>
-                  {tx.percent} <span style={s.testamentPctWord}>{B('readWord')}</span>
-                </span>
-                <span style={{ ...s.testamentTrack, background: on ? 'rgba(255,255,255,.14)' : 'var(--bento-line)' }}>
-                  {tp.lidos > 0 && <span style={{ ...s.testamentFill, width: `${tp.percent}%` }} />}
-                </span>
-                <span style={{ ...s.testamentChapters, color: on ? 'rgba(255,255,255,.85)' : 'var(--bento-quote-ink)' }}>{tx.chapters}</span>
-                <span style={{ ...s.testamentRemaining, color: on ? 'rgba(255,255,255,.55)' : 'var(--bento-t3)' }}>{tx.remaining}</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <div id="biblia-livros" role="tabpanel" style={s.blocks}>
-          {blocksByTestament[testament].map(({ block, bp, books }) => (
-            <div key={block.id} style={s.block}>
-              <div style={s.blockHead}>
-                <span style={{ ...s.blockSwatch, background: blockColorVar(block.id) }} />
-                <span style={s.blockName}>{blockName(block.id, lang)}</span>
-                <span style={{ ...s.blockCount, color: bp.livrosCompletos > 0 ? 'var(--bento-ink)' : 'var(--bento-t5)' }}>{blockBooksCount(bp, lang)}</span>
-              </div>
-              <div style={{ ...s.blockTrack, background: blockToneVar(block.id) }}>
-                {bp.lidos > 0 && <div style={{ ...s.blockFill, width: `${(bp.lidos / bp.total) * 100}%`, background: blockColorVar(block.id) }} />}
-              </div>
-              <div style={s.books}>
-                {books.map(b => <Pastilha key={b.nome} book={b} blockId={block.id} onOpen={openBook} listening={listening} playing={listening && listen.current?.book === b.nome} />)}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      ) : (
+        <div style={s.body}>{chaveModo}{lado}{testamentos}{livros}</div>
+      )}
       {sheetBook && <EscutaCapitulosSheet lang={lang} book={sheetBook} onClose={() => setSheetBook(null)} />}
     </div>
   )
@@ -300,6 +320,15 @@ const s = {
   header: { display: 'flex', alignItems: 'center', gap: 8, padding: '22px 20px 0' },
   title: { flex: 1, fontFamily: FONT, fontSize: 21, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-.7px', color: 'var(--bento-ink)', margin: 0 },
   body: { padding: '16px 20px calc(var(--nav-height) + 24px + var(--escuta-mini-h, 0px))', display: 'flex', flexDirection: 'column', gap: 10 },
+  headerWide: { display: 'flex', alignItems: 'center', gap: 12, padding: '36px 36px 0' },
+  titleWide: { flex: 1, fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1.1px', color: 'var(--bento-ink)', margin: 0 },
+  bodyWide: { display: 'grid', gridTemplateColumns: 'minmax(300px, 1fr) minmax(0, 1.9fr)', gap: 28, alignItems: 'start', padding: '26px 36px calc(32px + var(--escuta-mini-h, 0px))' },
+  side: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 },
+  main: { minWidth: 0 },
+  modesWide: { display: 'flex', gap: 4, background: 'var(--bento-card)', borderRadius: 16, padding: 4, flexShrink: 0 },
+  modeWide: { flex: 'none', padding: '0 20px' },
+  testamentsWide: { display: 'flex', gap: 8 },
+  booksWide: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 },
   search: { height: 50, borderRadius: 17, border: 'none', background: 'var(--bento-card)', display: 'flex', alignItems: 'center', gap: 10, padding: '0 15px', cursor: 'pointer', textAlign: 'left', flexShrink: 0 },
   searchText: { flex: 1, fontFamily: FONT, fontSize: 14, fontWeight: 600, lineHeight: 1, color: 'var(--bento-t3)' },
   progressCard: { borderRadius: 24, background: 'var(--bento-card)', padding: '16px 18px 17px', cursor: 'pointer' },

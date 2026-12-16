@@ -24,13 +24,17 @@ import AppIcon from '../../icons/AppIcon'
 import { blockColorVar } from '../../data/gamificationBlocks'
 import { markButton } from '../../biblia/bibliaMath'
 import { t, currentLanguage } from '../../i18n'
+import { useIsDesktop } from '../../utils/useIsDesktop'
 
 const FONT = 'var(--font-bento)'
 
 const LeituraRodape = forwardRef(function LeituraRodape({ card, blocoId, done, onTools, onMark, onUnmark, onCloseCard, onNext, onConclude, above = null }, ref) {
   const button = markButton(done, currentLanguage())
+  // No laptop a barra vira uma doca flutuante: a faixa de fundo, que no
+  // celular vai de borda a borda, ali cobria só um pedaço do texto.
+  const desktop = useIsDesktop()
   return (
-    <div ref={ref} style={{ ...s.fixed, ...(card ? s.fixedCard : s.fixedBar) }}>
+    <div ref={ref} style={{ ...s.fixed, ...(card ? s.fixedCard : desktop ? s.fixedDock : s.fixedBar) }}>
       <span role="status" aria-live="polite" style={s.srOnly}>{card ? card.aria : ''}</span>
       {above && <div style={s.above}>{above}</div>}
       {card ? (
@@ -63,7 +67,7 @@ const LeituraRodape = forwardRef(function LeituraRodape({ card, blocoId, done, o
           )}
         </div>
       ) : (
-        <div style={s.barRow}>
+        <div style={desktop ? s.dock : s.barRow}>
           <button type="button" style={{ ...s.tools, ...(onConclude ? s.flat : null) }} onClick={onTools} aria-label={t('bibliaTx.tools')}>
             <AppIcon name="Pencil" size={16} strokeWidth={1.8} absoluteStrokeWidth color="var(--bento-ink)" />
           </button>
@@ -94,6 +98,8 @@ const s = {
   fixed: { position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 'min(var(--max-width), 560px)', zIndex: 90, boxSizing: 'border-box' },
   fixedBar: { padding: '14px 20px calc(22px + var(--safe-bottom))', background: 'var(--bento-bg)' },
   barRow: { display: 'flex', gap: 8 },
+  fixedDock: { padding: '0 20px 22px', pointerEvents: 'none' },
+  dock: { display: 'flex', gap: 8, padding: 8, borderRadius: 26, background: 'var(--bento-bg)', boxShadow: '0 14px 36px rgba(0,0,0,.18)', pointerEvents: 'auto' },
   // Sobre o cartão (que deixa os toques passarem), o mini-player volta a
   // receber os dele.
   above: { marginBottom: 10, pointerEvents: 'auto' },

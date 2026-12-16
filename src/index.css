@@ -775,6 +775,16 @@ body {
   font-size: clamp(24px, 24cqw, 36px);
 }
 
+/* Bíblia no laptop (BibliaRaiz.jsx, wide): a coluna da busca, do progresso
+   e dos testamentos acompanha a rolagem dos livros. Só com altura de sobra —
+   numa janela baixa ela rola junto, pra nada ficar fora de alcance. */
+@media (min-height: 700px) {
+  .biblia-lado {
+    position: sticky;
+    top: 24px;
+  }
+}
+
 /* ── Padrão master-detail reutilizável (StudiesScreen, GroupsScreen):
    lista sempre visível à esquerda no desktop, detalhe à direita, sem
    trocar de tela. No celular, cada painel continua ocupando a tela
