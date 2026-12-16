@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { useIsWide } from '../utils/useIsDesktop'
 import { createPortal } from 'react-dom'
 import { t, LANGUAGES } from '../i18n'
 import AppIcon from '../icons/AppIcon'
@@ -38,6 +39,7 @@ const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
 // com título, sem backdrop/puxador de folha) porque aqui há espaço de
 // sobra pra mostrar tudo de uma vez, sem a gaveta "Mais opções" da folha.
 export default function ProfileScreen({ session, authUser, subscription, isAdmin, isCampaignViewer, onNavigate, onLogout, onResetProgress, onChangeLanguage, onChangeReadingOrder, onSelectPace, onProfileUpdated, completedSet, gamification, onToggleTrailVisibility }) {
+  const wide = useIsWide()
   const [notifications, setNotifications] = useState(false)
   const [remindersBusy, setRemindersBusy] = useState(false)
   const [remindersError, setRemindersError] = useState('')
@@ -232,244 +234,261 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
   const currentLang = LANGUAGES.find(l => l.id === (authUser.language ?? 'pt')) ?? LANGUAGES[0]
   const displayAvatarUrl = profile?.avatarUrl
 
-  return (
-    <div style={s.screen}>
-      <div style={s.bHeader}>
-        <p style={s.bTitle}>{L('pageTitle')}</p>
+  // No laptop: quem você é, as métricas e o "sobre" numa coluna; as
+  // configurações na outra. No telefone, a ordem de sempre.
+  const blocoQuem = (
+    <>
+      {/* Bloco escuro — quem você é (mesmo tratamento de ProfileSheet). */}
+      <div style={s.userCard}>
+        {!editMode && (
+          <button style={s.editBtn} onClick={startEdit} aria-label={L('editProfile')}>
+            <AppIcon name="PenLine" size={14} color="#fff" />
+          </button>
+        )}
+        <div style={s.avatarTile}>
+          {displayAvatarUrl
+            ? <img src={displayAvatarUrl} alt="" style={s.avatarImg} />
+            : <span style={s.avatarInitials}>{session.avatarInitials}</span>}
+        </div>
+
+        {editMode ? (
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <EditField label={L('nameLabel')} value={editName} onChange={setEditName} />
+            <EditField label={L('ageLabel')} type="number" value={editAge} onChange={setEditAge} />
+            <label style={s.fieldWrap}>
+              <span style={s.fieldLabel}>{L('bioLabel')}</span>
+              <textarea
+                style={s.bioInput}
+                value={editBio}
+                onChange={e => setEditBio(e.target.value.slice(0, MAX_BIO_LENGTH))}
+                placeholder={L('bioPlaceholder')}
+                rows={3}
+              />
+              <span style={s.bioCounter}>{editBio.length}/{MAX_BIO_LENGTH}</span>
+            </label>
+            <div style={s.toggleRow}>
+              <div style={{ flex: 1 }}>
+                <p style={s.toggleLabel}>{L('publicProfileLabel')}</p>
+                <p style={s.toggleSub}>{L('publicProfileSub')}</p>
+              </div>
+              <Switch value={editIsPublic} onChange={() => setEditIsPublic(v => !v)} />
+            </div>
+            {saveError && <p style={s.errorText}>{saveError}</p>}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button style={s.primarySmallBtn} onClick={saveEdit} disabled={saving}>{saving ? L('saving') : L('save')}</button>
+              <button style={s.secondarySmallBtn} onClick={cancelEdit} disabled={saving}>{L('cancel')}</button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={s.userName}>{authUser.name}</p>
+            <p style={s.userEmail}>{authUser.email}</p>
+            {profile?.bio && <p style={s.bioDisplay}>{profile.bio}</p>}
+            <div style={{ display: 'flex', gap: 20, marginTop: 14 }}>
+              <StatItem value={`${session.biblePercent}%`} label={L('bibleLabel')} />
+              <StatItem value={session.chaptersRead} label={t('home.chaptersLabel', undefined, lang)} />
+              {session.hasPremium && <StatItem value={friendsCount} label={L('friendsLabel')} />}
+            </div>
+          </div>
+        )}
       </div>
 
-      <div style={s.body}>
-
-        {/* Bloco escuro — quem você é (mesmo tratamento de ProfileSheet). */}
-        <div style={s.userCard}>
-          {!editMode && (
-            <button style={s.editBtn} onClick={startEdit} aria-label={L('editProfile')}>
-              <AppIcon name="PenLine" size={14} color="#fff" />
-            </button>
-          )}
-          <div style={s.avatarTile}>
-            {displayAvatarUrl
-              ? <img src={displayAvatarUrl} alt="" style={s.avatarImg} />
-              : <span style={s.avatarInitials}>{session.avatarInitials}</span>}
-          </div>
-
-          {editMode ? (
-            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <EditField label={L('nameLabel')} value={editName} onChange={setEditName} />
-              <EditField label={L('ageLabel')} type="number" value={editAge} onChange={setEditAge} />
-              <label style={s.fieldWrap}>
-                <span style={s.fieldLabel}>{L('bioLabel')}</span>
-                <textarea
-                  style={s.bioInput}
-                  value={editBio}
-                  onChange={e => setEditBio(e.target.value.slice(0, MAX_BIO_LENGTH))}
-                  placeholder={L('bioPlaceholder')}
-                  rows={3}
-                />
-                <span style={s.bioCounter}>{editBio.length}/{MAX_BIO_LENGTH}</span>
-              </label>
-              <div style={s.toggleRow}>
-                <div style={{ flex: 1 }}>
-                  <p style={s.toggleLabel}>{L('publicProfileLabel')}</p>
-                  <p style={s.toggleSub}>{L('publicProfileSub')}</p>
-                </div>
-                <Switch value={editIsPublic} onChange={() => setEditIsPublic(v => !v)} />
-              </div>
-              {saveError && <p style={s.errorText}>{saveError}</p>}
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button style={s.primarySmallBtn} onClick={saveEdit} disabled={saving}>{saving ? L('saving') : L('save')}</button>
-                <button style={s.secondarySmallBtn} onClick={cancelEdit} disabled={saving}>{L('cancel')}</button>
+      {/* "Minhas métricas" (30b, Bloco 7) — acima de conta/preferências
+          (Configurações, logo abaixo), como pede o handoff. */}
+      <div style={s.card}>
+        <Row icon="BarChart3" label={t('profile.metricsLabel', undefined, lang)} sub={t('profile.metricsSub', undefined, lang)} onPress={() => onNavigate('metrics')} />
+        {/* Trilha na montanha: o nível e quem pode vê-lo. */}
+        {session.hasPremium && <TrilhaPerfil session={session} completedSet={completedSet} gamification={gamification} onOpen={() => onNavigate('trilha')} onToggleVisibility={onToggleTrailVisibility} Row={Row} Switch={Switch} />}
+        {/* Gamificação (handoff-gamificacao-43-46): G5 também pelo Perfil. */}
+        <Row icon="Award" label={t('profile.achievementsLabel', undefined, lang)} sub={t('profile.achievementsSub', undefined, lang)} onPress={() => onNavigate('conquistas')} last />
+      </div>
+    </>
+  )
+  const blocoConfig = (
+    <>
+      {/* Configurações — mesmo padrão Row/Switch de ProfileSheet.jsx, sem
+          a gaveta "Mais opções" (aqui há espaço de sobra pra mostrar
+          tudo de uma vez). */}
+      <div style={s.card}>
+        <Row icon="Crown" label={t('billing.mySubscriptionLabel', undefined, lang)} sub={subscriptionSub(subscription, session.hasPremium, lang)} onPress={handleSubscriptionClick} />
+        <Row
+          icon="Bell" label={L('remindersLabel')} sub={`${reminderHourLabel()} · ${reminderDaysLabel()}`}
+          onPress={() => setRemindersConfigOpen(v => !v)}
+          right={<Switch value={notifications} onChange={handleToggleReminders} disabled={remindersBusy} />}
+          last={!remindersConfigOpen}
+        />
+        {remindersConfigOpen && (
+          <div style={s.expandPanel}>
+            <span style={s.lightFieldLabel}>{L('reminderHourLabel')}</span>
+            <div style={{ position: 'relative', margin: '6px 0 14px' }}>
+              <div style={s.wheelHighlight} />
+              <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                <WheelPicker values={HOURS} value={reminderHour} disabled={remindersBusy} formatValue={h => String(h).padStart(2, '0')} onChange={h => handleScheduleChange(h, reminderMinute, reminderDays)} />
+                <span style={{ fontFamily: FONT, fontSize: 16, fontWeight: 800, color: 'var(--bento-ink)' }}>:</span>
+                <WheelPicker values={MINUTES} value={reminderMinute} disabled={remindersBusy} formatValue={m => String(m).padStart(2, '0')} onChange={m => handleScheduleChange(reminderHour, m, reminderDays)} />
               </div>
             </div>
-          ) : (
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={s.userName}>{authUser.name}</p>
-              <p style={s.userEmail}>{authUser.email}</p>
-              {profile?.bio && <p style={s.bioDisplay}>{profile.bio}</p>}
-              <div style={{ display: 'flex', gap: 20, marginTop: 14 }}>
-                <StatItem value={`${session.biblePercent}%`} label={L('bibleLabel')} />
-                <StatItem value={session.chaptersRead} label={t('home.chaptersLabel', undefined, lang)} />
-                {session.hasPremium && <StatItem value={friendsCount} label={L('friendsLabel')} />}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* "Minhas métricas" (30b, Bloco 7) — acima de conta/preferências
-            (Configurações, logo abaixo), como pede o handoff. */}
-        <div style={s.card}>
-          <Row icon="BarChart3" label={t('profile.metricsLabel', undefined, lang)} sub={t('profile.metricsSub', undefined, lang)} onPress={() => onNavigate('metrics')} />
-          {/* Trilha na montanha: o nível e quem pode vê-lo. */}
-          {session.hasPremium && <TrilhaPerfil session={session} completedSet={completedSet} gamification={gamification} onOpen={() => onNavigate('trilha')} onToggleVisibility={onToggleTrailVisibility} Row={Row} Switch={Switch} />}
-          {/* Gamificação (handoff-gamificacao-43-46): G5 também pelo Perfil. */}
-          <Row icon="Award" label={t('profile.achievementsLabel', undefined, lang)} sub={t('profile.achievementsSub', undefined, lang)} onPress={() => onNavigate('conquistas')} last />
-        </div>
-
-        {/* Configurações — mesmo padrão Row/Switch de ProfileSheet.jsx, sem
-            a gaveta "Mais opções" (aqui há espaço de sobra pra mostrar
-            tudo de uma vez). */}
-        <div style={s.card}>
-          <Row icon="Crown" label={t('billing.mySubscriptionLabel', undefined, lang)} sub={subscriptionSub(subscription, session.hasPremium, lang)} onPress={handleSubscriptionClick} />
-          <Row
-            icon="Bell" label={L('remindersLabel')} sub={`${reminderHourLabel()} · ${reminderDaysLabel()}`}
-            onPress={() => setRemindersConfigOpen(v => !v)}
-            right={<Switch value={notifications} onChange={handleToggleReminders} disabled={remindersBusy} />}
-            last={!remindersConfigOpen}
-          />
-          {remindersConfigOpen && (
-            <div style={s.expandPanel}>
-              <span style={s.lightFieldLabel}>{L('reminderHourLabel')}</span>
-              <div style={{ position: 'relative', margin: '6px 0 14px' }}>
-                <div style={s.wheelHighlight} />
-                <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-                  <WheelPicker values={HOURS} value={reminderHour} disabled={remindersBusy} formatValue={h => String(h).padStart(2, '0')} onChange={h => handleScheduleChange(h, reminderMinute, reminderDays)} />
-                  <span style={{ fontFamily: FONT, fontSize: 16, fontWeight: 800, color: 'var(--bento-ink)' }}>:</span>
-                  <WheelPicker values={MINUTES} value={reminderMinute} disabled={remindersBusy} formatValue={m => String(m).padStart(2, '0')} onChange={m => handleScheduleChange(reminderHour, m, reminderDays)} />
-                </div>
-              </div>
-              <span style={s.lightFieldLabel}>{L('reminderDaysLabel')}</span>
-              <div style={{ display: 'flex', gap: 5, marginTop: 6 }}>
-                {REMINDER_DAY_KEYS.map(day => (
-                  <button key={day} type="button" disabled={remindersBusy} onClick={() => toggleReminderDay(day)} style={{ ...s.chip, flex: 1, ...(reminderDays.includes(day) ? s.chipActive : {}) }}>
-                    {L(`reminderDay${day}`)}
-                  </button>
-                ))}
-              </div>
-              {remindersError && <p style={s.errorText}>{remindersError}</p>}
-            </div>
-          )}
-
-          <Row icon="Globe" label={L('languageLabel')} sub={currentLang.label} onPress={() => setLangPickerOpen(v => !v)} last={!langPickerOpen} />
-          {langPickerOpen && (
-            <div style={s.expandPanel}>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {LANGUAGES.map(l => (
-                  <button key={l.id} onClick={() => { onChangeLanguage?.(l.id); setLangPickerOpen(false) }} style={{ ...s.chip, flex: 1, ...(currentLang.id === l.id ? s.chipActive : {}) }}>
-                    {l.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {session.hasPremium && (
-            <Row icon="StickyNote" label={t('nav.notes', undefined, lang)} sub={L('notesLinkSub')} onPress={() => onNavigate('notes')} />
-          )}
-          {session.hasPremium && (
-            <Row icon="GraduationCap" label={t('nav.studies', undefined, lang)} sub={L('studiesLinkSub')} onPress={() => onNavigate('addStudy')} />
-          )}
-          {/* Ajustes do assistente de IA (10f) — só quem tem Premium + IA
-              vê; sem isso não há nada pra ajustar. */}
-          {session.hasAI && (
-            <Row icon="Sparkles" label={L('aiSettingsLabel')} sub={L('aiSettingsSub')} onPress={() => onNavigate('aiSettings')} />
-          )}
-          {/* Grátis configura o ritmo aqui (não tem a aba "Meu Plano");
-              assinante ajusta lá dentro, então aqui só abre a Bíblia. */}
-          <Row
-            icon="BookOpen" label={L('readingPlanLabel')}
-            sub={L('readingPlanSub', { plan: lang === 'en' ? session.plan.labelEn : session.plan.label, n: session.plan.avgChapters })}
-            onPress={() => session.hasPremium ? onNavigate('journey') : setPacePickerOpen(v => !v)}
-            last={session.hasPremium || !pacePickerOpen}
-          />
-          {!session.hasPremium && pacePickerOpen && (
-            <div style={s.expandPanel}>
-              {PLANS.map(p => (
-                <button
-                  key={p.id}
-                  onClick={() => { onSelectPace?.(p.id); setPacePickerOpen(false) }}
-                  style={{ ...s.chip, width: '100%', textAlign: 'left', marginBottom: 6, ...(session.plan.id === p.id ? s.chipActive : {}) }}
-                >
-                  {(lang === 'en' ? p.labelEn : p.label)}
-                  {p.avgChapters ? ` · ${L('readingPlanChapters', { n: p.avgChapters })}` : ''}
+            <span style={s.lightFieldLabel}>{L('reminderDaysLabel')}</span>
+            <div style={{ display: 'flex', gap: 5, marginTop: 6 }}>
+              {REMINDER_DAY_KEYS.map(day => (
+                <button key={day} type="button" disabled={remindersBusy} onClick={() => toggleReminderDay(day)} style={{ ...s.chip, flex: 1, ...(reminderDays.includes(day) ? s.chipActive : {}) }}>
+                  {L(`reminderDay${day}`)}
                 </button>
               ))}
             </div>
-          )}
-          <Row
-            icon="ArrowUp" label={L('readingOrderLabel')}
-            sub={L(session.readingOrder === 'nt_first' ? 'readingOrderSubNt' : 'readingOrderSubOt')}
-            onPress={() => setReadingOrderPickerOpen(v => !v)}
-            last={!readingOrderPickerOpen}
-          />
-          {readingOrderPickerOpen && (
-            <div style={s.expandPanel}>
-              <button
-                onClick={() => { onChangeReadingOrder?.('ot_first'); setReadingOrderPickerOpen(false) }}
-                style={{ ...s.chip, width: '100%', marginBottom: 6, ...(session.readingOrder !== 'nt_first' ? s.chipActive : {}) }}
-              >
-                {L('readingOrderOtFirstBtn')}
-              </button>
-              <button
-                onClick={() => { onChangeReadingOrder?.('nt_first'); setReadingOrderPickerOpen(false) }}
-                style={{ ...s.chip, width: '100%', ...(session.readingOrder === 'nt_first' ? s.chipActive : {}) }}
-              >
-                {L('readingOrderNtFirstBtn')}
-              </button>
-            </div>
-          )}
-          <Row icon="RefreshCw" label={L('resetReadingLabel')} sub={L('resetReadingSub', { block: session.firstBlockName })} onPress={() => setRestartOpen(true)} />
-          <Row icon="Sparkles" label={L('applicationPhrasesLabel')} sub={L('applicationPhrasesSub')} onPress={() => onNavigate('applicationPhrases')} />
-          <Row
-            icon="Sparkles" label={L('applicationCardLabel')} sub={L('applicationCardSub')}
-            right={<Switch value={showApplicationCard} onChange={() => {
-              const next = !showApplicationCard
-              setShowApplicationCardState(next)
-              setShowApplicationCard(next)
-            }} />}
-          />
-          <Row icon="Mail" label={L('contactLabel')} sub={L('contactSub')} onPress={() => onNavigate('contact')} />
-          {isAdmin && (
-            <Row icon="Wrench" label={L('adminLabel')} sub={L('adminSub')} onPress={() => onNavigate('admin')} />
-          )}
-          {isCampaignViewer && (
-            <Row icon="TrendingUp" label={L('campaignsPanelLabel')} sub={L('campaignsPanelSub')} onPress={() => onNavigate('admin')} />
-          )}
-          <Row icon="Instagram" label={L('instagramLabel')} sub={L('instagramSub')} onPress={() => window.open('https://www.instagram.com/jesuscorner.app/', '_blank', 'noopener,noreferrer')} />
-          <Row icon="Shield" label={L('privacyChoicesLabel')} sub={L('privacyChoicesSub')} onPress={() => setPrivacyOpen(v => !v)} last={false} />
-          {privacyOpen && <PrivacyChoices lang={lang} />}
-          <Row icon="Ban" label={L('blockedPeopleLabel')} sub={L('blockedPeopleSub')} onPress={() => onNavigate('blockedPeople')} />
-          <Row icon="Download" label={L('exportDataLabel')} sub={L('exportDataSub')} onPress={handleExport} />
-          <Row icon="LogOut" label={L('logoutLabel')} sub={L('logoutSub')} onPress={onLogout} />
-          <Row icon="Trash2" iconColor="var(--bento-accent)" label={L('deleteAccountLabel')} sub={L('deleteAccountSub')} onPress={() => setDeleteOpen(true)} last />
-        </div>
-
-        {exportState === 'loading' && <p style={s.hintText}>{L('exportDataLoading')}</p>}
-        {exportState === 'error' && <p style={s.errorText}>{L('exportDataError')}</p>}
-        {remindersError && <p style={s.errorText}>{remindersError}</p>}
-
-        {deleteOpen && (
-          <DeleteAccountDialog
-            lang={lang}
-            email={authUser.email}
-            hasStoreSubscription={subscription?.billing_provider === 'apple' || subscription?.billing_provider === 'google_play'}
-            onCancel={() => setDeleteOpen(false)}
-            onDeleted={onLogout}
-          />
+            {remindersError && <p style={s.errorText}>{remindersError}</p>}
+          </div>
         )}
 
-        {/* Sobre o nome */}
-        <div style={s.aboutCard}>
-          <p style={s.aboutTitle}>{L('aboutNameTitle')}</p>
-          <p style={s.aboutVerse}>"{L('aboutNameVerseText')}"</p>
-          <p style={s.aboutVerseRef}>{L('aboutNameVerseRef')}</p>
-          <p style={s.aboutBody}>{L('aboutNameBody')}</p>
-        </div>
+        <Row icon="Globe" label={L('languageLabel')} sub={currentLang.label} onPress={() => setLangPickerOpen(v => !v)} last={!langPickerOpen} />
+        {langPickerOpen && (
+          <div style={s.expandPanel}>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {LANGUAGES.map(l => (
+                <button key={l.id} onClick={() => { onChangeLanguage?.(l.id); setLangPickerOpen(false) }} style={{ ...s.chip, flex: 1, ...(currentLang.id === l.id ? s.chipActive : {}) }}>
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
-        {/* Links legais */}
-        <p style={s.legalRow}>
-          <span style={s.legalLink} onClick={() => window.open(privacyUrl(authUser.language ?? 'pt'), '_blank', 'noopener,noreferrer')}>
-            {L('privacyLabel')}
-          </span>
-          {'   ·   '}
-          <span style={s.legalLink} onClick={() => window.open(termsUrl(authUser.language ?? 'pt'), '_blank', 'noopener,noreferrer')}>
-            {L('termsLabel')}
-          </span>
-        </p>
-
-        {/* Versão */}
-        <p style={s.versionText}>{L('versionLabel')}</p>
-
+        {session.hasPremium && (
+          <Row icon="StickyNote" label={t('nav.notes', undefined, lang)} sub={L('notesLinkSub')} onPress={() => onNavigate('notes')} />
+        )}
+        {session.hasPremium && (
+          <Row icon="GraduationCap" label={t('nav.studies', undefined, lang)} sub={L('studiesLinkSub')} onPress={() => onNavigate('addStudy')} />
+        )}
+        {/* Ajustes do assistente de IA (10f) — só quem tem Premium + IA
+            vê; sem isso não há nada pra ajustar. */}
+        {session.hasAI && (
+          <Row icon="Sparkles" label={L('aiSettingsLabel')} sub={L('aiSettingsSub')} onPress={() => onNavigate('aiSettings')} />
+        )}
+        {/* Grátis configura o ritmo aqui (não tem a aba "Meu Plano");
+            assinante ajusta lá dentro, então aqui só abre a Bíblia. */}
+        <Row
+          icon="BookOpen" label={L('readingPlanLabel')}
+          sub={L('readingPlanSub', { plan: lang === 'en' ? session.plan.labelEn : session.plan.label, n: session.plan.avgChapters })}
+          onPress={() => session.hasPremium ? onNavigate('journey') : setPacePickerOpen(v => !v)}
+          last={session.hasPremium || !pacePickerOpen}
+        />
+        {!session.hasPremium && pacePickerOpen && (
+          <div style={s.expandPanel}>
+            {PLANS.map(p => (
+              <button
+                key={p.id}
+                onClick={() => { onSelectPace?.(p.id); setPacePickerOpen(false) }}
+                style={{ ...s.chip, width: '100%', textAlign: 'left', marginBottom: 6, ...(session.plan.id === p.id ? s.chipActive : {}) }}
+              >
+                {(lang === 'en' ? p.labelEn : p.label)}
+                {p.avgChapters ? ` · ${L('readingPlanChapters', { n: p.avgChapters })}` : ''}
+              </button>
+            ))}
+          </div>
+        )}
+        <Row
+          icon="ArrowUp" label={L('readingOrderLabel')}
+          sub={L(session.readingOrder === 'nt_first' ? 'readingOrderSubNt' : 'readingOrderSubOt')}
+          onPress={() => setReadingOrderPickerOpen(v => !v)}
+          last={!readingOrderPickerOpen}
+        />
+        {readingOrderPickerOpen && (
+          <div style={s.expandPanel}>
+            <button
+              onClick={() => { onChangeReadingOrder?.('ot_first'); setReadingOrderPickerOpen(false) }}
+              style={{ ...s.chip, width: '100%', marginBottom: 6, ...(session.readingOrder !== 'nt_first' ? s.chipActive : {}) }}
+            >
+              {L('readingOrderOtFirstBtn')}
+            </button>
+            <button
+              onClick={() => { onChangeReadingOrder?.('nt_first'); setReadingOrderPickerOpen(false) }}
+              style={{ ...s.chip, width: '100%', ...(session.readingOrder === 'nt_first' ? s.chipActive : {}) }}
+            >
+              {L('readingOrderNtFirstBtn')}
+            </button>
+          </div>
+        )}
+        <Row icon="RefreshCw" label={L('resetReadingLabel')} sub={L('resetReadingSub', { block: session.firstBlockName })} onPress={() => setRestartOpen(true)} />
+        <Row icon="Sparkles" label={L('applicationPhrasesLabel')} sub={L('applicationPhrasesSub')} onPress={() => onNavigate('applicationPhrases')} />
+        <Row
+          icon="Sparkles" label={L('applicationCardLabel')} sub={L('applicationCardSub')}
+          right={<Switch value={showApplicationCard} onChange={() => {
+            const next = !showApplicationCard
+            setShowApplicationCardState(next)
+            setShowApplicationCard(next)
+          }} />}
+        />
+        <Row icon="Mail" label={L('contactLabel')} sub={L('contactSub')} onPress={() => onNavigate('contact')} />
+        {isAdmin && (
+          <Row icon="Wrench" label={L('adminLabel')} sub={L('adminSub')} onPress={() => onNavigate('admin')} />
+        )}
+        {isCampaignViewer && (
+          <Row icon="TrendingUp" label={L('campaignsPanelLabel')} sub={L('campaignsPanelSub')} onPress={() => onNavigate('admin')} />
+        )}
+        <Row icon="Instagram" label={L('instagramLabel')} sub={L('instagramSub')} onPress={() => window.open('https://www.instagram.com/jesuscorner.app/', '_blank', 'noopener,noreferrer')} />
+        <Row icon="Shield" label={L('privacyChoicesLabel')} sub={L('privacyChoicesSub')} onPress={() => setPrivacyOpen(v => !v)} last={false} />
+        {privacyOpen && <PrivacyChoices lang={lang} />}
+        <Row icon="Ban" label={L('blockedPeopleLabel')} sub={L('blockedPeopleSub')} onPress={() => onNavigate('blockedPeople')} />
+        <Row icon="Download" label={L('exportDataLabel')} sub={L('exportDataSub')} onPress={handleExport} />
+        <Row icon="LogOut" label={L('logoutLabel')} sub={L('logoutSub')} onPress={onLogout} />
+        <Row icon="Trash2" iconColor="var(--bento-accent)" label={L('deleteAccountLabel')} sub={L('deleteAccountSub')} onPress={() => setDeleteOpen(true)} last />
       </div>
+
+      {exportState === 'loading' && <p style={s.hintText}>{L('exportDataLoading')}</p>}
+      {exportState === 'error' && <p style={s.errorText}>{L('exportDataError')}</p>}
+      {remindersError && <p style={s.errorText}>{remindersError}</p>}
+
+      {deleteOpen && (
+        <DeleteAccountDialog
+          lang={lang}
+          email={authUser.email}
+          hasStoreSubscription={subscription?.billing_provider === 'apple' || subscription?.billing_provider === 'google_play'}
+          onCancel={() => setDeleteOpen(false)}
+          onDeleted={onLogout}
+        />
+      )}
+    </>
+  )
+  const blocoSobre = (
+    <>
+      {/* Sobre o nome */}
+      <div style={s.aboutCard}>
+        <p style={s.aboutTitle}>{L('aboutNameTitle')}</p>
+        <p style={s.aboutVerse}>"{L('aboutNameVerseText')}"</p>
+        <p style={s.aboutVerseRef}>{L('aboutNameVerseRef')}</p>
+        <p style={s.aboutBody}>{L('aboutNameBody')}</p>
+      </div>
+
+      {/* Links legais */}
+      <p style={s.legalRow}>
+        <span style={s.legalLink} onClick={() => window.open(privacyUrl(authUser.language ?? 'pt'), '_blank', 'noopener,noreferrer')}>
+          {L('privacyLabel')}
+        </span>
+        {'   ·   '}
+        <span style={s.legalLink} onClick={() => window.open(termsUrl(authUser.language ?? 'pt'), '_blank', 'noopener,noreferrer')}>
+          {L('termsLabel')}
+        </span>
+      </p>
+
+      {/* Versão */}
+      <p style={s.versionText}>{L('versionLabel')}</p>
+    </>
+  )
+
+  return (
+    <div style={s.screen}>
+      <div style={wide ? s.bHeaderWide : s.bHeader}>
+        <p style={wide ? s.bTitleWide : s.bTitle}>{L('pageTitle')}</p>
+      </div>
+
+      {wide ? (
+        <div style={s.bodyWide}>
+          <div style={s.col}>{blocoQuem}{blocoSobre}</div>
+          <div style={s.col}>{blocoConfig}</div>
+        </div>
+      ) : (
+        <div style={s.body}>{blocoQuem}{blocoConfig}{blocoSobre}</div>
+      )}
       {restartOpen && (
         <ReiniciarLeituraSheet
           lang={lang}
@@ -765,6 +784,10 @@ const s = {
   screen: { background: 'var(--bento-bg)', height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch' },
   bHeader: { padding: '24px 24px 4px' },
   bTitle: { fontFamily: FONT, fontSize: 21, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-0.7px', color: 'var(--bento-ink)', margin: 0 },
+  bHeaderWide: { padding: '36px 36px 0' },
+  bTitleWide: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1.1px', color: 'var(--bento-ink)', margin: 0 },
+  bodyWide: { display: 'grid', gridTemplateColumns: 'minmax(320px, 1fr) minmax(0, 1.45fr)', gap: 28, alignItems: 'start', padding: '26px 36px 40px' },
+  col: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
   body: { maxWidth: 560, margin: '0 auto', padding: '16px 24px 40px', display: 'flex', flexDirection: 'column', gap: 12 },
 
   userCard: { position: 'relative', borderRadius: 28, background: 'var(--bento-ink)', padding: 22, display: 'flex', gap: 18 },

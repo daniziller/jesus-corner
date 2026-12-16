@@ -828,6 +828,14 @@ body {
     height: 100%;
   }
 }
+/* No laptop a lista ganha mais largura (a coluna de conteúdo passa de
+   1.100px): 320px deixava os cartões da Comunidade e dos Estudos apertados
+   ao lado de um detalhe largo demais. */
+@media (min-width: 1180px) {
+  .master-pane {
+    flex-basis: 420px;
+  }
+}
 
 /* Inverso de .hide-on-mobile — some só no desktop. Usado em pares com
    .hide-on-mobile pra alternar entre dois tratamentos da mesma seção

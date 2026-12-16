@@ -196,7 +196,7 @@ import { keysForChallenge } from './groups/challengeKeys'
 // Telas em colunas no laptop (o Hoje redesenhado e as que já eram lista +
 // detalhe: Comunidade e Estudos): ganham a coluna larga
 // (--wide-width em index.css) em vez da padrão de 760px.
-const WIDE_TABS = new Set(['home', 'routine', 'groups', 'studies'])
+const WIDE_TABS = new Set(['home', 'routine', 'groups', 'studies', 'profile'])
 
 // O painel admin (com o AdminMobileShell) tem cerca de 225 KB e só é
 // usado por quem é admin: carregado sob demanda, fica fora do arquivo
@@ -4058,6 +4058,7 @@ export default function App() {
   // Coluna larga (duas colunas no laptop): as abas de WIDE_TABS e, na
   // Bíblia, a raiz e a página do livro — o texto fica na coluna de leitura.
   const wideContent = WIDE_TABS.has(activeTab) || (activeTab === 'journey' && journeyEntryMode !== 'reading' && (journeyView === 'root' || journeyView === 'book'))
+    || (activeTab === 'notes' && !libraryPastRoot)
   // Sub-telas Bento cujo quadro não tem barra inferior (5a: o rodapé é o
   // botão "Salvar plano"; 10f: o rodapé é o aviso de offline; 10d: o
   // rodapé é "Próxima pergunta"); saem pela própria seta de voltar / ao
