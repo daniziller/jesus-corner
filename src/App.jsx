@@ -4146,7 +4146,7 @@ export default function App() {
                 key troca ao concluir o passo e na virada do dia. */}
             {prayerVisitedRef.current && (
               <div style={{ display: activeTab === 'prayer' ? 'contents' : 'none' }}>
-                <PrayerScreen key={`${prayerDayRef.current}-${prayerRunKey}`} session={session} authUser={authUser} stepMinutes={stepMinutes} active={activeTab === 'prayer'} onPrayerCompleted={finishPrayerStep} onNavigate={navigateTo} onExitGuided={exitGuidedRoutine} onBack={goBack} timerControlsRef={prayerTimerControlsRef} onTimerRunningChange={setPrayerTimerRunning} />
+                <PrayerScreen key={`${prayerDayRef.current}-${prayerRunKey}`} session={session} authUser={authUser} stepMinutes={stepMinutes} active={activeTab === 'prayer'} onPrayerCompleted={finishPrayerStep} onNavigate={navigateTo} onExitGuided={exitGuidedRoutine} onBack={goBack} timerControlsRef={prayerTimerControlsRef} onTimerRunningChange={setPrayerTimerRunning} onOpenRequest={request => { setPrayerRequestDetail(request); goToTab('prayerRequestDetail') }} />
               </div>
             )}
             {reflectionVisitedRef.current && (

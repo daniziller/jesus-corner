@@ -7,11 +7,18 @@
 //
 // De cima para baixo: o título com o relógio da etapa; a frase de apoio e
 // o contador ("2 de 7 orados" — ou "Você orou por todos os pedidos de
-// hoje."); as abas Ativos · Do grupo · Amigos (só quando há mais de um
-// tipo de pedido); as linhas, com o mesmo check "orei" do cartão (marca e,
-// só nesta oração, desmarca); "Fazer um pedido", que abre a folha de
-// pedido por cima desta; e "Voltar à oração". A lista completa (O1) fica
-// como saída secundária, avisando que pausa a oração.
+// hoje."); as abas (pedido dela, 2026-12-16): Todos, uma por TAG da pessoa
+// que tem pedido, "Sem tag" e uma por GRUPO — só quando há mais de uma
+// seção — e a pílula "Editar tags", sempre à vista; as linhas, com
+// o mesmo check "orei" do cartão (marca e, só nesta oração, desmarca) — o
+// toque no texto abre o pedido por cima desta folha; "Fazer um pedido",
+// que abre a folha de pedido por cima desta; e "Voltar à oração". Em
+// "Todos" cada seção vem com o seu título, e "Dos grupos" marca onde
+// começam os pedidos feitos em grupo. A lista completa (O1) fica como
+// saída secundária, avisando que pausa a oração.
+//
+// `initialTab`: a seção de onde a pessoa veio ("Ver os {n} pedidos" de um
+// tag ou de um grupo, no cartão).
 //
 // Privacidade: de cada pedido só aparecem o texto, a origem e QUANTAS
 // pessoas oraram — nunca quem.
@@ -25,10 +32,10 @@ import { t, currentLanguage } from '../../i18n'
 
 const FONT = 'var(--font-bento)'
 
-export default function FolhaPedidosDaSuplica({ list, loading, error, sessionMarks, clock, onOrar, onDesfazer, onAdd, onOpenFullList, onClose }) {
+export default function FolhaPedidosDaSuplica({ list, tags, loading, error, sessionMarks, clock, initialTab = 'todos', onOrar, onDesfazer, onAdd, onOpenPedido, onEditTags, onOpenFullList, onClose }) {
   const lang = currentLanguage()
-  const [tab, setTab] = useState('ativos')
-  const view = suplicaSheetView(list, tab, lang)
+  const [tab, setTab] = useState(initialTab)
+  const view = suplicaSheetView(list, { tab, tags, lang })
 
   return (
     <FolhaInferior onClose={onClose} labelledBy="suplica-folha-titulo" fixed form>
@@ -54,6 +61,15 @@ export default function FolhaPedidosDaSuplica({ list, loading, error, sessionMar
         <AbasDePedidos tabs={view.tabs} current={view.current} onChange={setTab} label={t('passosTx.requestsTitle')} />
       )}
 
+      {onEditTags && (
+        <div style={s.tagsRow}>
+          <button type="button" style={s.tagsEdit} onClick={onEditTags}>
+            <AppIcon name="Pencil" size={12} strokeWidth={2.4} color="var(--bento-sand-icon)" />
+            <span>{t(tags?.tags.length ? 'pedidosTx.editTags' : 'pedidosTx.createTags')}</span>
+          </button>
+        </div>
+      )}
+
       <section style={s.card} role={view.tabs.length > 0 ? 'tabpanel' : undefined}>
         {loading ? (
           <p style={s.note}>{t('passosTx.loadingRequests')}</p>
@@ -62,8 +78,24 @@ export default function FolhaPedidosDaSuplica({ list, loading, error, sessionMar
         ) : view.empty ? (
           <p style={s.note}>{t('passosTx.noRequests')}</p>
         ) : (
-          view.rows.map((p, i) => (
-            <LinhaDoPedido key={p.id} pedido={p} sessionMarks={sessionMarks} onOrar={onOrar} onDesfazer={onDesfazer} first={i === 0} />
+          view.sections.map((sec, i) => (
+            <div key={sec.key}>
+              {view.groupsLabel && sec.kind === 'group' && view.sections[i - 1]?.kind !== 'group' && (
+                <p style={s.groupsLabel}>{view.groupsLabel}</p>
+              )}
+              {sec.title && (
+                <div style={{ ...s.sectionHead, ...(i === 0 ? s.sectionHeadFirst : null) }}>
+                  <h3 style={s.sectionTitle}>{sec.title}</h3>
+                  <span style={s.sectionCounter}>{sec.counter}</span>
+                </div>
+              )}
+              {sec.rows.map((p, j) => (
+                <LinhaDoPedido
+                  key={p.id} pedido={p} first={j === 0 && (i === 0 || !!sec.title)}
+                  sessionMarks={sessionMarks} onOrar={onOrar} onDesfazer={onDesfazer} onOpen={onOpenPedido}
+                />
+              ))}
+            </div>
           ))
         )}
 
@@ -106,6 +138,14 @@ const s = {
 
   card: { borderRadius: 24, background: 'var(--bento-card)', padding: '14px 16px 4px', margin: '10px 0 0' },
   note: { fontFamily: FONT, fontSize: 13, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t3)', margin: 0, padding: '2px 0 13px' },
+  tagsRow: { display: 'flex', justifyContent: 'flex-end', margin: '10px 0 0' },
+  tagsEdit: { height: 30, border: 'none', borderRadius: 99, background: 'var(--bento-sand)', padding: '0 12px', display: 'flex', alignItems: 'center', gap: 6, fontFamily: FONT, fontSize: 11.5, fontWeight: 800, lineHeight: 1, color: 'var(--bento-sand-icon)', cursor: 'pointer', whiteSpace: 'nowrap' },
+  // Em "Todos": o título de cada seção (tag ou grupo) e o contador dela.
+  sectionHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, margin: '14px 0 10px', padding: '14px 0 0', borderTop: '1px solid var(--bento-line)' },
+  sectionHeadFirst: { margin: '0 0 10px', padding: 0, borderTop: 'none' },
+  sectionTitle: { flex: 1, minWidth: 0, fontFamily: FONT, fontSize: 14, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-.2px', color: 'var(--bento-ink)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  sectionCounter: { flexShrink: 0, fontFamily: FONT, fontSize: 11.5, fontWeight: 700, lineHeight: 1, color: 'var(--bento-t3)', fontVariantNumeric: 'tabular-nums' },
+  groupsLabel: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, lineHeight: 1, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '14px 0 0', padding: '16px 0 0', borderTop: '1px solid var(--bento-line)' },
   line: { width: '100%', height: 50, boxSizing: 'content-box', border: 'none', borderTop: '1px solid var(--bento-line)', background: 'none', padding: 0, display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', textAlign: 'left' },
   lineText: { flex: 1, fontFamily: FONT, fontSize: 13.5, fontWeight: 700, lineHeight: 1, color: 'var(--bento-ink)' },
   diamond: { width: 7, height: 7, flexShrink: 0, background: 'var(--bento-accent)', transform: 'rotate(45deg)', borderRadius: 1.5 },

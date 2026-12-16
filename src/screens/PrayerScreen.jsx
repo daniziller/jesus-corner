@@ -36,7 +36,6 @@ import { useKeyboardInset } from '../passos/useKeyboardInset'
 import { usePedidos } from '../pedidos/usePedidos'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
-import FolhaFazerPedido from '../components/pedidos/FolhaFazerPedido'
 import PremiumLockCard from '../components/PremiumLockCard'
 import StepTimerCard from '../components/timer/StepTimerCard'
 import CabecalhoDoPasso from '../components/passos/CabecalhoDoPasso'
@@ -46,6 +45,7 @@ import CartaoAgora from '../components/passos/CartaoAgora'
 import CartaoDeEscrita from '../components/passos/CartaoDeEscrita'
 import PedidosDaSuplica from '../components/passos/PedidosDaSuplica'
 import FolhaPedidosDaSuplica from '../components/passos/FolhaPedidosDaSuplica'
+import FolhasDePedidos, { useFolhasDePedidos } from '../components/pedidos/FolhasDePedidos'
 import RodapeDoPasso from '../components/passos/RodapeDoPasso'
 import { stepName } from '../meuPlano/meuPlanoMath'
 
@@ -53,7 +53,7 @@ import { stepName } from '../meuPlano/meuPlanoMath'
 // primeira visita — ver prayerVisitedRef em App.jsx). `pedidosApi`,
 // `formApi` e `initialStage` só existem para a pré-visualização de
 // desenvolvimento.
-export default function PrayerScreen({ session, authUser, stepMinutes, active = true, onPrayerCompleted, onNavigate, onExitGuided, onBack, timerControlsRef, onTimerRunningChange, pedidosApi, formApi, initialStage = 0 }) {
+export default function PrayerScreen({ session, authUser, stepMinutes, active = true, onPrayerCompleted, onNavigate, onExitGuided, onBack, timerControlsRef, onTimerRunningChange, onOpenRequest, pedidosApi, formApi, initialStage = 0 }) {
   const { lang } = session
   const guided = session.guided?.step === 'prayer'
   const L = (k, vars) => t(`prayer.${k}`, vars, lang)
@@ -78,7 +78,7 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
   // ACTS — os pedidos da Súplica (S2): os meus, os dos meus grupos e os dos
   // meus amigos, com o mesmo "orei" da lista de pedidos. Pedidos de oração
   // são da Comunidade, então Premium: quem não assina não carrega a lista.
-  const pedidos = usePedidos({ api: pedidosApi, enabled: acts && !!session.hasPremium })
+  const pedidos = usePedidos({ api: pedidosApi, enabled: acts && !!session.hasPremium, active })
 
   // Oração livre — a linha-resumo "Pedidos de oração" (36c, sem mudança).
   // Falha de leitura não é "nenhum pedido": o store lança, e a linha avisa.
@@ -91,11 +91,13 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
   const activeRequests = requests.filter(r => r.status !== 'closed')
   const requestCounts = { active: activeRequests.length, group: activeRequests.filter(r => !r.isMine).length }
 
-  // "Fazer um pedido" sem sair da oração — ao guardar, a lista recarrega
-  // com o pedido novo.
-  const [addRequestOpen, setAddRequestOpen] = useState(false)
   // A folha com todos os pedidos da Súplica, por cima da oração.
   const [requestsSheetOpen, setRequestsSheetOpen] = useState(false)
+  // A seção (tag ou grupo) em que a folha abre: "Ver os {n} pedidos".
+  const [requestsSheetTab, setRequestsSheetTab] = useState('todos')
+  // As outras folhas dos pedidos (o pedido aberto, "Como Deus respondeu?",
+  // "Fazer um pedido", "Suas tags") — as mesmas da lista de pedidos.
+  const folhas = useFolhasDePedidos()
 
   const zeroedStagesRef = useRef(new Set())
 
@@ -232,9 +234,10 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
             <PremiumLockCard lang={lang} onNavigate={onNavigate} title={L('suplicaLockTitle')} sub={L('suplicaLockSub')} />
           ) : (
             <PedidosDaSuplica
-              list={pedidos.list} loading={pedidos.loading} error={pedidos.error} sessionMarks={pedidos.sessionMarks}
-              onOrar={pedidos.orar} onDesfazer={pedidos.desfazer} onAdd={() => setAddRequestOpen(true)}
-              onOpenAll={() => setRequestsSheetOpen(true)}
+              list={pedidos.list} tags={pedidos.tags} loading={pedidos.loading} error={pedidos.error} sessionMarks={pedidos.sessionMarks}
+              onOrar={pedidos.orar} onDesfazer={pedidos.desfazer} onAdd={folhas.openAdd}
+              onOpenAll={key => { setRequestsSheetTab(key ?? 'todos'); setRequestsSheetOpen(true) }}
+              onOpenPedido={folhas.openPedido} onEditTags={folhas.openTags}
             />
           )}
         </div>
@@ -246,18 +249,19 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
 
         {requestsSheetOpen && isSuplica && (
           <FolhaPedidosDaSuplica
-            list={pedidos.list} loading={pedidos.loading} error={pedidos.error} sessionMarks={pedidos.sessionMarks}
-            clock={stageTimer}
-            onOrar={pedidos.orar} onDesfazer={pedidos.desfazer} onAdd={() => setAddRequestOpen(true)}
+            list={pedidos.list} tags={pedidos.tags} loading={pedidos.loading} error={pedidos.error} sessionMarks={pedidos.sessionMarks}
+            clock={stageTimer} initialTab={requestsSheetTab}
+            onOrar={pedidos.orar} onDesfazer={pedidos.desfazer} onAdd={folhas.openAdd}
+            onOpenPedido={folhas.openPedido} onEditTags={folhas.openTags}
             onOpenFullList={() => { setRequestsSheetOpen(false); pause(); onNavigate?.('prayerRequests') }}
             onClose={() => setRequestsSheetOpen(false)}
           />
         )}
-        {addRequestOpen && (
-          <FolhaFazerPedido
-            lang={lang} authUser={authUser} hasAI={session.hasAI} api={formApi} over={requestsSheetOpen}
-            onClose={() => setAddRequestOpen(false)}
-            onCreated={() => { setAddRequestOpen(false); pedidos.reload() }}
+        {isSuplica && session.hasPremium && (
+          <FolhasDePedidos
+            ui={folhas} pedidos={pedidos} lang={lang} authUser={authUser} hasAI={session.hasAI} formApi={formApi}
+            clock={stageTimer} inPrayer over={requestsSheetOpen}
+            onOpenComments={onOpenRequest ? p => { setRequestsSheetOpen(false); pause(); onOpenRequest(p) } : undefined}
           />
         )}
       </div>

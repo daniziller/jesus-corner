@@ -9,6 +9,9 @@
 //
 // A linha "Comentários" leva ao detalhe do pedido: os comentários
 // continuam existindo, e é lá que ficam.
+//
+// `over`: a folha abre por cima de outra (o pedido aberto dentro da
+// Súplica) e fica na frente dela.
 import { useState } from 'react'
 import AppIcon from '../../icons/AppIcon'
 import FolhaInferior from '../FolhaInferior'
@@ -17,7 +20,7 @@ import { t, currentLanguage } from '../../i18n'
 
 const FONT = 'var(--font-bento)'
 
-export default function FolhaComoDeusRespondeu({ request, onClose, onArchive, onOpenComments }) {
+export default function FolhaComoDeusRespondeu({ request, over = false, onClose, onArchive, onOpenComments }) {
   const lang = currentLanguage()
   const OPTIONS = answerOptions(lang)
   const [selected, setSelected] = useState(null)
@@ -40,7 +43,7 @@ export default function FolhaComoDeusRespondeu({ request, onClose, onArchive, on
   }
 
   return (
-    <FolhaInferior onClose={onClose} labelledBy="como-deus-respondeu" fixed form>
+    <FolhaInferior onClose={onClose} labelledBy="como-deus-respondeu" fixed form over={over}>
       <h2 style={s.title} id="como-deus-respondeu">{t('pedidosTx.howAnswered')}</h2>
       <p style={s.sub}>{t('pedidosTx.howAnsweredSub')}</p>
 

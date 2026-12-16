@@ -62,12 +62,14 @@ export async function getPrayerRequestsFeed(groupId = null, maxN = 50) {
 }
 
 // `scope`: 'group' (precisa de groupId) | 'friends' | 'only_me'.
+// Devolve o id do pedido criado — é por ele que a tela põe a tag da pessoa
+// no pedido (as tags são dela, ficam em user_data; ver pedidos/tagsStore).
 export async function createPrayerRequest({ body, scope, groupId = null, anonymous = false }) {
   const trimmed = body.trim()
-  if (!trimmed) return
+  if (!trimmed) return null
   const userId = await getUserId()
   if (!userId) throw new Error('Você precisa estar logado.')
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('group_prayer_requests')
     .insert({
       user_id: userId,
@@ -76,7 +78,10 @@ export async function createPrayerRequest({ body, scope, groupId = null, anonymo
       group_id: scope === 'group' ? groupId : null,
       anonymous,
     })
+    .select('id')
+    .single()
   if (error) throw new Error(error.message)
+  return data?.id ?? null
 }
 
 // Apaga um pedido (e, em cascata, suas intenções) — a RLS decide se você

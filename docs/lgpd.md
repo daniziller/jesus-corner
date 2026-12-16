@@ -112,6 +112,7 @@ conta nenhuma. `campaign_links` são os links que a equipe cria no painel.
 | a existência da conta | convicção religiosa |
 | `user_data.notes` | reflexões pessoais em texto livre |
 | `user_data.prayer_requests` | pedidos privados |
+| `user_data.prayer_tags` | as tags que a pessoa cria para separar os pedidos de oração (o nome de cada tag e em qual tag ela pôs cada pedido, dela ou de amigos). Só a própria pessoa lê; quem fez o pedido não vê. Entra na exportação e sai com a conta |
 | `group_prayer_requests` · `group_prayer_comments` | pedidos e comentários compartilhados com o grupo — saúde, vida íntima |
 | `user_data.completed_keys` · `studies_completed` | padrão de leitura, que revela intensidade da prática |
 | `friend_activity` | atividade religiosa exposta a terceiros |

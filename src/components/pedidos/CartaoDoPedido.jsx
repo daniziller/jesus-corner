@@ -1,5 +1,6 @@
 // CartaoDoPedido.jsx — um pedido ativo na lista (handoff-passos-pedidos-
-// 53-54 §7, item 4): a origem, o pedido inteiro, a linha de apoio e UM
+// 53-54 §7, item 4): a origem (e a tag que a pessoa pôs nele — `label`,
+// de pedidoLabel), o pedido inteiro, a linha de apoio e UM
 // botão — o "orei". Laranja: ainda não orei hoje; marrom: já orei (não
 // desmarca). Tocar no resto do cartão abre o pedido (quem decide o quê é
 // cardTap, em pedidos/pedidosMath.js).
@@ -12,9 +13,9 @@ import { t, currentLanguage } from '../../i18n'
 
 const FONT = 'var(--font-bento)'
 
-export default function CartaoDoPedido({ pedido, onOpen, onOrar }) {
+export default function CartaoDoPedido({ pedido, label, onOpen, onOrar }) {
   const lang = currentLanguage()
-  const origin = originLabel(pedido, lang)
+  const origin = label ?? originLabel(pedido, lang)
   return (
     <div style={s.card}>
       <button type="button" style={s.text} onClick={() => onOpen(pedido)}>
