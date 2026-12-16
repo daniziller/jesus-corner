@@ -236,9 +236,9 @@ export default function ProfileSheet({
 
   return createPortal(
     <>
-    <div style={s.backdrop} onClick={onClose}>
-      <div className="profile-sheet-panel" style={s.sheet} onClick={e => e.stopPropagation()}>
-        <div style={s.handleWrap} onClick={onClose}><div style={s.handle} /></div>
+    <div className="folha-veu" style={s.backdrop} onClick={onClose}>
+      <div className="profile-sheet-panel folha-painel" style={s.sheet} onClick={e => e.stopPropagation()}>
+        <div style={s.handleWrap} onClick={onClose}><div className="folha-alca" style={s.handle} /></div>
 
         <div style={s.body}>
           {/* Bloco escuro — quem você é (quadro 19a). */}

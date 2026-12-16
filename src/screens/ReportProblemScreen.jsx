@@ -124,8 +124,8 @@ export default function ReportProblemScreen({ session, groupId, onBack, onSent }
 
 function PickerSheet({ title, items, onToggle, onClose, multi }) {
   return createPortal(
-    <div style={s.sheetBackdrop} onClick={onClose}>
-      <div style={s.sheetPanel} onClick={e => e.stopPropagation()}>
+    <div className="folha-veu" style={s.sheetBackdrop} onClick={onClose}>
+      <div className="folha-painel" style={s.sheetPanel} onClick={e => e.stopPropagation()}>
         <p style={s.sheetTitle}>{title}</p>
         <div style={s.sheetList}>
           {items.length === 0 && <p style={s.sheetEmpty}>—</p>}

@@ -6,6 +6,7 @@
 // o Bloco 5 desta leva trazer o 37c de verdade).
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
+import { useIsDesktop } from '../utils/useIsDesktop'
 
 function cap(s) { return s[0].toUpperCase() + s.slice(1) }
 
@@ -17,6 +18,9 @@ const GO_TO_BTN_KEY = { reading: 'goToReadingBtn', study: 'goToStudyBtn', reflec
 export default function BlessingScreen({ session, stepMinutes, onContinueSession, onNavigate, onFinishDay, onBackToPlan, onOpenActiveStudy }) {
   const { lang, userName, todaySession, hasNoPlan } = session
   const L = (k, vars) => t(`blessing.${k}`, vars, lang)
+  // No laptop, o fundo escuro vira um cartão no meio da tela (a tela inteira
+  // escura é do celular; numa janela larga ela ficava um bloco solto).
+  const desktop = useIsDesktop()
   const totalMinutes = stepMinutes?.prayer ?? session.plan.prayerMinutes
 
   const todaysSteps = session.todaysSteps ?? []
@@ -61,8 +65,8 @@ export default function BlessingScreen({ session, stepMinutes, onContinueSession
       })
     : null
 
-  return (
-    <div style={styles.screen}>
+  const content = (
+    <>
       <div style={styles.top}>
         <p style={styles.doneTag}>{L('doneTag', { n: totalMinutes })}</p>
       </div>
@@ -94,13 +98,24 @@ export default function BlessingScreen({ session, stepMinutes, onContinueSession
         </button>
         <button style={styles.backLink} onClick={onBackToPlan}>{L('backToPlanLink')}</button>
       </div>
-    </div>
+    </>
   )
+
+  if (desktop) {
+    return (
+      <div style={styles.stage}>
+        <div style={styles.cardDesktop}>{content}</div>
+      </div>
+    )
+  }
+  return <div style={styles.screen}>{content}</div>
 }
 
 const FONT = 'var(--font-bento)'
 const styles = {
   screen: { height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bento-ink)', padding: '20px 24px calc(20px + var(--safe-bottom))', boxSizing: 'border-box' },
+  stage: { height: '100%', overflowY: 'auto', boxSizing: 'border-box', padding: '12px 24px 32px', display: 'flex', background: 'var(--bento-bg)' },
+  cardDesktop: { width: '100%', maxWidth: 640, minHeight: 'min(600px, 100%)', margin: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 36, borderRadius: 32, background: 'var(--bento-ink)', padding: '26px 40px 30px' },
   top: { flexShrink: 0, display: 'flex', justifyContent: 'flex-end' },
   doneTag: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, color: 'rgba(255,255,255,.55)', margin: 0 },
 

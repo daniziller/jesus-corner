@@ -12,6 +12,7 @@
 //
 // Todo cálculo está em src/meuPlano/meuPlanoMath.js (puro, testado).
 import { useEffect, useMemo, useState } from 'react'
+import { useIsWide } from '../utils/useIsDesktop'
 import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { formatToday } from './HomeScreen'
@@ -37,6 +38,7 @@ import { bookNameFor } from '../utils/progress'
 const FONT = 'var(--font-bento)'
 
 export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onStartGuided, onNavigate, onOpenSeuPlano, onEndStudy }) {
+  const wide = useIsWide()
   const { lang, plan, routineModules, activeStudyId, dailyRoutine, currentBlock, hasNoPlan, lastReadPosition } = session
   const [perguntar, folha] = useConfirmacao(lang)
   const P = (k, vars) => t(`planoTx.${k}`, vars, lang)
@@ -119,13 +121,154 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
     return ''
   }
 
+  const blocosDoDia = loading ? null : (
+    <>
+      {state.kind !== 'rest' && (
+        <div>
+          <BarraDoDia segments={state.steps} height={6} role="progressbar" aria-valuemin={0} aria-valuemax={state.total} aria-valuenow={state.doneCount} aria-label={stepsCountText(state.doneCount, state.total, lang)} />
+          <div style={s.barText}>
+            <span style={s.barLeft}>{stepsCountText(state.doneCount, state.total, lang)}</span>
+            <span style={s.barRight}>{barRightText(state, lang)}</span>
+          </div>
+        </div>
+      )}
+
+      {state.kind !== 'rest' && (
+        <div style={s.path}>
+          {state.steps.map((st, i) => {
+            const last = i === state.steps.length - 1
+            return (
+              <div key={st.key} style={s.row}>
+                <div style={s.rail}>
+                  {st.status === 'done' && <span style={{ ...s.node, background: 'var(--bento-sand-icon)' }}><AppIcon name="Check" size={13} strokeWidth={2.6} color="#fff" /></span>}
+                  {st.status === 'now' && <span style={{ ...s.node, background: 'var(--bento-accent)' }}><span style={s.nowDot} /></span>}
+                  {st.status === 'upcoming' && <span style={{ ...s.node, background: '#fff', boxShadow: 'inset 0 0 0 1.5px var(--bento-t6)' }} />}
+                  {!last && <span style={s.wire} />}
+                </div>
+                <div style={{ ...s.content, paddingBottom: last ? 0 : 14 }}>
+                  {st.status === 'done' && (
+                    <div style={s.lineRow}>
+                      <span style={s.doneName}>{stepName(st.key, lang)}</span>
+                      <span style={s.doneMeta}>{doneLine(st, passageFor(st.key), lang)}</span>
+                      <span style={s.doneMin}>{minLabel(st.minutes)}</span>
+                    </div>
+                  )}
+                  {st.status === 'upcoming' && (
+                    <div style={s.lineRow}>
+                      <span style={s.upName}>{stepName(st.key, lang)}</span>
+                      <span style={s.upMeta}>{stepDescription(st.key, 'upcoming', ctx, lang)}</span>
+                      <span style={s.upMin}>{minLabel(st.minutes)}</span>
+                    </div>
+                  )}
+                  {st.status === 'now' && (
+                    <div style={wide ? s.cardWide : s.card} role="group" aria-label={nowCardAria(state, lang)}>
+                      <div style={s.cardTop}>
+                        <span style={s.cardLabel}>{nowCardLabel(state, lang)}</span>
+                        <span style={s.cardMin}>{minLabel(nowCardMinutes(st))}</span>
+                      </div>
+                      <p style={s.cardName}>{stepName(st.key, lang)}</p>
+                      <p style={{ ...s.cardDesc, marginBottom: st.key === 'study' && activeStudy ? 12 : 16 }}>{stepDescription(st.key, 'now', ctx, lang)}</p>
+                      {st.key === 'study' && activeStudy && activeStudy.dayTotal > 0 && (
+                        <div style={s.trail} aria-hidden="true">
+                          {Array.from({ length: activeStudy.dayTotal }, (_, d) => (
+                            <span key={d} style={{ ...s.trailDash, background: d < activeStudy.dayDone ? 'var(--bento-accent)' : d === activeStudy.dayDone ? 'rgba(240,102,43,.4)' : 'rgba(255,255,255,.14)' }} />
+                          ))}
+                        </div>
+                      )}
+                      {/* No laptop os dois botões dividem a linha, em vez de um
+                          laranja de ponta a ponta com o outro embaixo. */}
+                      <div style={wide ? s.actionsWide : undefined}>
+                        <button type="button" style={wide ? s.ctaWide : s.cta} onClick={() => onStartGuided?.()}>
+                          <span>{buttonLabel(state, lang)}</span>
+                          <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-ink)" />
+                        </button>
+                        <button type="button" style={wide ? s.listenWide : s.listen} onClick={() => onNavigate?.('handsFree')}>
+                          <AppIcon name="AudioLines" size={14} strokeWidth={2} color="rgba(255,255,255,.7)" />
+                          <span>{P('listenOnly')}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {state.kind === 'done' && (
+        <div style={{ ...s.bigCard, marginTop: 6 }}>
+          <p style={{ ...s.bigLabel, color: 'var(--bento-sand-icon)' }}>{P('planDone')}</p>
+          <p style={s.doneTitle}>{doneTitle(state.total, lang)}</p>
+          {weekGoal && <p style={s.bigText}>{weekCountSentence(todayIdx, weekGoal.doneCount, weekGoal.markedCount, lang)}</p>}
+          <button type="button" style={s.secondary} onClick={() => onNavigate?.('journey')}>{P('readMore')}</button>
+        </div>
+      )}
+
+      {state.kind === 'rest' && (
+        <div style={{ ...s.bigCard, padding: '20px 18px 16px' }}>
+          <p style={s.bigLabel}>{P('restLabel')}</p>
+          <p style={s.restTitle}>{P('restTitle')}</p>
+          <p style={{ ...s.bigText, marginBottom: 16 }}>{P('restText')}</p>
+          <button type="button" style={s.secondary} onClick={() => onNavigate?.(hasNoPlan ? 'adjustPlan' : 'journey')}>{P('readAnyway')}</button>
+        </div>
+      )}
+
+      {pause && (
+        <div style={{ ...s.pauseCard, marginTop: state.kind === 'during' || state.kind === 'before' ? 6 : 0 }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={s.pauseTitle}>{pause.title}</span>
+            {pause.returnDate && <span style={s.pauseSub}>{P('returnsOn', { date: dayMonthLong(pause.returnDate.toISOString(), lang) })}</span>}
+          </span>
+          <button type="button" style={s.resumeBtn} onClick={resumeReading}>{P('resumeNow')}</button>
+        </div>
+      )}
+    </>
+  )
+  const blocosDoLado = loading ? null : (
+    <>
+      {tomorrow && (
+        <div style={{ ...s.tomorrow, marginTop: !wide && !pause && (state.kind === 'during' || state.kind === 'before') ? 6 : 0 }}>
+          <p style={s.tomorrowLabel}>{tomorrow.label}</p>
+          <p style={s.tomorrowText}>{tomorrow.text}</p>
+        </div>
+      )}
+
+      {!studyOnly && (
+        <button type="button" style={s.planRow} onClick={() => onOpenSeuPlano?.()}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={s.planLabel}>{P('yourPlan')}</span>
+            <span style={s.planTitle}>{[planName, readingPassage ? P('passageOf', { passage: readingPassage, n: currentBlock.bookChapters }) : ''].filter(Boolean).join(' · ')}</span>
+            <span style={s.planLine}>{seuPlanoLine(readingDays, (goal && !hasNoPlan ? goalMonthLabel(goal, lang) : null) ?? proj?.finishDateLabel ?? null, lang)}</span>
+          </span>
+          <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
+        </button>
+      )}
+
+      <div style={s.studiesCard}>
+        <button type="button" style={{ ...s.studiesRow, height: 56, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('addStudy')}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={s.studiesTitle}>{P('myStudies')}</span>
+            {studies && <span style={s.studiesSub}>{studiesLine(studies.saved, studies.completed, lang)}</span>}
+          </span>
+          <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
+        </button>
+        <button type="button" style={{ ...s.studiesRow, height: 52 }} onClick={() => onNavigate?.('createAiStudy')}>
+          <span style={s.diamond} aria-hidden="true" />
+          <span style={{ ...s.studiesTitle, flex: 1 }}>{P('createStudy')}</span>
+          <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
+        </button>
+      </div>
+    </>
+  )
+
   return (
     <div style={s.screen}>
       <div style={s.scroll}>
-        <div style={s.header}>
+        <div style={wide ? s.headerWide : s.header}>
           <div>
-            <p style={s.title}>{P('title')}</p>
-            <p style={s.date}>{formatToday(lang)}</p>
+            <p style={wide ? s.titleWide : s.title}>{P('title')}</p>
+            <p style={wide ? s.dateWide : s.date}>{formatToday(lang)}</p>
           </div>
           <button type="button" style={s.adjustBtn} onClick={() => onNavigate?.('adjustPlan')}>
             <AppIcon name="SlidersHorizontal" size={15} strokeWidth={2.2} color="var(--bento-ink)" />
@@ -133,148 +276,29 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
           </button>
         </div>
 
-        <div style={s.body}>
-          {loading ? (
-            <>
-              <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 6 }} />
-              <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 16, width: '40%' }} />
-              <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 236, borderRadius: 26 }} />
-              <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 16, width: '60%' }} />
-            </>
-          ) : (
-            <>
-              {state.kind !== 'rest' && (
-                <div>
-                  <BarraDoDia segments={state.steps} height={6} role="progressbar" aria-valuemin={0} aria-valuemax={state.total} aria-valuenow={state.doneCount} aria-label={stepsCountText(state.doneCount, state.total, lang)} />
-                  <div style={s.barText}>
-                    <span style={s.barLeft}>{stepsCountText(state.doneCount, state.total, lang)}</span>
-                    <span style={s.barRight}>{barRightText(state, lang)}</span>
-                  </div>
-                </div>
-              )}
-
-              {state.kind !== 'rest' && (
-                <div style={s.path}>
-                  {state.steps.map((st, i) => {
-                    const last = i === state.steps.length - 1
-                    return (
-                      <div key={st.key} style={s.row}>
-                        <div style={s.rail}>
-                          {st.status === 'done' && <span style={{ ...s.node, background: 'var(--bento-sand-icon)' }}><AppIcon name="Check" size={13} strokeWidth={2.6} color="#fff" /></span>}
-                          {st.status === 'now' && <span style={{ ...s.node, background: 'var(--bento-accent)' }}><span style={s.nowDot} /></span>}
-                          {st.status === 'upcoming' && <span style={{ ...s.node, background: '#fff', boxShadow: 'inset 0 0 0 1.5px var(--bento-t6)' }} />}
-                          {!last && <span style={s.wire} />}
-                        </div>
-                        <div style={{ ...s.content, paddingBottom: last ? 0 : 14 }}>
-                          {st.status === 'done' && (
-                            <div style={s.lineRow}>
-                              <span style={s.doneName}>{stepName(st.key, lang)}</span>
-                              <span style={s.doneMeta}>{doneLine(st, passageFor(st.key), lang)}</span>
-                              <span style={s.doneMin}>{minLabel(st.minutes)}</span>
-                            </div>
-                          )}
-                          {st.status === 'upcoming' && (
-                            <div style={s.lineRow}>
-                              <span style={s.upName}>{stepName(st.key, lang)}</span>
-                              <span style={s.upMeta}>{stepDescription(st.key, 'upcoming', ctx, lang)}</span>
-                              <span style={s.upMin}>{minLabel(st.minutes)}</span>
-                            </div>
-                          )}
-                          {st.status === 'now' && (
-                            <div style={s.card} role="group" aria-label={nowCardAria(state, lang)}>
-                              <div style={s.cardTop}>
-                                <span style={s.cardLabel}>{nowCardLabel(state, lang)}</span>
-                                <span style={s.cardMin}>{minLabel(nowCardMinutes(st))}</span>
-                              </div>
-                              <p style={s.cardName}>{stepName(st.key, lang)}</p>
-                              <p style={{ ...s.cardDesc, marginBottom: st.key === 'study' && activeStudy ? 12 : 16 }}>{stepDescription(st.key, 'now', ctx, lang)}</p>
-                              {st.key === 'study' && activeStudy && activeStudy.dayTotal > 0 && (
-                                <div style={s.trail} aria-hidden="true">
-                                  {Array.from({ length: activeStudy.dayTotal }, (_, d) => (
-                                    <span key={d} style={{ ...s.trailDash, background: d < activeStudy.dayDone ? 'var(--bento-accent)' : d === activeStudy.dayDone ? 'rgba(240,102,43,.4)' : 'rgba(255,255,255,.14)' }} />
-                                  ))}
-                                </div>
-                              )}
-                              <button type="button" style={s.cta} onClick={() => onStartGuided?.()}>
-                                <span>{buttonLabel(state, lang)}</span>
-                                <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-ink)" />
-                              </button>
-                              <button type="button" style={s.listen} onClick={() => onNavigate?.('handsFree')}>
-                                <AppIcon name="AudioLines" size={14} strokeWidth={2} color="rgba(255,255,255,.7)" />
-                                <span>{P('listenOnly')}</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-
-              {state.kind === 'done' && (
-                <div style={{ ...s.bigCard, marginTop: 6 }}>
-                  <p style={{ ...s.bigLabel, color: 'var(--bento-sand-icon)' }}>{P('planDone')}</p>
-                  <p style={s.doneTitle}>{doneTitle(state.total, lang)}</p>
-                  {weekGoal && <p style={s.bigText}>{weekCountSentence(todayIdx, weekGoal.doneCount, weekGoal.markedCount, lang)}</p>}
-                  <button type="button" style={s.secondary} onClick={() => onNavigate?.('journey')}>{P('readMore')}</button>
-                </div>
-              )}
-
-              {state.kind === 'rest' && (
-                <div style={{ ...s.bigCard, padding: '20px 18px 16px' }}>
-                  <p style={s.bigLabel}>{P('restLabel')}</p>
-                  <p style={s.restTitle}>{P('restTitle')}</p>
-                  <p style={{ ...s.bigText, marginBottom: 16 }}>{P('restText')}</p>
-                  <button type="button" style={s.secondary} onClick={() => onNavigate?.(hasNoPlan ? 'adjustPlan' : 'journey')}>{P('readAnyway')}</button>
-                </div>
-              )}
-
-              {pause && (
-                <div style={{ ...s.pauseCard, marginTop: state.kind === 'during' || state.kind === 'before' ? 6 : 0 }}>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={s.pauseTitle}>{pause.title}</span>
-                    {pause.returnDate && <span style={s.pauseSub}>{P('returnsOn', { date: dayMonthLong(pause.returnDate.toISOString(), lang) })}</span>}
-                  </span>
-                  <button type="button" style={s.resumeBtn} onClick={resumeReading}>{P('resumeNow')}</button>
-                </div>
-              )}
-
-              {tomorrow && (
-                <div style={{ ...s.tomorrow, marginTop: !pause && (state.kind === 'during' || state.kind === 'before') ? 6 : 0 }}>
-                  <p style={s.tomorrowLabel}>{tomorrow.label}</p>
-                  <p style={s.tomorrowText}>{tomorrow.text}</p>
-                </div>
-              )}
-
-              {!studyOnly && (
-                <button type="button" style={s.planRow} onClick={() => onOpenSeuPlano?.()}>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={s.planLabel}>{P('yourPlan')}</span>
-                    <span style={s.planTitle}>{[planName, readingPassage ? P('passageOf', { passage: readingPassage, n: currentBlock.bookChapters }) : ''].filter(Boolean).join(' · ')}</span>
-                    <span style={s.planLine}>{seuPlanoLine(readingDays, (goal && !hasNoPlan ? goalMonthLabel(goal, lang) : null) ?? proj?.finishDateLabel ?? null, lang)}</span>
-                  </span>
-                  <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
-                </button>
-              )}
-
-              <div style={s.studiesCard}>
-                <button type="button" style={{ ...s.studiesRow, height: 56, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('addStudy')}>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={s.studiesTitle}>{P('myStudies')}</span>
-                    {studies && <span style={s.studiesSub}>{studiesLine(studies.saved, studies.completed, lang)}</span>}
-                  </span>
-                  <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
-                </button>
-                <button type="button" style={{ ...s.studiesRow, height: 52 }} onClick={() => onNavigate?.('createAiStudy')}>
-                  <span style={s.diamond} aria-hidden="true" />
-                  <span style={{ ...s.studiesTitle, flex: 1 }}>{P('createStudy')}</span>
-                  <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+        {/* No laptop (useIsWide) a tela se divide: à esquerda o dia (barra e
+            passos); à direita o que vem depois (amanhã, seu plano, estudos).
+            No celular, os mesmos blocos numa coluna só, na ordem de sempre. */}
+        {loading ? (
+          <div style={wide ? s.bodyWide : s.body}>
+            <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 6 }} />
+            <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 16, width: '40%' }} />
+            <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 236, borderRadius: 26 }} />
+            <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 16, width: '60%' }} />
+          </div>
+        ) : wide ? (
+          <div style={s.bodyWide}>
+            <div style={s.columns}>
+              <div style={s.col}>{blocosDoDia}</div>
+              <div style={s.col}>{blocosDoLado}</div>
+            </div>
+          </div>
+        ) : (
+          <div style={s.body}>
+            {blocosDoDia}
+            {blocosDoLado}
+          </div>
+        )}
       </div>
       {folha}
     </div>
@@ -339,4 +363,16 @@ const s = {
   studiesTitle: { display: 'block', fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: 'var(--bento-ink)' },
   studiesSub: { display: 'block', fontFamily: FONT, fontSize: 11, fontWeight: 500, color: 'var(--bento-t3)', marginTop: 2 },
   diamond: { width: 7, height: 7, background: 'var(--bento-accent)', transform: 'rotate(45deg)', borderRadius: 1.5, flexShrink: 0, marginRight: 4 },
+
+  // ── Laptop (useIsWide): duas colunas ──
+  headerWide: { display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: '36px 36px 0' },
+  titleWide: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1.1px', color: 'var(--bento-ink)', margin: 0 },
+  dateWide: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.2, color: 'var(--bento-t2)', margin: '7px 0 0' },
+  bodyWide: { padding: '26px 36px 24px', display: 'flex', flexDirection: 'column', gap: 12 },
+  columns: { display: 'grid', gridTemplateColumns: 'minmax(0, 1.55fr) minmax(300px, 1fr)', gap: 28, alignItems: 'start' },
+  col: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
+  cardWide: { borderRadius: 26, background: 'var(--bento-ink)', padding: '22px 24px 24px' },
+  actionsWide: { display: 'flex', gap: 8, marginTop: 4 },
+  ctaWide: { flex: '1.6 1 0', minWidth: 0, height: 54, borderRadius: 18, border: 'none', background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, fontFamily: FONT, fontSize: 14.5, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
+  listenWide: { flex: '1 1 0', minWidth: 0, height: 54, borderRadius: 18, border: 'none', background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '0 10px', fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'rgba(255,255,255,.8)', cursor: 'pointer', whiteSpace: 'nowrap' },
 }

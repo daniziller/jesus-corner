@@ -9,6 +9,7 @@ import { useIsDesktop } from './utils/useIsDesktop'
 import AuthScreen, { HAS_AUTH_KEY } from './screens/AuthScreen'
 import OnboardingFlow from './screens/OnboardingFlow'
 import WelcomeScreen from './screens/WelcomeScreen'
+import EntradaMoldura from './components/EntradaMoldura'
 import BrandMark from './components/BrandMark'
 import BrandLogo from './components/BrandLogo'
 import SignupScreen from './screens/SignupScreen'
@@ -192,6 +193,11 @@ import { logActivity } from './activity/activityStore'
 import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThisDeviceOnly, getMyReminderSchedule, reminderPermissionGranted } from './notifications/pushStore'
 import { avatarInitialsOf } from './utils/avatarInitials'
 import { keysForChallenge } from './groups/challengeKeys'
+
+// Telas em colunas no laptop (o Hoje redesenhado e as que já eram lista +
+// detalhe: Comunidade e Estudos): ganham a coluna larga
+// (--wide-width em index.css) em vez da padrão de 760px.
+const WIDE_TABS = new Set(['home', 'routine', 'groups', 'studies', 'profile'])
 
 // O painel admin (com o AdminMobileShell) tem cerca de 225 KB e só é
 // usado por quem é admin: carregado sob demanda, fica fora do arquivo
@@ -1011,6 +1017,10 @@ export default function App() {
   // guiada (immersiveReading abaixo), sem precisar de um activeTab à parte
   // pra cada tela empilhada dentro da aba.
   const [journeyPastRoot, setJourneyPastRoot] = useState(false)
+  // Qual tela da aba Bíblia está aberta ('root', 'book', 'search', 'theme'
+  // ou 'text') — no laptop, o livro e a busca mantêm a Sidebar e só o texto
+  // aberto fica em tela cheia (ver sidebarHidden e wideContent abaixo).
+  const [journeyView, setJourneyView] = useState('root')
   // A Biblioteca fora da raiz (uma tela de tipo, a busca) também não tem
   // barra de abas (handoff-biblioteca-55).
   const [libraryPastRoot, setLibraryPastRoot] = useState(false)
@@ -3420,13 +3430,15 @@ export default function App() {
       // padrão).
       return (
         <>
-          <AuthScreen
-            onAuthenticated={handleAuthenticated}
-            initialMode={authScreenForced ? 'login' : undefined}
-            planId={planId}
-            loginNotice={sessionEndedNotice ? t('account.sessionEndedNotice') : null}
-            onBack={() => { setAuthScreenForced(false); setLoginDismissed(true); setSessionEndedNotice(false) }}
-          />
+          <EntradaMoldura>
+            <AuthScreen
+              onAuthenticated={handleAuthenticated}
+              initialMode={authScreenForced ? 'login' : undefined}
+              planId={planId}
+              loginNotice={sessionEndedNotice ? t('account.sessionEndedNotice') : null}
+              onBack={() => { setAuthScreenForced(false); setLoginDismissed(true); setSessionEndedNotice(false) }}
+            />
+          </EntradaMoldura>
           <Analytics />
         </>
       )
@@ -3434,7 +3446,9 @@ export default function App() {
     if (!welcomeDone) {
       return (
         <>
-          <WelcomeScreen onStart={() => setWelcomeDone(true)} onGoLogin={() => setAuthScreenForced(true)} />
+          <EntradaMoldura capa>
+            <WelcomeScreen onStart={() => setWelcomeDone(true)} onGoLogin={() => setAuthScreenForced(true)} />
+          </EntradaMoldura>
           <Analytics />
         </>
       )
@@ -3442,23 +3456,27 @@ export default function App() {
     if (pendingSignupAnswers) {
       return (
         <>
-          <SignupScreen
-            planId={pendingSignupAnswers.planId}
-            onAuthenticated={handleAuthenticated}
-            onBack={() => { setOnboardingDraft(pendingSignupAnswers); setPendingSignupAnswers(null) }}
-            onGoLogin={() => { setAuthScreenForced(true); setPendingSignupAnswers(null) }}
-          />
+          <EntradaMoldura>
+            <SignupScreen
+              planId={pendingSignupAnswers.planId}
+              onAuthenticated={handleAuthenticated}
+              onBack={() => { setOnboardingDraft(pendingSignupAnswers); setPendingSignupAnswers(null) }}
+              onGoLogin={() => { setAuthScreenForced(true); setPendingSignupAnswers(null) }}
+            />
+          </EntradaMoldura>
           <Analytics />
         </>
       )
     }
     return (
       <>
-        <OnboardingFlow
-          initialAnswers={onboardingDraft}
-          onFinish={finishOnboarding}
-          onBack={() => { setOnboardingDraft(null); setWelcomeDone(false) }}
-        />
+        <EntradaMoldura>
+          <OnboardingFlow
+            initialAnswers={onboardingDraft}
+            onFinish={finishOnboarding}
+            onBack={() => { setOnboardingDraft(null); setWelcomeDone(false) }}
+          />
+        </EntradaMoldura>
         <Analytics />
       </>
     )
@@ -3470,13 +3488,15 @@ export default function App() {
   if (passwordChangeNeeded) {
     return (
       <>
-        <AuthScreen
-          initialMode="forcePasswordChange"
-          initialPendingUser={authUser}
-          planId={planId}
-          onAuthenticated={() => { setPasswordChangeNeeded(false); setConsentRefreshNeeded(false) }}
-          onBack={handleLogout}
-        />
+        <EntradaMoldura>
+          <AuthScreen
+            initialMode="forcePasswordChange"
+            initialPendingUser={authUser}
+            planId={planId}
+            onAuthenticated={() => { setPasswordChangeNeeded(false); setConsentRefreshNeeded(false) }}
+            onBack={handleLogout}
+          />
+        </EntradaMoldura>
         <Analytics />
       </>
     )
@@ -3487,10 +3507,12 @@ export default function App() {
   if (consentRefreshNeeded) {
     return (
       <>
-        <ConsentRefreshScreen
-          onAccepted={() => setConsentRefreshNeeded(false)}
-          onDeclined={handleLogout}
-        />
+        <EntradaMoldura>
+          <ConsentRefreshScreen
+            onAccepted={() => setConsentRefreshNeeded(false)}
+            onDeclined={handleLogout}
+          />
+        </EntradaMoldura>
         <Analytics />
       </>
     )
@@ -3852,7 +3874,7 @@ export default function App() {
     chronologicalPlan: !hasPremium
       ? <PremiumRequired feature="generic" lang={session.lang} onNavigate={navigateTo} />
       : <ChronologicalPlanScreen session={session} authUser={authUser} completedSet={completedSet} paceId={session.activePlan.paceId ?? 'standard'} autoOpenMovementId={chronoAutoOpenMovementId} autoOpenSessionId={chronoAutoOpenSessionId} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onGoToReflectionFrom={goToReflectionFrom} onBack={goBack} />,
-    journey: <JourneyScreen onOpenSuaBiblia={() => goToTab('suaBiblia')} onOpenSelo={openSelo} onCelebrateNow={celebrateGamificationNow} session={session} authUser={authUser} stepMinutes={stepMinutes} blocks={blocks} sessionsByBlock={sessionsByBlock} browseSessionsByBlock={browseSessionsByBlock} completedSet={completedSet} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onMarkChaptersManually={markChaptersManuallyFor} initialBlockId={activeBlockId} entryMode={journeyEntryMode} resumeSessionId={journeyResumeSessionId} forceChapterContext={forceChapterContextNext} browseJumpTarget={browseJumpTarget} onBrowseJumpConsumed={() => setBrowseJumpTarget(null)} onNavigate={navigateTo} onContinueSession={continueToday} onMovePlan={movePlanTo} onGoToReflectionFrom={goToReflectionFrom} onExitReading={() => { exitGuidedRoutine(); setJourneyEntryMode('overview'); goBack() }} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onPastRootChange={setJourneyPastRoot} onBuildThemeStudy={buildThemeStudy} onOpenSermonNote={resumeSermonNote} />,
+    journey: <JourneyScreen onOpenSuaBiblia={() => goToTab('suaBiblia')} onOpenSelo={openSelo} onCelebrateNow={celebrateGamificationNow} session={session} authUser={authUser} stepMinutes={stepMinutes} blocks={blocks} sessionsByBlock={sessionsByBlock} browseSessionsByBlock={browseSessionsByBlock} completedSet={completedSet} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onMarkChaptersManually={markChaptersManuallyFor} initialBlockId={activeBlockId} entryMode={journeyEntryMode} resumeSessionId={journeyResumeSessionId} forceChapterContext={forceChapterContextNext} browseJumpTarget={browseJumpTarget} onBrowseJumpConsumed={() => setBrowseJumpTarget(null)} onNavigate={navigateTo} onContinueSession={continueToday} onMovePlan={movePlanTo} onGoToReflectionFrom={goToReflectionFrom} onExitReading={() => { exitGuidedRoutine(); setJourneyEntryMode('overview'); goBack() }} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onPastRootChange={setJourneyPastRoot} onViewChange={setJourneyView} onBuildThemeStudy={buildThemeStudy} onOpenSermonNote={resumeSermonNote} />,
     // A anotação longa (handoff-biblioteca-55 §7A): a página de escrever
     // (N2) — uma nova ou o rascunho em andamento — e a anotação guardada
     // (N5), ao finalizar e ao tocar numa já finalizada na Biblioteca.
@@ -4042,6 +4064,14 @@ export default function App() {
   // inteira, sem barra de navegação nem sidebar: só a Palavra e os
   // controles de leitura. Sai pela seta do próprio cabeçalho da tela.
   const immersiveReading = activeTab === 'journey' && (journeyEntryMode === 'reading' || journeyPastRoot)
+  // No laptop a Sidebar some só com o TEXTO aberto (a leitura do plano ou um
+  // capítulo): a página do livro e a busca são telas de navegar, e perder o
+  // menu ali fazia a janela inteira "pular".
+  const sidebarHidden = activeTab === 'journey' && (journeyEntryMode === 'reading' || journeyView === 'text')
+  // Coluna larga (duas colunas no laptop): as abas de WIDE_TABS e, na
+  // Bíblia, a raiz e a página do livro — o texto fica na coluna de leitura.
+  const wideContent = WIDE_TABS.has(activeTab) || (activeTab === 'journey' && journeyEntryMode !== 'reading' && (journeyView === 'root' || journeyView === 'book'))
+    || (activeTab === 'notes' && !libraryPastRoot)
   // Sub-telas Bento cujo quadro não tem barra inferior (5a: o rodapé é o
   // botão "Salvar plano"; 10f: o rodapé é o aviso de offline; 10d: o
   // rodapé é "Próxima pergunta"); saem pela própria seta de voltar / ao
@@ -4089,7 +4119,7 @@ export default function App() {
     <BibleListenProvider lang={session.lang} hasPremium={hasPremium}>
     <div className="app-shell">
       {/* Navegação lateral — só visível em telas ≥768px (ver index.css) */}
-      {isDesktop && !immersiveReading && !isAdminScreen && (
+      {isDesktop && !sidebarHidden && !isAdminScreen && (
         <Sidebar activeTab={activeTab} onNavigate={navigateTo} onBack={goBack} canGoBack={tabHistory.length > 0} avatarInitials={session.avatarInitials} avatarUrl={myAvatarUrl} userName={session.userName} groupsHasPending={pendingSocialCount > 0} disabledTabs={disabledTabs} pendingCount={pendingSocialCount} lang={session.lang} largeText={largeText} onToggleLargeText={toggleLargeText} />
       )}
 
@@ -4101,7 +4131,7 @@ export default function App() {
 
         {/* Conteúdo da tela ativa */}
         <div className="app-content">
-          <div className="app-content-inner">
+          <div className="app-content-inner" data-wide={wideContent ? '' : undefined}>
             {activeTab !== 'prayer' && activeTab !== 'reflection' && !(hasPremium && (activeTab === 'notes' || activeTab === 'studies')) && screens[activeTab]}
 
             {/* Oração, Reflexão, Notas e Estudos ficam sempre montadas

@@ -28,9 +28,9 @@ export default function ChapterPickerSheet({
   if (!open) return null
 
   return createPortal(
-    <div style={styles.backdrop} onClick={onClose}>
-      <div style={styles.sheet} onClick={e => e.stopPropagation()}>
-        <div style={styles.handleWrap} onClick={onClose}><div style={styles.handle} /></div>
+    <div className="folha-veu" style={styles.backdrop} onClick={onClose}>
+      <div className="folha-painel" style={styles.sheet} onClick={e => e.stopPropagation()}>
+        <div style={styles.handleWrap} onClick={onClose}><div className="folha-alca" style={styles.handle} /></div>
 
         <div style={styles.top}>
           <p style={styles.bookName}>{bookDisplayName}</p>

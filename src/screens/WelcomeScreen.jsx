@@ -14,6 +14,7 @@ import BrandMark from '../components/BrandMark'
 import BrandLogo from '../components/BrandLogo'
 import { trackOnboardingEvent } from '../analytics/onboardingEvents'
 import AppIcon from '../icons/AppIcon'
+import { useEntrada } from '../components/EntradaMoldura'
 
 export default function WelcomeScreen({ onStart, onGoLogin }) {
   const lang = getAppLanguage() ?? 'pt'
@@ -22,6 +23,24 @@ export default function WelcomeScreen({ onStart, onGoLogin }) {
   // instalado, então "abriu as boas-vindas" é o proxy mais cedo que dá pra
   // medir (ver mesmo raciocínio em OnboardingFlow.jsx).
   useEffect(() => { trackOnboardingEvent('welcome') }, [])
+  // Laptop (EntradaMoldura): a capa — frase e promessas — já está ao lado,
+  // então aqui ficam só os dois caminhos, num cartão claro.
+  const { painel } = useEntrada()
+  if (painel) {
+    return (
+      <div style={styles.sideScreen}>
+        <div style={styles.sideCard}>
+          <p style={styles.sideTitle}>{L('desktopTitle')}</p>
+          <p style={styles.sideNote}>{L('note')}</p>
+          <button style={styles.primaryBtn} onClick={onStart}>
+            <span style={styles.primaryText}>{L('startBtn')}</span>
+            <span style={styles.primaryArrow}><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
+          </button>
+          <button style={styles.sideSecondaryBtn} onClick={onGoLogin}>{L('loginBtn')}</button>
+        </div>
+      </div>
+    )
+  }
   return (
     <div style={styles.screen}>
       <div style={styles.top}>
@@ -75,5 +94,11 @@ const styles = {
   primaryText: { fontSize: 16, fontWeight: 800, lineHeight: 1, color: 'var(--bento-ink)' },
   primaryArrow: { fontSize: 15, fontWeight: 700, lineHeight: 1, color: 'var(--bento-ink)' },
   secondaryBtn: { width: '100%', height: 56, borderRadius: 18, border: 'none', background: 'rgba(255,255,255,.07)', fontFamily: 'var(--font-bento)', fontSize: 15, fontWeight: 700, lineHeight: 1, color: 'rgba(255,255,255,.85)', cursor: 'pointer' },
+  // Variante ao lado da capa (laptop).
+  sideScreen: { height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', padding: '24px 20px', overflowY: 'auto' },
+  sideCard: { width: '100%', maxWidth: 420, borderRadius: 28, background: 'var(--bento-card)', boxSizing: 'border-box', padding: '34px 30px 30px' },
+  sideTitle: { fontFamily: 'var(--font-bento)', fontSize: 27, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-1px', color: 'var(--bento-ink)', margin: '0 0 10px' },
+  sideNote: { fontFamily: 'var(--font-bento)', fontSize: 14, fontWeight: 500, lineHeight: 1.55, color: 'var(--bento-t3)', margin: '0 0 26px' },
+  sideSecondaryBtn: { width: '100%', height: 56, borderRadius: 18, border: 'none', background: 'var(--bento-line)', fontFamily: 'var(--font-bento)', fontSize: 15, fontWeight: 700, lineHeight: 1, color: 'var(--bento-ink)', cursor: 'pointer' },
   note: { fontFamily: 'var(--font-bento)', fontSize: 12, fontWeight: 500, lineHeight: 1.5, color: 'rgba(255,255,255,.35)', margin: '18px 0 0', textAlign: 'center' },
 }

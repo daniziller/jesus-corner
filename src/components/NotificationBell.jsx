@@ -19,7 +19,7 @@ import { getFriendsActivity } from '../activity/activityStore'
 import { getRecentNotifications, markNotificationRead, markAllNotificationsRead, getActivitySeenAt, setActivitySeenAt } from '../notifications/notificationsStore'
 import { avatarInitialsOf } from '../utils/avatarInitials'
 
-export default function NotificationBell({ pendingCount, onNavigate, lang, variant = 'sidebar' }) {
+export default function NotificationBell({ pendingCount, onNavigate, lang, variant = 'sidebar', placement = 'down' }) {
   const isHeader = variant === 'header'
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -91,7 +91,11 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
   // alinhado à direita e cabe na largura do celular (360–390px).
   const panelStyle = isHeader
     ? { ...styles.panel, top: 46, right: 0, width: 'min(320px, calc((100vw - 40px) / var(--text-zoom, 1)))', maxWidth: 'none', maxHeight: 'min(420px, 70vh)', boxShadow: '0 12px 32px rgba(0,0,0,.12)' }
-    : { ...styles.panel, top: 38, left: 0 }
+    // No rodapé da Sidebar (placement="up") o painel abre para cima e para
+    // a direita, por cima do conteúdo.
+    : placement === 'up'
+      ? { ...styles.panel, bottom: 40, left: 0, maxHeight: 'min(480px, 70vh)', boxShadow: '0 12px 32px rgba(0,0,0,.12)' }
+      : { ...styles.panel, top: 38, left: 0 }
 
   return (
     <div style={{ position: 'relative' }} ref={wrapRef}>

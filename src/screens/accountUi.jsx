@@ -10,6 +10,7 @@ import { getAppLanguage } from '../i18n/appLanguageStore'
 import AppIcon from '../icons/AppIcon'
 import BrandMark from '../components/BrandMark'
 import BrandLogo from '../components/BrandLogo'
+import { useEntrada } from '../components/EntradaMoldura'
 
 export const FONT = 'var(--font-bento)'
 
@@ -23,6 +24,9 @@ export const FONT = 'var(--font-bento)'
 // Sidebar.jsx, não uma peça nova.
 export function AccountShell({ onBack, body, bodyStyle, footer, footerStyle }) {
   const lang = getAppLanguage() ?? 'pt'
+  // No laptop a capa da marca já está ao lado (EntradaMoldura) — a assinatura
+  // pequena do cabeçalho seria a mesma marca duas vezes na tela.
+  const { painel } = useEntrada()
   return (
     <div style={ui.screen}>
       <div style={ui.header}>
@@ -30,10 +34,12 @@ export function AccountShell({ onBack, body, bodyStyle, footer, footerStyle }) {
           <button type="button" style={ui.backBtn} onClick={onBack} aria-label={t('account.back', undefined, lang)} data-voltar="">
             <AppIcon name="ChevronLeft" size={17} strokeWidth={2} color="var(--bento-ink)" />
           </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-            <BrandMark size={26} />
-            <BrandLogo size={13} letterSpacing="-.4px" />
-          </div>
+          {!painel && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+              <BrandMark size={26} />
+              <BrandLogo size={13} letterSpacing="-.4px" />
+            </div>
+          )}
         </div>
       </div>
       <div style={{ ...ui.body, ...bodyStyle }}>

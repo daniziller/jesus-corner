@@ -49,7 +49,7 @@ check('botões do fone e da tela de bloqueio', ["'play'", "'pause'", "'nexttrack
 check('lembra onde parou', /jc_listen_last/.test(provider), true)
 
 const raiz = read('src/components/biblia/BibliaRaiz.jsx')
-check('Bíblia: chave Ler | Ouvir só com o áudio disponível', /\{listen\.available && \(\s*<div style=\{s\.modes\}/.test(raiz), true)
+check('Bíblia: chave Ler | Ouvir só com o áudio disponível', /listen\.available && \(\s*<div style=\{wide \? s\.modesWide : s\.modes\}/.test(raiz), true)
 check('Bíblia: sem Premium, cadeado e a pastilha leva à assinatura', /<PremiumLockCard/.test(raiz) && /if \(!listen\.allowed\) return onNavigate\?\.\('upgrade'\)/.test(raiz), true)
 check('Bíblia: a pastilha abre a folha de capítulos no modo Ouvir', /<EscutaCapitulosSheet/.test(raiz), true)
 

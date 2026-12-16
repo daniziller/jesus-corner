@@ -23,6 +23,7 @@ import Cabecalho from '../components/comunidade/Cabecalho'
 import FolhaDeConfirmacao from '../components/FolhaDeConfirmacao'
 import { leavePlan } from '../comunidade/comunidadeMath'
 import { useAtualizarSozinho } from '../comunidade/useAtualizarSozinho'
+import { useIsWide } from '../utils/useIsDesktop'
 
 // Todos os 66 livros (pt/en), na mesma ordem/nomes usados em completed_keys
 // — reaproveitado do mesmo dado que já alimenta a Jornada, pra montar o
@@ -172,8 +173,11 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
 }
 
 function GroupsEmptyState({ lang, onBack = null }) {
+  // No laptop o painel vazio ganha um contorno: sem ele, metade da janela
+  // ficava só com um texto solto no meio.
+  const wide = useIsWide()
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, textAlign: 'center', position: 'relative' }}>
+    <div style={{ height: '100%', ...(wide ? emptyPanelWide : null), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, textAlign: 'center', position: 'relative' }}>
       {onBack && (
         <button type="button" onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar=""
           style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 14px)', left: 16, width: 40, height: 40, borderRadius: 12, border: 'none', background: 'var(--bento-card, #fff)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
@@ -334,3 +338,5 @@ const styles = {
   gRowName: { flex: 1, minWidth: 0, fontFamily: 'var(--font-bento)', fontSize: 14, fontWeight: 800, color: 'var(--bento-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   gTextBtn: { height: 48, flexShrink: 0, border: 'none', background: 'none', fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 700, color: 'var(--bento-now-text)', cursor: 'pointer' },
 }
+
+const emptyPanelWide = { boxSizing: 'border-box', height: 'calc(100% - 68px)', margin: '36px 36px 32px 8px', borderRadius: 28, border: '1.5px dashed var(--bento-t5)' }

@@ -17,7 +17,7 @@
 // completedSet. "Próximo" (laranja) é o primeiro capítulo não lido. Tudo
 // o que a tela escreve (frase do selo, números, casas, legenda, rodapé)
 // sai de src/biblia/bibliaMath.js.
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react'
 import { getAllChapterReadRows } from '../bible/chapterReadLog'
 import { buildChapterOriginMap } from '../bible/chapterOrigin'
 import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
@@ -37,6 +37,7 @@ import {
   bookHeaderSub, bookSealLine, bookNumbers, chapterCells, chapterCellAria, chapterLegend, bookFooterButton, bookActions,
 } from '../biblia/bibliaMath'
 import { useConfirmacao } from '../components/FolhaDeConfirmacao'
+import { useIsWide } from '../utils/useIsDesktop'
 
 const HOLD_MS = 450
 const FONT = 'var(--font-bento)'
@@ -45,9 +46,12 @@ export default function BookChapterScreen({
   session, authUser, block, bookName, displayName,
   browseSessionsByBlock, completedSet,
   onToggleSession, onToggleChapter, onMarkChaptersManually, onGoToReflectionFrom, onNavigate,
-  onBack, onOpenSelo, onCelebrateNow, initialSessionId, initialTextOpen, initialFocusVerse,
+  onBack, onOpenSelo, onCelebrateNow, initialSessionId, initialTextOpen, initialFocusVerse, onTextOpenChange,
 }) {
   const { lang } = session
+  // No laptop: o livro em duas colunas (o selo e as ações de um lado, a
+  // grade de capítulos do outro).
+  const wide = useIsWide()
   const [perguntar, folha] = useConfirmacao(lang)
   const email = authUser?.email
 
@@ -144,6 +148,14 @@ export default function BookChapterScreen({
   // (openChapter), o botão do rodapé ou vir de fora já num capítulo
   // (initialTextOpen) é que realmente abre a leitura.
   const openEntry = openTextOpen && openSessionId ? bookSessions.find(s => s.id === openSessionId) : null
+  // Avisa a aba (JourneyScreen → App.jsx) quando o texto está aberto: no
+  // laptop a Sidebar fica na página do livro e some só na leitura.
+  const textOpen = !!openEntry
+  useLayoutEffect(() => {
+    onTextOpenChange?.(textOpen)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [textOpen])
+  useLayoutEffect(() => () => onTextOpenChange?.(false), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Segurar ~450ms com haptic — pointer events cobrem mouse e toque num
   // gesto só. Um toque curto (solta antes do tempo) segue pro onClick
@@ -205,103 +217,118 @@ export default function BookChapterScreen({
     )
   }
 
+  const blocoSelo = (
+    <div style={s.card}>
+      <div style={s.sealRow}>
+        <SeloDeLivro
+          sigla={info.sigla} blocoId={info.blocoId} lidos={p.lidos} total={total} size={62} siglaSize={22}
+          onClick={p.completo && onOpenSelo ? () => onOpenSelo(bookName) : undefined}
+          ariaLabel={p.completo ? `Selo de ${displayName}` : undefined}
+        />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={s.count}>{deOf(p.lidos, total, lang)}</p>
+          <p style={s.sealLine}>{bookSealLine(p, stats?.seal, lang)}</p>
+        </div>
+      </div>
+      <div style={{ ...s.bar, background: tom }} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={p.lidos} aria-label={t('bibliaTx.chaptersRead', { text: deOf(p.lidos, total, lang) }, lang)}>
+        {p.lidos > 0 && <div style={{ ...s.barFill, width: `${(p.lidos / total) * 100}%`, background: cor }} />}
+      </div>
+      {p.lidos > 0 && (
+        <div style={s.numbers}>
+          {numbers
+            ? numbers.map(n => (
+              <div key={n.key} style={s.number}>
+                <p style={s.numberValue}>{n.value}</p>
+                <p style={s.numberCaption}>{n.caption}</p>
+              </div>
+            ))
+            : <span className="rb-context-skeleton" style={s.numbersSkeleton} />}
+        </div>
+      )}
+    </div>
+  )
+  const blocoCapitulos = (
+    <div style={s.gridCard}>
+      <div style={s.gridHead}>
+        <p style={s.label}>{t('bibliaTx.chaptersLabel', undefined, lang)}</p>
+        <span style={s.gridHint}>{t('bibliaTx.gridHint', undefined, lang)}</span>
+      </div>
+      <div style={wide ? s.gridWide : s.grid}>
+        {cells.map(cell => (
+          <button
+            key={cell.ch} type="button" className="biblia-casa"
+            aria-label={chapterCellAria(cell, lang)} aria-keyshortcuts={cell.state === 'next' || cell.state === 'none' ? 'M' : undefined}
+            style={{ ...s.cell, ...cellColors(cell.state, cor, tom) }}
+            onPointerDown={() => startHold(cell)}
+            onPointerUp={cancelHold}
+            onPointerLeave={cancelHold}
+            onPointerCancel={cancelHold}
+            onContextMenu={e => e.preventDefault()}
+            onKeyDown={e => handleCellKey(e, cell)}
+            onClick={() => handleChapterClick(cell.ch)}
+          >
+            {cell.ch}
+          </button>
+        ))}
+      </div>
+      {legend.length > 0 && (
+        <div style={s.legend}>
+          {legend.map(item => (
+            <span key={item.state} style={s.legendItem}>
+              <span style={{ ...s.legendDot, background: cellColors(item.state, cor, tom).background }} />
+              {item.label}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+  const blocoAcoes = (
+    <div style={s.list}>
+      {actions.map((a, i) => (
+        <button key={a.key} type="button" style={{ ...s.listRow, borderBottom: i < actions.length - 1 ? '1px solid var(--bento-line)' : 'none' }} onClick={() => runAction(a.key)}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={s.listTitle}>{a.title}</span>
+            <span style={s.listSub}>{a.sub}</span>
+          </span>
+          <AppIcon name="ChevronRight" size={14} strokeWidth={2.2} color="var(--bento-t5)" style={{ flexShrink: 0 }} />
+        </button>
+      ))}
+    </div>
+  )
+  const botaoAbrir = (
+    <button type="button" style={wide ? s.openBtnWide : s.footerBtn} onClick={() => openChapter(footer.chapter)}>
+      {footer.label}
+      <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-accent)" />
+    </button>
+  )
+
   return (
     <div style={s.screen}>
-      <div style={s.header}>
+      <div style={wide ? s.headerWide : s.header}>
         <button type="button" className="biblia-alvo" style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={s.headerTitle}>{displayName}</p>
-          <p style={s.headerSub}>{bookHeaderSub(bookName, lang)}</p>
+          <p style={wide ? s.headerTitleWide : s.headerTitle}>{displayName}</p>
+          <p style={wide ? s.headerSubWide : s.headerSub}>{bookHeaderSub(bookName, lang)}</p>
         </div>
         <BibleVersionChip lang={lang} versionId={versionId} onChange={setVersionId} />
       </div>
 
-      <div style={s.body}>
-        <div style={s.card}>
-          <div style={s.sealRow}>
-            <SeloDeLivro
-              sigla={info.sigla} blocoId={info.blocoId} lidos={p.lidos} total={total} size={62} siglaSize={22}
-              onClick={p.completo && onOpenSelo ? () => onOpenSelo(bookName) : undefined}
-              ariaLabel={p.completo ? `Selo de ${displayName}` : undefined}
-            />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={s.count}>{deOf(p.lidos, total, lang)}</p>
-              <p style={s.sealLine}>{bookSealLine(p, stats?.seal, lang)}</p>
-            </div>
+      {wide ? (
+        <div style={s.bodyWide}>
+          <div style={s.columns}>
+            <div style={s.col}>{blocoSelo}{botaoAbrir}{blocoAcoes}</div>
+            <div style={s.col}>{blocoCapitulos}</div>
           </div>
-          <div style={{ ...s.bar, background: tom }} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={p.lidos} aria-label={t('bibliaTx.chaptersRead', { text: deOf(p.lidos, total, lang) }, lang)}>
-            {p.lidos > 0 && <div style={{ ...s.barFill, width: `${(p.lidos / total) * 100}%`, background: cor }} />}
-          </div>
-          {p.lidos > 0 && (
-            <div style={s.numbers}>
-              {numbers
-                ? numbers.map(n => (
-                  <div key={n.key} style={s.number}>
-                    <p style={s.numberValue}>{n.value}</p>
-                    <p style={s.numberCaption}>{n.caption}</p>
-                  </div>
-                ))
-                : <span className="rb-context-skeleton" style={s.numbersSkeleton} />}
-            </div>
-          )}
         </div>
-
-        <div style={s.gridCard}>
-          <div style={s.gridHead}>
-            <p style={s.label}>{t('bibliaTx.chaptersLabel', undefined, lang)}</p>
-            <span style={s.gridHint}>{t('bibliaTx.gridHint', undefined, lang)}</span>
-          </div>
-          <div style={s.grid}>
-            {cells.map(cell => (
-              <button
-                key={cell.ch} type="button" className="biblia-casa"
-                aria-label={chapterCellAria(cell, lang)} aria-keyshortcuts={cell.state === 'next' || cell.state === 'none' ? 'M' : undefined}
-                style={{ ...s.cell, ...cellColors(cell.state, cor, tom) }}
-                onPointerDown={() => startHold(cell)}
-                onPointerUp={cancelHold}
-                onPointerLeave={cancelHold}
-                onPointerCancel={cancelHold}
-                onContextMenu={e => e.preventDefault()}
-                onKeyDown={e => handleCellKey(e, cell)}
-                onClick={() => handleChapterClick(cell.ch)}
-              >
-                {cell.ch}
-              </button>
-            ))}
-          </div>
-          {legend.length > 0 && (
-            <div style={s.legend}>
-              {legend.map(item => (
-                <span key={item.state} style={s.legendItem}>
-                  <span style={{ ...s.legendDot, background: cellColors(item.state, cor, tom).background }} />
-                  {item.label}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div style={s.list}>
-          {actions.map((a, i) => (
-            <button key={a.key} type="button" style={{ ...s.listRow, borderBottom: i < actions.length - 1 ? '1px solid var(--bento-line)' : 'none' }} onClick={() => runAction(a.key)}>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={s.listTitle}>{a.title}</span>
-                <span style={s.listSub}>{a.sub}</span>
-              </span>
-              <AppIcon name="ChevronRight" size={14} strokeWidth={2.2} color="var(--bento-t5)" style={{ flexShrink: 0 }} />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div style={s.footer}>
-        <button type="button" style={s.footerBtn} onClick={() => openChapter(footer.chapter)}>
-          {footer.label}
-          <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-accent)" />
-        </button>
-      </div>
+      ) : (
+        <>
+          <div style={s.body}>{blocoSelo}{blocoCapitulos}{blocoAcoes}</div>
+          <div style={s.footer}>{botaoAbrir}</div>
+        </>
+      )}
       {folha}
     </div>
   )
@@ -323,6 +350,13 @@ const s = {
   backBtn: { width: 44, height: 44, flexShrink: 0, borderRadius: 13, border: 'none', background: 'var(--bento-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   headerTitle: { fontFamily: FONT, fontSize: 17, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-.5px', color: 'var(--bento-ink)', margin: '0 0 3px' },
   headerSub: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.2, color: 'var(--bento-t3)', margin: 0 },
+  headerWide: { flexShrink: 0, display: 'flex', alignItems: 'center', gap: 14, padding: '34px 36px 0' },
+  headerTitleWide: { fontFamily: FONT, fontSize: 28, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1px', color: 'var(--bento-ink)', margin: '0 0 5px' },
+  headerSubWide: { fontFamily: FONT, fontSize: 13.5, fontWeight: 500, lineHeight: 1.2, color: 'var(--bento-t2)', margin: 0 },
+  bodyWide: { flex: 1, overflowY: 'auto', padding: '24px 36px 32px' },
+  columns: { display: 'grid', gridTemplateColumns: 'minmax(300px, 1fr) minmax(0, 1.7fr)', gap: 28, alignItems: 'start' },
+  col: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
+  openBtnWide: { width: '100%', height: 56, flexShrink: 0, borderRadius: 18, border: 'none', background: 'var(--bento-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, fontFamily: FONT, fontSize: 14.5, fontWeight: 800, lineHeight: 1, color: '#fff', cursor: 'pointer' },
   body: { flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '16px 20px 16px', display: 'flex', flexDirection: 'column', gap: 10 },
   card: { borderRadius: 24, background: 'var(--bento-card)', padding: '16px 18px', flexShrink: 0 },
   sealRow: { display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 },
@@ -340,6 +374,7 @@ const s = {
   label: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, lineHeight: 1, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: 0 },
   gridHint: { fontFamily: FONT, fontSize: 11, fontWeight: 600, lineHeight: 1, color: 'var(--bento-t3)' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 },
+  gridWide: { display: 'grid', gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', gap: 8 },
   // 40px de altura visual; a classe .biblia-casa estende a área de toque
   // pra dentro do vão de cima e de baixo (46px), ver index.css.
   cell: { height: 40, borderRadius: 12, border: 'none', padding: 0, fontFamily: FONT, fontSize: 13, fontWeight: 800, lineHeight: 1, cursor: 'pointer', WebkitTouchCallout: 'none', userSelect: 'none', touchAction: 'manipulation' },

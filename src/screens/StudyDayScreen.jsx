@@ -473,9 +473,9 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
       </div>
 
       {heldVerse && (
-        <div style={s.verseSheetBackdrop} onClick={() => setHeldVerse(null)}>
-          <div style={s.verseSheet} onClick={e => e.stopPropagation()}>
-            <div style={s.verseSheetHandleWrap}><div style={s.verseSheetHandle} /></div>
+        <div className="folha-veu" style={s.verseSheetBackdrop} onClick={() => setHeldVerse(null)}>
+          <div className="folha-painel" style={s.verseSheet} onClick={e => e.stopPropagation()}>
+            <div style={s.verseSheetHandleWrap}><div className="folha-alca" style={s.verseSheetHandle} /></div>
             <p style={s.verseSheetTitle}>{bookName} {heldVerse.chapter}:{heldVerse.verse}</p>
             <div style={s.verseSheetColorRow}>
               {HIGHLIGHT_COLORS.map(c => (

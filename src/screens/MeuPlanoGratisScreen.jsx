@@ -15,6 +15,7 @@ import CartaoPlano from '../components/hoje/CartaoPlano'
 import { getStepDays } from '../routine/stepDaysStore'
 import { getReadingGoal } from '../plan/readingGoalStore'
 import { dateKey } from '../utils/dateKey'
+import { useIsWide } from '../utils/useIsDesktop'
 import { computeMeuPlano, resolveMinutes, tomorrowCard } from '../meuPlano/meuPlanoMath'
 import { buildPlanCard } from '../hoje/hojeMath'
 import { goalProgress, pauseOn, normalizePauses, formatGoalDate, parseGoalDateKey, formatDailyMinutes, daysPerWeekText } from '../plan/readingGoalMath'
@@ -28,6 +29,9 @@ const NEXT_COUNT = 7
 export default function MeuPlanoGratisScreen({ session, completedSet, stepMinutes, upcomingSessions, onNavigate }) {
   const { lang, plan, dailyRoutine, hasNoPlan, todaySession } = session
   const P = (k, vars) => t(`planoTx.${k}`, vars, lang)
+  // No laptop, a tela abre em duas colunas (a leitura e as próximas de um
+  // lado, a meta e o plano guiado do outro); no telefone, a ordem de sempre.
+  const wide = useIsWide()
   const [stepDays, setStepDays] = useState(null)
   const [loadError, setLoadError] = useState(false)
   const [goal, setGoal] = useState(undefined) // undefined = carregando
@@ -107,82 +111,92 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   ].filter(Boolean) : []
   const status = goalStatusText({ progress, pausedUntil, lang })
 
+  const blocoMeta = (
+    goal && progress ? (
+      <div style={s.card}>
+        <p style={s.label}>{P('freeGoalLabel')}</p>
+        <p style={s.goalTitle}>{P(books ? 'freeGoalTitleBooks' : 'freeGoalTitle', { date: formatGoalDate(progress.end, lang) })}</p>
+        {!books && (
+          <>
+            <div style={s.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={P('freeGoalProgressAria', { percent: fmt(percent) })}>
+              <div style={{ ...s.barFill, width: `${Math.max(percent, percent > 0 ? 2 : 0)}%` }} />
+            </div>
+            <p style={s.goalProgress}>{P('freeGoalProgress', { percent: fmt(percent), read: fmt(session.chaptersRead), total: fmt(session.totalChapters) })}</p>
+          </>
+        )}
+        {status && <p style={s.goalStatus}>{status}</p>}
+        {facts.length > 0 && <p style={s.goalFacts}>{facts.join(' · ')}</p>}
+        <button type="button" style={s.secondary} onClick={() => onNavigate?.('readingGoal')}>
+          <AppIcon name="Calendar" size={15} strokeWidth={2} color="var(--bento-ink)" />
+          {P('freeGoalAdjust')}
+        </button>
+      </div>
+    ) : (
+      <div style={s.card}>
+        <p style={s.label}>{P('freeGoalLabel')}</p>
+        <p style={s.goalTitle}>{P('freeNoGoalTitle')}</p>
+        <p style={s.goalText}>{P('freeNoGoalText')}</p>
+        <button type="button" style={s.primary} onClick={() => onNavigate?.('readingGoal')}>{P('freeNoGoalButton')}</button>
+      </div>
+    )
+  )
+  const blocoHoje = (
+    <CartaoPlano card={card} wide={wide} onOpenPlan={() => handleAction(card.button?.action ?? 'read')} onAction={handleAction} />
+  )
+  const blocoProximas = (
+    nextRows.length > 0 && (
+      <div style={s.card}>
+        <p style={s.label}>{P('freeNextLabel')}</p>
+        <ul style={s.list}>
+          {nextRows.map((row, i) => (
+            <li key={row.key} style={{ ...s.row, borderBottom: i < nextRows.length - 1 ? '1px solid var(--bento-line)' : 'none' }}>
+              <span style={s.rowDay}>{row.day}</span>
+              <span style={{ ...s.rowTitle, ...(row.kind === 'pause' ? s.rowPause : null) }}>{row.title}</span>
+              {row.right && <span style={s.rowRight}>{row.right}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  )
+  const blocoGuiado = (
+    <div style={s.guided}>
+      <div style={s.guidedHead}>
+        <p style={{ ...s.label, margin: 0 }}>{P('freeGuidedLabel')}</p>
+        <span style={s.badge}>PREMIUM</span>
+      </div>
+      <p style={s.guidedText}>{P('freeGuidedText')}</p>
+      <button type="button" style={s.guidedBtn} onClick={() => onNavigate?.('upgrade')}>
+        {P('freeGuidedButton')}
+        <AppIcon name="ArrowRight" size={14} strokeWidth={2.2} color="var(--bento-ink)" />
+      </button>
+    </div>
+  )
+
   return (
     <div style={s.screen}>
       <div style={s.scroll}>
-        <div style={s.header}>
-          <p style={s.title}>{P('title')}</p>
-          <p style={s.date}>{formatToday(lang)}</p>
+        <div style={wide ? s.headerWide : s.header}>
+          <p style={wide ? s.titleWide : s.title}>{P('title')}</p>
+          <p style={wide ? s.dateWide : s.date}>{formatToday(lang)}</p>
         </div>
 
-        <div style={s.body}>
-          {loading ? (
-            <>
-              <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 170 }} />
-              <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 150 }} />
-              <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 220 }} />
-            </>
-          ) : (
-            <>
-              {goal && progress ? (
-                <div style={s.card}>
-                  <p style={s.label}>{P('freeGoalLabel')}</p>
-                  <p style={s.goalTitle}>{P(books ? 'freeGoalTitleBooks' : 'freeGoalTitle', { date: formatGoalDate(progress.end, lang) })}</p>
-                  {!books && (
-                    <>
-                      <div style={s.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={P('freeGoalProgressAria', { percent: fmt(percent) })}>
-                        <div style={{ ...s.barFill, width: `${Math.max(percent, percent > 0 ? 2 : 0)}%` }} />
-                      </div>
-                      <p style={s.goalProgress}>{P('freeGoalProgress', { percent: fmt(percent), read: fmt(session.chaptersRead), total: fmt(session.totalChapters) })}</p>
-                    </>
-                  )}
-                  {status && <p style={s.goalStatus}>{status}</p>}
-                  {facts.length > 0 && <p style={s.goalFacts}>{facts.join(' · ')}</p>}
-                  <button type="button" style={s.secondary} onClick={() => onNavigate?.('readingGoal')}>
-                    <AppIcon name="Calendar" size={15} strokeWidth={2} color="var(--bento-ink)" />
-                    {P('freeGoalAdjust')}
-                  </button>
-                </div>
-              ) : (
-                <div style={s.card}>
-                  <p style={s.label}>{P('freeGoalLabel')}</p>
-                  <p style={s.goalTitle}>{P('freeNoGoalTitle')}</p>
-                  <p style={s.goalText}>{P('freeNoGoalText')}</p>
-                  <button type="button" style={s.primary} onClick={() => onNavigate?.('readingGoal')}>{P('freeNoGoalButton')}</button>
-                </div>
-              )}
-
-              <CartaoPlano card={card} onOpenPlan={() => handleAction(card.button?.action ?? 'read')} onAction={handleAction} />
-
-              {nextRows.length > 0 && (
-                <div style={s.card}>
-                  <p style={s.label}>{P('freeNextLabel')}</p>
-                  <ul style={s.list}>
-                    {nextRows.map((row, i) => (
-                      <li key={row.key} style={{ ...s.row, borderBottom: i < nextRows.length - 1 ? '1px solid var(--bento-line)' : 'none' }}>
-                        <span style={s.rowDay}>{row.day}</span>
-                        <span style={{ ...s.rowTitle, ...(row.kind === 'pause' ? s.rowPause : null) }}>{row.title}</span>
-                        {row.right && <span style={s.rowRight}>{row.right}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              <div style={s.guided}>
-                <div style={s.guidedHead}>
-                  <p style={{ ...s.label, margin: 0 }}>{P('freeGuidedLabel')}</p>
-                  <span style={s.badge}>PREMIUM</span>
-                </div>
-                <p style={s.guidedText}>{P('freeGuidedText')}</p>
-                <button type="button" style={s.guidedBtn} onClick={() => onNavigate?.('upgrade')}>
-                  {P('freeGuidedButton')}
-                  <AppIcon name="ArrowRight" size={14} strokeWidth={2.2} color="var(--bento-ink)" />
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+        {loading ? (
+          <div style={wide ? s.bodyWide : s.body}>
+            <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 170 }} />
+            <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 150 }} />
+            <div className="rb-context-skeleton" style={{ ...s.skeleton, height: 220 }} />
+          </div>
+        ) : wide ? (
+          <div style={s.bodyWide}>
+            <div style={s.columns}>
+              <div style={s.col}>{blocoHoje}{blocoProximas}</div>
+              <div style={s.col}>{blocoMeta}{blocoGuiado}</div>
+            </div>
+          </div>
+        ) : (
+          <div style={s.body}>{blocoMeta}{blocoHoje}{blocoProximas}{blocoGuiado}</div>
+        )}
       </div>
     </div>
   )
@@ -195,6 +209,12 @@ const s = {
   title: { fontFamily: FONT, fontSize: 21, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-0.7px', color: 'var(--bento-ink)', margin: 0 },
   date: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.2, color: 'var(--bento-t3)', margin: '4px 0 0' },
   body: { padding: '18px 20px 0', display: 'flex', flexDirection: 'column', gap: 12 },
+  headerWide: { padding: '36px 36px 0' },
+  titleWide: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1.1px', color: 'var(--bento-ink)', margin: 0 },
+  dateWide: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.2, color: 'var(--bento-t2)', margin: '7px 0 0' },
+  bodyWide: { padding: '26px 36px 24px', display: 'flex', flexDirection: 'column', gap: 12 },
+  columns: { display: 'grid', gridTemplateColumns: 'minmax(0, 1.55fr) minmax(300px, 1fr)', gap: 28, alignItems: 'start' },
+  col: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
   skeleton: { borderRadius: 24, background: 'var(--bento-line)' },
   card: { borderRadius: 24, background: 'var(--bento-card)', padding: '18px 18px 16px' },
   label: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 0 9px' },

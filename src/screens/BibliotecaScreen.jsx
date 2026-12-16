@@ -10,7 +10,7 @@
 // Apagar, que usa a gravação de sempre de cada tipo (bibliotecaApi.js).
 //
 // Fora da raiz a barra de abas some: `onPastRootChange` avisa.
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { bibliotecaApi } from '../biblioteca/bibliotecaApi'
 import { useBiblioteca } from '../biblioteca/useBiblioteca'
 import { itemTitle } from '../biblioteca/bibliotecaMath'
@@ -44,7 +44,9 @@ export default function BibliotecaScreen({
   const bib = useBiblioteca({ api, refreshKey })
   const [view, setView] = useState(initialView ?? { name: 'raiz' })
   const pastRoot = view.name !== 'raiz'
-  useEffect(() => { onPastRootChange?.(pastRoot) }, [pastRoot]) // eslint-disable-line react-hooks/exhaustive-deps
+  // useLayoutEffect: a moldura do laptop (coluna larga só na raiz) troca
+  // antes de pintar, sem a tela "pular" de largura ao abrir um tipo.
+  useLayoutEffect(() => { onPastRootChange?.(pastRoot) }, [pastRoot]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const itemsOfType = useMemo(() => (view.name === 'tipo' ? bib.items.filter(i => i.type === view.type) : []), [bib.items, view])
 

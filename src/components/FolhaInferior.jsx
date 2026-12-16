@@ -83,17 +83,18 @@ export default function FolhaInferior({ onClose, labelledBy, fixed = false, form
 
   const drag = { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: onTouchEnd }
   const node = (
-    <div style={{ ...s.veil, ...(fixed ? s.veilFixed : null), ...(over ? s.veilOver : null), ...(form ? { paddingBottom: keyboardInset } : null) }} onClick={onClose}>
+    <div className="folha-veu" style={{ ...s.veil, ...(fixed ? s.veilFixed : null), ...(over ? s.veilOver : null), ...(form ? { paddingBottom: keyboardInset } : null) }} onClick={onClose}>
       <div
         ref={sheetRef}
+        className="folha-painel"
         role="dialog" aria-modal="true" aria-labelledby={labelledBy}
         style={{ ...s.sheet, ...(fixed ? s.sheetFixed : null), ...(form ? s.sheetForm : null), transform: dragY ? `translateY(${dragY}px)` : 'none', transition: dragY ? 'none' : 'transform .18s ease-out' }}
         onClick={e => e.stopPropagation()}
         {...(form ? null : drag)}
       >
         {form
-          ? <div style={s.grab} aria-hidden="true" {...drag}><div style={{ ...s.handle, margin: 0 }} /></div>
-          : <div style={s.handle} aria-hidden="true" />}
+          ? <div className="folha-alca" style={s.grab} aria-hidden="true" {...drag}><div style={{ ...s.handle, margin: 0 }} /></div>
+          : <div className="folha-alca" style={s.handle} aria-hidden="true" />}
         {children}
       </div>
     </div>

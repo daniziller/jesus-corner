@@ -8,6 +8,7 @@
 // src/biblioteca/bibliotecaMath.js; os dados chegam prontos de
 // BibliotecaScreen.jsx, que os lê uma vez para a aba inteira.
 import { useMemo } from 'react'
+import { useIsWide } from '../../utils/useIsDesktop'
 import { useTrechos } from '../../biblioteca/useTrechos'
 import { totalCard, typeTiles, recentItems, recentRows, studiesCard, isEmptyLibrary, emptyLibraryText, bibliotecaText } from '../../biblioteca/bibliotecaMath'
 import AppIcon from '../../icons/AppIcon'
@@ -27,68 +28,81 @@ export default function BibliotecaRaiz({
   const semNota = useMemo(() => recentItems(items).filter(item => item.type === 'marcacao' && !item.note), [items])
   const verseTexts = useTrechos(semNota, api, lang)
 
+  // No laptop: a busca, o total e os estudos numa coluna; os tipos (três por
+  // linha) e os recentes na outra.
+  const wide = useIsWide()
   const L = (key, vars) => bibliotecaText(lang, key, vars)
   const total = totalCard(items, new Date(), lang)
   const tiles = typeTiles(items, new Date(), lang)
   const rows = recentRows(items, { readByDay, verseTexts, lang })
   const estudos = studiesCard(studies, lang)
 
+  const busca = (
+    <button type="button" style={s.search} onClick={onOpenSearch}>
+      <AppIcon name="Search" size={16} strokeWidth={2.5} color="var(--bento-ink)" style={{ flexShrink: 0 }} />
+      <span style={s.searchText}>{L('searchAll')}</span>
+    </button>
+  )
+  const cartaoTotal = (
+    <div style={s.totalCard}>
+      <span style={s.totalNumber}>{total.total}</span>
+      <div style={s.totalText}>
+        <p style={s.totalLabel}>{total.label}</p>
+        {total.sub && <p style={s.totalSub}>{total.sub}</p>}
+      </div>
+    </div>
+  )
+  const tipos = (
+    <>
+      <RotuloDeGrupo>{L('byType')}</RotuloDeGrupo>
+      <div style={wide ? s.gridWide : s.grid}>
+        {tiles.map(tile => <QuadradoDoTipo key={tile.type} tile={tile} onClick={() => onOpenType(tile.type)} />)}
+      </div>
+    </>
+  )
+  const cartaoEstudos = <CartaoEstudos card={estudos} onClick={estudos.action === 'create' ? onCreateStudy : onOpenStudies} />
+  const recentes = isEmptyLibrary(items) ? (
+    <div style={s.emptyCard}><p style={s.emptyText}>{emptyLibraryText(lang)}</p></div>
+  ) : (
+    <>
+      <RotuloDeGrupo right={L('seeAll')} onRight={onSeeAll}>{L('recent')}</RotuloDeGrupo>
+      <CartaoRecentes rows={rows} onOpen={onOpenItem} />
+    </>
+  )
+  const ready = status !== 'loading' && status !== 'error'
+  const pending = status === 'loading' ? <Esqueleto label={L('loading')} wide={wide} /> : <p style={s.note}>{L('loadError')}</p>
+
   return (
     <div style={s.screen}>
-      <div style={s.header}>
-        <h1 style={s.title}>{L('title')}</h1>
+      <div style={wide ? s.headerWide : s.header}>
+        <h1 style={wide ? s.titleWide : s.title}>{L('title')}</h1>
         <button type="button" className="biblioteca-alvo" style={s.nova} onClick={onNova}>
           <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="var(--bento-accent)" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 1v10M1 6h10" /></svg>
           {L('nova')}
         </button>
       </div>
 
-      <div style={s.body}>
-        <button type="button" style={s.search} onClick={onOpenSearch}>
-          <AppIcon name="Search" size={16} strokeWidth={2.5} color="var(--bento-ink)" style={{ flexShrink: 0 }} />
-          <span style={s.searchText}>{L('searchAll')}</span>
-        </button>
-
-        {status === 'loading' ? <Esqueleto label={L('loading')} /> : status === 'error' ? (
-          <p style={s.note}>{L('loadError')}</p>
-        ) : (
-          <>
-            <div style={s.totalCard}>
-              <span style={s.totalNumber}>{total.total}</span>
-              <div style={s.totalText}>
-                <p style={s.totalLabel}>{total.label}</p>
-                {total.sub && <p style={s.totalSub}>{total.sub}</p>}
-              </div>
-            </div>
-
-            <RotuloDeGrupo>{L('byType')}</RotuloDeGrupo>
-            <div style={s.grid}>
-              {tiles.map(tile => <QuadradoDoTipo key={tile.type} tile={tile} onClick={() => onOpenType(tile.type)} />)}
-            </div>
-
-            <CartaoEstudos card={estudos} onClick={estudos.action === 'create' ? onCreateStudy : onOpenStudies} />
-
-            {isEmptyLibrary(items) ? (
-              <div style={s.emptyCard}><p style={s.emptyText}>{emptyLibraryText(lang)}</p></div>
-            ) : (
-              <>
-                <RotuloDeGrupo right={L('seeAll')} onRight={onSeeAll}>{L('recent')}</RotuloDeGrupo>
-                <CartaoRecentes rows={rows} onOpen={onOpenItem} />
-              </>
-            )}
-          </>
-        )}
-      </div>
+      {wide ? (
+        <div style={s.bodyWide}>
+          <div style={s.col}>{busca}{ready && <>{cartaoTotal}{cartaoEstudos}</>}</div>
+          <div style={s.col}>{ready ? <>{tipos}{recentes}</> : pending}</div>
+        </div>
+      ) : (
+        <div style={s.body}>
+          {busca}
+          {ready ? <>{cartaoTotal}{tipos}{cartaoEstudos}{recentes}</> : pending}
+        </div>
+      )}
     </div>
   )
 }
 
 // Carregando: as mesmas caixas, vazias — nunca um spinner de tela cheia.
-function Esqueleto({ label }) {
+function Esqueleto({ label, wide = false }) {
   return (
     <div aria-busy="true" aria-label={label} style={{ display: 'contents' }}>
-      <div className="rb-context-skeleton" style={{ ...s.bone, height: 66, borderRadius: 24 }} />
-      <div style={s.grid}>
+      {!wide && <div className="rb-context-skeleton" style={{ ...s.bone, height: 66, borderRadius: 24 }} />}
+      <div style={wide ? s.gridWide : s.grid}>
         {[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="rb-context-skeleton" style={{ ...s.bone, height: 104, borderRadius: 22 }} />)}
       </div>
       <div className="rb-context-skeleton" style={{ ...s.bone, height: 84, borderRadius: 22 }} />
@@ -113,6 +127,11 @@ const s = {
   totalSub: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.3, color: 'var(--bento-t3)', margin: 0 },
 
   grid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 },
+  gridWide: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 },
+  headerWide: { display: 'flex', alignItems: 'center', gap: 12, padding: '36px 36px 0' },
+  titleWide: { flex: 1, minWidth: 0, fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1.1px', color: 'var(--bento-ink)', margin: 0 },
+  bodyWide: { display: 'grid', gridTemplateColumns: 'minmax(300px, 1fr) minmax(0, 1.9fr)', gap: 28, alignItems: 'start', padding: '26px 36px 32px' },
+  col: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 },
 
   emptyCard: { borderRadius: 24, background: 'var(--bento-sand)', padding: '16px 18px' },
   emptyText: { fontFamily: FONT, fontSize: 13, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-sand-ink-strong)', margin: 0, textWrap: 'pretty' },

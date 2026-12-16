@@ -207,9 +207,9 @@ export default function StudyDayCompleteScreen({ session, authUser, study, day, 
       </div>
 
       {groupPickerOpen && (
-        <div style={s.sheetBackdrop} onClick={() => setGroupPickerOpen(false)}>
-          <div style={s.sheet} onClick={e => e.stopPropagation()}>
-            <div style={s.sheetHandleWrap}><div style={s.sheetHandle} /></div>
+        <div className="folha-veu" style={s.sheetBackdrop} onClick={() => setGroupPickerOpen(false)}>
+          <div className="folha-painel" style={s.sheet} onClick={e => e.stopPropagation()}>
+            <div style={s.sheetHandleWrap}><div className="folha-alca" style={s.sheetHandle} /></div>
             <p style={s.sheetTitle}>{L('sendToGroupAction')}</p>
             {(session.myGroups ?? []).map(g => (
               <button key={g.groupId} style={s.groupRow} onClick={() => handleSendToGroup(g.groupId)}>{g.name}</button>

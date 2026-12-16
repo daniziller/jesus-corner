@@ -690,6 +690,7 @@ export const STRINGS = {
       requestsAllOne: 'Você orou pelo seu pedido hoje', requestsAllMany: 'Você orou por todos os {n} hoje',
       bibleCenter: 'da Bíblia', yourBible: 'SUA BÍBLIA', todayPlan: 'SEU PLANO DE HOJE', todayPlanAria: 'Seu plano de hoje: {text}', openPlan: 'Abrir Meu Plano',
       forToday: 'PARA HOJE', nextAchievement: 'PRÓXIMA CONQUISTA', weeks: 'SEMANAS', days: 'DIAS', seals: 'SELOS',
+      walk: 'SUA CAMINHADA', seeMetrics: 'Ver minhas métricas', time: 'TEMPO', withGod: 'com Deus', timeHM: '{h}h{m}', timeH: '{h} h', timeM: '{m} min',
       onTarget: 'na meta', thisWeek: 'esta semana', ofBooks: 'de {n} livros', weeksOnTarget: 'Semanas na meta', daysOnTarget: 'Dias na meta esta semana', daysOf: '{done} de {n}',
       save: 'Salvar', saved: 'Salvo', saveAria: 'Salvar versículo', savedAria: 'Versículo salvo', share: 'Compartilhar', shareAria: 'Compartilhar versículo', goToText: '{ref}. Ir para o texto na Bíblia',
     },
@@ -3167,6 +3168,8 @@ export const STRINGS = {
       startBtn: 'Começar a ler',
       loginBtn: 'Já tenho conta',
       note: 'Criar a conta é grátis e leva menos de um minuto.',
+      // Só no laptop, ao lado da capa (EntradaMoldura.jsx).
+      desktopTitle: 'Vamos começar?',
     },
     // Telas de conta do redesign Bento (quadros 13b/13c/13d) — ver
     // LoginScreen.jsx, SignupScreen.jsx e ForgotPasswordScreen.jsx.
@@ -4972,6 +4975,7 @@ export const STRINGS = {
       requestsAllOne: 'You prayed for your request today', requestsAllMany: 'You prayed for all {n} today',
       bibleCenter: 'of the Bible', yourBible: 'YOUR BIBLE', todayPlan: "TODAY'S PLAN", todayPlanAria: "Today's plan: {text}", openPlan: 'Open My Plan',
       forToday: 'FOR TODAY', nextAchievement: 'NEXT ACHIEVEMENT', weeks: 'WEEKS', days: 'DAYS', seals: 'SEALS',
+      walk: 'YOUR WALK', seeMetrics: 'See my metrics', time: 'TIME', withGod: 'with God', timeHM: '{h}h{m}', timeH: '{h} h', timeM: '{m} min',
       onTarget: 'on target', thisWeek: 'this week', ofBooks: 'of {n} books', weeksOnTarget: 'Weeks on target', daysOnTarget: 'Days on target this week', daysOf: '{done} of {n}',
       save: 'Save', saved: 'Saved', saveAria: 'Save verse', savedAria: 'Verse saved', share: 'Share', shareAria: 'Share verse', goToText: '{ref}. Go to the text in the Bible',
     },
@@ -7169,6 +7173,7 @@ export const STRINGS = {
       startBtn: 'Start reading',
       loginBtn: 'I already have an account',
       note: 'Creating your account is free and takes less than a minute.',
+      desktopTitle: 'Ready to begin?',
     },
     // "No connection" screen on app start (src/screens/OfflineScreen.jsx).
     offline: {

@@ -59,9 +59,9 @@ export default function ToolsSheet({ open, onClose, lang, items = [], extra = nu
   }
 
   return createPortal(
-    <div style={styles.backdrop} onClick={close}>
-      <div style={styles.sheet} onClick={e => e.stopPropagation()}>
-        <div style={styles.handleWrap} onClick={close}><div style={styles.handle} /></div>
+    <div className="folha-veu" style={styles.backdrop} onClick={close}>
+      <div className="folha-painel" style={styles.sheet} onClick={e => e.stopPropagation()}>
+        <div style={styles.handleWrap} onClick={close}><div className="folha-alca" style={styles.handle} /></div>
 
         {active ? (
           <>

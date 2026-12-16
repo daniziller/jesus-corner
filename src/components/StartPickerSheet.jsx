@@ -14,9 +14,9 @@ export default function StartPickerSheet({ lang, title, books, bookChapterCounts
   const picked = books.find(b => b.name === book)
 
   return createPortal(
-    <div style={styles.overlay} onClick={onClose} data-sheet="start-picker">
-      <div style={styles.sheet} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
-        <div style={styles.grabber} />
+    <div className="folha-veu" style={styles.overlay} onClick={onClose} data-sheet="start-picker">
+      <div className="folha-painel" style={styles.sheet} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="folha-alca" style={styles.grabber} />
         {!picked ? (
           <>
             <p style={styles.title}>{title}</p>

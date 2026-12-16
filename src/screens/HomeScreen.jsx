@@ -19,6 +19,9 @@
 // dependem de busca chegam logo depois, com esqueleto — nunca um spinner
 // de tela cheia.
 import { useEffect, useMemo, useState } from 'react'
+import { useIsWide } from '../utils/useIsDesktop'
+import AppIcon from '../icons/AppIcon'
+import { totalsByStep } from '../metrics/sessionDurationMath'
 import { t as translate } from '../i18n'
 import { getPinnedApplicationEntry, markPinnedApplicationFulfilled } from '../reflection/applicationPhraseStore'
 import { getShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
@@ -98,6 +101,7 @@ export default function HomeScreen({
   // dos blocos... nunca spinner"), preenchido em paralelo. Cada busca trata
   // a própria falha (RPC ainda sem migration, rede fora) devolvendo um
   // default seguro — uma falha isolada nunca derruba a tela inteira.
+  const wide = useIsWide()
   const [loading, setLoading] = useState(true)
   const [pinnedEntry, setPinnedEntry] = useState(null)
   const [verse, setVerse] = useState(null)
@@ -448,55 +452,110 @@ export default function HomeScreen({
     [bibleProgress.bibliaInteira, gami],
   )
 
+  // Os blocos da tela, montados uma vez e arrumados de dois jeitos: no
+  // celular, uma coluna na ordem do handoff (Bíblia → quadrados → plano →
+  // trilha → Para hoje); no laptop (useIsWide), duas colunas — à esquerda
+  // o que se faz hoje (plano e Para hoje), à direita a caminhada (Bíblia,
+  // quadrados e trilha).
+  // "Tempo com Deus" no total (só no laptop, quarto quadrado): soma das
+  // sessões que a carga da gamificação já trouxe — nenhuma leitura a mais.
+  const totalSeconds = useMemo(() => {
+    if (!gami) return null
+    const byStep = totalsByStep(gami.stats.sessionRows ?? [])
+    return byStep.prayer + byStep.reading + byStep.reflection
+  }, [gami])
+
+  const blocoBiblia = (
+    // Bloco 1 — SUA CAMINHADA (handoff-hoje-50 §3): o cartão da Bíblia
+    // e os três quadrados Semanas · Dias · Selos.
+    <CartaoBiblia
+      wide={wide} progress={bibleProgress} reads={bibleReads} currentBook={currentBibleBook}
+      finishedIso={bibleFinishedAt} onOpen={onOpenSuaBiblia}
+    />
+  )
+  const blocoQuadrados = (
+    <QuadradosCaminhada
+      wide={wide} timeSeconds={wide ? totalSeconds : undefined}
+      dailyRoutine={dailyRoutine} goalHistory={gami ? gami.row.goalHistory : null}
+      weeklyGoalDays={session.weeklyGoalDays} weeklyDays={session.weeklyDays} firstActivityKey={firstActivityKey}
+      livrosCompletos={bibleProgress.livrosCompletos} totalLivros={bibleProgress.totalLivros} sealNames={sealNames}
+      onOpenMetrics={() => onNavigate?.('metrics')} onOpenEstante={onOpenEstante}
+    />
+  )
+  // Bloco 2 — SEU PLANO DE HOJE (handoff-hoje-50 §4). Pinta assim que
+  // os dias do plano chegam, sem esperar o resto da tela.
+  const blocoPlano = (
+    <CartaoPlano wide={wide} card={planCard} onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} />
+  )
+  // Bloco 3 — SUA TRILHA, com esqueleto enquanto a carga não vem. A trilha
+  // é do Premium: no grátis o cartão não aparece (nada do Premium no Hoje
+  // de quem está no grátis).
+  const blocoTrilha = !session.hasPremium ? null : !gami
+    ? <div className="rb-context-skeleton" style={{ ...styles.skeletonBlock, height: 84 }} />
+    : trilha && <CartaoTrilha trilha={trilha} lang={lang} onOpen={onOpenTrilha} />
+  // Bloco 4 — PARA HOJE (handoff-hoje-50 §6).
+  const blocoParaHoje = paraHoje.length > 0 && (
+    <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
+  )
+  // Teste grátis de 3 dias (TrialBanner): só enquanto vale.
+  const faixaTeste = <TrialBanner trial={session.trial} lang={lang} onSubscribe={() => onNavigate?.('upgrade')} />
+
   return (
     <div style={styles.screen}>
-      <div style={styles.header}>
+      <div style={wide ? styles.headerWide : styles.header}>
         <div>
-          <p style={styles.greeting}>{greeting}</p>
-          <p style={styles.date}>{dateLabel}</p>
+          <p style={wide ? styles.greetingWide : styles.greeting}>{greeting}</p>
+          <p style={wide ? styles.dateWide : styles.date}>{dateLabel}</p>
         </div>
         {/* `bell`: o sino de avisos, só no celular (no desktop ele mora na
-            Sidebar) — vem pronto do App. */}
-        <div style={styles.headerActions}>
-          {bell}
-          <button style={styles.avatar} onClick={() => onOpenProfile?.()} aria-label={translate('nav.profile', undefined, lang)}>
-            {avatarInitials}
-          </button>
-        </div>
-      </div>
-
-      <div style={styles.body}>
-        {/* Teste grátis de 3 dias (TrialBanner): só enquanto vale. */}
-        <TrialBanner trial={session.trial} lang={lang} onSubscribe={() => onNavigate?.('upgrade')} />
-        {/* Bloco 1 — SUA CAMINHADA (handoff-hoje-50 §3): o cartão da Bíblia
-            e os três quadrados Semanas · Dias · Selos. */}
-        <CartaoBiblia
-          progress={bibleProgress} reads={bibleReads} currentBook={currentBibleBook}
-          finishedIso={bibleFinishedAt} onOpen={onOpenSuaBiblia}
-        />
-        <QuadradosCaminhada
-          dailyRoutine={dailyRoutine} goalHistory={gami ? gami.row.goalHistory : null}
-          weeklyGoalDays={session.weeklyGoalDays} weeklyDays={session.weeklyDays} firstActivityKey={firstActivityKey}
-          livrosCompletos={bibleProgress.livrosCompletos} totalLivros={bibleProgress.totalLivros} sealNames={sealNames}
-          onOpenMetrics={() => onNavigate?.('metrics')} onOpenEstante={onOpenEstante}
-        />
-
-        {/* Bloco 2 — SEU PLANO DE HOJE (handoff-hoje-50 §4). Pinta assim que
-            os dias do plano chegam, sem esperar o resto da tela. */}
-        <CartaoPlano card={planCard} onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} />
-
-        {/* Bloco 3 — SUA TRILHA, com esqueleto enquanto a carga não vem. */}
-        {!session.hasPremium ? null : !gami
-          ? <div className="rb-context-skeleton" style={{ ...styles.skeletonBlock, height: 84 }} />
-          // A trilha é do Premium: no grátis o cartão não aparece (nada do
-          // Premium no Hoje de quem está no grátis).
-          : trilha && session.hasPremium && <CartaoTrilha trilha={trilha} lang={lang} onOpen={onOpenTrilha} />}
-
-        {/* Bloco 4 — PARA HOJE (handoff-hoje-50 §6). */}
-        {paraHoje.length > 0 && (
-          <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
+            Sidebar, assim como o avatar — por isso o laptop não repete o
+            avatar aqui) — vem pronto do App. */}
+        {!wide && (
+          <div style={styles.headerActions}>
+            {bell}
+            <button style={styles.avatar} onClick={() => onOpenProfile?.()} aria-label={translate('nav.profile', undefined, lang)}>
+              {avatarInitials}
+            </button>
+          </div>
         )}
       </div>
+
+      {wide ? (
+        <div style={styles.bodyWide}>
+          {faixaTeste}
+          {/* Sua caminhada em evidência: a roda da Bíblia e os quatro
+              números numa faixa de ponta a ponta, antes do plano. */}
+          <div style={styles.walkHead}>
+            <p style={styles.walkLabel}>{translate('hojeTx.walk', undefined, lang)}</p>
+            <button type="button" style={styles.walkLink} onClick={() => onNavigate?.('metrics')}>
+              {translate('hojeTx.seeMetrics', undefined, lang)}
+              <AppIcon name="ArrowRight" size={13} strokeWidth={2.2} color="var(--bento-t2)" />
+            </button>
+          </div>
+          <div style={styles.walk}>
+            {blocoBiblia}
+            {blocoQuadrados}
+          </div>
+          <div style={styles.columns}>
+            <div style={styles.colMain}>
+              {blocoPlano}
+            </div>
+            <div style={styles.colAside}>
+              {blocoParaHoje}
+              {blocoTrilha}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div style={styles.body}>
+          {faixaTeste}
+          {blocoBiblia}
+          {blocoQuadrados}
+          {blocoPlano}
+          {blocoTrilha}
+          {blocoParaHoje}
+        </div>
+      )}
 
       {verseOpen && verseData.text && (
         <FolhaVersiculo
@@ -544,4 +603,17 @@ const styles = {
   },
 
   skeletonBlock: { borderRadius: 24, background: 'var(--bento-line)' },
+
+  // ── Laptop (useIsWide): duas colunas ──
+  headerWide: { flex: 'none', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: '36px 36px 0' },
+  greetingWide: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1.1px', color: 'var(--bento-ink)', margin: 0 },
+  dateWide: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.2, color: 'var(--bento-t2)', margin: '7px 0 0' },
+  bodyWide: { padding: '24px 36px 40px', display: 'flex', flexDirection: 'column', gap: 12 },
+  walkHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px' },
+  walkLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, lineHeight: 1, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--bento-t3)', margin: 0 },
+  walkLink: { display: 'flex', alignItems: 'center', gap: 6, border: 'none', background: 'none', padding: '4px 0', cursor: 'pointer', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'var(--bento-t2)' },
+  walk: { display: 'grid', gridTemplateColumns: 'minmax(300px, 1.45fr) minmax(0, 2fr)', gap: 10, alignItems: 'stretch', marginBottom: 6 },
+  columns: { display: 'grid', gridTemplateColumns: 'minmax(0, 1.55fr) minmax(320px, 1fr)', gap: 14, alignItems: 'start' },
+  colMain: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
+  colAside: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
 }

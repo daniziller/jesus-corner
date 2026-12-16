@@ -10,6 +10,7 @@ import { t } from '../../i18n'
 import AppIcon from '../../icons/AppIcon'
 import CartaoDePerfil from './CartaoDePerfil'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
+import { useIsWide } from '../../utils/useIsDesktop'
 import { bookNameFor } from '../../utils/progress'
 import { plural, sinceMonth, profileStats, newsCard, waitingItems, groupRowSub, groupRows, friendTiles } from '../../comunidade/comunidadeMath'
 
@@ -23,6 +24,7 @@ export default function ComunidadeRaiz({
   onOpenMessages, onOpenProfile, onOpenGroup, onOpenFriends, onCreateGroup, onJoinWithCode, onAnswer,
 }) {
   const { lang } = session
+  const wide = useIsWide()
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const say = piece => t(piece.key, piece.vars, lang)
   const [showAll, setShowAll] = useState(false)
@@ -41,23 +43,24 @@ export default function ComunidadeRaiz({
 
   return (
     <div style={s.screen} data-comunidade="raiz">
-      <header style={s.header}>
+      <header style={wide ? s.headerWide : s.header}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 style={s.title}>{L('title')}</h1>
+          <h1 style={wide ? s.titleWide : s.title}>{L('title')}</h1>
           {empty && <p style={s.subtitle}>{L('emptySubtitle')}</p>}
         </div>
         <button type="button" style={s.headerBtn} onClick={onOpenMessages} aria-label={unread > 0 ? say(plural('community.messagesAria', unread)) : L('messagesAriaNone')}>
           <AppIcon name="Bell" size={18} strokeWidth={2} color="var(--bento-ink)" />
           {unread > 0 && <span style={s.headerBadge}>{unread > 99 ? '99+' : unread}</span>}
         </button>
-        {empty && (
+        {/* No laptop o perfil já está na Sidebar. */}
+        {empty && !wide && (
           <button type="button" style={{ ...s.headerBtn, ...s.headerAvatar }} onClick={onOpenProfile} aria-label={L('myProfile')}>
             {avatarUrl ? <img src={avatarUrl} alt="" style={s.headerAvatarImg} /> : session.avatarInitials}
           </button>
         )}
       </header>
 
-      <div style={s.body}>
+      <div style={wide ? s.bodyWide : s.body}>
         {!loaded && <Skeleton />}
 
         {loaded && !empty && (
@@ -303,6 +306,9 @@ function JoinWithCode({ lang, onJoin, onCreateGroup, onOpenFriends, asRow = fals
 const s = {
   screen: { minHeight: '100%', background: 'var(--bento-bg)', fontFamily: FONT, color: 'var(--bento-ink)' },
   header: { display: 'flex', alignItems: 'center', gap: 10, padding: '22px 20px 0' },
+  headerWide: { display: 'flex', alignItems: 'center', gap: 10, padding: '36px 4px 0 36px' },
+  titleWide: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1.1px', color: 'var(--bento-ink)', margin: 0 },
+  bodyWide: { padding: '24px 4px 32px 36px', display: 'flex', flexDirection: 'column', gap: 10 },
   title: { fontFamily: FONT, fontSize: 21, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-.7px', color: 'var(--bento-ink)', margin: 0 },
   subtitle: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, color: 'var(--bento-t2)', margin: '4px 0 0' },
   headerBtn: { position: 'relative', width: 44, height: 44, flexShrink: 0, border: 'none', padding: 0, borderRadius: 14, background: 'var(--bento-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
