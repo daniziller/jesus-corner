@@ -4,7 +4,7 @@
 // node scripts/test-apple-raiz.mjs
 import { readFileSync } from 'node:fs'
 import { X509Certificate } from 'node:crypto'
-import { APPLE_ROOT_CA_G3_BASE64 } from '../api/_lib/appleRootCa.js'
+import { APPLE_ROOT_CA_G3_BASE64, parseRootCertificates } from '../api/_lib/appleRootCa.js'
 
 let failures = 0
 function check(label, actual, expected) {
@@ -23,7 +23,21 @@ const embedded = Buffer.from(APPLE_ROOT_CA_G3_BASE64, 'base64')
 check('certificado embutido igual ao arquivo .cer', embedded.equals(der), true)
 check('impressão digital do embutido', new X509Certificate(embedded).fingerprint256, cert.fingerprint256)
 const appleJs = readFileSync(new URL('../api/_lib/apple.js', import.meta.url), 'utf8')
-check('apple.js usa o certificado embutido', /APPLE_ROOT_CA_G3_BASE64/.test(appleJs), true)
+check('apple.js lê as raízes por parseRootCertificates', /parseRootCertificates\(process\.env\.APPLE_ROOT_CERTS_BASE64/.test(appleJs), true)
+
+// APPLE_ROOT_CERTS_BASE64: um valor ruim não pode derrubar a verificação
+// (a lib da Apple lança no construtor com um certificado inválido).
+const parse = (raw) => { const bad = []; const certs = parseRootCertificates(raw, X509Certificate, l => bad.push(l)); return { n: certs.length, bad: bad.length } }
+const pem = `-----BEGIN CERTIFICATE-----\n${APPLE_ROOT_CA_G3_BASE64.match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----`
+check('variável vazia: só a G3 embutida', parse(''), { n: 1, bad: 0 })
+check('variável ausente: só a G3 embutida', parse(undefined), { n: 1, bad: 0 })
+check('G3 em base64 na variável não duplica', parse(APPLE_ROOT_CA_G3_BASE64), { n: 1, bad: 0 })
+check('G3 colada como PEM é aceita', parse(pem), { n: 1, bad: 0 })
+check('PEM com \\n literal (painel da Vercel)', parse(pem.replace(/\n/g, '\\n')), { n: 1, bad: 0 })
+check('com aspas e espaços em volta', parse(`  "${APPLE_ROOT_CA_G3_BASE64}"  `), { n: 1, bad: 0 })
+check('lixo é ignorado sem lançar', parse('nao-e-certificado,abc'), { n: 1, bad: 2 })
+check('lixo junto da G3 válida', parse(`xyz,${APPLE_ROOT_CA_G3_BASE64}`), { n: 1, bad: 1 })
+check('G3 embutida sempre presente', parseRootCertificates('', X509Certificate).some(c => c.equals(embedded)), true)
 check('apple.js não depende de ler arquivo (fs)', /readFileSync|from 'node:fs'/.test(appleJs), false)
 
 if (failures) { console.log(`\n${failures} falha(s).`); process.exit(1) }

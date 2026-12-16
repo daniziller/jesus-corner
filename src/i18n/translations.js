@@ -4036,6 +4036,8 @@ export const STRINGS = {
           muted_user: 'silenciado 7 dias',
           blocked_account: 'conta bloqueada',
           archived: 'arquivado',
+          removed_member: 'removido do grupo',
+          kept_message: 'mensagem mantida',
         },
         // "Regras de conteúdo" — sem tela própria no pacote (pedido dela,
         // 2026-09-14). Espelha os 5 motivos de denúncia (42p) — explica o
@@ -8048,6 +8050,8 @@ export const STRINGS = {
           muted_user: 'muted 7 days',
           blocked_account: 'account blocked',
           archived: 'archived',
+          removed_member: 'removed from group',
+          kept_message: 'message kept',
         },
         contentRulesTitle: 'Content rules',
         contentRulesIntro: 'What is acceptable on a group wall — the same standard used to decide on a report.',
