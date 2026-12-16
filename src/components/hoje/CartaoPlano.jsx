@@ -140,5 +140,5 @@ const s = {
   actionsWide: { display: 'flex', gap: 8, alignItems: 'stretch', marginTop: 4 },
   primaryWide: { flex: '1.25 1 0', width: 'auto', minWidth: 0 },
   extrasWide: { flex: '2 1 0', minWidth: 0, display: 'flex', gap: 8 },
-  extraWide: { flex: 1, minWidth: 0, height: 54, borderRadius: 18, border: 'none', background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'rgba(255,255,255,.8)', cursor: 'pointer', whiteSpace: 'nowrap' },
+  extraWide: { flex: 1, minWidth: 0, height: 54, borderRadius: 18, border: 'none', background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0 8px', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'rgba(255,255,255,.8)', cursor: 'pointer', whiteSpace: 'nowrap' },
 }

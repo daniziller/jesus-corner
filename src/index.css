@@ -763,6 +763,18 @@ body {
   }
 }
 
+/* Hoje no laptop: os quatro quadrados de "Sua caminhada" ficam numa linha
+   ao lado da roda da Bíblia (QuadradosCaminhada.jsx, wide). O número cresce
+   com a largura do quadrado — 122px num laptop de 1280, 150px em 1440 —
+   sem nunca passar da borda ("36h30", "2 de 5"). */
+.hoje-quadrado-wide {
+  container-type: inline-size;
+}
+.hoje-numero-wide {
+  font-size: 28px;
+  font-size: clamp(24px, 24cqw, 36px);
+}
+
 /* ── Padrão master-detail reutilizável (StudiesScreen, GroupsScreen):
    lista sempre visível à esquerda no desktop, detalhe à direita, sem
    trocar de tela. No celular, cada painel continua ocupando a tela

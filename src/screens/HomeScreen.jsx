@@ -20,6 +20,8 @@
 // de tela cheia.
 import { useEffect, useMemo, useState } from 'react'
 import { useIsWide } from '../utils/useIsDesktop'
+import AppIcon from '../icons/AppIcon'
+import { totalsByStep } from '../metrics/sessionDurationMath'
 import { t as translate } from '../i18n'
 import { getPinnedApplicationEntry, markPinnedApplicationFulfilled } from '../reflection/applicationPhraseStore'
 import { getShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
@@ -455,16 +457,25 @@ export default function HomeScreen({
   // trilha → Para hoje); no laptop (useIsWide), duas colunas — à esquerda
   // o que se faz hoje (plano e Para hoje), à direita a caminhada (Bíblia,
   // quadrados e trilha).
+  // "Tempo com Deus" no total (só no laptop, quarto quadrado): soma das
+  // sessões que a carga da gamificação já trouxe — nenhuma leitura a mais.
+  const totalSeconds = useMemo(() => {
+    if (!gami) return null
+    const byStep = totalsByStep(gami.stats.sessionRows ?? [])
+    return byStep.prayer + byStep.reading + byStep.reflection
+  }, [gami])
+
   const blocoBiblia = (
     // Bloco 1 — SUA CAMINHADA (handoff-hoje-50 §3): o cartão da Bíblia
     // e os três quadrados Semanas · Dias · Selos.
     <CartaoBiblia
-      progress={bibleProgress} reads={bibleReads} currentBook={currentBibleBook}
+      wide={wide} progress={bibleProgress} reads={bibleReads} currentBook={currentBibleBook}
       finishedIso={bibleFinishedAt} onOpen={onOpenSuaBiblia}
     />
   )
   const blocoQuadrados = (
     <QuadradosCaminhada
+      wide={wide} timeSeconds={wide ? totalSeconds : undefined}
       dailyRoutine={dailyRoutine} goalHistory={gami ? gami.row.goalHistory : null}
       weeklyGoalDays={session.weeklyGoalDays} weeklyDays={session.weeklyDays} firstActivityKey={firstActivityKey}
       livrosCompletos={bibleProgress.livrosCompletos} totalLivros={bibleProgress.totalLivros} sealNames={sealNames}
@@ -512,14 +523,25 @@ export default function HomeScreen({
       {wide ? (
         <div style={styles.bodyWide}>
           {faixaTeste}
+          {/* Sua caminhada em evidência: a roda da Bíblia e os quatro
+              números numa faixa de ponta a ponta, antes do plano. */}
+          <div style={styles.walkHead}>
+            <p style={styles.walkLabel}>{translate('hojeTx.walk', undefined, lang)}</p>
+            <button type="button" style={styles.walkLink} onClick={() => onNavigate?.('metrics')}>
+              {translate('hojeTx.seeMetrics', undefined, lang)}
+              <AppIcon name="ArrowRight" size={13} strokeWidth={2.2} color="var(--bento-t2)" />
+            </button>
+          </div>
+          <div style={styles.walk}>
+            {blocoBiblia}
+            {blocoQuadrados}
+          </div>
           <div style={styles.columns}>
             <div style={styles.colMain}>
               {blocoPlano}
-              {blocoParaHoje}
             </div>
             <div style={styles.colAside}>
-              {blocoBiblia}
-              {blocoQuadrados}
+              {blocoParaHoje}
               {blocoTrilha}
             </div>
           </div>
@@ -586,7 +608,11 @@ const styles = {
   headerWide: { flex: 'none', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: '36px 36px 0' },
   greetingWide: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1.1px', color: 'var(--bento-ink)', margin: 0 },
   dateWide: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.2, color: 'var(--bento-t2)', margin: '7px 0 0' },
-  bodyWide: { padding: '22px 36px 40px', display: 'flex', flexDirection: 'column', gap: 14 },
+  bodyWide: { padding: '24px 36px 40px', display: 'flex', flexDirection: 'column', gap: 12 },
+  walkHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px' },
+  walkLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, lineHeight: 1, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--bento-t3)', margin: 0 },
+  walkLink: { display: 'flex', alignItems: 'center', gap: 6, border: 'none', background: 'none', padding: '4px 0', cursor: 'pointer', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'var(--bento-t2)' },
+  walk: { display: 'grid', gridTemplateColumns: 'minmax(300px, 1.45fr) minmax(0, 2fr)', gap: 10, alignItems: 'stretch', marginBottom: 6 },
   columns: { display: 'grid', gridTemplateColumns: 'minmax(0, 1.55fr) minmax(320px, 1fr)', gap: 14, alignItems: 'start' },
   colMain: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
   colAside: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
