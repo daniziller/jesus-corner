@@ -179,8 +179,8 @@ function ComposeSheet({ L, recipientNames, onClose, onSend }) {
   }
 
   return createPortal(
-    <div style={styles.sheetBackdrop} onClick={onClose}>
-      <div style={styles.sheetPanel} onClick={e => e.stopPropagation()}>
+    <div className="folha-veu" style={styles.sheetBackdrop} onClick={onClose}>
+      <div className="folha-painel" style={styles.sheetPanel} onClick={e => e.stopPropagation()}>
         <p style={styles.sheetTitle}>{L('composeTitle')}</p>
         <p style={styles.sheetSub}>{L('composeSub', { names: recipientNames })}</p>
         {sent ? (

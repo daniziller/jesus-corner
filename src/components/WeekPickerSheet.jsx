@@ -12,9 +12,9 @@ const FONT = 'var(--font-bento)'
 export default function WeekPickerSheet({ lang, summaries, selectedIndex, onSelect, onClose }) {
   useBackHandler(onClose)
   return createPortal(
-    <div style={s.backdrop} onClick={onClose}>
-      <div style={s.sheet} onClick={e => e.stopPropagation()}>
-        <div style={s.handleWrap}><div style={s.handle} /></div>
+    <div className="folha-veu" style={s.backdrop} onClick={onClose}>
+      <div className="folha-painel" style={s.sheet} onClick={e => e.stopPropagation()}>
+        <div style={s.handleWrap}><div className="folha-alca" style={s.handle} /></div>
         <div style={s.header}>
           <p style={s.title}>{t('weeklySummary.weekPickerTitle', undefined, lang)}</p>
         </div>

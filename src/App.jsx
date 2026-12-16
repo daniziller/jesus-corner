@@ -9,6 +9,7 @@ import { useIsDesktop } from './utils/useIsDesktop'
 import AuthScreen, { HAS_AUTH_KEY } from './screens/AuthScreen'
 import OnboardingFlow from './screens/OnboardingFlow'
 import WelcomeScreen from './screens/WelcomeScreen'
+import EntradaMoldura from './components/EntradaMoldura'
 import BrandMark from './components/BrandMark'
 import BrandLogo from './components/BrandLogo'
 import SignupScreen from './screens/SignupScreen'
@@ -3429,13 +3430,15 @@ export default function App() {
       // padrão).
       return (
         <>
-          <AuthScreen
-            onAuthenticated={handleAuthenticated}
-            initialMode={authScreenForced ? 'login' : undefined}
-            planId={planId}
-            loginNotice={sessionEndedNotice ? t('account.sessionEndedNotice') : null}
-            onBack={() => { setAuthScreenForced(false); setLoginDismissed(true); setSessionEndedNotice(false) }}
-          />
+          <EntradaMoldura>
+            <AuthScreen
+              onAuthenticated={handleAuthenticated}
+              initialMode={authScreenForced ? 'login' : undefined}
+              planId={planId}
+              loginNotice={sessionEndedNotice ? t('account.sessionEndedNotice') : null}
+              onBack={() => { setAuthScreenForced(false); setLoginDismissed(true); setSessionEndedNotice(false) }}
+            />
+          </EntradaMoldura>
           <Analytics />
         </>
       )
@@ -3443,7 +3446,9 @@ export default function App() {
     if (!welcomeDone) {
       return (
         <>
-          <WelcomeScreen onStart={() => setWelcomeDone(true)} onGoLogin={() => setAuthScreenForced(true)} />
+          <EntradaMoldura capa>
+            <WelcomeScreen onStart={() => setWelcomeDone(true)} onGoLogin={() => setAuthScreenForced(true)} />
+          </EntradaMoldura>
           <Analytics />
         </>
       )
@@ -3451,23 +3456,27 @@ export default function App() {
     if (pendingSignupAnswers) {
       return (
         <>
-          <SignupScreen
-            planId={pendingSignupAnswers.planId}
-            onAuthenticated={handleAuthenticated}
-            onBack={() => { setOnboardingDraft(pendingSignupAnswers); setPendingSignupAnswers(null) }}
-            onGoLogin={() => { setAuthScreenForced(true); setPendingSignupAnswers(null) }}
-          />
+          <EntradaMoldura>
+            <SignupScreen
+              planId={pendingSignupAnswers.planId}
+              onAuthenticated={handleAuthenticated}
+              onBack={() => { setOnboardingDraft(pendingSignupAnswers); setPendingSignupAnswers(null) }}
+              onGoLogin={() => { setAuthScreenForced(true); setPendingSignupAnswers(null) }}
+            />
+          </EntradaMoldura>
           <Analytics />
         </>
       )
     }
     return (
       <>
-        <OnboardingFlow
-          initialAnswers={onboardingDraft}
-          onFinish={finishOnboarding}
-          onBack={() => { setOnboardingDraft(null); setWelcomeDone(false) }}
-        />
+        <EntradaMoldura>
+          <OnboardingFlow
+            initialAnswers={onboardingDraft}
+            onFinish={finishOnboarding}
+            onBack={() => { setOnboardingDraft(null); setWelcomeDone(false) }}
+          />
+        </EntradaMoldura>
         <Analytics />
       </>
     )
@@ -3479,13 +3488,15 @@ export default function App() {
   if (passwordChangeNeeded) {
     return (
       <>
-        <AuthScreen
-          initialMode="forcePasswordChange"
-          initialPendingUser={authUser}
-          planId={planId}
-          onAuthenticated={() => { setPasswordChangeNeeded(false); setConsentRefreshNeeded(false) }}
-          onBack={handleLogout}
-        />
+        <EntradaMoldura>
+          <AuthScreen
+            initialMode="forcePasswordChange"
+            initialPendingUser={authUser}
+            planId={planId}
+            onAuthenticated={() => { setPasswordChangeNeeded(false); setConsentRefreshNeeded(false) }}
+            onBack={handleLogout}
+          />
+        </EntradaMoldura>
         <Analytics />
       </>
     )
@@ -3496,10 +3507,12 @@ export default function App() {
   if (consentRefreshNeeded) {
     return (
       <>
-        <ConsentRefreshScreen
-          onAccepted={() => setConsentRefreshNeeded(false)}
-          onDeclined={handleLogout}
-        />
+        <EntradaMoldura>
+          <ConsentRefreshScreen
+            onAccepted={() => setConsentRefreshNeeded(false)}
+            onDeclined={handleLogout}
+          />
+        </EntradaMoldura>
         <Analytics />
       </>
     )

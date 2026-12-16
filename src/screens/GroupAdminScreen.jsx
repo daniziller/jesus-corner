@@ -409,8 +409,8 @@ function BackBtn({ onBack, lang }) {
 
 function EditGroupSheet({ L, name, description, saving, error, canOpenWeeklyQuestion, onOpenWeeklyQuestion, weeklyQuestionSub, onChangeName, onChangeDescription, onSave, onClose }) {
   return createPortal(
-    <div style={styles.sheetBackdrop} onClick={onClose}>
-      <div style={styles.sheetPanel} onClick={e => e.stopPropagation()}>
+    <div className="folha-veu" style={styles.sheetBackdrop} onClick={onClose}>
+      <div className="folha-painel" style={styles.sheetPanel} onClick={e => e.stopPropagation()}>
         <p style={styles.sheetTitle}>{L('editGroupLabel')}</p>
         <label style={styles.fieldWrap}>
           <span style={styles.fieldLabel}>{L('groupNameFieldLabel')}</span>
@@ -440,8 +440,8 @@ function EditGroupSheet({ L, name, description, saving, error, canOpenWeeklyQues
 
 function NoticeSheet({ L, text, saving, error, onChangeText, onSave, onClose }) {
   return createPortal(
-    <div style={styles.sheetBackdrop} onClick={onClose}>
-      <div style={styles.sheetPanel} onClick={e => e.stopPropagation()}>
+    <div className="folha-veu" style={styles.sheetBackdrop} onClick={onClose}>
+      <div className="folha-painel" style={styles.sheetPanel} onClick={e => e.stopPropagation()}>
         <p style={styles.sheetTitle}>{L('pinnedNoticeLabel')}</p>
         <textarea
           style={styles.bioInput} rows={3} value={text} onChange={e => onChangeText(e.target.value)}

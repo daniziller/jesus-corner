@@ -14,16 +14,20 @@ import BrandMark from '../components/BrandMark'
 import BrandLogo from '../components/BrandLogo'
 import { setAppLanguage } from '../i18n/appLanguageStore'
 import AppIcon from '../icons/AppIcon'
+import { useIsDesktop } from '../utils/useIsDesktop'
 
 export default function LanguageSelectScreen({ onSelect }) {
   function choose(lang) {
     setAppLanguage(lang)
     onSelect(lang)
   }
+  // Laptop/tablet: mesma tela, numa coluna estreita no meio da janela (sem
+  // isso os dois botões se esticavam de ponta a ponta).
+  const desktop = useIsDesktop()
 
   return (
-    <div style={s.screen}>
-      <div style={s.top}>
+    <div style={desktop ? s.screenDesktop : s.screen}>
+      <div style={desktop ? s.topDesktop : s.top}>
         <div style={s.brandRow}>
           <BrandMark size={54} variant="plate" />
           <BrandLogo size={18} onDark letterSpacing="-.8px" />
@@ -32,7 +36,7 @@ export default function LanguageSelectScreen({ onSelect }) {
         <p style={s.subtitle}>Você pode trocar depois no seu perfil.<br />You can change this later in your profile.</p>
       </div>
 
-      <div style={s.footer}>
+      <div style={desktop ? s.footerDesktop : s.footer}>
         {LANGUAGES.map(l => (
           <button key={l.id} style={s.langBtn} onClick={() => choose(l.id)}>
             <span style={s.langFlag} aria-hidden="true">{l.id.toUpperCase()}</span>
@@ -48,6 +52,9 @@ export default function LanguageSelectScreen({ onSelect }) {
 const s = {
   screen: { minHeight: '100%', height: '100%', background: 'var(--bento-ink)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', overflowY: 'auto' },
   top: { flex: 1, padding: '52px 26px 0', display: 'flex', flexDirection: 'column' },
+  screenDesktop: { minHeight: '100%', height: '100%', background: 'var(--bento-ink)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', overflowY: 'auto', padding: '32px 24px' },
+  topDesktop: { width: '100%', maxWidth: 440, display: 'flex', flexDirection: 'column', margin: '0 0 34px' },
+  footerDesktop: { width: '100%', maxWidth: 440, display: 'flex', flexDirection: 'column', gap: 10 },
   brandRow: { display: 'flex', alignItems: 'center', gap: 13, margin: '0 0 34px' },
   title: { fontFamily: 'var(--font-bento)', fontSize: 24, fontWeight: 800, lineHeight: 1.3, letterSpacing: '-.6px', color: '#fff', margin: '0 0 12px', textWrap: 'pretty' },
   subtitle: { fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 500, lineHeight: 1.6, color: 'rgba(255,255,255,.55)', margin: 0, textWrap: 'pretty' },

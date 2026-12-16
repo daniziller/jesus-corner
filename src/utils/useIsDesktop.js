@@ -31,3 +31,18 @@ export function useIsWide() {
   }, [query])
   return isWide
 }
+
+// Entrada (boas-vindas, perguntas, login, cadastro): a partir de 1000px de
+// janela cabe a capa da marca ao lado do formulário — ver EntradaMoldura.jsx.
+export const ENTRY_PANEL_MIN_WIDTH = 1000
+export function useHasEntryPanel() {
+  const query = `(min-width: ${ENTRY_PANEL_MIN_WIDTH}px)`
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const handler = e => setMatches(e.matches)
+    mq.addEventListener('change', handler)
+    return () => mq.removeEventListener('change', handler)
+  }, [query])
+  return matches
+}

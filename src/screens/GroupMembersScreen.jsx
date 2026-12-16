@@ -342,8 +342,8 @@ function MemberActionSheet({ L, lang, member, busy, onPromote, onSilence, onRemo
   }
 
   return createPortal(
-    <div style={styles.sheetBackdrop} onClick={onClose}>
-      <div style={styles.sheetPanel} onClick={e => e.stopPropagation()}>
+    <div className="folha-veu" style={styles.sheetBackdrop} onClick={onClose}>
+      <div className="folha-painel" style={styles.sheetPanel} onClick={e => e.stopPropagation()}>
         <div style={styles.sheetMemberRow}>
           <span style={styles.avatarCircle}>{initialsOf(member.name)}</span>
           <div>

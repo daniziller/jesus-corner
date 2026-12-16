@@ -34,8 +34,8 @@ export default function AiConsentSheet() {
   }
 
   return (
-    <div style={styles.backdrop} onClick={() => setOpen(false)}>
-      <div style={styles.sheet} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+    <div className="folha-veu" style={styles.backdrop} onClick={() => setOpen(false)}>
+      <div className="folha-painel" style={styles.sheet} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
         {state === 'done' ? (
           <>
             <p style={styles.title}>{L('doneTitle')}</p>

@@ -682,6 +682,35 @@ body {
   }
 }
 
+/* ── Folhas no laptop/tablet (≥768px, dezembro de 2026) ──
+   No celular as folhas sobem de baixo, coladas na borda, com a alça de
+   arrastar. Numa janela larga isso virava uma faixa presa no rodapé, longe de
+   onde a pessoa clicou. Aqui a mesma folha vira uma caixa no meio da tela:
+   véu centralizado, cantos arredondados nos quatro lados, largura de leitura
+   e sem a alça (não tem o que arrastar com o mouse). Só as classes mudam o
+   desenho — cada folha continua com as próprias medidas no celular.
+   `.folha-veu` = o fundo escurecido; `.folha-painel` = a folha;
+   `.folha-alca` = a alça (fica invisível, mas guarda o respiro do topo). */
+@media (min-width: 768px) {
+  .folha-veu {
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 24px !important;
+    box-sizing: border-box !important;
+  }
+  .folha-veu > .folha-painel {
+    position: relative !important;
+    bottom: auto !important;
+    max-width: 520px !important;
+    max-height: min(760px, 100%) !important;
+    border-radius: 28px !important;
+    box-shadow: 0 24px 70px rgba(26, 23, 20, .26) !important;
+  }
+  .folha-painel .folha-alca {
+    visibility: hidden;
+  }
+}
+
 /* ── Responsive (tablet/desktop, ≥768px — abandona a moldura de celular
    por um shell com navegação lateral) ──
    Dezembro de 2026 (layout para laptop): o app ocupa a janela inteira, com

@@ -37,9 +37,9 @@ export default function ReportMessageSheet({ lang, reportedUserName, onClose, on
   }
 
   return createPortal(
-    <div style={s.backdrop} onClick={onClose}>
-      <div style={s.sheet} onClick={e => e.stopPropagation()}>
-        <div style={s.handleWrap}><div style={s.handle} /></div>
+    <div className="folha-veu" style={s.backdrop} onClick={onClose}>
+      <div className="folha-painel" style={s.sheet} onClick={e => e.stopPropagation()}>
+        <div style={s.handleWrap}><div className="folha-alca" style={s.handle} /></div>
         <p style={s.title}>{t('report.title', undefined, lang)}</p>
         <p style={s.subtitle}>{t('report.subtitle', { name: reportedUserName }, lang)}</p>
 

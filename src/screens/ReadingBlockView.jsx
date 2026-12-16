@@ -1261,8 +1261,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
         pessoa nunca sai de onde estava; fecha com o X ou tocando fora, e
         volta pra exatamente a mesma posição de rolagem de antes. */}
     {aiChatOpen && heroSession.type !== 'reflection' && createPortal(
-      <div style={styles.aiChatOverlayBackdrop} onClick={() => setAiChatOpen(false)}>
-        <div style={styles.aiChatOverlayWindow} onClick={e => e.stopPropagation()}>
+      <div className="folha-veu" style={styles.aiChatOverlayBackdrop} onClick={() => setAiChatOpen(false)}>
+        <div className="folha-painel" style={styles.aiChatOverlayWindow} onClick={e => e.stopPropagation()}>
           <div style={styles.aiChatOverlayHeader}>
             <span style={styles.aiChatOverlayTitle}>
               <span style={styles.aiChatOverlayIcon}><AppIcon name="HelpCircle" size={15} color="var(--bento-accent)" /></span>
@@ -2350,9 +2350,9 @@ function ChapterRecallSheet({ lang, book, chapter, data, onClose }) {
   const failed = data === false
 
   return createPortal(
-    <div style={styles.verseSheetBackdrop} onClick={onClose}>
-      <div style={styles.verseSheet} onClick={e => e.stopPropagation()}>
-        <div style={styles.verseSheetHandleWrap}><div style={styles.verseSheetHandle} /></div>
+    <div className="folha-veu" style={styles.verseSheetBackdrop} onClick={onClose}>
+      <div className="folha-painel" style={styles.verseSheet} onClick={e => e.stopPropagation()}>
+        <div style={styles.verseSheetHandleWrap}><div className="folha-alca" style={styles.verseSheetHandle} /></div>
         <p style={styles.verseSheetTitle}>{book} {chapter}</p>
         <p style={styles.verseSheetSub}>{L('beforeStart')}</p>
 
@@ -2438,9 +2438,9 @@ function VerseActionsSheet({
   const refText = `${lang === 'en' ? heroBookEn : heroBook} ${chapter}:${formatVerseRanges(verses)}`
 
   return createPortal(
-    <div style={styles.verseSheetBackdrop} onClick={onClose}>
-      <div style={styles.verseSheet} onClick={e => e.stopPropagation()}>
-        <div style={styles.verseSheetHandleWrap}><div style={styles.verseSheetHandle} /></div>
+    <div className="folha-veu" style={styles.verseSheetBackdrop} onClick={onClose}>
+      <div className="folha-painel" style={styles.verseSheet} onClick={e => e.stopPropagation()}>
+        <div style={styles.verseSheetHandleWrap}><div className="folha-alca" style={styles.verseSheetHandle} /></div>
         <p style={styles.verseSheetTitle}>{refText}</p>
         <p style={styles.verseSheetSub}>{verseSelectionLabel(verses.length, lang)}</p>
 
@@ -2547,9 +2547,9 @@ function VerseCopySheet({ lang, heroBook, heroBookEn, selection, editingHighligh
   ]
 
   return createPortal(
-    <div style={styles.verseSheetBackdrop} onClick={onClose}>
-      <div style={styles.verseSheet} onClick={e => e.stopPropagation()}>
-        <div style={styles.verseSheetHandleWrap}><div style={styles.verseSheetHandle} /></div>
+    <div className="folha-veu" style={styles.verseSheetBackdrop} onClick={onClose}>
+      <div className="folha-painel" style={styles.verseSheet} onClick={e => e.stopPropagation()}>
+        <div style={styles.verseSheetHandleWrap}><div className="folha-alca" style={styles.verseSheetHandle} /></div>
         <p style={copyStyles.title}>{L('copyTitle')}</p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
@@ -2617,9 +2617,9 @@ const copyStyles = {
 function TimeUpSheet({ lang, remainingSeconds, finishedTitle, nextTitle, onContinue, onFinishHere }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
   return (
-    <div style={sheetStyles.overlay}>
-      <div style={sheetStyles.sheet}>
-        <div style={sheetStyles.grabber} />
+    <div className="folha-veu" style={sheetStyles.overlay}>
+      <div className="folha-painel" style={sheetStyles.sheet}>
+        <div className="folha-alca" style={sheetStyles.grabber} />
         <div style={sheetStyles.labelRow}>
           <span style={sheetStyles.diamond} />
           <p style={sheetStyles.label}>{L('timeUpLabel', { time: formatClock(remainingSeconds) })}</p>

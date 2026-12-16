@@ -392,8 +392,8 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
       )}
 
       {leaveAsk && (
-        <div style={s.veil} onClick={() => setLeaveAsk(false)}>
-          <div style={s.dialog} role="dialog" aria-modal="true" aria-label={P('ajLeaveTitle')} onClick={e => e.stopPropagation()}>
+        <div className="folha-veu" style={s.veil} onClick={() => setLeaveAsk(false)}>
+          <div className="folha-painel" style={s.dialog} role="dialog" aria-modal="true" aria-label={P('ajLeaveTitle')} onClick={e => e.stopPropagation()}>
             <p style={s.dialogTitle}>{P('ajLeaveTitle')}</p>
             <div style={s.dialogRow}>
               <button type="button" style={s.dialogSecondary} onClick={discard}>{P('ajDiscard')}</button>

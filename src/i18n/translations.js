@@ -3168,6 +3168,8 @@ export const STRINGS = {
       startBtn: 'Começar a ler',
       loginBtn: 'Já tenho conta',
       note: 'Criar a conta é grátis e leva menos de um minuto.',
+      // Só no laptop, ao lado da capa (EntradaMoldura.jsx).
+      desktopTitle: 'Vamos começar?',
     },
     // Telas de conta do redesign Bento (quadros 13b/13c/13d) — ver
     // LoginScreen.jsx, SignupScreen.jsx e ForgotPasswordScreen.jsx.
@@ -7171,6 +7173,7 @@ export const STRINGS = {
       startBtn: 'Start reading',
       loginBtn: 'I already have an account',
       note: 'Creating your account is free and takes less than a minute.',
+      desktopTitle: 'Ready to begin?',
     },
     // "No connection" screen on app start (src/screens/OfflineScreen.jsx).
     offline: {

@@ -50,9 +50,9 @@ export default function BibleVersionChip({ lang, versionId, compareId = null, on
         {versionChipLabel(current, compare)}
       </button>
       {open && createPortal(
-        <div style={s.backdrop} onClick={() => setOpen(false)}>
-          <div style={s.sheet} role="dialog" aria-label={L('title')} onClick={e => e.stopPropagation()}>
-            <div style={s.handleWrap}><div style={s.handle} /></div>
+        <div className="folha-veu" style={s.backdrop} onClick={() => setOpen(false)}>
+          <div className="folha-painel" style={s.sheet} role="dialog" aria-label={L('title')} onClick={e => e.stopPropagation()}>
+            <div style={s.handleWrap}><div className="folha-alca" style={s.handle} /></div>
             <p style={s.title}>{L('title')}</p>
             {bibleLanguagesFor(lang).map(code => (
               <div key={code} role="radiogroup" aria-label={BIBLE_LANGUAGE_NAMES[code]}>

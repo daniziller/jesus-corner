@@ -185,9 +185,9 @@ export default function ChooseStartScreen({ session, completedSet, bookChapterCo
 function BookPickerSheet({ lang, blocks, onClose, onSelect }) {
   const t2 = (k, v) => t(`chooseStart.${k}`, v, lang)
   return createPortal(
-    <div style={s.backdrop} onClick={onClose}>
-      <div style={s.sheet} onClick={e => e.stopPropagation()}>
-        <div style={s.handleWrap} onClick={onClose}><div style={s.handle} /></div>
+    <div className="folha-veu" style={s.backdrop} onClick={onClose}>
+      <div className="folha-painel" style={s.sheet} onClick={e => e.stopPropagation()}>
+        <div style={s.handleWrap} onClick={onClose}><div className="folha-alca" style={s.handle} /></div>
         <p style={s.sheetTitle}>{t2('pickerTitle')}</p>
         <div style={s.sheetBody}>
           {blocks.map(block => (

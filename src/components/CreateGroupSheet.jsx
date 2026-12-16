@@ -45,9 +45,9 @@ export default function CreateGroupSheet({ lang, onClose, onCreate }) {
   }
 
   return createPortal(
-    <div style={s.backdrop} onClick={onClose}>
-      <div style={s.sheet} onClick={e => e.stopPropagation()}>
-        <div style={s.handleWrap}><div style={s.handle} /></div>
+    <div className="folha-veu" style={s.backdrop} onClick={onClose}>
+      <div className="folha-painel" style={s.sheet} onClick={e => e.stopPropagation()}>
+        <div style={s.handleWrap}><div className="folha-alca" style={s.handle} /></div>
         <div style={s.header}>
           <p style={s.title}>{L('title')}</p>
           <p style={s.sub}>{L('sub')}</p>
