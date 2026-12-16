@@ -46,6 +46,9 @@ import CartaoAgora from '../components/passos/CartaoAgora'
 import CartaoDeEscrita from '../components/passos/CartaoDeEscrita'
 import PedidosDaSuplica from '../components/passos/PedidosDaSuplica'
 import FolhaPedidosDaSuplica from '../components/passos/FolhaPedidosDaSuplica'
+import FolhaDoPedido from '../components/passos/FolhaDoPedido'
+import FolhaComoDeusRespondeu from '../components/pedidos/FolhaComoDeusRespondeu'
+import { archivePrayerRequest } from '../groups/prayerRequestsStore'
 import RodapeDoPasso from '../components/passos/RodapeDoPasso'
 import { stepName } from '../meuPlano/meuPlanoMath'
 
@@ -53,7 +56,7 @@ import { stepName } from '../meuPlano/meuPlanoMath'
 // primeira visita — ver prayerVisitedRef em App.jsx). `pedidosApi`,
 // `formApi` e `initialStage` só existem para a pré-visualização de
 // desenvolvimento.
-export default function PrayerScreen({ session, authUser, stepMinutes, active = true, onPrayerCompleted, onNavigate, onExitGuided, onBack, timerControlsRef, onTimerRunningChange, pedidosApi, formApi, initialStage = 0 }) {
+export default function PrayerScreen({ session, authUser, stepMinutes, active = true, onPrayerCompleted, onNavigate, onExitGuided, onBack, timerControlsRef, onTimerRunningChange, onOpenRequest, pedidosApi, formApi, initialStage = 0 }) {
   const { lang } = session
   const guided = session.guided?.step === 'prayer'
   const L = (k, vars) => t(`prayer.${k}`, vars, lang)
@@ -96,6 +99,12 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
   const [addRequestOpen, setAddRequestOpen] = useState(false)
   // A folha com todos os pedidos da Súplica, por cima da oração.
   const [requestsSheetOpen, setRequestsSheetOpen] = useState(false)
+  // A seção (tema ou grupo) em que a folha abre: "Ver os {n} pedidos".
+  const [requestsSheetTab, setRequestsSheetTab] = useState('todos')
+  // O pedido aberto por cima da oração (o toque no texto de um pedido) e,
+  // por cima dele, "Como Deus respondeu?" de um pedido meu.
+  const [openRequestId, setOpenRequestId] = useState(null)
+  const [answeringId, setAnsweringId] = useState(null)
 
   const zeroedStagesRef = useRef(new Set())
 
@@ -204,6 +213,21 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
     const stageSeconds = stageDurations[currentStageIdx]
     const stageElapsed = Math.max(0, elapsed - stageElapsedBefore)
     const stageTimer = { ...stageClock(stageSeconds, stageElapsed), aria: stageClockAria(stageSeconds, stageElapsed, lang), running }
+    // O pedido aberto vem sempre da lista: o "orei" e a troca de tema
+    // aparecem na folha na hora. Se ele sair da lista, a folha fecha.
+    const openRequest = openRequestId ? (pedidos.list ?? []).find(r => r.id === openRequestId && r.status !== 'closed') : null
+    const answeringRequest = answeringId ? (pedidos.list ?? []).find(r => r.id === answeringId) : null
+    // "Espere" não arquiva nada: o pedido continua ativo. As outras
+    // respostas guardam o pedido em Respondidos — ele sai da Súplica, e a
+    // folha do pedido fecha junto. Um erro volta para a folha, que avisa.
+    const archiveRequest = async (request, response, note) => {
+      if (response !== 'espere') {
+        await archivePrayerRequest(request.id, response, note)
+        setOpenRequestId(null)
+        pedidos.reload()
+      }
+      setAnsweringId(null)
+    }
     return (
       <div style={{ ...styles.screen, paddingBottom: keyboardInset, boxSizing: 'border-box' }}>
         <CabecalhoDoPasso
@@ -234,7 +258,8 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
             <PedidosDaSuplica
               list={pedidos.list} loading={pedidos.loading} error={pedidos.error} sessionMarks={pedidos.sessionMarks}
               onOrar={pedidos.orar} onDesfazer={pedidos.desfazer} onAdd={() => setAddRequestOpen(true)}
-              onOpenAll={() => setRequestsSheetOpen(true)}
+              onOpenAll={key => { setRequestsSheetTab(key ?? 'todos'); setRequestsSheetOpen(true) }}
+              onOpenPedido={p => setOpenRequestId(p.id)}
             />
           )}
         </div>
@@ -247,11 +272,24 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
         {requestsSheetOpen && isSuplica && (
           <FolhaPedidosDaSuplica
             list={pedidos.list} loading={pedidos.loading} error={pedidos.error} sessionMarks={pedidos.sessionMarks}
-            clock={stageTimer}
+            clock={stageTimer} initialTab={requestsSheetTab}
             onOrar={pedidos.orar} onDesfazer={pedidos.desfazer} onAdd={() => setAddRequestOpen(true)}
+            onOpenPedido={p => setOpenRequestId(p.id)}
             onOpenFullList={() => { setRequestsSheetOpen(false); pause(); onNavigate?.('prayerRequests') }}
             onClose={() => setRequestsSheetOpen(false)}
           />
+        )}
+        {openRequest && isSuplica && (
+          <FolhaDoPedido
+            pedido={openRequest} sessionMarks={pedidos.sessionMarks} clock={stageTimer} over={requestsSheetOpen}
+            onOrar={pedidos.orar} onDesfazer={pedidos.desfazer} onChangeTheme={pedidos.mudarTema}
+            onAnswer={p => setAnsweringId(p.id)}
+            onOpenComments={onOpenRequest ? p => { setOpenRequestId(null); setRequestsSheetOpen(false); pause(); onOpenRequest(p) } : undefined}
+            onClose={() => setOpenRequestId(null)}
+          />
+        )}
+        {answeringRequest && isSuplica && (
+          <FolhaComoDeusRespondeu request={answeringRequest} over onClose={() => setAnsweringId(null)} onArchive={archiveRequest} />
         )}
         {addRequestOpen && (
           <FolhaFazerPedido

@@ -10,6 +10,11 @@
 // "Publicar pedido"; aí aparece também "Publicar sem meu nome", que vem
 // desligado.
 //
+// "Tema" (pedido dela, 2026-12-16): blocos pequenos, opcionais, entre o
+// campo e "Quem vê" — Saúde, Família… É por eles que a Súplica separa os
+// pedidos. Nenhum vem escolhido; sem tema, o pedido aparece em "Outros".
+// Tocar de novo no tema escolhido tira a escolha.
+//
 // "Escrever com ajuda" (só para quem tem IA): o mesmo campo aceita o
 // desabafo cru; o botão manda o texto atual e troca pelo pedido curto que
 // volta, que a pessoa ainda edita antes de guardar.
@@ -27,7 +32,7 @@ import { getMyGroups, getGroupMemberCounts } from '../../groups/groupsStore'
 import { getFriendsCount } from '../../friends/friendsStore'
 import { createPrayerRequest, composePrayerRequestDraft } from '../../groups/prayerRequestsStore'
 import { incrementPrayerStat } from '../../prayer/prayerStatsStore'
-import { DEFAULT_WHO_SEES, whoSeesOptions, requestFormState, requestPayload } from '../../pedidos/pedidosMath.js'
+import { DEFAULT_WHO_SEES, whoSeesOptions, requestFormState, requestPayload, categoryOptions } from '../../pedidos/pedidosMath.js'
 
 const FONT = 'var(--font-bento)'
 const realApi = { getMyGroups, getGroupMemberCounts, getFriendsCount, createPrayerRequest, composePrayerRequestDraft }
@@ -52,12 +57,14 @@ export default function FolhaFazerPedido({ lang, authUser, hasAI, initialChoice 
   const [body, setBody] = useState('')
   const [choice, setChoice] = useState(initialChoice)
   const [anonymous, setAnonymous] = useState(false)
+  const [category, setCategory] = useState(null)
   const [aiLoading, setAiLoading] = useState(false)
   const [aiError, setAiError] = useState('')
   const [posting, setPosting] = useState(false)
   const [error, setError] = useState('')
 
   const options = whoSeesOptions({ groups, memberCounts, friendsCount, lang })
+  const themes = categoryOptions(lang)
   const form = requestFormState({ body, choice, lang })
   const canSubmit = form.canSubmit && !posting
 
@@ -66,7 +73,7 @@ export default function FolhaFazerPedido({ lang, authUser, hasAI, initialChoice 
     setPosting(true)
     setError('')
     try {
-      await api.createPrayerRequest(requestPayload({ body, choice, anonymous }))
+      await api.createPrayerRequest(requestPayload({ body, choice, anonymous, category }))
       incrementPrayerStat(email, 'requestsAdded').catch(err => console.error('Failed to persist prayer stat', err))
       onCreated?.()
       onClose?.()
@@ -109,6 +116,18 @@ export default function FolhaFazerPedido({ lang, authUser, hasAI, initialChoice 
           )}
         </div>
         {aiError && <p style={s.error} role="status">{aiError}</p>}
+      </div>
+
+      <p style={s.label} id="tema-do-pedido">{Q('themeOptional')}</p>
+      <div style={s.themes} role="group" aria-labelledby="tema-do-pedido">
+        {themes.map(opt => {
+          const on = opt.key === category
+          return (
+            <button key={opt.key} type="button" aria-pressed={on} style={{ ...s.theme, ...(on ? s.themeOn : null) }} onClick={() => setCategory(on ? null : opt.key)}>
+              {opt.title}
+            </button>
+          )
+        })}
       </div>
 
       <p style={s.label} id="quem-ve">{Q('whoSees')}</p>
@@ -168,6 +187,9 @@ const s = {
   aiOff: { opacity: 0.5, cursor: 'default' },
 
   label: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, lineHeight: 1, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '14px 2px 9px' },
+  themes: { display: 'flex', flexWrap: 'wrap', gap: 6, margin: '0 0 2px' },
+  theme: { height: 38, border: 'none', borderRadius: 13, background: 'var(--bento-card)', padding: '0 13px', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, lineHeight: 1, color: 'var(--bento-ink)', cursor: 'pointer', whiteSpace: 'nowrap' },
+  themeOn: { background: 'var(--bento-ink)', color: '#fff', fontWeight: 800 },
   who: { display: 'flex', gap: 6, margin: '0 0 12px' },
   // Com mais de dois grupos, a fileira rola de lado (e sangra até a borda).
   whoScroll: { overflowX: 'auto', WebkitOverflowScrolling: 'touch', margin: '0 -20px 12px', padding: '0 20px' },

@@ -68,5 +68,18 @@ export function usePedidos({ api = pedidosApi, enabled = true } = {}) {
     })
   }
 
-  return { list, loading: enabled && list == null && !error, error, othersPrayed, sessionMarks, orar, desfazer, reload }
+  // Troca o tema de um pedido meu: a tela muda na hora e volta atrás se a
+  // gravação falhar (a promessa rejeita, pra a folha poder avisar).
+  function mudarTema(p, category) {
+    const before = p.category ?? null
+    if (before === (category ?? null)) return Promise.resolve()
+    patch(p.id, r => ({ ...r, category: category ?? null }))
+    return enqueue(p.id, () => api.setCategory(p, category)).catch(err => {
+      console.error('[pedidos] trocar tema', err)
+      patch(p.id, r => ({ ...r, category: before }))
+      throw err
+    })
+  }
+
+  return { list, loading: enabled && list == null && !error, error, othersPrayed, sessionMarks, orar, desfazer, mudarTema, reload }
 }

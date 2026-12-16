@@ -44,6 +44,7 @@ function mapFeedRow(row) {
     scope: row.scope,
     groupId: row.group_id,
     groupName: row.group_name ?? '',
+    category: row.category ?? null,
     createdAt: row.created_at,
     prayCount: Number(row.pray_count ?? 0),
     prayingByMe: !!row.already_prayed,
@@ -62,7 +63,9 @@ export async function getPrayerRequestsFeed(groupId = null, maxN = 50) {
 }
 
 // `scope`: 'group' (precisa de groupId) | 'friends' | 'only_me'.
-export async function createPrayerRequest({ body, scope, groupId = null, anonymous = false }) {
+// `category`: o tema do pedido (migration 0106) — opcional; sem tema, a
+// coluna nem vai no insert e o pedido aparece em "Outros".
+export async function createPrayerRequest({ body, scope, groupId = null, anonymous = false, category = null }) {
   const trimmed = body.trim()
   if (!trimmed) return
   const userId = await getUserId()
@@ -75,7 +78,15 @@ export async function createPrayerRequest({ body, scope, groupId = null, anonymo
       scope,
       group_id: scope === 'group' ? groupId : null,
       anonymous,
+      ...(category ? { category } : null),
     })
+  if (error) throw new Error(error.message)
+}
+
+// Troca o tema de um pedido MEU (migration 0106) — por RPC, que só mexe
+// nessa coluna e só no pedido de quem chama. `category` nulo tira o tema.
+export async function setPrayerRequestCategory(requestId, category) {
+  const { error } = await supabase.rpc('set_prayer_request_category', { target_request_id: requestId, new_category: category ?? null })
   if (error) throw new Error(error.message)
 }
 
@@ -189,6 +200,7 @@ function mapMyRequestRow(row) {
     scope: row.scope,
     groupId: row.group_id,
     groupName: row.group_name ?? '',
+    category: row.category ?? null,
     isMine: !!row.is_mine,
     status: row.status,
     resposta: row.resposta,

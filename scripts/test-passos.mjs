@@ -54,7 +54,7 @@ check('rodapé na Súplica: "Terminar a oração"', actsFooter(PRAYER_STAGES, 3)
 const confissao = PRAYER_STAGES[1]
 check('Confissão: a orientação do quadro S1', confissao.explanation.pt, 'Diga o que pesa, com nome. Não é para se acusar — é para entregar. Nada do que você contar aqui é novidade para Deus.')
 check('Confissão: as três frases do quadro S1', confissao.starters.pt, ['Senhor, eu errei em…', 'Tenho carregado sozinho…', 'Me ajuda a largar…'])
-check('Súplica: a orientação do quadro S2, e sem frases de começo', [PRAYER_STAGES[3].explanation.pt, PRAYER_STAGES[3].starters], ['Peça. Pelos seus e pelos outros. Toque no pedido depois de orar por ele.', undefined])
+check('Súplica: a orientação do quadro S2, e sem frases de começo', [PRAYER_STAGES[3].explanation.pt, PRAYER_STAGES[3].starters], ['Peça. Pelos seus e pelos outros. Marque o pedido depois de orar por ele.', undefined])
 check('as três primeiras etapas têm três frases de começo, todas com reticências', PRAYER_STAGES.slice(0, 3).map(s => [s.starters.pt.length, s.starters.pt.every(x => x.endsWith('…'))]), [[3, true], [3, true], [3, true]])
 
 // ── Pastilhas de frase ──────────────────────────────────────────────────

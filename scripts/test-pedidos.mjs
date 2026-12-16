@@ -7,6 +7,7 @@ import {
   applyOrei, revertOrei, suplicaToggle, countsForOthers, prayedCounter, suplicaView, SUPLICA_LIMIT, suplicaSheetTabs, suplicaSheetView,
   DEFAULT_WHO_SEES, MAX_PEDIDO, whoSeesOptions, requestFormState, requestPayload, answerOptions, prayedSummary, answerSheetState,
   commentsLine, answeredPedidos, pedidosOfTab, pedidosTabs, answeredRow, answeredBlock, cardTap, othersCard, othersPrayedCount,
+  CATEGORIES, categoryOf, categoryLabel, categoryOptions, isGroupPedido, pedidoSections, pedidoTag, pedidoDetail,
 } from '../src/pedidos/pedidosMath.js'
 
 let failures = 0
@@ -54,7 +55,7 @@ check('lista (O1): " · orei hoje" nos meus; "Há 2 dias · " nos outros', lista
 check('pedido feito agora: em horas', supportLine({ ...meu('n', 'novo', 0), origin: 'mine' }, { now: agora }), 'Orando há 1 h')
 
 // ── O "orei" ────────────────────────────────────────────────────────────
-const [a, b, c, d] = lista
+const [a, b, c, d, e] = lista
 check('orar por pedido de outra pessoa, primeira vez: marca hoje e soma uma pessoa', (({ prayedToday, prayedEver, prayCount }) => ({ prayedToday, prayedEver, prayCount }))(applyOrei(d)), { prayedToday: true, prayedEver: true, prayCount: 3 })
 check('orar de novo, outro dia, pelo mesmo pedido de outra pessoa: não é pessoa nova', applyOrei({ ...b, prayedEver: true }).prayCount, 5)
 check('orar por pedido meu: só registra o dia (uma vez a mais), não soma pessoa', (({ prayedToday, prayCount, diasOrados }) => ({ prayedToday, prayCount, diasOrados }))(applyOrei(c)), { prayedToday: true, prayCount: 0, diasOrados: 1 })
@@ -70,27 +71,71 @@ check('desmarcar num pedido em que eu já tinha orado outro dia: continuo contan
 
 check('conta na família "Oração pelos outros"? só pedido de outra pessoa', [countsForOthers(a), countsForOthers(b), countsForOthers(d)], [false, true, true])
 
+// ── Os temas (pedido dela, 2026-12-16) ─────────────────────────────────
+check('os seis temas, na ordem em que aparecem', [CATEGORIES, categoryOptions().map(o => o.title)], [['saude', 'familia', 'trabalho', 'espiritual', 'relacionamentos', 'outros'], ['Saúde', 'Família', 'Trabalho e finanças', 'Vida espiritual', 'Relacionamentos', 'Outros']])
+check('um pedido sem tema — todos os de antes — ou com um tema que não existe conta como "Outros"', [categoryOf({}), categoryOf({ category: null }), categoryOf({ category: 'xyz' }), categoryOf({ category: 'saude' }), categoryLabel('xyz'), categoryLabel(null)], ['outros', 'outros', 'outros', 'saude', 'Outros', 'Outros'])
+check('o tema vem do armazenamento, dos meus e dos de amigos', (l => [l[0].category, l[1].category])(mergePedidos({ mine: [meu('a', 'x', 1, { category: 'saude' })], feed: [doFeed('d', 'y', 1, { category: 'familia' })], intentions: [], todayKey: '2026-11-11' })), ['saude', 'familia'])
+check('feito num grupo? o escopo é que diz — meu ou de outra pessoa', [isGroupPedido(b), isGroupPedido({ ...a, scope: 'group', groupId: 'g1' }), isGroupPedido(a), isGroupPedido(d)], [true, true, false, false])
+
+// Uma lista com temas e dois grupos: os meus e os dos amigos vão para os
+// temas; os feitos em grupo (meus inclusive) ficam à parte, por grupo.
+const comTemas = [
+  { ...a, category: 'saude' },                                              // meu, orado hoje
+  b,                                                                        // do Grupo Semente, sem tema
+  { ...c, category: 'familia' },                                            // meu
+  { ...d, category: 'saude' },                                              // da Marina (amiga)
+  e,                                                                        // de amigo, sem nome, sem tema
+  { ...meu('h', 'Emprego do Lucas', 3), scope: 'group', groupId: 'g1', groupName: 'Grupo Semente', category: 'trabalho', origin: 'mine' },   // meu, feito no grupo
+  { ...doGrupo('i', 'A viagem da Ana', 1), groupId: 'g2', groupName: 'Célula de quinta', category: 'familia', origin: 'group' },
+]
+const secoes = pedidoSections(comTemas)
+check('seções: os temas na ordem fixa, só os que têm pedido', secoes.themes.map(x => [x.key, x.title, x.rows.map(r => r.id), x.counter]), [['tema:saude', 'Saúde', ['a', 'd'], '1 de 2'], ['tema:familia', 'Família', ['c'], '0 de 1'], ['tema:outros', 'Outros', ['e'], '0 de 1']])
+check('seções: os pedidos feitos em grupo ficam à parte, um bloco por grupo — os meus inclusive', secoes.groups.map(x => [x.key, x.kind, x.title, x.rows.map(r => r.id), x.counter]), [['grupo:g1', 'group', 'Grupo Semente', ['b', 'h'], '0 de 2'], ['grupo:g2', 'group', 'Célula de quinta', ['i'], '0 de 1']])
+check('seções: nenhum pedido aparece duas vezes, nenhum fica de fora', [...secoes.themes, ...secoes.groups].flatMap(x => x.rows.map(r => r.id)).sort(), ['a', 'b', 'c', 'd', 'e', 'h', 'i'])
+check('seções: os respondidos ficam de fora', pedidoSections([meu('z', 'respondido', 61, { status: 'closed', category: 'saude' })]), { themes: [], groups: [] })
+check('em cima do pedido, num tema: de quem é', [pedidoTag(comTemas[0], 'theme'), pedidoTag(comTemas[3], 'theme'), pedidoTag(e, 'theme')], [{ kind: 'mine', text: 'Meu' }, { kind: 'friend', text: 'Marina' }, { kind: 'friend', text: 'Anônimo' }])
+check('em cima do pedido, num grupo: o tema (com "Meu" na frente, se for meu); sem tema, o nome do grupo', [pedidoTag(comTemas[5], 'group'), pedidoTag(comTemas[6], 'group'), pedidoTag(b, 'group'), pedidoTag({ ...comTemas[5], category: null }, 'group')], [{ kind: 'mine', text: 'Meu · Trabalho e finanças' }, { kind: 'group', text: 'Família' }, { kind: 'group', text: 'Grupo Semente' }, { kind: 'mine', text: 'Meu' }])
+
 // ── A lista da Súplica ──────────────────────────────────────────────────
 const tres = lista.slice(0, 3)
 check('contador: "1 de 3 orado" (o quadro S2)', suplicaView(tres).counter, '1 de 3 orado')
 check('contador: plural e singular', [prayedCounter(2, 3), prayedCounter(0, 3), prayedCounter(1, 1), prayedCounter(3, 3)], ['2 de 3 orados', '0 de 3 orados', '1 de 1 orado', '3 de 3 orados'])
-check('Súplica com três: todos, na ordem da lista, sem "Ver os"', (v => [v.rows.map(r => r.id), v.total, v.more, v.empty])(suplicaView(tres)), [['a', 'b', 'c'], 3, null, false])
 const sete = [...lista, meu('f', 'seis', 5), meu('g', 'sete', 6)]
-check(`mais de ${SUPLICA_LIMIT}: mostram-se ${SUPLICA_LIMIT} e a linha "Ver os 7 pedidos" (abre a folha)`, (v => [v.rows.length, v.total, v.more, v.counter])(suplicaView(sete)), [5, 7, 'Ver os 7 pedidos', '1 de 7 orado'])
-check('exatamente cinco: sem a linha', suplicaView(sete.slice(0, 5)).more, null)
-check('nenhum pedido ativo: vazio, sem contador', suplicaView([meu('z', 'respondido', 61, { status: 'closed' })]), { rows: [], total: 0, empty: true, counter: null, more: null })
+// Sem tema nenhum e sem pedido de grupo: a lista simples de antes.
+const soMeus = sete.filter(p => p.origin !== 'group')
+check('só "Outros", sem grupo: a lista simples (flat), cinco de cada vez e "Ver os 6 pedidos"', (v => [v.flat, v.themes.length, v.groups.length, v.themes[0].rows.map(r => r.id), v.themes[0].more, v.counter])(suplicaView(soMeus)), [true, 1, 0, ['a', 'c', 'd', 'e', 'f'], 'Ver os 6 pedidos', '1 de 6 orado'])
+check('exatamente cinco: sem a linha', suplicaView(soMeus.slice(0, 5)).themes[0].more, null)
+// Com temas e grupos: seções que abrem e fecham, uma de cada vez.
+const cartao1 = suplicaView(comTemas)
+check('cartão: os temas e, à parte, os grupos — com o contador de todos', [cartao1.flat, cartao1.themes.map(x => `${x.title} ${x.counter}`), cartao1.groups.map(x => `${x.title} ${x.counter}`), cartao1.counter, cartao1.total], [false, ['Saúde 1 de 2', 'Família 0 de 1', 'Outros 0 de 1'], ['Grupo Semente 0 de 2', 'Célula de quinta 0 de 1'], '1 de 7 orado', 7])
+check('cartão: sem escolha, abre a primeira seção que ainda tem pedido sem "orei"', [cartao1.current, cartao1.themes.map(x => x.open), cartao1.themes[0].rows.map(r => r.id), cartao1.themes[1].rows], ['tema:saude', [true, false, false], ['a', 'd'], []])
+check('cartão: uma seção já toda orada é pulada na escolha', suplicaView(comTemas.map(p => (p.id === 'd' ? { ...p, prayedToday: true } : p))).current, 'tema:familia')
+check('cartão: orei por todos — abre a primeira', suplicaView(comTemas.map(p => ({ ...p, prayedToday: true }))).current, 'tema:saude')
+check('cartão: a pessoa abre um grupo — só ele fica aberto', (v => [v.current, v.themes.some(x => x.open), v.groups.map(x => [x.open, x.rows.map(r => r.id)])])(suplicaView(comTemas, { open: 'grupo:g1' })), ['grupo:g1', false, [[true, ['b', 'h']], [false, []]]])
+check('cartão: a pessoa fechou todas (open nulo) — nenhuma aberta; uma seção que sumiu volta à escolha do cartão', [suplicaView(comTemas, { open: null }).current, suplicaView(comTemas, { open: 'tema:trabalho' }).current], [null, 'tema:saude'])
+const muitosDeSaude = [...comTemas, ...['s1', 's2', 's3', 's4'].map(id => meu(id, id, 1, { category: 'saude' }))]
+check(`cartão: numa seção com mais de ${SUPLICA_LIMIT}, mostram-se ${SUPLICA_LIMIT} e "Ver os 6 pedidos" (abre a folha naquela seção)`, (x => [x.rows.length, x.total, x.more])(suplicaView(muitosDeSaude).themes[0]), [5, 6, 'Ver os 6 pedidos'])
+check('nenhum pedido ativo: vazio, sem contador', (v => [v.themes, v.groups, v.total, v.empty, v.counter, v.current])(suplicaView([meu('z', 'respondido', 61, { status: 'closed' })])), [[], [], 0, true, null, null])
 check('lista ainda não carregada', suplicaView(undefined).empty, true)
 
 // ── A folha de pedidos da Súplica (todos, sem sair da oração) ───────────
-check('folha: abas Ativos · Do grupo · Amigos, com a contagem, quando há dos três', suplicaSheetTabs(sete).map(x => x.label), ['Ativos · 7', 'Do grupo · 1', 'Amigos · 2'])
-check('folha: só meus pedidos — uma aba só, e a folha não a mostra', [suplicaSheetTabs([a, c]).map(x => x.key), suplicaSheetView([a, c]).tabs], [['ativos'], []])
-check('folha: meus e do grupo, sem amigo — sem a aba Amigos', suplicaSheetTabs(tres).map(x => x.key), ['ativos', 'grupo'])
-check('folha: sem Respondidos — na Súplica se ora pelos ativos', [suplicaSheetTabs([...sete, meu('z', 'respondido', 61, { status: 'closed' })]).some(x => x.key === 'respondidos'), suplicaSheetView([...sete, meu('z', 'x', 61, { status: 'closed' })]).rows.some(r => r.id === 'z')], [false, false])
-check('folha: Ativos traz os sete, na ordem da lista, com o contador do cartão', (v => [v.rows.map(r => r.id), v.total, v.counter, v.allPrayed, v.empty])(suplicaSheetView(sete)), [['a', 'b', 'c', 'd', 'e', 'f', 'g'], 7, '1 de 7 orado', null, false])
-check('folha: a aba Do grupo só os do grupo; Amigos só os de amigos — o contador continua o de todos', [suplicaSheetView(sete, 'grupo').rows.map(r => r.id), suplicaSheetView(sete, 'amigos').rows.map(r => r.id), suplicaSheetView(sete, 'amigos').counter], [['b'], ['d', 'e'], '1 de 7 orado'])
-check('folha: uma aba que não existe mais cai em Ativos', (v => [v.current, v.rows.length])(suplicaSheetView(tres, 'amigos')), ['ativos', 3])
+check('folha: abas Todos · temas · grupos, com a contagem', suplicaSheetTabs(comTemas).map(x => x.label), ['Todos · 7', 'Saúde · 2', 'Família · 1', 'Outros · 1', 'Grupo Semente · 2', 'Célula de quinta · 1'])
+check('folha: só "Outros", sem grupo — a folha não mostra abas nem título de seção', (v => [v.tabs, v.sections.map(x => [x.title, x.rows.map(r => r.id)])])(suplicaSheetView([a, c])), [[], [[null, ['a', 'c']]]])
+check('folha: sem Respondidos — na Súplica se ora pelos ativos', (v => v.sections.some(x => x.rows.some(r => r.id === 'z')))(suplicaSheetView([...comTemas, meu('z', 'x', 61, { status: 'closed', category: 'saude' })])), false)
+check('folha: "Todos" traz todas as seções com o título, e marca onde começam os grupos', (v => [v.current, v.sections.map(x => [x.title, x.kind, x.rows.map(r => r.id)]), v.groupsLabel, v.total, v.counter, v.allPrayed, v.empty])(suplicaSheetView(comTemas)), ['todos', [['Saúde', 'theme', ['a', 'd']], ['Família', 'theme', ['c']], ['Outros', 'theme', ['e']], ['Grupo Semente', 'group', ['b', 'h']], ['Célula de quinta', 'group', ['i']]], 'Dos grupos', 7, '1 de 7 orado', null, false])
+check('folha: a aba de um tema ou de um grupo só os dele, sem título — o contador continua o de todos', [suplicaSheetView(comTemas, 'tema:saude').sections.map(x => [x.title, x.rows.map(r => r.id)]), suplicaSheetView(comTemas, 'grupo:g1').sections.map(x => x.rows.map(r => r.id)), suplicaSheetView(comTemas, 'grupo:g1').counter, suplicaSheetView(comTemas, 'grupo:g1').groupsLabel], [[[null, ['a', 'd']]], [['b', 'h']], '1 de 7 orado', null])
+check('folha: uma aba que não existe mais cai em Todos', (v => [v.current, v.sections.length])(suplicaSheetView(comTemas, 'tema:trabalho')), ['todos', 5])
+check('folha: só pedidos de grupo — sem "Dos grupos" (não há tema antes)', suplicaSheetView([b, comTemas[6]]).groupsLabel, null)
 check('folha: orei por todos hoje — a frase no lugar do número', (v => [v.counter, v.allPrayed])(suplicaSheetView(tres.map(p => ({ ...p, prayedToday: true })))), ['3 de 3 orados', 'Você orou por todos os pedidos de hoje.'])
-check('folha: nenhum pedido', suplicaSheetView([]), { tabs: [], current: 'ativos', rows: [], total: 0, empty: true, counter: null, allPrayed: null })
+check('folha: nenhum pedido', suplicaSheetView([]), { tabs: [], current: 'todos', sections: [], groupsLabel: null, total: 0, empty: true, counter: null, allPrayed: null })
+
+// ── O pedido aberto por cima da oração ──────────────────────────────────
+const aberto = (p, marks) => pedidoDetail(p, { sessionMarks: marks, now: agora })
+check('pedido meu, ativo: tema, "orei", trocar o tema e "Como Deus respondeu?"', (v => [v.origin, v.meta, v.support, v.prayed, v.locked, v.button, v.canEditTheme, v.canAnswer])(aberto({ ...c, category: 'familia' }, new Set())), [{ kind: 'mine', text: 'Meu' }, 'Família', 'Orando há 3 meses', false, false, 'Orei por este pedido', true, true])
+check('pedido de outra pessoa: sem trocar tema nem responder — só quem pediu', (v => [v.origin.text, v.meta, v.support, v.canEditTheme, v.canAnswer])(aberto(comTemas[3], new Set())), ['Marina', 'Saúde', '2 pessoas já oraram', false, false])
+check('pedido meu feito num grupo: o tema e o grupo', aberto(comTemas[5], new Set()).meta, 'Trabalho e finanças · Grupo Semente')
+check('orei nesta oração: o botão desfaz; orado antes, hoje: fica como está', [(v => [v.prayed, v.locked, v.button])(aberto(applyOrei(b), new Set(['b']))), (v => [v.prayed, v.locked, v.button])(aberto(a, new Set()))], [[true, false, 'Orei hoje · desfazer'], [true, true, 'Orei hoje']])
+check('a linha dos comentários diz quantos há', [aberto({ ...b, commentCount: 2 }, new Set()).comments, aberto(b, new Set()).comments], ['Comentários · 2', 'Comentários'])
 
 // ── A lista de pedidos (O1) ─────────────────────────────────────────────
 const respondido = (id, body, criadoHa, respondidoHa, resposta, nota = null) => meu(id, body, criadoHa, { status: 'closed', resposta, notaResposta: nota, respondidoEm: ha(respondidoHa) })
@@ -127,12 +172,14 @@ check('estado 1 — "Só eu" (o quadro O2): guarda, sem cartão de anonimato', r
 check('estado 2 — um grupo escolhido: publica, com "Publicar sem meu nome" e o aviso do número', (st => [st.publishing, st.showAnonymous, st.button, st.note])(requestFormState({ body: frase, choice: 'group:g1' })), [true, true, 'Publicar pedido', 'Você recebe só o número de pessoas que oraram, nunca os nomes. Pode encerrar o pedido quando quiser.'])
 check('"Meus amigos" também é publicar', requestFormState({ body: frase, choice: 'friends' }).button, 'Publicar pedido')
 check('botão desabilitado com o campo vazio, só com espaços, ou acima de 240', [requestFormState({ body: '' }).canSubmit, requestFormState({ body: '   \n' }).canSubmit, requestFormState({ body: 'a'.repeat(241) }).canSubmit, requestFormState({ body: 'a'.repeat(241) }).over, requestFormState({ body: 'a'.repeat(240) }).canSubmit, MAX_PEDIDO], [false, false, false, true, true, 240])
-check('o que é gravado com "Só eu": nunca leva grupo nem anonimato, mesmo se a chave ficou ligada', requestPayload({ body: `  ${frase} `, choice: 'only_me', anonymous: true }), { body: frase, scope: 'only_me', groupId: null, anonymous: false })
-check('só publica com um grupo (ou os amigos) escolhido', [requestPayload({ body: frase }), requestPayload({ body: frase, choice: 'group:g1' }), requestPayload({ body: frase, choice: 'group:g1', anonymous: true }), requestPayload({ body: frase, choice: 'friends' })], [{ body: frase, scope: 'only_me', groupId: null, anonymous: false }, { body: frase, scope: 'group', groupId: 'g1', anonymous: false }, { body: frase, scope: 'group', groupId: 'g1', anonymous: true }, { body: frase, scope: 'friends', groupId: null, anonymous: false }])
+check('o que é gravado com "Só eu": nunca leva grupo nem anonimato, mesmo se a chave ficou ligada', requestPayload({ body: `  ${frase} `, choice: 'only_me', anonymous: true }), { body: frase, scope: 'only_me', groupId: null, anonymous: false, category: null })
+check('o tema vai junto; sem escolha ou com um valor que não existe, vai nulo', [requestPayload({ body: frase, category: 'saude' }).category, requestPayload({ body: frase, choice: 'group:g1', category: 'familia' }).category, requestPayload({ body: frase, choice: 'friends', category: 'xyz' }).category, requestPayload({ body: frase }).category], ['saude', 'familia', null, null])
+check('só publica com um grupo (ou os amigos) escolhido', [requestPayload({ body: frase }), requestPayload({ body: frase, choice: 'group:g1' }), requestPayload({ body: frase, choice: 'group:g1', anonymous: true }), requestPayload({ body: frase, choice: 'friends' })], [{ body: frase, scope: 'only_me', groupId: null, anonymous: false, category: null }, { body: frase, scope: 'group', groupId: 'g1', anonymous: false, category: null }, { body: frase, scope: 'group', groupId: 'g1', anonymous: true, category: null }, { body: frase, scope: 'friends', groupId: null, anonymous: false, category: null }])
 const folhaPedido = ler('components/pedidos/FolhaFazerPedido.jsx')
 check('a folha abre em "Só eu" (salvo de dentro de um grupo) e com "Publicar sem meu nome" desligado — nada é lembrado', [/initialChoice = DEFAULT_WHO_SEES/.test(folhaPedido), /useState\(initialChoice\)/.test(folhaPedido), /const \[anonymous, setAnonymous\] = useState\(false\)/.test(folhaPedido), /localStorage|sessionStorage|defaultGroupId|lastChoice/.test(folhaPedido)], [true, true, true, false])
 check('de dentro do grupo, a folha já vem com o grupo escolhido', /initialChoice=\{`group:\$\{groupId\}`\}/.test(ler('components/comunidade/GrupoOracao.jsx')), true)
-check('a gravação recebe o que requestPayload devolve', /createPrayerRequest\(requestPayload\(\{ body, choice, anonymous \}\)\)/.test(folhaPedido), true)
+check('a gravação recebe o que requestPayload devolve', /createPrayerRequest\(requestPayload\(\{ body, choice, anonymous, category \}\)\)/.test(folhaPedido), true)
+check('o tema é opcional: nenhum vem escolhido, e tocar de novo tira a escolha', [/const \[category, setCategory\] = useState\(null\)/.test(folhaPedido), /setCategory\(on \? null : opt\.key\)/.test(folhaPedido)], [true, true])
 
 // ── Como Deus respondeu? (O3) ───────────────────────────────────────────
 check('as cinco respostas, na ordem da grade, com os apoios', answerOptions().map(o => `${o.title} / ${o.sub}`), ['Sim / Veio como eu pedi', 'Não / Ele fechou a porta', 'Espere / Ainda não é o tempo', 'Aprenda / A situação ficou; eu mudei', 'Se mova / A resposta pedia um passo meu'])
@@ -182,15 +229,25 @@ check('a Súplica só mostra texto, origem e contagem — sem nomes de quem orou
 // Ver todos os pedidos não sai da oração: o rótulo e "Ver os {n}" abrem a
 // folha; só a saída secundária da folha pausa e vai à lista.
 const telaOracao = ler('screens/PrayerScreen.jsx')
-check('o cartão da Súplica abre a folha, não a lista', [/onOpenAll=\{\(\) => setRequestsSheetOpen\(true\)\}/.test(telaOracao), /onOpenAll=\{\(\) => \{ pause\(\)/.test(telaOracao)], [true, false])
+check('o cartão da Súplica abre a folha (na seção de onde a pessoa veio), não a lista', [/onOpenAll=\{key => \{ setRequestsSheetTab\(key \?\? 'todos'\); setRequestsSheetOpen\(true\) \}\}/.test(telaOracao), /onOpenAll=\{[^}]*pause\(\)/.test(telaOracao)], [true, false])
 check('a folha tem o relógio da etapa e só a "lista completa" pausa a oração', [/<FolhaPedidosDaSuplica[\s\S]*?clock=\{stageTimer\}/.test(telaOracao), /onOpenFullList=\{\(\) => \{ setRequestsSheetOpen\(false\); pause\(\); onNavigate\?\.\('prayerRequests'\) \}\}/.test(telaOracao)], [true, true])
-check('o cartão e a folha usam a mesma linha de pedido', [/<LinhaDoPedido /.test(ler('components/passos/PedidosDaSuplica.jsx')), /<LinhaDoPedido /.test(ler('components/passos/FolhaPedidosDaSuplica.jsx'))], [true, true])
+// Os pedidos são clicáveis (pedido dela, 2026-12-16): o toque no texto abre
+// o pedido por cima da oração, sem pausar; só ir aos comentários pausa.
+const linha = ler('components/passos/LinhaDoPedido.jsx')
+const folhaDoPedido = ler('components/passos/FolhaDoPedido.jsx')
+check('a linha do pedido tem dois alvos: o texto (abre) e o check (orei)', [/onClick: \(\) => onOpen\(p\)/.test(linha), /aria-pressed=\{p\.prayedToday\}/.test(linha)], [true, true])
+check('o cartão e a folha abrem o pedido por cima da oração, sem pausar', [(telaOracao.match(/onOpenPedido=\{p => setOpenRequestId\(p\.id\)\}/g) ?? []).length, /<FolhaDoPedido[\s\S]*?clock=\{stageTimer\}/.test(telaOracao), /onClose=\{\(\) => setOpenRequestId\(null\)\}/.test(telaOracao)], [2, true, true])
+check('do pedido aberto, só os comentários saem da oração — e pausam antes', /onOpenComments=\{onOpenRequest \? p => \{ setOpenRequestId\(null\); setRequestsSheetOpen\(false\); pause\(\); onOpenRequest\(p\) \} : undefined\}/.test(telaOracao), true)
+check('o pedido aberto marca pelo mesmo "orei" e não mostra quem orou', [/suplicaToggle\(p, sessionMarks\)/.test(folhaDoPedido), /markPraying|unmarkPrayingToday|group_prayer_intentions|prayedBy/.test(folhaDoPedido)], [true, false])
+check('trocar o tema passa pelo RPC, que só mexe no pedido de quem chama', [/rpc\('set_prayer_request_category', \{ target_request_id: requestId, new_category: category \?\? null \}\)/.test(store), /where id = target_request_id and user_id = auth\.uid\(\)/.test(readFileSync(new URL('../supabase/migrations/0106_tema_do_pedido.sql', import.meta.url), 'utf8'))], [true, true])
+check('o cartão e a folha usam a mesma linha de pedido', [/<LinhaDoPedido\s/.test(ler('components/passos/PedidosDaSuplica.jsx')), /<LinhaDoPedido\s/.test(ler('components/passos/FolhaPedidosDaSuplica.jsx'))], [true, true])
 
 // ── Em inglês ─────────────────────────────────────────────────────────
 check('en: origem e linha de apoio', [originLabel({ origin: 'mine' }, 'en').text, originLabel({ origin: 'friend', anonymous: true }, 'en').text, peopleLine(0, 'en'), peopleLine(1, 'en'), peopleLine(5, 'en')], ['Mine', 'Anonymous', 'No one has prayed yet', '1 person has prayed', '5 people have prayed'])
 check('en: linha de apoio de um pedido meu', supportLine({ origin: 'mine', createdAt: new Date(agora - 3 * 86400000).toISOString(), prayedToday: true, commentCount: 2 }, { list: true, now: agora, lang: 'en' }), 'Praying for 3 days · prayed today · 2 comments')
 check('en: contador e "ver todos" da súplica', [prayedCounter(1, 3, 'en'), suplicaView(lista, { lang: 'en' }).counter.endsWith('prayed')], ['1 of 3 prayed', true])
-check('en: a folha da súplica', [suplicaSheetTabs(sete, 'en').map(x => x.label), suplicaSheetView(tres.map(p => ({ ...p, prayedToday: true })), 'ativos', 'en').allPrayed], [['Active · 7', 'Group · 1', 'Friends · 2'], "You've prayed for every request today."])
+check('en: a folha da súplica', [suplicaSheetTabs(sete, 'en').map(x => x.label), suplicaSheetView(tres.map(p => ({ ...p, prayedToday: true })), 'todos', 'en').allPrayed], [['All · 7', 'Other · 6', 'Grupo Semente · 1'], "You've prayed for every request today."])
+check('en: temas e o pedido aberto', [categoryOptions('en').map(o => o.title), pedidoSections(comTemas, 'en').themes[0].counter, suplicaSheetView(comTemas, 'todos', 'en').groupsLabel, pedidoDetail(c, { sessionMarks: new Set(), lang: 'en' }).button], [['Health', 'Family', 'Work and finances', 'Spiritual life', 'Relationships', 'Other'], '1 of 2', 'From groups', 'I prayed for this request'])
 check('en: abas', pedidosTabs(lista, 'en').map(x => x.label.split(' · ')[0]).slice(0, 3), ['Active', 'Answered', 'Group'])
 check('en: respostas', answerOptions('en').map(o => o.title), ['Yes', 'No', 'Wait', 'Learn', 'Move'])
 check('en: formulário', [requestFormState({ body: 'x', choice: 'friends', lang: 'en' }).button, requestFormState({ body: 'x', lang: 'en' }).button, whoSeesOptions({ friendsCount: 1, lang: 'en' }).map(o => `${o.title}/${o.sub}`)], ['Post request', 'Save request', ['Only me/in your journal', 'My friends/1 person']])

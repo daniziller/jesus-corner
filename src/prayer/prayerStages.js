@@ -56,8 +56,8 @@ export const PRAYER_STAGES = [
     letter: 'S',
     title: { pt: 'Súplica', en: 'Supplication' },
     explanation: {
-      pt: 'Peça. Pelos seus e pelos outros. Toque no pedido depois de orar por ele.',
-      en: 'Ask. For your own and for others. Tap a request after praying for it.',
+      pt: 'Peça. Pelos seus e pelos outros. Marque o pedido depois de orar por ele.',
+      en: 'Ask. For your own and for others. Check a request after praying for it.',
     },
     // Sem frases de começo: na Súplica o cartão de escrita dá lugar à lista
     // de pedidos (S2).
