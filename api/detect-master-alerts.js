@@ -9,7 +9,8 @@
 //
 // - denúncia escalada: espelha 1:1 group_message_reports.status='escalated'
 //   (mesma fonte de 42f) — um alerta por denúncia, sem duplicar se já
-//   existe (índice único em master_alerts).
+//   existe (confere antes de inserir; o índice único em master_alerts é
+//   só a rede de segurança).
 // - crescimento: mesmo spikeFlag que 42g já calcula pra sinalizar o
 //   grupo (computeGroupStats, api/admin/groups.js) — um alerta por grupo
 //   sinalizado; enquanto aberto não duplica, e depois de fechado reabre a
@@ -32,20 +33,35 @@ async function detectDenuncia() {
     .from('group_message_reports')
     .select('id, reason, group:reading_groups!group_message_reports_group_id_fkey(name)')
     .eq('status', 'escalated')
-  // insert (e não upsert com onConflict): o índice único de master_alerts é
-  // parcial (where source_id is not null), e o Postgres recusa índice
-  // parcial como alvo de ON CONFLICT — o upsert falhava sempre, em
-  // silêncio, e nenhum alerta de denúncia nascia. Repetido = 23505, ignorado.
-  for (const r of reports ?? []) {
-    const { error } = await supabaseAdmin.from('master_alerts').insert({
-      kind: 'denuncia', source: 'group_message_reports', source_id: r.id,
-      title: 'Denúncia escalada',
-      detail: `${r.group?.name ?? 'Grupo'} · motivo: ${r.reason}`,
-      primary_action: 'moderation_case',
-      status: 'open', updated_at: new Date().toISOString(),
-    })
-    if (error && error.code !== '23505') console.error('[detect-master-alerts] denúncia', error.message)
+  if (!reports?.length) return
+  // Só insere o que ainda não tem alerta. Antes inseria TODA denúncia
+  // escalada a cada execução do cron e contava com o 23505 do índice único
+  // pra descartar a repetida: cada rodada gerava um erro de chave duplicada
+  // no log do Postgres por denúncia ainda aberta (centenas por dia, e
+  // escondia erro de verdade). (insert e não upsert com onConflict: o
+  // índice único de master_alerts é parcial — where source_id is not
+  // null — e o Postgres recusa índice parcial como alvo de ON CONFLICT.)
+  const ids = reports.map(r => r.id)
+  const { data: existing, error: existingErr } = await supabaseAdmin.from('master_alerts')
+    .select('source_id').eq('kind', 'denuncia').eq('source', 'group_message_reports').in('source_id', ids)
+  if (existingErr) {
+    console.error('[detect-master-alerts] denúncia', existingErr.message)
+    return
   }
+  const known = new Set((existing ?? []).map(a => a.source_id))
+  const nowIso = new Date().toISOString()
+  const rows = reports.filter(r => !known.has(r.id)).map(r => ({
+    kind: 'denuncia', source: 'group_message_reports', source_id: r.id,
+    title: 'Denúncia escalada',
+    detail: `${r.group?.name ?? 'Grupo'} · motivo: ${r.reason}`,
+    primary_action: 'moderation_case',
+    status: 'open', updated_at: nowIso,
+  }))
+  if (!rows.length) return
+  const { error } = await supabaseAdmin.from('master_alerts').insert(rows)
+  // 23505 só numa corrida rara (duas execuções ao mesmo tempo): o lote
+  // inteiro volta atrás, e a próxima rodada insere o que faltou.
+  if (error && error.code !== '23505') console.error('[detect-master-alerts] denúncia', error.message)
 }
 
 async function detectCrescimento() {

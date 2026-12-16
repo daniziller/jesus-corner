@@ -36,11 +36,15 @@
 //                         https://www.apple.com/certificateauthority/ —
 //                         Apple Root CA - G3 é o que assina a App Store;
 //                         G2 e o "Apple Inc. Root" podem ir junto). Opcional:
-//                         a G3 já vem no código (api/_lib/appleRootCa.js).
+//                         a G3 já vem no código (api/_lib/appleRootCa.js), e
+//                         pode ficar VAZIA. Aceita também PEM; item que não
+//                         for certificado é ignorado com aviso no log, em vez
+//                         de derrubar a verificação inteira.
 import {
   AppStoreServerAPIClient, SignedDataVerifier, Environment, APIError,
 } from '@apple/app-store-server-library'
-import { APPLE_ROOT_CA_G3_BASE64 } from './appleRootCa.js'
+import { X509Certificate } from 'node:crypto'
+import { parseRootCertificates } from './appleRootCa.js'
 
 export const BUNDLE_ID = 'com.jesuscorner.app'
 
@@ -71,14 +75,10 @@ export function environmentOfSignedNotification(signedPayload) {
 let _rootCerts = null
 function getRootCertificates() {
   if (_rootCerts) return _rootCerts
-  const certs = []
-  const fromEnv = (process.env.APPLE_ROOT_CERTS_BASE64 ?? '').split(',').map(s => s.trim()).filter(Boolean)
-  for (const b64 of fromEnv) certs.push(Buffer.from(b64, 'base64'))
-  // A G3 vem embutida no código: um .cer lido com fs não ia junto na
-  // função da Vercel (toda compra do iPhone falhava em produção).
-  certs.push(Buffer.from(APPLE_ROOT_CA_G3_BASE64, 'base64'))
-  _rootCerts = certs
-  return certs
+  _rootCerts = parseRootCertificates(process.env.APPLE_ROOT_CERTS_BASE64, X509Certificate, label => {
+    console.error(`[apple] ${label} não é um certificado válido — ignorado (a G3 embutida segue valendo)`)
+  })
+  return _rootCerts
 }
 
 function privateKey() {
