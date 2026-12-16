@@ -78,6 +78,7 @@ import HandsFreeScreen from './screens/HandsFreeScreen'
 import OfflineScreen from './screens/OfflineScreen'
 import NotificationBell from './components/NotificationBell'
 import { getCurrentUser, logout, waitForPendingLogout, updateLanguage, needsPasswordChange, onAuthEvent, ensureAccountLanguage, takeIntentionalSignOut, hasStoredSession, isConnectionError } from './auth/authStore'
+import { LOGIN_LINK } from './auth/loginLink'
 import { getCompletedSet, markKeysDone, markKeysUndone } from './progress/progressStore'
 import { restartReading } from './reading/reiniciarStore'
 import { markChaptersManually, unmarkChaptersManually } from './bible/manualChapterMarks'
@@ -483,7 +484,9 @@ export default function App() {
   // 13c) — força AuthScreen em modo login mesmo num dispositivo que nunca
   // autenticou aqui (sem isso, cairia sempre nas boas-vindas do convidado,
   // mesmo pra quem já tem conta).
-  const [authScreenForced, setAuthScreenForced] = useState(false)
+  // Também começa ligado quando a pessoa chega pelo botão "Entrar" do site
+  // (?entrar=1 — ver auth/loginLink.js).
+  const [authScreenForced, setAuthScreenForced] = useState(LOGIN_LINK)
   // Botão de voltar do login (13b) num dispositivo que já autenticou antes:
   // em vez de cair de novo no login, mostra as boas-vindas de novo.
   const [loginDismissed, setLoginDismissed] = useState(false)
