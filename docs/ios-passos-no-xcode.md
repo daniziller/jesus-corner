@@ -308,7 +308,7 @@ Na Vercel → o projeto → **Settings → Environment Variables**, ambiente
 | `APPLE_KEY_ID`            | o Key ID dessa chave                                           |
 | `APPLE_ISSUER_ID`         | o Issuer ID (mesma tela da chave)                              |
 | `APPLE_APP_APPLE_ID`      | o "Apple ID" numérico do app (App Information)                 |
-| `APPLE_ROOT_CERTS_BASE64` | certificado "Apple Root CA - G3" em base64 (ver .env.example) |
+| `APPLE_ROOT_CERTS_BASE64` | opcional, pode ficar vazia: a G3 já vem no código (ver .env.example) |
 
 A chave fica em App Store Connect → **Users and Access → Integrations →
 In-App Purchase**. Depois de criar ou trocar uma variável, publique de

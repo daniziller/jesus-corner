@@ -239,15 +239,27 @@ async function decideCase(req, res, callerId) {
   // (o detector cria um alerta por denúncia escalada; antes só o deste id
   // fechava e os outros ficavam abertos apontando pra caso já resolvido).
   if (kind === 'message_report') {
-    const { data: siblings } = await supabaseAdmin.from(table)
+    // Erro aqui não pode passar em silêncio: o check de decision não
+    // aceitava as decisões do Master (blocked_account, archived — 0108), o
+    // update falhava, a resposta saía ok e a denúncia ficava 'escalated'
+    // pra sempre, com o aviso já mandado e o alerta da Master aberto.
+    const { data: siblings, error: resolveError } = await supabaseAdmin.from(table)
       .update({ status: 'resolved', decision, decision_reason: reason || null, decided_by: callerId, decided_at: decidedAt })
       .eq('message_id', caseRow.message_id).neq('status', 'resolved')
       .select('id')
+    if (resolveError) {
+      console.error('[admin/moderation] resolver denúncia', resolveError.message)
+      return res.status(500).json({ error: 'update_failed' })
+    }
     const resolvedIds = [...new Set([id, ...(siblings ?? []).map(s => s.id)])]
     await supabaseAdmin.from('master_alerts').update({ status: 'resolved', updated_at: decidedAt })
       .eq('kind', 'denuncia').eq('source', 'group_message_reports').in('source_id', resolvedIds)
   } else {
-    await supabaseAdmin.from(table).update({ status: 'resolved' }).eq('id', id)
+    const { error: resolveError } = await supabaseAdmin.from(table).update({ status: 'resolved' }).eq('id', id)
+    if (resolveError) {
+      console.error('[admin/moderation] resolver caso', resolveError.message)
+      return res.status(500).json({ error: 'update_failed' })
+    }
     await supabaseAdmin.from('master_alerts').update({ status: 'resolved', updated_at: decidedAt }).eq('source_id', id)
   }
 
