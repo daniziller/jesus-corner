@@ -196,7 +196,7 @@ import { keysForChallenge } from './groups/challengeKeys'
 // Telas em colunas no laptop (o Hoje redesenhado e as que já eram lista +
 // detalhe: Comunidade e Estudos): ganham a coluna larga
 // (--wide-width em index.css) em vez da padrão de 760px.
-const WIDE_TABS = new Set(['home', 'groups', 'studies'])
+const WIDE_TABS = new Set(['home', 'routine', 'groups', 'studies'])
 
 // O painel admin (com o AdminMobileShell) tem cerca de 225 KB e só é
 // usado por quem é admin: carregado sob demanda, fica fora do arquivo
