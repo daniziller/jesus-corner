@@ -482,15 +482,20 @@ body {
 /* ── Responsive (janela larga ainda em modo celular — moldura decorativa)
    — teto em 767.98px porque a partir de 768px entra o layout de tablet/
    desktop de verdade (ver bloco "≥768px" mais abaixo), que não deve ficar
-   com essa moldura por cima. ── */
-@media (min-width: 430px) and (max-width: 767.98px) {
-  #root {
+   com essa moldura por cima.
+   Só em janela de computador (mouse: hover + pointer fino) e nunca no app
+   das lojas (html.app-nativo, main.jsx): celulares com 430pt ou mais
+   (iPhone Pro Max/Plus) caíam aqui, a moldura descia a tela 40px com
+   altura de 100vh e o rodapé — o botão Continuar de "Onde você começa" —
+   ficava fora da tela. Recusa da Apple, 2.1(a), 17/12/2026. ── */
+@media (min-width: 430px) and (max-width: 767.98px) and (hover: hover) and (pointer: fine) {
+  html:not(.app-nativo) #root {
     height: 100vh;
     border-radius: 44px;
     margin-top: 20px;
     box-shadow: 0 40px 80px rgba(0,0,0,.18), 0 0 0 8px #1a1a1a, 0 0 0 10px #2a2a2a;
   }
-  body {
+  html:not(.app-nativo) body {
     background: #F2F2F7;
     height: 100vh;
     align-items: flex-start;
