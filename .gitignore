@@ -28,8 +28,9 @@ android-twa/*.apk
 android-twa/*.aab
 android-twa/*.idsig
 
-# Config/estado local do Claude Code (específico desta máquina)
-.claude/
+# Config/estado local do Claude Code (específico desta máquina) — menos as skills do projeto
+.claude/*
+!.claude/skills/
 .env*
 
 # Metadados do Finder (macOS) — criados em qualquer pasta aberta no Finder
