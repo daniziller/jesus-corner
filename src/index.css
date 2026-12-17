@@ -503,6 +503,20 @@ body {
   }
 }
 
+/* Celular de verdade com mais de 430pt de largura (iPhone Pro Max/Plus:
+   440pt) e o app das lojas: o app ocupa a tela inteira. Com o teto de
+   430px sobravam faixas cinzas dos dois lados (varredura 2026-12-17). */
+@media (max-width: 767.98px) {
+  html.app-nativo { --max-width: 100%; }
+  html.app-nativo body { background: var(--bento-bg); }
+  html.app-nativo #root { box-shadow: none; }
+}
+@media (max-width: 767.98px) and (hover: none) and (pointer: coarse) {
+  :root { --max-width: 100%; }
+  body { background: var(--bento-bg); }
+  #root { box-shadow: none; }
+}
+
 /* ── App shell (sidebar + header + conteúdo + nav inferior) ── */
 .app-shell {
   display: flex;
@@ -733,7 +747,9 @@ body {
   }
   #root {
     max-width: none;
-    height: 100vh;
+    /* 100%, não 100vh: no app de iPhone o 100vh é a tela inteira, maior
+       que a área visível, e o rodapé sairia da tela (celular deitado). */
+    height: 100%;
     border-radius: 0;
     margin-top: 0;
     box-shadow: none;
@@ -755,7 +771,7 @@ body {
     flex-direction: column;
     width: 248px;
     flex-shrink: 0;
-    height: 100vh;
+    height: 100%;
     background: var(--bento-card);
     border-right: 1px solid var(--bento-line);
     padding: 22px 16px 16px;
