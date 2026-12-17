@@ -10,6 +10,13 @@ import ErrorBoundary from './components/ErrorBoundary'
 import { installAiConsentInterceptor } from './privacy/aiConsentGate'
 import { rememberPlayAppLaunch } from './billing/playApp'
 import { captureCampaignFromUrl } from './analytics/campaignCode'
+import { Capacitor } from '@capacitor/core'
+
+// App das lojas (iPhone/Android): marca o <html> para o CSS nunca desenhar
+// ali a moldura de celular do navegador largo (ver index.css). No iPhone 17
+// Pro Max (440pt) a moldura empurrava a tela para baixo e escondia o botão
+// Continuar de "Onde você começa" — recusa da Apple, 2.1(a), 17/12/2026.
+if (Capacitor.isNativePlatform()) document.documentElement.classList.add('app-nativo')
 
 // Antes de tudo: o referrer do app da Play só existe nesta primeira página.
 rememberPlayAppLaunch()
