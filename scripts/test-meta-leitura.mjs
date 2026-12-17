@@ -5,6 +5,8 @@ import {
   readingDaysUntil, daysForReadingDays, remainingReading, goalProgress, makeGoal, isValidGoal,
   formatDailyMinutes, formatGoalDate, chaptersPerDayText, daysPerWeekText, goalHomeLine, presetLabel,
   normalizePauses, pauseOn, pauseRangeText, pauseLength, activeGoal, goalMonthLabel,
+  goalDaysUntil, goalDateBounds, todayOverride, staleTodayOverride, isGoalReadingDay, previewTodayTime,
+  withTodayTime, withoutTodayTime, settleTodayTime,
 } from '../src/plan/readingGoalMath.js'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
 import { buildBookSessions } from '../src/data/dynamicSessions.js'
@@ -151,6 +153,61 @@ check('linha do Hoje: em dia, atrasada, vencida, cumprida, sem meta', [
   goalHomeLine({ status: 'done', end: new Date(2027, 11, 14) }),
   goalHomeLine(null),
 ], ['Meta: terminar até 14 de dezembro de 2027', 'Meta: 14 de dezembro de 2027 · 3 dias de leitura em atraso', 'Meta: 14 de dezembro de 2027 · 1 dia de leitura em atraso', 'O prazo da sua meta passou. Escolha um novo.', 'Meta cumprida', ''])
+
+// ── Data exata de término ──
+check('data exata: hoje é o dia 1', [goalDaysUntil('2026-12-15', HOJE), goalDaysUntil('2027-12-14', HOJE), goalDaysUntil('2026-12-14', HOJE), goalDaysUntil('x', HOJE)], [1, 365, null, null])
+check('data exata: a data escolhida vira o fim da meta', makeGoal({ preset: 'date', days: goalDaysUntil('2027-06-30', HOJE), from: HOJE }).endKey, '2027-06-30')
+check('data exata: limites da tela', goalDateBounds(HOJE), { minKey: '2026-12-21', maxKey: goalDateKey(goalEndDate(3650, HOJE)) })
+
+// ── Tempo de hoje ──
+{
+  const meta = makeGoal({ preset: 'y1', days: 365, from: HOJE })
+  const base = computeGoal({ end: parseGoalDateKey(meta.endKey), weeklyDays: TODOS, completedSet: NADA, from: HOJE })
+  const menos = previewTodayTime({ goal: meta, todayMinutes: 5, weeklyDays: TODOS, completedSet: NADA, from: HOJE })
+  const mais = previewTodayTime({ goal: meta, todayMinutes: 120, weeklyDays: TODOS, completedSet: NADA, from: HOJE })
+  ok('hoje com 5 min: a conta fecha e a data é a mesma', menos.status === 'ok' && menos.endKey === meta.endKey, JSON.stringify(menos))
+  ok('hoje com 5 min: os outros dias não ficam menores', menos.minutes >= base.minutes, `${menos.minutes} < ${base.minutes}`)
+  ok('hoje com 2 h: os outros dias não ficam maiores', mais.status === 'ok' && mais.minutes <= base.minutes, `${mais.minutes} > ${base.minutes}`)
+  ok('hoje com 2 h lê mais que hoje com 5 min', mais.todayReads > menos.todayReads, `${mais.todayReads} <= ${menos.todayReads}`)
+  check('a conta dos outros dias começa amanhã', menos.readingDays, 364)
+  // Com os minutos calculados, o que sobra cabe mesmo nos dias que restam.
+  const depois = new Set()
+  const s1 = buildBookSessions('Gênesis', 5 * 100, 1).sessions.find(x => x.type !== 'reflection')
+  for (let ch = s1.chStart; ch <= s1.chEnd; ch++) depois.add(`Gênesis:${ch}`)
+  ok('o que sobra cabe nos dias que restam', remainingReading({ minutes: menos.minutes, completedSet: depois }).sessions <= 364)
+  // Prazo curto: ler quase nada hoje não cabe.
+  const curta = makeGoal({ preset: 'custom', days: 40, from: HOJE })
+  const justo = computeGoal({ days: 40, weeklyDays: TODOS, completedSet: NADA, from: HOJE })
+  if (justo.status === 'ok') {
+    const p = previewTodayTime({ goal: curta, todayMinutes: 5, weeklyDays: TODOS, completedSet: NADA, from: HOJE })
+    ok('prazo curto: os outros dias sobem ou a conta avisa que não cabe', p.status === 'tooShort' || p.minutes >= justo.minutes, JSON.stringify(p))
+  }
+  check('sem meta ou sem minutos, não há prévia', [previewTodayTime({ goal: null, todayMinutes: 10, weeklyDays: TODOS, completedSet: NADA, from: HOJE }), previewTodayTime({ goal: meta, todayMinutes: 0, weeklyDays: TODOS, completedSet: NADA, from: HOJE })], [null, null])
+  // O livro em que a pessoa está é o que conta para o trecho de hoje.
+  const emMateus = previewTodayTime({ goal: meta, todayMinutes: 10, weeklyDays: TODOS, completedSet: NADA, todayBook: 'Mateus', from: HOJE })
+  ok('começa pelo livro em que a pessoa está', emMateus.status === 'ok' && emMateus.todayReads > 0)
+
+  const trocada = withTodayTime(meta, { minutes: 5, restore: base.minutes, from: HOJE })
+  check('troca de hoje guardada na meta', trocada.today, { key: '2026-12-15', minutes: 5, restore: base.minutes })
+  check('a meta continua válida com a troca', isValidGoal(trocada), true)
+  check('a troca vale só no dia dela', [todayOverride(trocada, HOJE)?.minutes, todayOverride(trocada, new Date(2026, 11, 16)), todayOverride(meta, HOJE)], [5, null, null])
+  check('troca de outro dia fica para acertar', [staleTodayOverride(trocada, HOJE), staleTodayOverride(trocada, new Date(2026, 11, 16)), staleTodayOverride(meta, HOJE)], [false, true, false])
+  check('tirar a troca devolve a meta de antes', withoutTodayTime(trocada), meta)
+  check('regravar a meta (keep) não leva a troca', makeGoal({ keep: trocada, from: HOJE }).today, undefined)
+  // Acerto no mesmo dia: volta ao que a meta pede.
+  const desfeita = settleTodayTime({ goal: trocada, weeklyDays: TODOS, completedSet: NADA, from: HOJE })
+  check('desfazer no mesmo dia: os minutos da meta e a troca some', [desfeita.minutes, desfeita.goal.today], [base.minutes, undefined])
+  // Acerto no dia seguinte, sem ter lido nada: os outros dias absorvem.
+  const amanha = new Date(2026, 11, 16, 8)
+  const virou = settleTodayTime({ goal: trocada, weeklyDays: TODOS, completedSet: NADA, from: amanha })
+  ok('dia seguinte: a conta é refeita com um dia a menos', virou.minutes >= base.minutes && virou.goal.today === undefined, JSON.stringify(virou))
+  // Prazo vencido: voltam os minutos de antes da troca.
+  const vencida = settleTodayTime({ goal: trocada, weeklyDays: TODOS, completedSet: NADA, from: new Date(2028, 0, 1) })
+  check('prazo vencido: voltam os minutos de antes', vencida.minutes, base.minutes)
+  // Dia de leitura da meta.
+  const comPausa = makeGoal({ preset: 'y1', days: 365, from: HOJE, pauses: [{ startKey: '2026-12-15', endKey: '2026-12-16' }] })
+  check('dia de leitura: marcado, não marcado (sábado), em pausa', [isGoalReadingDay(meta, UTEIS, HOJE), isGoalReadingDay(meta, UTEIS, new Date(2026, 11, 19)), isGoalReadingDay(comPausa, TODOS, HOJE)], [true, false, false])
+}
 
 if (failures > 0) { console.error(`\n${failures} teste(s) falharam.`); process.exit(1) }
 console.log('\nTodos os testes da meta de leitura passaram.')

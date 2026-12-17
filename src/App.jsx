@@ -143,7 +143,9 @@ import MeuPlanoScreen from './screens/MeuPlanoScreen'
 import SeuPlanoScreen from './screens/SeuPlanoScreen'
 import MeuPlanoGratisScreen from './screens/MeuPlanoGratisScreen'
 import MetaLeituraScreen from './screens/MetaLeituraScreen'
-import { setReadingGoal as persistReadingGoal } from './plan/readingGoalStore'
+import { getReadingGoal, setReadingGoal as persistReadingGoal } from './plan/readingGoalStore'
+import { staleTodayOverride, settleTodayTime, goalDateKey } from './plan/readingGoalMath'
+import TempoDeHojeSheet from './components/plano/TempoDeHojeSheet'
 import AjustarPlanoScreen from './screens/AjustarPlanoScreen'
 import { getGroupMessagesSummary } from './groups/messagesStore'
 import { totalUnreadMessages } from './groups/messagesBadge'
@@ -351,6 +353,8 @@ function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, c
     // Em "minha ordem" o plano tem só os livros escolhidos: a projeção de
     // término conta só eles. Nas outras ordens, a Bíblia inteira (null).
     planBooks: planOrder.mode === 'custom' ? fixedQueue.bookOrder : null,
+    // Muda quando a troca de "tempo de hoje" é gravada (ver saveTodayReadingTime).
+    readingGoalVersion,
     // "Sem plano" (28d) — a pessoa escolheu não ter um trecho do dia pra
     // Leitura; ela lê e marca livre pela aba Bíblia (28c). Home/Meu Plano
     // checam isso pra trocar "sessão de hoje" por um convite pra ler livre
@@ -1414,6 +1418,8 @@ export default function App() {
   // group_comments). 'upgrade' nunca é bloqueada — é pra onde a pessoa vai
   // justamente pra resolver o bloqueio.
   function navigateTo(tab) {
+    // "Tempo de leitura de hoje" é uma folha por cima da tela, não uma tela.
+    if (tab === 'todayTime') { setTodayTimeOpen(true); return }
     if (disabledTabs.includes(tab) && tab !== 'upgrade') return
     // Ajustar aberto pelo botão dos cabeçalhos: tudo fechado (A1). Só
     // "Mudar meus dias" pede um passo aberto, e ele chama setAdjustOpenStep
@@ -1947,6 +1953,53 @@ export default function App() {
     await saveReadingGoal(payload)
     await handleResetProgress(extras)
   }
+
+  // "Tempo de leitura de hoje" (TempoDeHojeSheet.jsx, pedido dela,
+  // 2026-12-17): a pessoa muda quanto lê só hoje e a meta redistribui o
+  // resto nos outros dias. A troca fica na própria meta (goal.today) e os
+  // minutos de hoje viram o tamanho da sessão de hoje. Desfazer usa a
+  // mesma função, com a meta sem a troca e os minutos que a meta pede.
+  const [todayTimeOpen, setTodayTimeOpen] = useState(false)
+  async function saveTodayReadingTime({ goal, minutes }) {
+    if (!authUser) return
+    await persistReadingGoal(goal)
+    if (minutes) {
+      await persistStepMinutes({ reading: minutes })
+      setStepMinutesState(prev => ({ ...prev, reading: minutes }))
+    }
+    setReadingGoalVersion(v => v + 1)
+  }
+  // Muda a cada gravação da troca de hoje: as telas que mostram a meta
+  // (Hoje, Meu Plano) leem de novo.
+  const [readingGoalVersion, setReadingGoalVersion] = useState(0)
+  // O dia virou com uma troca guardada: a conta da meta é refeita de hoje
+  // em diante com o que foi lido de verdade — é aqui que os outros dias
+  // absorvem a diferença — e a troca some. Roda ao abrir o app e quando ele
+  // volta para a frente, uma vez por dia.
+  const settledDayRef = useRef(null)
+  useEffect(() => {
+    if (!authUser || !stepDays) return
+    let cancelled = false
+    async function settle() {
+      const key = `${authUser.id}:${goalDateKey(new Date())}`
+      if (settledDayRef.current === key) return
+      settledDayRef.current = key
+      try {
+        const goal = await getReadingGoal()
+        if (cancelled || !staleTodayOverride(goal)) return
+        const next = settleTodayTime({ goal, weeklyDays: stepDays.reading, completedSet, books: sessionRef.current?.planBooks ?? null })
+        await saveTodayReadingTime(next)
+      } catch (err) {
+        settledDayRef.current = null
+        console.error('[tempo de hoje] acerto do dia', err)
+      }
+    }
+    settle()
+    const onVisible = () => { if (document.visibilityState === 'visible') settle() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', onVisible) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser?.id, stepDays, completedSet])
 
   function finishCelebration(nextTab = 'home') {
     const done = pendingCelebrationRef.current
@@ -4229,6 +4282,14 @@ export default function App() {
           lang={session.lang}
           onSubscribe={() => { markTrialEndSeen(authUser.id); setTrialEndDismissed(true); navigateTo('upgrade') }}
           onStayFree={() => { markTrialEndSeen(authUser.id); setTrialEndDismissed(true) }}
+        />
+      )}
+      {todayTimeOpen && authUser && (
+        <TempoDeHojeSheet
+          session={session} completedSet={completedSet} stepMinutes={stepMinutes} stepDays={stepDays}
+          onSave={saveTodayReadingTime}
+          onOpenGoal={() => navigateTo('readingGoal')}
+          onClose={() => setTodayTimeOpen(false)}
         />
       )}
       {friendLink && authUser && (

@@ -154,6 +154,15 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
               <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
             </button>
           )}
+          {!hasNoPlan && goal && (
+            <button type="button" style={{ ...s.row, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('todayTime')}>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={s.rowTitle}>{P('todayRow')}</span>
+                <span style={s.rowSub}>{P('todayRowSub')}</span>
+              </span>
+              <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
+            </button>
+          )}
           <button type="button" style={{ ...s.row, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('readingOrganize')}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={s.rowTitle}>{P('organizeReading')}</span>

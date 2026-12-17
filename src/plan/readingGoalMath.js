@@ -225,6 +225,13 @@ export function goalProgress({ goal, minutes, weeklyDays, completedSet, books = 
   const readingDays = readingDaysUntil(end, weeklyDays, from, goal.pauses)
   if (startOfDay(from) > end) return { status: 'late', end, sessions: left.sessions }
   if (left.sessions <= readingDays) return { status: 'onTrack', end, sessions: left.sessions, readingDays }
+  // Com o tempo de hoje trocado, `minutes` é o de hoje, não o dos outros
+  // dias: a conta que vale é a dos minutos guardados na troca (`others`).
+  const today = todayOverride(goal, from)
+  if (today) {
+    const others = Number.isFinite(today.others) && today.others > 0 ? remainingReading({ minutes: today.others, completedSet, books }).sessions : 0
+    if (others <= readingDays) return { status: 'onTrack', end, sessions: left.sessions, readingDays }
+  }
   return { status: 'behind', end, sessions: left.sessions, readingDays, daysBehind: left.sessions - readingDays }
 }
 
@@ -241,6 +248,106 @@ export function makeGoal({ preset, days, from = new Date(), pauses = null, keep 
   const clean = normalizePauses(pauses, from)
   return clean.length ? { ...base, pauses: clean } : base
 }
+// ── Data exata e tempo de hoje (pedido dela, 2026-12-17) ────────────────
+
+// O prazo, em dias corridos, de quem escolhe a DATA de término: hoje conta
+// como o dia 1 (o inverso de goalEndDate). null se a data já passou.
+export function goalDaysUntil(endKey, from = new Date()) {
+  const end = parseGoalDateKey(endKey)
+  if (!end) return null
+  const days = Math.round((end - startOfDay(from)) / DAY_MS) + 1
+  return days > 0 ? days : null
+}
+// A primeira e a última data que a tela aceita (MIN/MAX_GOAL_DAYS).
+export function goalDateBounds(from = new Date()) {
+  return { minKey: goalDateKey(goalEndDate(MIN_GOAL_DAYS, from)), maxKey: goalDateKey(goalEndDate(MAX_GOAL_DAYS, from)) }
+}
+
+// "Tempo de hoje": a pessoa muda quanto lê SÓ hoje (um dia corrido lê
+// menos, um dia livre lê mais) e a data da meta continua a mesma — o que
+// sobra ou falta é redistribuído nos outros dias. Fica guardado na própria
+// meta: goal.today = { key, minutes, restore, others } (o dia, os minutos de
+// hoje, os que a meta pedia antes e os dos outros dias). No dia seguinte o app refaz a conta
+// (settleTodayTime) e a troca some.
+export const TODAY_MINUTES_STEP = 5
+export const TODAY_MINUTES_MIN = 5
+
+export function todayOverride(goal, from = new Date()) {
+  const t = goal?.today
+  return t && t.key === goalDateKey(from) && Number.isFinite(t.minutes) && t.minutes > 0 ? t : null
+}
+// Uma troca de outro dia que ficou guardada (o app ainda não refez a conta).
+export function staleTodayOverride(goal, from = new Date()) {
+  return !!goal?.today && goal.today.key !== goalDateKey(from)
+}
+
+// Hoje é dia de leitura da meta? (dia da semana marcado e fora de pausa)
+export function isGoalReadingDay(goal, weeklyDays, from = new Date()) {
+  return !!weeklyDays?.[weekdayIdx(startOfDay(from))] && !pauseOn(goal?.pauses, from)
+}
+
+// O que acontece com os outros dias se hoje a pessoa ler `todayMinutes`.
+// Faz de conta que a leitura de hoje (a primeira sessão com capítulo por
+// ler, montada com os minutos de hoje — começando por `todayBook`, o livro
+// em que a pessoa está) foi lida, e refaz a conta da meta a partir de
+// amanhã, com a mesma data. Devolve:
+//   status 'ok'       — minutes/averageMinutes dos outros dias, readingDays;
+//   status 'done'     — com a leitura de hoje, termina;
+//   status 'tooShort' — nem com MAX_READING_MINUTES nos outros dias cabe;
+//   status 'noDays'   — nenhum dia de leitura marcado.
+// `todayReads`: os minutos de verdade do trecho de hoje (fim de livro e
+// livro curto dão menos que o pedido).
+export function previewTodayTime({ goal, todayMinutes, weeklyDays, completedSet, books = null, todayBook = null, from = new Date() }) {
+  const end = parseGoalDateKey(goal?.endKey)
+  if (!end || !(todayMinutes > 0)) return null
+  const order = books ?? ALL_BOOKS
+  const sequence = todayBook && order.includes(todayBook) ? [todayBook, ...order.filter(b => b !== todayBook)] : order
+  const after = new Set(completedSet)
+  let todayReads = 0
+  for (const book of sequence) {
+    const session = buildBookSessions(book, todayMinutes * WORDS_PER_MINUTE, 1).sessions.find(x => {
+      if (x.type === 'reflection') return false
+      for (let ch = x.chStart; ch <= x.chEnd; ch++) if (!completedSet.has(`${book}:${ch}`)) return true
+      return false
+    })
+    if (!session) continue
+    const span = session.chEnd - session.chStart + 1
+    let left = 0
+    for (let ch = session.chStart; ch <= session.chEnd; ch++) {
+      if (!completedSet.has(`${book}:${ch}`)) left++
+      after.add(`${book}:${ch}`)
+    }
+    todayReads = Math.max(1, Math.round(((session.words / span) * left) / WORDS_PER_MINUTE))
+    break
+  }
+  const tomorrow = startOfDay(from)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const rest = computeGoal({ end, weeklyDays, completedSet: after, books, from: tomorrow, pauses: goal.pauses })
+  return { ...rest, todayMinutes, todayReads }
+}
+
+// A meta com (ou sem) a troca de hoje.
+// `others`: os minutos dos outros dias que a prévia calculou.
+export function withTodayTime(goal, { minutes, restore, others = null, from = new Date() }) {
+  return { ...goal, today: { key: goalDateKey(from), minutes, restore, ...(others ? { others } : {}) } }
+}
+export function withoutTodayTime(goal) {
+  if (!goal) return goal
+  const { today: _today, ...rest } = goal
+  return rest
+}
+
+// Desfaz a troca (no mesmo dia, "voltar ao tempo da meta") ou a encerra
+// (o dia virou): a conta da meta é refeita de hoje em diante com o que foi
+// lido de verdade, e é ela que dá os minutos. Se a conta não fecha (prazo
+// vencido ou curto demais), voltam os minutos de antes da troca.
+export function settleTodayTime({ goal, weeklyDays, completedSet, books = null, from = new Date() }) {
+  const end = parseGoalDateKey(goal?.endKey)
+  const restore = Number.isFinite(goal?.today?.restore) && goal.today.restore > 0 ? goal.today.restore : null
+  const result = end && end >= startOfDay(from) ? computeGoal({ end, weeklyDays, completedSet, books, from, pauses: goal.pauses }) : null
+  return { goal: withoutTodayTime(goal), minutes: result?.status === 'ok' ? result.minutes : restore }
+}
+
 // A meta que ainda vale: válida e com o prazo de hoje em diante (null se
 // não há meta ou o prazo já passou).
 export function activeGoal(goal, from = new Date()) {

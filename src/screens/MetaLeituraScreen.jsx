@@ -1,6 +1,7 @@
 // MetaLeituraScreen.jsx — "Minha meta de leitura" (pedido dela, 2026-12-15):
 // a pessoa escolhe EM QUANTO TEMPO quer ler a Bíblia (90 dias, 6 meses,
-// 1 ano, 2 anos ou outro prazo) e em que dias da semana lê; o app mostra na
+// 1 ano, 2 anos, outro prazo ou a data exata de término) e em que dias da
+// semana lê; o app mostra na
 // hora quanto fica por dia e quando termina, e ao salvar esse número vira a
 // leitura de cada dia. Vale para o grátis e para o Premium. Push, sem barra
 // de abas. A conta inteira está em src/plan/readingGoalMath.js (pura,
@@ -16,7 +17,7 @@ import { WEEKDAY_ABBR3, WEEKDAY_FULL } from '../routine/weeklyDaysMath'
 import {
   GOAL_PRESETS, MIN_GOAL_DAYS, MAX_GOAL_DAYS, computeGoal, customGoalDays, goalProgress, makeGoal,
   formatDailyMinutes, formatGoalDate, presetLabel, chaptersPerDayText, daysPerWeekText,
-  normalizePauses, pauseRangeText, pauseLength, goalDateKey, parseGoalDateKey,
+  normalizePauses, pauseRangeText, pauseLength, goalDateKey, parseGoalDateKey, goalDaysUntil, goalDateBounds,
 } from '../plan/readingGoalMath'
 
 const FONT = 'var(--font-bento)'
@@ -38,6 +39,9 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
   const [preset, setPreset] = useState('y1')
   const [amount, setAmount] = useState('100')
   const [unit, setUnit] = useState('days')
+  // "Data exata": o dia em que a pessoa quer terminar (pedido dela,
+  // 2026-12-17) — o prazo sai da data, não o contrário.
+  const [endDate, setEndDate] = useState('')
   // Pausas (férias, viagem): intervalos sem leitura. O que falta é
   // distribuído nos outros dias e a data da meta continua a mesma.
   const [pauses, setPauses] = useState([])
@@ -72,6 +76,7 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
         setSavedGoal(g)
         setPauses(normalizePauses(g.pauses))
         if (GOAL_PRESETS.some(p => p.id === g.preset)) setPreset(g.preset)
+        else if (g.preset === 'date') { setPreset('date'); setEndDate(g.endKey) }
         else { setPreset('custom'); setAmount(String(g.days)); setUnit('days') }
       }
       setLoaded(true)
@@ -82,7 +87,11 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
   const todayKey = goalDateKey(new Date())
   // Mantém a data da meta salva? Só se ela ainda não passou.
   const keepGoal = savedGoal && !pickedNew && savedGoal.endKey >= todayKey ? savedGoal : null
-  const goalDays = keepGoal ? keepGoal.days : preset === 'custom' ? customGoalDays(amount, unit) : GOAL_PRESETS.find(p => p.id === preset).days
+  const dateBounds = goalDateBounds()
+  const goalDays = keepGoal ? keepGoal.days
+    : preset === 'custom' ? customGoalDays(amount, unit)
+    : preset === 'date' ? goalDaysUntil(endDate)
+    : GOAL_PRESETS.find(p => p.id === preset).days
   const validDays = goalDays != null && goalDays >= MIN_GOAL_DAYS && goalDays <= MAX_GOAL_DAYS
   const result = useMemo(
     () => (validDays ? computeGoal({ ...(keepGoal ? { end: parseGoalDateKey(keepGoal.endKey) } : { days: goalDays }), weeklyDays: days, completedSet, books, pauses }) : null),
@@ -107,6 +116,12 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
   function pickPreset(id) {
     setPreset(id)
     setPickedNew(true)
+    // A data exata abre na data que já valia (a da meta salva ou a do
+    // prazo que estava escolhido), para a pessoa só ajustar o dia.
+    if (id === 'date' && !endDate) {
+      const start = savedGoal?.endKey >= dateBounds.minKey ? savedGoal.endKey : result?.endKey
+      if (start && start >= dateBounds.minKey && start <= dateBounds.maxKey) setEndDate(start)
+    }
   }
 
   function closePauseForm() {
@@ -124,7 +139,7 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
   function undoRestart() {
     setPickedNew(false)
     setPauses(normalizePauses(savedGoal?.pauses))
-    if (GOAL_PRESETS.some(p => p.id === savedGoal?.preset)) setPreset(savedGoal.preset)
+    if (GOAL_PRESETS.some(p => p.id === savedGoal?.preset) || savedGoal?.preset === 'date') setPreset(savedGoal.preset)
     setRestarted(false)
     setWipe(false)
   }
@@ -209,12 +224,12 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
         <div style={s.card}>
           <p style={s.label}>{M('howLong')}</p>
           <div style={s.options} role="radiogroup" aria-label={M('howLong')}>
-            {[...GOAL_PRESETS.map(p => ({ id: p.id, text: presetLabel(p.id, lang) })), { id: 'custom', text: M('presetCustom') }].map(o => {
+            {[...GOAL_PRESETS.map(p => ({ id: p.id, text: presetLabel(p.id, lang) })), { id: 'custom', text: M('presetCustom') }, { id: 'date', text: M('presetDate') }].map(o => {
               const on = preset === o.id && (!keepGoal || keepGoal.preset === o.id)
               return (
                 <button
                   key={o.id} type="button" role="radio" aria-checked={on}
-                  style={{ ...s.option, ...(o.id === 'custom' ? s.optionWide : {}), ...(on ? s.optionOn : {}) }}
+                  style={{ ...s.option, ...(on ? s.optionOn : {}) }}
                   onClick={() => pickPreset(o.id)}
                 >
                   {o.text}
@@ -237,6 +252,15 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
                 ))}
               </div>
             </div>
+          )}
+          {preset === 'date' && !keepGoal && (
+            <label style={s.dateRow}>
+              <span style={s.dateLabel}>{M('dateLabel')}</span>
+              <input
+                type="date" value={endDate} min={dateBounds.minKey} max={dateBounds.maxKey}
+                onChange={e => setEndDate(e.target.value)} style={s.dateInput} aria-label={M('dateLabel')}
+              />
+            </label>
           )}
         </div>
 
@@ -316,7 +340,9 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
           {!loaded ? (
             <div className="rb-context-skeleton" style={{ height: 78, borderRadius: 12, background: 'rgba(255,255,255,.08)' }} />
           ) : !validDays ? (
-            <p style={s.resultMsg}>{M('invalid', { min: MIN_GOAL_DAYS, max: MAX_GOAL_DAYS / 365 })}</p>
+            <p style={s.resultMsg}>{preset === 'date' && !keepGoal
+              ? M(endDate ? 'dateInvalid' : 'datePick', { min: formatGoalDate(parseGoalDateKey(dateBounds.minKey), lang), max: formatGoalDate(parseGoalDateKey(dateBounds.maxKey), lang) })
+              : M('invalid', { min: MIN_GOAL_DAYS, max: MAX_GOAL_DAYS / 365 })}</p>
           ) : result.status === 'noDays' ? (
             <p style={s.resultMsg}>{M('noDays')}</p>
           ) : result.status === 'done' ? (
@@ -379,7 +405,9 @@ const s = {
   headRight: { fontFamily: FONT, fontSize: 11, fontWeight: 700, color: 'var(--bento-t3)', margin: '0 2px 12px' },
   options: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 },
   option: { height: 48, borderRadius: 15, border: 'none', background: 'var(--bento-line)', fontFamily: FONT, fontSize: 14, fontWeight: 700, color: 'var(--bento-ink)', cursor: 'pointer' },
-  optionWide: { gridColumn: '1 / -1' },
+  dateRow: { display: 'block', marginTop: 8 },
+  dateLabel: { display: 'block', fontFamily: FONT, fontSize: 10.5, fontWeight: 700, color: 'var(--bento-t3)', margin: '0 2px 5px' },
+  dateInput: { width: '100%', height: 48, boxSizing: 'border-box', borderRadius: 15, border: '1.5px solid var(--bento-line)', background: '#fff', padding: '0 12px', fontFamily: FONT, fontSize: 15, fontWeight: 800, color: 'var(--bento-ink)', outline: 'none', WebkitAppearance: 'none', appearance: 'none' },
   optionOn: { background: 'var(--bento-ink)', color: '#fff' },
   customRow: { display: 'flex', gap: 8, marginTop: 8 },
   amount: { width: 84, height: 48, flexShrink: 0, boxSizing: 'border-box', borderRadius: 15, border: '1.5px solid var(--bento-line)', background: '#fff', padding: '0 12px', fontFamily: FONT, fontSize: 16, fontWeight: 800, color: 'var(--bento-ink)', textAlign: 'center', outline: 'none' },

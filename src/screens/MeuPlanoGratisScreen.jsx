@@ -18,7 +18,7 @@ import { dateKey } from '../utils/dateKey'
 import { useIsWide } from '../utils/useIsDesktop'
 import { computeMeuPlano, resolveMinutes, tomorrowCard } from '../meuPlano/meuPlanoMath'
 import { buildPlanCard } from '../hoje/hojeMath'
-import { goalProgress, pauseOn, normalizePauses, formatGoalDate, parseGoalDateKey, formatDailyMinutes, daysPerWeekText } from '../plan/readingGoalMath'
+import { goalProgress, pauseOn, normalizePauses, formatGoalDate, parseGoalDateKey, formatDailyMinutes, daysPerWeekText, activeGoal, todayOverride } from '../plan/readingGoalMath'
 import { upcomingReadings, upcomingRowsText, goalStatusText, sessionMinutes } from '../meuPlano/planoGratisMath'
 
 const FONT = 'var(--font-bento)'
@@ -41,7 +41,9 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
     getStepDays().then(setStepDays).catch(err => { console.error('[meu plano grátis] dias', err); setLoadError(true) })
     getReadingGoal().then(g => setGoal(g ?? null)).catch(err => { console.error('[meu plano grátis] meta', err); setGoal(null) })
   }
-  useEffect(load, [])
+  // (Relê a meta quando a troca de "tempo de hoje" é gravada.)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [session.readingGoalVersion])
 
   const today = new Date()
   const todayIdx = (today.getDay() + 6) % 7
@@ -105,11 +107,15 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   const percent = session.totalChapters ? Math.round((session.chaptersRead / session.totalChapters) * 1000) / 10 : 0
   const fmt = n => Number(n ?? 0).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR')
   const facts = goal && stepDays ? [
-    P('freeGoalUpTo', { min: formatDailyMinutes(minutes.reading) }),
+    // (Com o tempo de hoje trocado, vale o dos outros dias.)
+    P('freeGoalUpTo', { min: formatDailyMinutes(todayOverride(goal)?.others ?? minutes.reading) }),
     daysPerWeekText(stepDays.reading.filter(Boolean).length, lang),
     pauses.length ? P(pauses.length === 1 ? 'freePausesOne' : 'freePausesMany', { n: pauses.length }) : null,
   ].filter(Boolean) : []
   const status = goalStatusText({ progress, pausedUntil, lang })
+  // Hoje com o tempo trocado: as próximas leituras mudam de tamanho
+  // amanhã, então a lista de hoje não valeria.
+  const changedTodayActive = !!(goal && todayOverride(goal))
 
   const blocoMeta = (
     goal && progress ? (
@@ -140,10 +146,27 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
       </div>
     )
   )
+  // "Tempo de hoje": com meta valendo e leitura por fazer, a pessoa muda
+  // quanto lê só hoje — os outros dias absorvem (TempoDeHojeSheet.jsx).
+  const canSetToday = !hasNoPlan && !!activeGoal(goal) && (card.kind === 'before' || card.kind === 'during')
+  const changedToday = goal ? todayOverride(goal) : null
   const blocoHoje = (
-    <CartaoPlano card={card} wide={wide} onOpenPlan={() => handleAction(card.button?.action ?? 'read')} onAction={handleAction} />
+    <>
+      <CartaoPlano card={card} wide={wide} onOpenPlan={() => handleAction(card.button?.action ?? 'read')} onAction={handleAction} />
+      {canSetToday && (
+        <button type="button" style={{ ...s.secondary, marginTop: 0, background: 'var(--bento-card)' }} onClick={() => onNavigate?.('todayTime')}>
+          <AppIcon name="Clock" size={15} strokeWidth={2} color="var(--bento-ink)" />
+          {changedToday ? P('freeTodayChanged', { min: formatDailyMinutes(changedToday.minutes) }) : P('freeTodayChange')}
+        </button>
+      )}
+    </>
   )
-  const blocoProximas = (
+  const blocoProximas = changedTodayActive ? (
+    <div style={s.card}>
+      <p style={s.label}>{P('freeNextLabel')}</p>
+      <p style={s.goalText}>{P('freeNextAfterToday')}</p>
+    </div>
+  ) : (
     nextRows.length > 0 && (
       <div style={s.card}>
         <p style={s.label}>{P('freeNextLabel')}</p>
