@@ -13,7 +13,7 @@
 // `compact`: a versão do celular (cartões no lugar da tabela).
 // `api`: de onde vêm os dados — o padrão é o servidor; a pré-visualização
 // de desenvolvimento (dev/campanhas.jsx) passa dados de exemplo.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { downloadCsvRows } from './csv'
@@ -52,16 +52,20 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   const [currencyPick, setCurrencyPick] = useState('')
   const [dayLimit, setDayLimit] = useState(DAY_PAGE)
 
+  // Só a resposta do último pedido vale (trocar de período rápido deixava
+  // o botão em "7 d" com os números de 90 d).
+  const loadSeq = useRef(0)
   const load = useCallback(() => {
+    const seq = ++loadSeq.current
     setError(false)
-    return api.getCampaignReport({ days }).then(setReport).catch(() => setError(true))
+    return api.getCampaignReport({ days }).then(r => { if (seq === loadSeq.current) setReport(r) }).catch(() => { if (seq === loadSeq.current) setError(true) })
   }, [api, days])
   useEffect(() => { load() }, [load])
   useEffect(() => { setDayLimit(DAY_PAGE) }, [days, view, showArchived])
 
   const rows = useMemo(() => (report?.rows ?? []).filter(r => showArchived || !r.archived), [report, showArchived])
   const archivedCount = (report?.rows ?? []).filter(r => r.archived).length
-  const totals = report?.totals
+  const totals = showArchived ? report?.totals : (report?.totalsActive ?? report?.totals)
   const unknown = report?.unknown
   const currencies = report?.currencies?.length ? report.currencies : ['brl']
   const currency = currencies.includes(currencyPick) ? currencyPick : currencies[0]

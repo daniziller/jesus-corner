@@ -361,7 +361,7 @@ export default function ProfileSheet({
           </button>
           {moreOpen && (
             <div style={s.card}>
-              <Row icon="Crown" label={t('billing.mySubscriptionLabel', undefined, lang)} sub={subscriptionSub(subscription, session.hasPremium, lang)} onPress={handleSubscriptionClick} />
+              <Row icon="Crown" label={t('billing.mySubscriptionLabel', undefined, lang)} sub={subscriptionSub(subscription, session.hasPremium, lang, session.trial)} onPress={handleSubscriptionClick} />
               {session.hasPremium && <Row icon="StickyNote" label={t('nav.notes', undefined, lang)} sub={L('notesLinkSub')} onPress={() => go('notes')} />}
               {session.hasPremium && <Row icon="GraduationCap" label={t('nav.studies', undefined, lang)} sub={L('studiesLinkSub')} onPress={() => go('addStudy')} />}
               <Row

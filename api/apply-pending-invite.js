@@ -31,6 +31,10 @@ export default async function handler(req, res) {
     // viravam curinga e casavam convites de OUTRA pessoa (varredura
     // 2026-10-25; o índice em lower(email) já existe, 0021).
     .eq('email', caller.email.toLowerCase())
+    // Dois convites pendentes para o mesmo e-mail (o admin reenviou): com
+    // maybeSingle isso era erro e o acesso nunca liberava sozinho.
+    .order('created_at', { ascending: true })
+    .limit(1)
     .maybeSingle()
 
   if (fetchErr) {

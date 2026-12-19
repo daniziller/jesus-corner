@@ -13,7 +13,7 @@
 // parâmetros `email` que sobrevivem nas stores antigas existem só pra manter
 // a mesma assinatura de chamada das telas, sem uso real.
 import { supabase } from '../lib/supabaseClient'
-import { computeGuestMergePatch } from './guestMergeMath'
+import { computeGuestMergePatch, ONBOARDING_FIELDS } from './guestMergeMath'
 
 // Exportada (Bloco 2 do redesign) pra que as tabelas novas fora de
 // user_data (session_seconds, chapters_read — ver src/backend/
@@ -132,6 +132,12 @@ export async function migrateGuestRow() {
   if (!userId) return
   const { updated_at, ...guestPatch } = guest
   const serverRow = await fetchRow()
+  // Conta que JÁ tem leitura: as respostas de um onboarding abandonado neste
+  // aparelho (ordem, ponto de partida, minutos, dias) não entram — várias
+  // dessas colunas são vazias de propósito numa conta real, e a fusão
+  // trocava o plano de quem só fez login.
+  const accountInUse = Array.isArray(serverRow?.completed_keys) && serverRow.completed_keys.length > 0
+  if (accountInUse) for (const key of ONBOARDING_FIELDS) delete guestPatch[key]
   const patch = computeGuestMergePatch(guestPatch, serverRow)
   if (Object.keys(patch).length > 0) await updateRow(patch)
   try { localStorage.removeItem(GUEST_KEY) } catch { /* ignora */ }

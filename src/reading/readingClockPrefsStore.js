@@ -1,7 +1,7 @@
 // Preferências do relógio de leitura (35c, bloco "Cronômetro"; 35f/35g
 // usam essas 3 no Bloco 3) — reading_clock_prefs (jsonb, migration 0058).
 // Mesmo padrão fino das outras stores sobre fetchRow/updateRow.
-import { fetchRow, updateRow } from '../backend/userDataStore'
+import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
 
 const DEFAULT_PREFS = { showOnReading: true, warnAtZero: true, askToContinue: true }
 
@@ -10,9 +10,11 @@ export async function getReadingClockPrefs() {
   return { ...DEFAULT_PREFS, ...(row?.reading_clock_prefs ?? {}) }
 }
 
-export async function setReadingClockPrefs(patch) {
-  const row = await fetchRow()
-  const next = { ...DEFAULT_PREFS, ...(row?.reading_clock_prefs ?? {}), ...patch }
-  await updateRow({ reading_clock_prefs: next })
-  return next
+export function setReadingClockPrefs(patch) {
+  return withRowLock(async () => {
+    const row = await fetchRow()
+    const next = { ...DEFAULT_PREFS, ...(row?.reading_clock_prefs ?? {}), ...patch }
+    await updateRow({ reading_clock_prefs: next })
+    return next
+  })
 }

@@ -87,7 +87,9 @@ export default function FolhaFazerPedido({ lang, authUser, hasAI, initialChoice 
       onCreated?.({ id: id ?? null, tagId: chosenTag })
       onClose?.()
     } catch (err) {
-      setError(err.message)
+      // Nunca o erro cru do banco ("row-level security policy…"): quem
+      // está silenciado no grupo lê o motivo; o resto, uma mensagem simples.
+      setError(L(err?.code === '42501' || /row-level security/i.test(err?.message ?? '') ? 'errorNotAllowed' : 'errorSend'))
       setPosting(false)
     }
   }

@@ -15,6 +15,8 @@
 // branca (div#root vazia) pra quem já tinha sessão salva. Um arquivo à
 // parte, sem import nenhum de volta pra GroupsScreen.jsx nem
 // AddFriendsScreen.jsx, elimina o ciclo de vez.
+import { computeBibleProgress } from '../gamification/bibleProgressMath'
+import { formatPct } from '../gamification/format'
 import { useState, useEffect } from 'react'
 import { t } from '../i18n'
 import { getFriendFriendsList, sendFriendRequestByUserId } from '../friends/friendsStore'
@@ -77,7 +79,7 @@ export function FriendProfilePanel({ friendUserId, lang, authUser, myFriendIds, 
     const overall = computeOverallStats(blocks)
     const activeBlock = pickActiveBlock(blocks)
     activeBlockName = lang === 'en' ? activeBlock.nameEn : activeBlock.name
-    biblePercent = overall.biblePercent
+    biblePercent = computeBibleProgress(new Set(summary.completedKeys)).percent
   }
 
   const otherFriends = (friendsOfFriend?.friends ?? []).filter(f => f.userId !== authUser?.id)
@@ -106,7 +108,7 @@ export function FriendProfilePanel({ friendUserId, lang, authUser, myFriendIds, 
       {summary?.isPublic ? (
         <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', gap: 16 }}>
-            <StatItemSmall value={`${biblePercent}%`} label={t('groups.friendBibleLabel', undefined, lang)} />
+            <StatItemSmall value={formatPct(biblePercent ?? 0, lang)} label={t('groups.friendBibleLabel', undefined, lang)} />
             <StatItemSmall value={summary.studiesCompletedCount} label={t('groups.friendStudiesLabel', undefined, lang)} />
             <StatItemSmall value={otherFriends.length} label={t('groups.friendFriendsCountLabel', undefined, lang)} />
           </div>

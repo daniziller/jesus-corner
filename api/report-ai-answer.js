@@ -29,6 +29,11 @@ export default async function handler(req, res) {
   if (typeof question !== 'string' || !question.trim() || !answer || typeof answer !== 'object') {
     return res.status(400).json({ error: 'invalid_payload' })
   }
+  // Limites: a resposta é guardada como veio e vai inteira para a fila de
+  // moderação.
+  if (chapter < 1 || chapter > 150 || verseStart < 1 || verseEnd < verseStart || verseEnd > 200 || JSON.stringify(answer).length > 20000) {
+    return res.status(400).json({ error: 'invalid_payload' })
+  }
 
   const row = {
     user_id: userData.user.id,

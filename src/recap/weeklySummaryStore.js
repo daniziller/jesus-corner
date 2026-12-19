@@ -3,7 +3,7 @@
 // só lê o histórico já pronto pra alimentar as três telas e o seletor
 // "Semanas ▾". Mesmo padrão fino de monthlyRecapStore.js sobre
 // fetchRow/user_data.
-import { fetchRow, updateRow } from '../backend/userDataStore'
+import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
 
 // Mais recente primeiro (já é a ordem gravada pelo cron).
 export async function getWeeklySummaries() {
@@ -15,9 +15,11 @@ export async function getWeeklySummaries() {
 // vez só por semana, mesmo padrão de markRecapShown em monthlyRecapStore.js
 // (__shown guardado dentro do próprio array via uma marca no item, não uma
 // segunda lista, pra não precisar de outra migração).
-export async function markWeeklySummarySeen(weekKey) {
-  const summaries = await getWeeklySummaries()
-  const next = summaries.map(s => s.weekKey === weekKey ? { ...s, seen: true } : s)
-  await updateRow({ weekly_summaries: next })
-  return next
+export function markWeeklySummarySeen(weekKey) {
+  return withRowLock(async () => {
+    const summaries = await getWeeklySummaries()
+    const next = summaries.map(s => s.weekKey === weekKey ? { ...s, seen: true } : s)
+    await updateRow({ weekly_summaries: next })
+    return next
+  })
 }

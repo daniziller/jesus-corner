@@ -488,7 +488,7 @@ function UsersSection({ lang, onNavigate }) {
   const [loadingDetail, setLoadingDetail] = useState(false)
 
   useEffect(() => {
-    if (!query.trim()) { setResults([]); return }
+    if (!query.trim()) { setResults([]); setSearching(false); return }
     let cancelled = false
     setSearching(true)
     const timer = setTimeout(() => {
@@ -790,7 +790,7 @@ function BroadcastSection({ lang }) {
   }, [recipientMode])
 
   useEffect(() => {
-    if (recipientMode !== 'user' || !userQuery.trim()) { setUserResults([]); return }
+    if (recipientMode !== 'user' || !userQuery.trim()) { setUserResults([]); setSearchingUser(false); return }
     let cancelled = false
     setSearchingUser(true)
     const timer = setTimeout(() => {
@@ -1551,7 +1551,7 @@ function ModerationCaseCard({ detail, lang }) {
           </div>
           <div style={{ ...styles.userDetailStatBox, background: 'var(--bento-sand)' }}>
             <p style={styles.replyPreviewLabel}>{M('historyLabel')}</p>
-            <p style={styles.replyPreviewBody}>{M('priorReports', { n: detail.priorReportsCount })}</p>
+            <p style={styles.replyPreviewBody}>{M('priorReports', { n: (detail.priorReportsCount ?? 0) + 1 })}</p>
           </div>
         </div>
       </div>
@@ -1602,11 +1602,17 @@ function GroupsAdminSection({ lang }) {
     setChangingAdmin(false)
     setMessagingAdmin(false)
     setWallOpen(false)
-    getAdminGroupDetail(selectedId).then(setDetail).catch(err => setError(err.message))
+    // Só a resposta do grupo selecionado vale: uma resposta atrasada do
+    // grupo anterior mostrava o nome de um e a ação caía no outro.
+    let cancelled = false
+    getAdminGroupDetail(selectedId).then(d => { if (!cancelled) setDetail(d) }).catch(err => { if (!cancelled) setError(err.message) })
+    return () => { cancelled = true }
   }, [selectedId])
 
   async function runAction(action, extra) {
     if (!selectedId || busy) return
+    // O painel tem de estar mostrando o mesmo grupo em que a ação cai.
+    if (detail?.id && detail.id !== selectedId) return
     setBusy(true)
     setError('')
     try {
@@ -1620,7 +1626,7 @@ function GroupsAdminSection({ lang }) {
         setTimeout(() => { setMessageSent(false); setMessagingAdmin(false) }, 1400)
       }
       reload()
-      if (selectedId && action !== 'end_group') getAdminGroupDetail(selectedId).then(setDetail)
+      if (selectedId && action !== 'end_group') { const id = selectedId; getAdminGroupDetail(id).then(d => { if (d?.id === id || !d?.id) setDetail(d) }).catch(() => {}) }
     } catch (err) {
       setError(err.message)
     } finally {

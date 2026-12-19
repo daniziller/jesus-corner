@@ -412,20 +412,28 @@ export function goalFromDailyMinutes({ minutes, weeklyDays, completedSet, books 
 
 // "Hoje não vou ler": hoje vira uma pausa de um dia — a leitura passa para
 // os outros dias e a data da meta continua a mesma.
+// goal.skip guarda o dia pulado: a pausa de hoje pode ter se juntado a
+// umas férias que começam amanhã (normalizePauses emenda dias vizinhos), e
+// ainda assim "hoje" tem de poder ser desfeito sem apagar as férias.
 export function todayOnlyPause(goal, from = new Date()) {
   const key = goalDateKey(from)
   const p = pauseOn(goal?.pauses, from)
-  return p && p.startKey === key && p.endKey === key ? p : null
+  if (!p) return null
+  if (p.startKey === key && p.endKey === key) return p
+  return goal?.skip === key && p.startKey === key ? p : null
 }
 export function withTodaySkipped(goal, from = new Date()) {
   const key = goalDateKey(from)
-  return { ...withoutTodayTime(goal), pauses: normalizePauses([...(goal?.pauses ?? []), { startKey: key, endKey: key }], from) }
+  return { ...withoutTodayTime(goal), skip: key, pauses: normalizePauses([...(goal?.pauses ?? []), { startKey: key, endKey: key }], from) }
 }
 export function withoutTodaySkipped(goal, from = new Date()) {
-  if (!todayOnlyPause(goal, from)) return goal
+  const mine = todayOnlyPause(goal, from)
+  if (!mine) return goal
   const key = goalDateKey(from)
-  const rest = (goal.pauses ?? []).filter(p => !(p.startKey === key && p.endKey === key))
-  const { pauses: _pauses, ...base } = goal
+  const tomorrow = goalDateKey(new Date(startOfDay(from).getFullYear(), startOfDay(from).getMonth(), startOfDay(from).getDate() + 1))
+  // Só hoje sai: uma pausa emendada continua de amanhã em diante.
+  const rest = (goal.pauses ?? []).flatMap(p => (p !== mine ? [p] : p.endKey > key ? [{ startKey: tomorrow, endKey: p.endKey }] : []))
+  const { pauses: _pauses, skip: _skip, ...base } = goal
   return rest.length ? { ...base, pauses: rest } : base
 }
 

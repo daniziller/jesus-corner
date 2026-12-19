@@ -130,16 +130,13 @@ export async function getGroupDetail(groupId) {
 // getPendingGroupInvites: aqui é o MODERADOR que consulta os pedidos de
 // OUTRAS pessoas pro grupo dele, não a própria pessoa vendo seus convites.
 export async function getPendingJoinRequests(groupId) {
-  const { data, error } = await supabase
-    .from('reading_group_members')
-    .select('user_id, created_at, member:profiles!reading_group_members_user_id_fkey(name)')
-    .eq('group_id', groupId)
-    .eq('status', 'requested')
-    .order('created_at', { ascending: true })
+  // Pela função (migração 0111): o perfil de quem ainda não é do grupo não
+  // é visível ao moderador pela tabela, e o pedido chegava sem nome.
+  const { data, error } = await supabase.rpc('get_group_join_requests', { target_group_id: groupId })
   if (error) throw new Error(error.message)
   return (data ?? []).map(r => ({
     userId: r.user_id,
-    name: r.member?.name ?? '',
+    name: r.name ?? '',
     requestedAt: r.created_at,
   }))
 }

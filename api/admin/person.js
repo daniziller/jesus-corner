@@ -54,6 +54,7 @@ async function personDetail(res, userId) {
     subscription: sub ? {
       status: sub.status, plan: sub.plan, tier: sub.tier, accessType: sub.access_type,
       currentPeriodEnd: sub.current_period_end, createdAt: sub.created_at,
+      currency: sub.currency, amountCents: sub.amount_cents,
     } : null,
     progress: {
       streak: userData ? computeRoutineStreak(userData.daily_routine ?? {}, brazilReferenceDate()) : 0,

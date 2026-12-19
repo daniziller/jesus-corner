@@ -139,7 +139,8 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'invalid_passage' })
   }
   const bookNameForFolder = cleanLang === 'en' ? BOOK_EN_BY_PT[book] : book
-  if (!Number.isInteger(chapter) || !Number.isInteger(verseStart) || !Number.isInteger(verseEnd) || verseStart > verseEnd) {
+  if (!Number.isInteger(chapter) || !Number.isInteger(verseStart) || !Number.isInteger(verseEnd) || verseStart > verseEnd
+    || chapter < 1 || chapter > 150 || verseStart < 1 || verseEnd - verseStart > 200) {
     return res.status(400).json({ error: 'invalid_passage' })
   }
   if (!cleanQuestion || cleanQuestion.length > MAX_QUESTION_LENGTH) {

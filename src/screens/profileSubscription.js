@@ -23,11 +23,17 @@ export function canManageSubscription(subscription, nowMs = Date.now()) {
 // O texto embaixo de "Minha assinatura". Ficava copiado nas duas telas e
 // as cópias já divergiram: a folha do celular seguia mostrando o valor
 // mensal de uma assinatura cancelada (2026-11-19).
-export function subscriptionSub(subscription, hasPremium, lang) {
+export function subscriptionSub(subscription, hasPremium, lang, trial = null) {
   if (subscription?.access_type === 'free') return t('billing.subscriptionFreeSub', undefined, lang)
   if (subscription?.access_type === 'lifetime') return t('billing.subscriptionLifetimeSub', undefined, lang)
   if (!hasPremium) return t('billing.subscriptionUpgradeSub', undefined, lang)
   const tierName = t('billing.tiers.premium', undefined, lang)
+  // No teste grátis não há assinatura para gerenciar: o Perfil diz o mesmo
+  // que o aviso do Hoje.
+  if (trial && !subscription) {
+    const date = trial.endsAt ? new Date(trial.endsAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'short' }) : ''
+    return date ? t('billing.subscriptionTrialSub', { date }, lang) : t('billing.subscriptionTrialSubNoDate', undefined, lang)
+  }
   // Cancelada, valendo até o fim do período.
   if (isCancelScheduled(subscription) && subscription.current_period_end) {
     const date = new Date(subscription.current_period_end).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'short' })
