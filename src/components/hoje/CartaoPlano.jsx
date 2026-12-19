@@ -133,8 +133,9 @@ const s = {
   rowRight: { flexShrink: 0, fontFamily: FONT, fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,.6)' },
   primary: { ...btn, background: 'var(--bento-accent)', color: 'var(--bento-ink)' },
   secondary: { ...btn, background: 'rgba(255,255,255,.08)', color: '#fff' },
-  extras: { display: 'flex', gap: 8, marginTop: 8 },
-  extra: { flex: 1, minWidth: 0, height: 40, borderRadius: 14, border: 'none', background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'rgba(255,255,255,.8)', cursor: 'pointer', whiteSpace: 'nowrap' },
+  // Com três botões, o terceiro desce e ocupa a linha inteira.
+  extras: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  extra: { flex: '1 1 calc(50% - 4px)', minWidth: 0, height: 40, borderRadius: 14, border: 'none', background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'rgba(255,255,255,.8)', cursor: 'pointer', whiteSpace: 'nowrap' },
   // ── Laptop (wide) ──
   cardWide: { padding: '22px 24px 24px' },
   actionsWide: { display: 'flex', gap: 8, alignItems: 'stretch', marginTop: 4 },

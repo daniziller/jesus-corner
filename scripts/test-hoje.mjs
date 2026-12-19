@@ -104,6 +104,8 @@ check('nada feito: botão laranja "Abrir meu plano" → Meu Plano, com "Ajustar 
   label: 'Abrir meu plano', primary: true, arrow: true, action: 'plan',
   extras: [{ label: 'Ajustar plano', icon: 'SlidersHorizontal', action: 'adjust' }, { label: 'Modo mãos-livres', icon: 'AudioLines', action: 'listen' }],
 })
+check('com "tempo de hoje": um terceiro botão menor', planButton('before', 'pt', true).extras.map(x => [x.label, x.action]), [['Ajustar plano', 'adjust'], ['Modo mãos-livres', 'listen'], ['Tempo de hoje', 'todayTime']])
+check('depois de feito, sem botões menores (nem o de hoje)', planButton('done', 'pt', true).extras, undefined)
 check('em inglês: "Open my plan" / "Adjust plan" / "Hands-free mode"', [planButton('before', 'en').label, ...planButton('before', 'en').extras.map(x => x.label)], ['Open my plan', 'Adjust plan', 'Hands-free mode'])
 check('nada feito: três linhas abertas, minutos à direita', nada.steps.map(s => [s.name, s.detail, s.done, s.right]), [['Oração', 'ACTS', false, '10 min'], ['Leitura', 'Gênesis 42', false, '15 min'], ['Reflexão', 'com perguntas', false, '8 min']])
 

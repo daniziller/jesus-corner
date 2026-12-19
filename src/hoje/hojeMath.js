@@ -109,6 +109,7 @@ const PLAN_EXTRAS = [
   { labelKey: 'btnAdjust', icon: 'SlidersHorizontal', action: 'adjust' },
   { labelKey: 'btnListen', icon: 'AudioLines', action: 'listen' },
 ]
+const PLAN_TODAY_EXTRA = { labelKey: 'freeBtnToday', icon: 'Clock', action: 'todayTime' }
 const PLAN_BUTTONS = {
   before: { labelKey: 'btnOpen', primary: true, arrow: true, action: 'plan', extras: true },
   during: { labelKey: 'btnContinue', primary: true, arrow: true, action: 'plan', extras: true },
@@ -117,12 +118,15 @@ const PLAN_BUTTONS = {
   noPlan: { labelKey: 'btnCreate', primary: true, arrow: true, action: 'adjust' },
   error: { labelKey: 'btnRetry', primary: false, arrow: false, action: 'retry' },
 }
-export function planButton(kind, lang = 'pt') {
+// `todayTime`: acrescenta "Tempo de hoje" (TempoDeHojeSheet.jsx) aos dois
+// menores — pedido dela, 2026-12-19: o Premium também muda o tempo de hoje
+// direto do cartão.
+export function planButton(kind, lang = 'pt', todayTime = false) {
   const b = PLAN_BUTTONS[kind]
   if (!b) return null
   const { labelKey, extras, ...rest } = b
   const out = { label: tx(lang, labelKey), ...rest }
-  if (extras) out.extras = PLAN_EXTRAS.map(({ labelKey: k, ...e }) => ({ label: tx(lang, k), ...e }))
+  if (extras) out.extras = [...PLAN_EXTRAS, ...(todayTime ? [PLAN_TODAY_EXTRA] : [])].map(({ labelKey: k, ...e }) => ({ label: tx(lang, k), ...e }))
   return out
 }
 
@@ -226,7 +230,7 @@ export function buildPlanCard({ loadError, stepDays, routineModules, state, ctx,
     right: planHeaderRight(kind, state, lang),
     line: planLine(kind, nextWeekdayIdx, lang),
     steps: withSteps ? planSteps(state, ctx, lang) : [],
-    button: planButton(kind, lang),
+    button: planButton(kind, lang, !!ctx.canSetToday),
   }
 }
 

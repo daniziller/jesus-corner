@@ -324,7 +324,7 @@ export default function HomeScreen({
       goalLine: freeGoalLine,
       // O cartão oferece "Tempo de hoje" (sem meta ainda, a folha leva
       // para escolher uma).
-      canSetToday: freePlan && !hasNoPlan,
+      canSetToday: !hasNoPlan,
       // Hoje dentro de uma pausa da meta (férias): o cartão diz até quando.
       pausedUntil: pauseToday ? formatGoalDate(parseGoalDateKey(pauseToday.endKey), lang) : '',
       // Os minutos do trecho de hoje de verdade (livro curto e fim de livro
