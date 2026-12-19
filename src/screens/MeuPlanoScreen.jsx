@@ -245,6 +245,20 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
         </button>
       )}
 
+      {/* "Tempo de leitura de hoje" (TempoDeHojeSheet.jsx): ler menos ou
+          mais só hoje; a meta redistribui o resto. Sem meta ainda, a folha
+          leva para escolher uma. */}
+      {!studyOnly && !hasNoPlan && (
+        <button type="button" style={{ ...s.planRow, padding: '14px 18px' }} onClick={() => onNavigate?.('todayTime')}>
+          <AppIcon name="Clock" size={17} strokeWidth={2} color="var(--bento-ink)" />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={s.planTitle}>{P('todayRow')}</span>
+            <span style={s.planLine}>{P('todayRowSub')}</span>
+          </span>
+          <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
+        </button>
+      )}
+
       <div style={s.studiesCard}>
         <button type="button" style={{ ...s.studiesRow, height: 56, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('addStudy')}>
           <span style={{ flex: 1, minWidth: 0 }}>
