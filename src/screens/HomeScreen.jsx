@@ -315,8 +315,8 @@ export default function HomeScreen({
     return finishDateLabel ? translate('hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
   }, [freePlan, hasNoPlan, stepDays, readingGoal, completedSet, planMinutes.reading, session.planBooks, lang])
   const pauseToday = freePlan && readingGoal ? pauseOn(readingGoal.pauses) : null
-  const todayReadingTitle = todaySession && !todaySession.needsThemePick && todaySession.type !== 'reflection'
-    ? (lang === 'en' ? (todaySession.titleEn || todaySession.title) : todaySession.title) : ''
+  // Só o que falta ler do trecho (readingTimes.js) — o par dos minutos.
+  const todayReadingTitle = session.todayReadingTitle ?? ''
   const planCard = buildPlanCard({
     loadError: stepDaysLoadError, stepDays, routineModules: cardModules, state: planState, free: freePlan,
     ctx: {

@@ -41,7 +41,7 @@ export default function BlessingScreen({ session, stepMinutes, onContinueSession
     return null
   }
   function stepDetail(k) {
-    if (k === 'reading' && !hasNoPlan) return todaySession?.title ?? null
+    if (k === 'reading' && !hasNoPlan) return session.todayReadingTitle || (todaySession?.title ?? null)
     return null
   }
 

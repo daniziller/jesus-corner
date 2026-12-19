@@ -145,7 +145,7 @@ import MeuPlanoGratisScreen from './screens/MeuPlanoGratisScreen'
 import MetaLeituraScreen from './screens/MetaLeituraScreen'
 import { getReadingGoal, setReadingGoal as persistReadingGoal } from './plan/readingGoalStore'
 import { staleTodayOverride, settleTodayTime, goalDateKey, todaySplitPoints, activeGoal, todayOverride, computeGoal, parseGoalDateKey } from './plan/readingGoalMath'
-import { todayReadingMinutes, nextReadingMinutes } from './plan/readingTimes'
+import { todayReadingMinutes, nextReadingMinutes, unreadPassageTitle } from './plan/readingTimes'
 import TempoDeHojeSheet from './components/plano/TempoDeHojeSheet'
 import AjustarPlanoScreen from './screens/AjustarPlanoScreen'
 import { getGroupMessagesSummary } from './groups/messagesStore'
@@ -3633,6 +3633,9 @@ export default function App() {
   {
     const entry = dailyRoutine?.[dateKey()] ?? null
     session.todayReadingMinutes = todayReadingMinutes({ todaySession: session.todaySession, dayEntry: entry, fallback: session.plan?.readingMinutes ?? null, completedSet })
+    // O título do trecho de hoje, só com o que falta ler.
+    session.todayReadingTitle = session.todaySession && !session.todaySession.needsThemePick && session.todaySession.type !== 'reflection'
+      ? unreadPassageTitle(session.todaySession, completedSet, session.lang) : ''
     session.nextReadingMinutes = nextReadingMinutes({ upcoming: readingAltPlan || planId === 'none' ? null : upcomingReadingSessions, readingDoneToday: !!entry?.reading, fallback: session.plan?.readingMinutes ?? null, completedSet })
   }
   session.guided = guidedFlow

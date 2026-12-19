@@ -68,8 +68,8 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
 
   // O cartão de hoje: o mesmo do Hoje, sem a linha e o botão da meta (a
   // meta tem o cartão dela logo acima).
-  const todayTitle = todaySession && !todaySession.needsThemePick && todaySession.type !== 'reflection'
-    ? (lang === 'en' ? (todaySession.titleEn || todaySession.title) : todaySession.title) : ''
+  // (Só o que falta ler do trecho — readingTimes.js.)
+  const todayTitle = session.todayReadingTitle ?? ''
   const fullCard = buildPlanCard({
     loadError, stepDays, routineModules: READING_ONLY, state, free: true,
     ctx: { readingPassage: hasNoPlan ? '' : todayTitle, readingDonePassage: '', goalLine: '', pausedUntil, readingMinutes: session.todayReadingMinutes ?? sessionMinutes(todaySession) },
