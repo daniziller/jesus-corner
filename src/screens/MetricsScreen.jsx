@@ -28,7 +28,9 @@ import { getAllChapterReadRows } from '../bible/chapterReadLog'
 import { getDailyRoutine } from '../routine/dailyRoutineStore'
 import { getStepDays } from '../routine/stepDaysStore'
 import { periodRange, mostCommonHour, hourRangeLabel, chaptersReadInPeriod, reflectionDaysInPeriod, splitHoursMinutes } from '../metrics/metricsSummary'
-import { countChaptersRead, totalBibleChapters, computeProjection, formatYearsMonths } from '../plan/readingProjection'
+import { countChaptersRead, totalBibleChapters, formatYearsMonths } from '../plan/readingProjection'
+import { planFinish } from '../plan/readingTimes'
+import { getReadingGoal } from '../plan/readingGoalStore'
 import { computeCompletedBooks } from '../utils/progress'
 import { formatInt, formatPct } from '../gamification/format'
 
@@ -98,8 +100,16 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
   // cima continua falando da Bíblia inteira, então a frase da previsão diz
   // "no seu plano" pra não parecer o mesmo número.
   const planBooks = Array.isArray(session.planBooks) ? session.planBooks : null
+  // Com meta de leitura, o tempo que falta é o da meta — a mesma data do
+  // Meu Plano e de Minha meta de leitura (planFinish, readingTimes.js).
+  const [readingGoal, setReadingGoal] = useState(null)
+  useEffect(() => {
+    let alive = true
+    getReadingGoal().then(g => { if (alive) setReadingGoal(g ?? null) }).catch(() => {})
+    return () => { alive = false }
+  }, [session.readingGoalVersion])
   const projection = weeklyDays
-    ? computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang, books: planBooks })
+    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet, readingMinutesPerDay, weeklyDays, lang, books: planBooks })
     : null
 
   const avgSeconds = useMemo(() => averageSessionSeconds(sessionRows, sinceDate, untilDate), [sessionRows, sinceDate, untilDate])

@@ -14,6 +14,7 @@
 // Puro, sem I/O nem React — testado em scripts/test-meta-leitura.mjs.
 import { BIBLE_BLOCKS, WORDS_PER_MINUTE } from '../data/bibleBlocks.js'
 import { buildBookSessions } from '../data/dynamicSessions.js'
+import { getChapterWords } from '../data/chapterWordCounts.js'
 import { tr, trN } from '../i18n/tr.js'
 
 // As metas prontas da tela. `days` é o prazo em dias corridos.
@@ -297,39 +298,57 @@ export function isGoalReadingDay(goal, weeklyDays, from = new Date()) {
 //   status 'noDays'   — nenhum dia de leitura marcado.
 // `todayReads`: os minutos de verdade do trecho de hoje (fim de livro e
 // livro curto dão menos que o pedido).
-export function previewTodayTime({ goal, todayMinutes, weeklyDays, completedSet, books = null, todayBook = null, from = new Date() }) {
+export function previewTodayTime({ goal, todayMinutes, weeklyDays, completedSet, books = null, todayBook = null, split = null, from = new Date() }) {
   const end = parseGoalDateKey(goal?.endKey)
   if (!end || !(todayMinutes > 0)) return null
   const order = books ?? ALL_BOOKS
   const sequence = todayBook && order.includes(todayBook) ? [todayBook, ...order.filter(b => b !== todayBook)] : order
   const after = new Set(completedSet)
   let todayReads = 0
+  let usedSplit = null
   for (const book of sequence) {
-    const session = buildBookSessions(book, todayMinutes * WORDS_PER_MINUTE, 1).sessions.find(x => {
+    const chapterWords = getChapterWords(book)
+    const first = chapterWords.findIndex((_, i) => !completedSet.has(`${book}:${i + 1}`)) + 1
+    if (!first) continue
+    // O trecho de hoje começa ONDE A PESSOA ESTÁ (o primeiro capítulo por
+    // ler), não numa divisão contada do capítulo 1 — senão "no máximo 35
+    // min" podia virar um resto de 8 min. `split` é o ponto já guardado
+    // numa troca feita mais cedo hoje (goal.today.split).
+    const splitAt = split?.book === book && split.chapter > 0 ? split.chapter : first
+    const session = buildBookSessions(book, todayMinutes * WORDS_PER_MINUTE, 1, splitAt > 1 ? splitAt : null).sessions.find(x => {
       if (x.type === 'reflection') return false
       for (let ch = x.chStart; ch <= x.chEnd; ch++) if (!completedSet.has(`${book}:${ch}`)) return true
       return false
     })
     if (!session) continue
-    const span = session.chEnd - session.chStart + 1
+    // As palavras dos capítulos que FALTAM — a mesma conta do cartão de
+    // hoje (unreadPassageMinutes, readingTimes.js).
     let left = 0
     for (let ch = session.chStart; ch <= session.chEnd; ch++) {
-      if (!completedSet.has(`${book}:${ch}`)) left++
+      if (!completedSet.has(`${book}:${ch}`)) left += chapterWords[ch - 1] ?? 0
       after.add(`${book}:${ch}`)
     }
-    todayReads = Math.max(1, Math.round(((session.words / span) * left) / WORDS_PER_MINUTE))
+    todayReads = Math.max(1, Math.round(left / WORDS_PER_MINUTE))
+    usedSplit = { book, chapter: splitAt }
     break
   }
   const tomorrow = startOfDay(from)
   tomorrow.setDate(tomorrow.getDate() + 1)
   const rest = computeGoal({ end, weeklyDays, completedSet: after, books, from: tomorrow, pauses: goal.pauses })
-  return { ...rest, todayMinutes, todayReads }
+  return { ...rest, todayMinutes, todayReads, split: usedSplit }
 }
 
 // A meta com (ou sem) a troca de hoje.
-// `others`: os minutos dos outros dias que a prévia calculou.
-export function withTodayTime(goal, { minutes, restore, others = null, from = new Date() }) {
-  return { ...goal, today: { key: goalDateKey(from), minutes, restore, ...(others ? { others } : {}) } }
+// `others`: os minutos dos outros dias que a prévia calculou. `split`: o
+// capítulo em que o trecho de hoje começa ({ book, chapter }, da prévia).
+export function withTodayTime(goal, { minutes, restore, others = null, split = null, from = new Date() }) {
+  return { ...goal, today: { key: goalDateKey(from), minutes, restore, ...(others ? { others } : {}), ...(split?.book && split.chapter > 1 ? { split: { book: split.book, chapter: split.chapter } } : {}) } }
+}
+// Onde a divisão em sessões recomeça HOJE, com o tempo de hoje trocado:
+// { [livro]: capítulo } (o formato de splitPointsFor), ou null.
+export function todaySplitPoints(goal, from = new Date()) {
+  const split = todayOverride(goal, from)?.split
+  return split?.book && split.chapter > 1 ? { [split.book]: split.chapter } : null
 }
 export function withoutTodayTime(goal) {
   if (!goal) return goal

@@ -12,6 +12,7 @@ import { getStepDays } from '../routine/stepDaysStore'
 import { computeProjection } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
 import { activeGoal, goalProgress, pauseOn, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
+import { planPace, minutesForToday } from '../plan/readingTimes'
 import { goalStatusText } from '../meuPlano/planoGratisMath'
 import { getUseLearnedPace } from '../reading/readingPaceStore'
 import { getMyReminderSchedule } from '../notifications/pushStore'
@@ -40,7 +41,22 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
   }, [])
 
   const minutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
-  const rows = useMemo(() => (stepDays ? computeWeekRows({ stepDays, routineModules, minutes, dailyRoutine, lang }) : []), [stepDays, routineModules, minutes, dailyRoutine, lang])
+  // A semana: cada dia soma a MÉDIA da leitura (o número do plano) e hoje,
+  // o trecho de hoje de verdade — os mesmos números do Meu Plano e do Hoje
+  // (src/plan/readingTimes.js). `minutes.reading` é só o teto da sessão.
+  const pace = useMemo(
+    () => (hasNoPlan ? null : planPace({ cap: minutes.reading, goal, completedSet, books: session.planBooks ?? null })),
+    [hasNoPlan, minutes.reading, goal, completedSet, session.planBooks],
+  )
+  const rows = useMemo(
+    () => (stepDays ? computeWeekRows({
+      stepDays, routineModules, dailyRoutine, lang,
+      minutes: pace ? { ...minutes, reading: pace.average } : minutes,
+      todayMinutes: minutesForToday(minutes, session),
+    }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stepDays, routineModules, minutes, pace, session.todayReadingMinutes, dailyRoutine, lang],
+  )
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
   const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks }) : null
   // Com meta de leitura, a data é a combinada (e a tela diz se está em dia).

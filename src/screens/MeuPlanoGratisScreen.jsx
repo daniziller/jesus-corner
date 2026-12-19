@@ -20,6 +20,7 @@ import { computeMeuPlano, resolveMinutes, tomorrowCard } from '../meuPlano/meuPl
 import { buildPlanCard } from '../hoje/hojeMath'
 import { goalProgress, pauseOn, normalizePauses, formatGoalDate, parseGoalDateKey, formatDailyMinutes, daysPerWeekText, todayOverride } from '../plan/readingGoalMath'
 import { upcomingReadings, upcomingRowsText, goalStatusText, sessionMinutes } from '../meuPlano/planoGratisMath'
+import { minutesForToday, planPace } from '../plan/readingTimes'
 
 const FONT = 'var(--font-bento)'
 const READING_ONLY = ['reading']
@@ -47,11 +48,14 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
 
   const today = new Date()
   const todayIdx = (today.getDay() + 6) % 7
+  // `minutes`: o tamanho das sessões (a conta da meta). O cartão mostra o
+  // trecho de hoje de verdade (src/plan/readingTimes.js).
   const minutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
+  const todayMinutes = useMemo(() => minutesForToday(minutes, session), [minutes, session.todayReadingMinutes])
   const state = useMemo(
-    () => (stepDays ? computeMeuPlano({ routineModules: READING_ONLY, stepDays, minutes, dayEntry: dailyRoutine?.[dateKey(today)], todayIdx }) : null),
+    () => (stepDays ? computeMeuPlano({ routineModules: READING_ONLY, stepDays, minutes: todayMinutes, dayEntry: dailyRoutine?.[dateKey(today)], todayIdx }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stepDays, minutes, dailyRoutine, todayIdx],
+    [stepDays, todayMinutes, dailyRoutine, todayIdx],
   )
   const books = session.planBooks ?? null
   const progress = useMemo(
@@ -68,7 +72,7 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
     ? (lang === 'en' ? (todaySession.titleEn || todaySession.title) : todaySession.title) : ''
   const fullCard = buildPlanCard({
     loadError, stepDays, routineModules: READING_ONLY, state, free: true,
-    ctx: { readingPassage: hasNoPlan ? '' : todayTitle, readingDonePassage: '', goalLine: '', pausedUntil, readingMinutes: sessionMinutes(todaySession) },
+    ctx: { readingPassage: hasNoPlan ? '' : todayTitle, readingDonePassage: '', goalLine: '', pausedUntil, readingMinutes: session.todayReadingMinutes ?? sessionMinutes(todaySession) },
     nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: READING_ONLY, stepDays, minutes, todayIdx })?.weekdayIdx ?? null) : null,
     lang,
   })
@@ -90,7 +94,7 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
     const rows = upcomingReadings({ sessions: upcomingSessions, weeklyDays: stepDays.reading, pauses: goal?.pauses, skipToday: fullCard.kind === 'done' })
     const list = todayPending ? rows.filter(r => !(r.kind === 'reading' && r.isToday)) : rows
     // Uma pausa no fim da lista, sem leitura depois, não diz nada.
-    const text = upcomingRowsText(list, lang)
+    const text = upcomingRowsText(list, lang, new Date(), completedSet)
     let readings = 0
     const cut = []
     for (const row of text) {
@@ -106,9 +110,14 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   // Pelos capítulos (o mesmo número da linha), não pelas sessões.
   const percent = session.totalChapters ? Math.round((session.chaptersRead / session.totalChapters) * 1000) / 10 : 0
   const fmt = n => Number(n ?? 0).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR')
+  const pace = useMemo(
+    () => (goal && !hasNoPlan ? planPace({ cap: minutes.reading, goal, completedSet, books }) : null),
+    [goal, hasNoPlan, minutes.reading, completedSet, books],
+  )
   const facts = goal && stepDays ? [
-    // (Com o tempo de hoje trocado, vale o dos outros dias.)
-    P('freeGoalUpTo', { min: formatDailyMinutes(todayOverride(goal)?.others ?? minutes.reading) }),
+    // A MÉDIA por dia — o mesmo número de Minha meta de leitura. (Com o
+    // tempo de hoje trocado, a dos outros dias.)
+    pace ? P('freeGoalAbout', { min: formatDailyMinutes(pace.average) }) : null,
     daysPerWeekText(stepDays.reading.filter(Boolean).length, lang),
     pauses.length ? P(pauses.length === 1 ? 'freePausesOne' : 'freePausesMany', { n: pauses.length }) : null,
   ].filter(Boolean) : []

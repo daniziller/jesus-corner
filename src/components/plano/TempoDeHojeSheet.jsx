@@ -22,7 +22,10 @@ import {
 } from '../../plan/readingGoalMath'
 
 const FONT = 'var(--font-bento)'
-const snap = n => Math.min(MAX_READING_MINUTES, Math.max(TODAY_MINUTES_MIN, Math.round(n / TODAY_MINUTES_STEP) * TODAY_MINUTES_STEP))
+const clamp = n => Math.min(MAX_READING_MINUTES, Math.max(TODAY_MINUTES_MIN, n))
+// − e + andam de 5 em 5 a partir do número de hoje (34 → 30 ou 35).
+const stepDown = n => clamp((Math.ceil(n / TODAY_MINUTES_STEP) - 1) * TODAY_MINUTES_STEP)
+const stepUp = n => clamp((Math.floor(n / TODAY_MINUTES_STEP) + 1) * TODAY_MINUTES_STEP)
 
 export default function TempoDeHojeSheet({ session, completedSet, stepMinutes, stepDays: stepDaysProp, onSave, onOpenGoal, onClose }) {
   const { lang, plan, planBooks, todaySession } = session
@@ -31,6 +34,9 @@ export default function TempoDeHojeSheet({ session, completedSet, stepMinutes, s
   const [goal, setGoal] = useState(undefined) // undefined = carregando
   const [stepDays, setStepDays] = useState(stepDaysProp ?? null)
   const [minutes, setMinutes] = useState(null)
+  // A folha abre mostrando a leitura de hoje COMO ESTÁ (o mesmo número do
+  // cartão); a prévia da troca só entra quando a pessoa mexe no tempo.
+  const [touched, setTouched] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
   const current = resolveMinutes(stepMinutes, plan).reading
@@ -42,11 +48,12 @@ export default function TempoDeHojeSheet({ session, completedSet, stepMinutes, s
       const active = g.status === 'fulfilled' ? activeGoal(g.value) : null
       const days = sd.status === 'fulfilled' ? sd.value : null
       if (days) setStepDays(days)
-      // Abre no tempo do trecho de hoje (arredondado para cima), não no
-      // tamanho máximo da sessão: é o número que a pessoa reconhece.
-      const now = active && days ? previewTodayTime({ goal: active, todayMinutes: current, weeklyDays: days.reading, completedSet, books, todayBook: todaySession?.book ?? null }) : null
-      const start = now?.todayReads ? Math.ceil(now.todayReads / TODAY_MINUTES_STEP) * TODAY_MINUTES_STEP : current
-      setMinutes(snap(todayOverride(active)?.minutes ?? start))
+      // Abre no tempo da leitura de hoje — o número do cartão do Hoje e do
+      // Meu Plano (session.todayReadingMinutes), não o tamanho da sessão.
+      // Com uma troca já feita hoje, abre nela.
+      const saved = todayOverride(active)
+      setMinutes(saved?.minutes ?? session.todayReadingMinutes ?? current)
+      setTouched(!!saved)
       setGoal(active)
     })
     return () => { alive = false }
@@ -62,8 +69,9 @@ export default function TempoDeHojeSheet({ session, completedSet, stepMinutes, s
     [goal, weeklyDays, completedSet, books],
   )
   const preview = useMemo(
-    () => (goal && weeklyDays && minutes ? previewTodayTime({ goal, todayMinutes: minutes, weeklyDays, completedSet, books, todayBook: todaySession?.book ?? null }) : null),
-    [goal, weeklyDays, minutes, completedSet, books, todaySession?.book],
+    () => (goal && weeklyDays && minutes && touched ? previewTodayTime({ goal, todayMinutes: minutes, weeklyDays, completedSet, books, todayBook: todaySession?.book ?? null, split: override?.split ?? null }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [goal, weeklyDays, minutes, touched, completedSet, books, todaySession?.book],
   )
 
   async function run(payload) {
@@ -79,8 +87,13 @@ export default function TempoDeHojeSheet({ session, completedSet, stepMinutes, s
       setSaving(false)
     }
   }
-  const canSave = !saving && (preview?.status === 'ok' || preview?.status === 'done')
-  const save = () => canSave && run({ goal: withTodayTime(goal, { minutes, restore: override?.restore ?? current, others: preview.minutes ?? null }), minutes })
+  const changed = touched && minutes !== override?.minutes
+  const canSave = !saving && changed && (preview?.status === 'ok' || preview?.status === 'done')
+  const save = () => canSave && run({ goal: withTodayTime(goal, { minutes, restore: override?.restore ?? current, others: preview.minutes ?? null, split: preview.split }), minutes })
+  const change = fn => { setTouched(true); setMinutes(fn) }
+  // O que a tela mostra: mexeu → a prévia; não mexeu → a meta como está.
+  const shown = touched ? preview : base
+  const todayReads = touched ? preview?.todayReads : null
   const undo = () => run(settleTodayTime({ goal, weeklyDays, completedSet, books }))
 
   const date = goal ? formatGoalDate(parseGoalDateKey(goal.endKey), lang) : ''
@@ -107,40 +120,40 @@ export default function TempoDeHojeSheet({ session, completedSet, stepMinutes, s
         <>
           <p style={s.text}>{M('todayIntro', { date })}</p>
           <div style={s.stepper}>
-            <button type="button" style={{ ...s.stepBtn, opacity: minutes <= TODAY_MINUTES_MIN ? 0.35 : 1 }} disabled={minutes <= TODAY_MINUTES_MIN} onClick={() => setMinutes(m => snap(m - TODAY_MINUTES_STEP))} aria-label={M('todayLess')}>
+            <button type="button" style={{ ...s.stepBtn, opacity: minutes <= TODAY_MINUTES_MIN ? 0.35 : 1 }} disabled={minutes <= TODAY_MINUTES_MIN} onClick={() => change(stepDown)} aria-label={M('todayLess')}>
               <AppIcon name="Minus" size={18} strokeWidth={2.6} color="var(--bento-ink)" />
             </button>
             <div style={s.value} aria-live="polite">
               <p style={s.valueBig}>{formatDailyMinutes(minutes)}</p>
-              <p style={s.valueSub}>{M('todayToday')}</p>
-              {preview?.todayReads > 0 && <p style={s.valueSub}>{M('todayReads', { min: formatDailyMinutes(preview.todayReads) })}</p>}
+              <p style={s.valueSub}>{M(touched ? 'todayToday' : 'todayNow')}</p>
+              {todayReads > 0 && todayReads !== minutes && <p style={s.valueSub}>{M('todayReads', { min: formatDailyMinutes(todayReads) })}</p>}
             </div>
-            <button type="button" style={{ ...s.stepBtn, opacity: minutes >= MAX_READING_MINUTES ? 0.35 : 1 }} disabled={minutes >= MAX_READING_MINUTES} onClick={() => setMinutes(m => snap(m + TODAY_MINUTES_STEP))} aria-label={M('todayMore')}>
+            <button type="button" style={{ ...s.stepBtn, opacity: minutes >= MAX_READING_MINUTES ? 0.35 : 1 }} disabled={minutes >= MAX_READING_MINUTES} onClick={() => change(stepUp)} aria-label={M('todayMore')}>
               <AppIcon name="Plus" size={18} strokeWidth={2.6} color="var(--bento-ink)" />
             </button>
           </div>
 
           <div style={s.result} aria-live="polite">
-            {preview?.status === 'ok' ? (
+            {shown?.status === 'ok' ? (
               <>
-                <p style={s.resultLabel}>{M('todayOthersLabel')}</p>
+                <p style={s.resultLabel}>{M(touched ? 'todayOthersLabel' : 'todayGoalLabel')}</p>
                 <p style={s.resultBig}>
-                  {formatDailyMinutes(preview.averageMinutes)}
+                  {formatDailyMinutes(shown.averageMinutes)}
                   <span style={s.resultSub}> {M('perDayAvg')}</span>
                 </p>
-                {base?.status === 'ok' && (
+                {touched && base?.status === 'ok' && (
                   <p style={s.resultLine}>
-                    {preview.averageMinutes === base.averageMinutes
+                    {shown.averageMinutes === base.averageMinutes
                       ? M('todayOthersSame')
-                      : M(preview.averageMinutes > base.averageMinutes ? 'todayOthersUp' : 'todayOthersDown', { before: formatDailyMinutes(base.averageMinutes) })}
+                      : M(shown.averageMinutes > base.averageMinutes ? 'todayOthersUp' : 'todayOthersDown', { before: formatDailyMinutes(base.averageMinutes) })}
                   </p>
                 )}
-                {preview.minutes > preview.averageMinutes && <p style={s.resultLine}>{M('longest', { max: formatDailyMinutes(preview.minutes) })}</p>}
+                {shown.minutes > shown.averageMinutes && <p style={s.resultLine}>{M('longest', { max: formatDailyMinutes(shown.minutes) })}</p>}
                 <p style={s.resultLine}>{M('todayDateKept', { date })}</p>
               </>
-            ) : preview?.status === 'done' ? (
+            ) : shown?.status === 'done' ? (
               <p style={s.resultMsg}>{M('todayFinishes')}</p>
-            ) : preview?.status === 'tooShort' ? (
+            ) : shown?.status === 'tooShort' ? (
               <p style={s.resultMsg}>{M('todayTooShort', { date })}</p>
             ) : (
               <p style={s.resultMsg}>{M('noDays')}</p>

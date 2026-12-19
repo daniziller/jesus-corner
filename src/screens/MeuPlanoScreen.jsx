@@ -23,7 +23,8 @@ import { getAllSessions } from '../metrics/sessionDurationStore'
 import { totalsForDay } from '../metrics/sessionDurationMath'
 import { computeProjection } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
-import { activeGoal, goalMonthLabel } from '../plan/readingGoalMath'
+import { activeGoal, goalMonthLabel, todayOverride } from '../plan/readingGoalMath'
+import { minutesForToday, minutesForNext, planPace } from '../plan/readingTimes'
 import { loadActiveStudy, loadStudiesSummary } from '../meuPlano/activeStudy'
 import { dateKey } from '../utils/dateKey'
 import { dayMonthLong } from '../gamification/format'
@@ -75,11 +76,15 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
 
   const today = new Date()
   const todayIdx = (today.getDay() + 6) % 7
+  // `minutes`: o tamanho das sessões (a conta da projeção). O que a tela
+  // MOSTRA é `todayMinutes` — a leitura é o trecho de hoje de verdade, o
+  // mesmo número do cartão do Hoje e do relógio (src/plan/readingTimes.js).
   const minutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
+  const todayMinutes = useMemo(() => minutesForToday(minutes, session), [minutes, session.todayReadingMinutes])
   const dayEntry = dailyRoutine?.[dateKey(today)]
   const state = useMemo(
-    () => computeMeuPlano({ routineModules, stepDays, minutes, dayEntry, todayIdx, extraElapsed: { reading: readingSecondsToday } }),
-    [routineModules, stepDays, minutes, dayEntry, todayIdx, readingSecondsToday],
+    () => computeMeuPlano({ routineModules, stepDays, minutes: todayMinutes, dayEntry, todayIdx, extraElapsed: { reading: readingSecondsToday } }),
+    [routineModules, stepDays, todayMinutes, dayEntry, todayIdx, readingSecondsToday],
   )
   const loading = stepDays === null
 
@@ -88,7 +93,17 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
     prayerMethod: methods.prayer, reflectionMethod: methods.reflection, readingPassage,
     study: activeStudy, studyToday: isStudyOnlyDay(state),
   }
-  const tomorrow = tomorrowCard({ routineModules, stepDays, minutes, todayIdx, lang })
+  // "Amanhã": a leitura é o PRÓXIMO trecho. Com o tempo de hoje trocado, as
+  // sessões mudam de tamanho amanhã — aí vale a média dos outros dias.
+  const nextMinutes = useMemo(() => {
+    if (!hasNoPlan && goal && todayOverride(goal)) {
+      const pace = planPace({ cap: minutes.reading, goal, completedSet, books: session.planBooks ?? null })
+      if (pace) return { ...minutes, reading: pace.average }
+    }
+    return minutesForNext(minutes, session)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [minutes, goal, hasNoPlan, completedSet, session.planBooks, session.nextReadingMinutes])
+  const tomorrow = tomorrowCard({ routineModules, stepDays, minutes: nextMinutes, todayIdx, lang })
   // Sem plano de leitura não há Bíblia a terminar (igual a Seu plano).
   const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks }) : null
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
