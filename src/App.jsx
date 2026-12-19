@@ -353,8 +353,6 @@ function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, c
     // Em "minha ordem" o plano tem só os livros escolhidos: a projeção de
     // término conta só eles. Nas outras ordens, a Bíblia inteira (null).
     planBooks: planOrder.mode === 'custom' ? fixedQueue.bookOrder : null,
-    // Muda quando a troca de "tempo de hoje" é gravada (ver saveTodayReadingTime).
-    readingGoalVersion,
     // "Sem plano" (28d) — a pessoa escolheu não ter um trecho do dia pra
     // Leitura; ela lê e marca livre pela aba Bíblia (28c). Home/Meu Plano
     // checam isso pra trocar "sessão de hoje" por um convite pra ler livre
@@ -3574,6 +3572,10 @@ export default function App() {
   const session = buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, completedSet, prayerStats, readingOrder, readingAltPlan, themePlans, routineModules, activeStudyId, lastReadPosition, groupPlans, stepMinutes, planOrder)
   // Modo guiado disponível pros componentes (banner + auto-avanço). idx/step
   // derivados aqui pra não repetir a conta em cada tela.
+  // Muda quando a troca de "tempo de hoje" é gravada (saveTodayReadingTime):
+  // as telas que mostram a meta leem de novo. (Fica aqui, e não dentro de
+  // buildSession, que é uma função de fora do componente.)
+  session.readingGoalVersion = readingGoalVersion
   session.guided = guidedFlow
     ? { steps: guidedFlow.steps, idx: guidedFlow.idx, total: guidedFlow.steps.length, step: guidedFlow.steps[guidedFlow.idx] }
     : null
