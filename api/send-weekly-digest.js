@@ -314,7 +314,8 @@ export default async function handler(req, res) {
     if (!prayedForByUser.has(it.user_id)) prayedForByUser.set(it.user_id, new Set())
     prayedForByUser.get(it.user_id).add(it.prayer_request_id)
     const authorId = it.prayer_request?.user_id
-    if (authorId) {
+    // O próprio autor não entra em "N pessoas oraram pelo seu pedido".
+    if (authorId && authorId !== it.user_id) {
       if (!peoplePrayedForAuthor.has(authorId)) peoplePrayedForAuthor.set(authorId, new Set())
       peoplePrayedForAuthor.get(authorId).add(it.user_id)
     }

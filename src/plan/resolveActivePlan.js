@@ -38,6 +38,23 @@ export function themePlanProgress(themePlan, completedSet) {
   return { done, total: texts.length, totalMinutes }
 }
 
+// Os textos de hoje de um plano por tema quando há meta de leitura: os
+// próximos por ler, na ordem, enquanto couberem no tempo que a meta pede
+// hoje (sempre ao menos um). null sem meta ou sem texto por ler.
+export function goalThemePicks(texts, goalMinutes) {
+  if (!(goalMinutes > 0)) return null
+  const keys = []
+  let sum = 0
+  for (const s of texts) {
+    if (s.status === 'done') continue
+    const m = s.minutes ?? 0
+    if (keys.length > 0 && sum + m > goalMinutes) break
+    keys.push(themeTextKey(s))
+    sum += m
+  }
+  return keys.length ? keys : null
+}
+
 // todayThemePicks — `{ planId, keys }` do que a pessoa escolheu ler hoje
 // (ver src/routine/dailyRoutineStore.js/setThemePicks), ou undefined/null
 // se nada foi escolhido ainda hoje. Só usado pelo branch 'theme' abaixo.
@@ -93,10 +110,17 @@ export function resolveActivePlanSessions(activeAltPlan, themePlans, completedSe
       // "escolheu e já terminou tudo que escolheu" (soma 0 porque já leu —
       // não deveria pedir pra escolher de novo). Planos antigos sem
       // `passages` nunca pedem escolha (não têm textos com `minutes`).
-      const hasTodayPick = Boolean(themePlan.passages) && todayThemePicks?.planId === themePlan.id && (todayThemePicks.keys?.length ?? 0) > 0
+      const pickedByHand = Boolean(themePlan.passages) && todayThemePicks?.planId === themePlan.id && (todayThemePicks.keys?.length ?? 0) > 0
+      // Com meta de leitura (planOrder.goalMinutes = o tempo que a meta pede
+      // hoje), os textos de hoje saem sozinhos: os próximos por ler, até
+      // caber nesse tempo (ver goalThemePicks). Escolha feita à mão hoje
+      // continua valendo.
+      const goalKeys = !pickedByHand && Boolean(themePlan.passages) ? goalThemePicks(texts, planOrder?.goalMinutes) : null
+      const todayKeys = pickedByHand ? todayThemePicks.keys : goalKeys
+      const hasTodayPick = pickedByHand || !!goalKeys
       let readingMinutes = null
       if (hasTodayPick) {
-        const pickedSet = new Set(todayThemePicks.keys)
+        const pickedSet = new Set(todayKeys)
         readingMinutes = texts
           .filter(s => s.status !== 'done' && pickedSet.has(themeTextKey(s)))
           .reduce((sum, s) => sum + (s.minutes ?? 0), 0)
@@ -110,6 +134,10 @@ export function resolveActivePlanSessions(activeAltPlan, themePlans, completedSe
         labelEn: title,
         readingMinutes,
         needsThemePick,
+        // Os textos de hoje (escolhidos à mão ou pela meta) — o leitor do
+        // plano abre neles.
+        todayKeys: hasTodayPick ? todayKeys : null,
+        pickedByGoal: !!goalKeys,
         doneCount,
         totalCount: texts.length,
         percent,
@@ -167,7 +195,12 @@ export function resolveActivePlanSessions(activeAltPlan, themePlans, completedSe
     : null
   if (chronoPaceId) {
     const queue = queueOf('chrono')
-    const chrono = deriveChronoProgress(completedSet, chronoPaceId, splitPointsFor(queue.start))
+    // O mesmo tamanho de sessão e os mesmos pontos de divisão do plano de
+    // sempre (planOrder.extraSplit: onde a meta foi salva e a troca de
+    // hoje) — a meta de leitura e "Mudar só hoje" valem aqui também.
+    const startSplit = splitPointsFor(queue.start)
+    const chronoSplit = startSplit || planOrder?.extraSplit ? { ...(startSplit ?? {}), ...(planOrder?.extraSplit ?? {}) } : null
+    const chrono = deriveChronoProgress(completedSet, chronoPaceId, chronoSplit, readingMinutesOverride)
     const pace = PLANS.find(p => p.id === chronoPaceId) ?? PLANS.find(p => p.id === 'standard')
     const { done: doneCount, total: totalCount } = planTotals({ ...chrono, ...queue })
     return {
@@ -176,7 +209,7 @@ export function resolveActivePlanSessions(activeAltPlan, themePlans, completedSe
       icon: 'Hourglass',
       label: pace.label,
       labelEn: pace.labelEn,
-      readingMinutes: pace.readingMinutes,
+      readingMinutes: readingMinutesOverride ?? pace.readingMinutes,
       doneCount,
       totalCount,
       percent: totalCount ? Math.round((doneCount / totalCount) * 100) : 0,

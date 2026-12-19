@@ -57,13 +57,14 @@ export async function regenerateChallengeDay(groupId, leaderText, lang) {
 export async function getActiveGroupChallenge(groupId) {
   const { data, error } = await supabase
     .from('group_challenges')
-    .select('id, title, explanation, days, starts_at, lang, pause_group_plan')
+    .select('id, title, explanation, days, starts_at, lang, pause_group_plan, ended_at')
     .eq('group_id', groupId)
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()
   if (error) throw new Error(error.message)
-  if (!data) return null
+  // Encerrado antes do fim pelo moderador (migração 0112).
+  if (!data || data.ended_at) return null
   const totalDays = data.days.length
   // parseLocalDateKey, não `new Date(data.starts_at)` — starts_at é uma
   // coluna `date` (ex: "2026-09-19"), e `new Date()` direto nesse formato
@@ -94,4 +95,25 @@ export async function getMyGroupChallengeProgress(challengeId) {
 export async function markGroupChallengeDayDone(challengeId, dayIndex) {
   const { error } = await supabase.rpc('mark_group_challenge_day_done', { target_challenge_id: challengeId, day_index: dayIndex })
   if (error) throw new Error(error.message)
+}
+
+// O desafio em andamento do grupo, de qualquer tipo — { kind: 'books' |
+// 'ai', id, title } ou null. Um grupo tem um desafio por vez (decisão de
+// 2026-12-19, migração 0112): as telas de criar consultam isto antes.
+export async function getGroupActiveChallenge(groupId) {
+  const { data, error } = await supabase.rpc('get_group_active_challenge', { target_group_id: groupId })
+  if (error) { console.error('[groupChallengesStore] getGroupActiveChallenge failed:', error.message); return null }
+  const row = Array.isArray(data) ? data[0] : data
+  return row?.id ? { kind: row.kind, id: row.id, title: row.title ?? '' } : null
+}
+
+// Moderador encerra o desafio com IA antes do fim.
+export async function endGroupChallenge(challengeId) {
+  const { error } = await supabase.rpc('end_group_challenge', { target_challenge_id: challengeId })
+  if (error) throw new Error(error.message)
+}
+
+// O banco recusa um segundo desafio com esta mensagem.
+export function isAlreadyHasChallengeError(err) {
+  return /group_already_has_challenge/.test(String(err?.message ?? err ?? ''))
 }

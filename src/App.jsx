@@ -147,7 +147,7 @@ import MeuPlanoGratisScreen from './screens/MeuPlanoGratisScreen'
 import MetaLeituraScreen from './screens/MetaLeituraScreen'
 import { getReadingGoal, setReadingGoal as persistReadingGoal } from './plan/readingGoalStore'
 import { staleTodayOverride, settleTodayTime, goalDateKey, todaySplitPoints, withGoalStart, goalStartPoints, pauseOn, activeGoal, todayOverride, computeGoal, parseGoalDateKey } from './plan/readingGoalMath'
-import { todayReadingMinutes, nextReadingMinutes, unreadPassageTitle } from './plan/readingTimes'
+import { todayReadingMinutes, nextReadingMinutes, unreadPassageTitle, passageMinutes } from './plan/readingTimes'
 import TempoDeHojeSheet from './components/plano/TempoDeHojeSheet'
 import AjustarPlanoScreen from './screens/AjustarPlanoScreen'
 import { getGroupMessagesSummary } from './groups/messagesStore'
@@ -286,6 +286,10 @@ function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, c
     totalCount: activePlanData.totalCount,
     percent: activePlanData.percent,
     needsThemePick: activePlanData.needsThemePick ?? false,
+    // Plano por tema: os textos de hoje ("Livro:início-fim"), escolhidos à
+    // mão ou pelo tempo da meta de leitura.
+    todayKeys: activePlanData.todayKeys ?? null,
+    pickedByGoal: !!activePlanData.pickedByGoal,
   }
 
   // Progresso real (capítulo a capítulo) da sessão do dia — permite mostrar
@@ -1134,10 +1138,6 @@ export default function App() {
   // A ordem da leitura contínua e a fila do plano de sempre — os livros em
   // ordem e de onde o plano segue. A divisão em sessões recomeça no ponto
   // de partida, pra sessão de hoje começar exatamente ali.
-  const planOrder = useMemo(
-    () => ({ mode: bibleOrderMode, customOrder: customBookOrder, position: planPosition, readingOrder }),
-    [bibleOrderMode, customBookOrder, planPosition, readingOrder]
-  )
   // Com o "tempo de hoje" trocado, o trecho de hoje começa onde a pessoa
   // está (goal.today.split) — só hoje. { key: dia, points: { livro: cap } }.
   const [todaySplit, setTodaySplit] = useState(null)
@@ -1147,6 +1147,9 @@ export default function App() {
   // Hoje cai numa pausa da meta (férias, ou "Hoje não vou ler"): o dia em
   // que isso vale. A leitura sai dos passos de hoje.
   const [readingPausedDay, setReadingPausedDay] = useState(null)
+  // Há meta de leitura valendo (os planos por tema usam o tempo dela para
+  // escolher os textos de hoje).
+  const [readingGoalOn, setReadingGoalOn] = useState(false)
   // O dia de hoje, conferido quando o app volta para a frente e a cada
   // minuto: com o app aberto de um dia para o outro, o que vale "só hoje"
   // (troca do trecho, pausa) e as telas do dia precisam virar junto.
@@ -1158,6 +1161,18 @@ export default function App() {
     const timer = setInterval(check, 60000)
     return () => { document.removeEventListener('visibilitychange', onVisible); clearInterval(timer) }
   }, [])
+  // `extraSplit`: onde a meta foi salva e a troca de hoje — a divisão em
+  // sessões recomeça ali no plano de sempre e no cronológico. `goalMinutes`:
+  // o tempo que a meta pede hoje (plano por tema).
+  const planOrder = useMemo(
+    () => ({
+      mode: bibleOrderMode, customOrder: customBookOrder, position: planPosition, readingOrder,
+      extraSplit: mergeSplitPoints(goalSplit, todaySplit?.key === dateKey() ? todaySplit.points : null),
+      goalMinutes: readingGoalOn ? (stepMinutes.reading ?? null) : null,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bibleOrderMode, customBookOrder, planPosition, readingOrder, goalSplit, todaySplit, todayKey, readingGoalOn, stepMinutes.reading]
+  )
   const fixedQueue = useMemo(
     () => planQueue('fixed', bibleOrderMode, customBookOrder, planPosition, readingOrder),
     [bibleOrderMode, customBookOrder, planPosition, readingOrder]
@@ -1170,10 +1185,23 @@ export default function App() {
   // As próximas leituras do plano de sempre, na ordem da fila — a lista
   // "Próximas leituras" do Meu Plano do grátis (MeuPlanoGratisScreen.jsx).
   const upcomingReadingSessions = useMemo(
-    () => orderedPlanSessions({ blocks, sessionsByBlock, ...fixedQueue })
-      .filter(e => e.session.type !== 'reflection' && e.session.status !== 'done')
-      .slice(0, 12).map(e => e.session),
-    [blocks, sessionsByBlock, fixedQueue]
+    () => {
+      // No cronológico (Premium), as próximas leituras são as dele — com o
+      // tamanho de sessão e a divisão da meta (ver resolveActivePlan.js).
+      if (readingAltPlan?.type === 'chrono') {
+        const active = resolveActivePlanSessions(readingAltPlan, themePlans, completedSet, blocks, sessionsByBlock, planId, null, groupPlans, stepMinutes.reading, planOrder)
+        if (active.kind === 'chrono') {
+          return orderedPlanSessions({ blocks: active.blocks, sessionsByBlock: active.sessionsByBlock, ...active.queue })
+            .filter(e => e.session.type !== 'reflection' && e.session.status !== 'done')
+            .slice(0, 12).map(e => e.session)
+        }
+      }
+      return orderedPlanSessions({ blocks, sessionsByBlock, ...fixedQueue })
+        .filter(e => e.session.type !== 'reflection' && e.session.status !== 'done')
+        .slice(0, 12).map(e => e.session)
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [blocks, sessionsByBlock, fixedQueue, readingAltPlan, themePlans, completedSet, planId, groupPlans, stepMinutes.reading, planOrder]
   )
   // Total de capítulos por livro — usado pelo fluxo "onde começar" (28d/28e,
   // Bloco 6) pra saber quantos capítulos tem o livro escolhido, sem
@@ -1756,6 +1784,16 @@ export default function App() {
   // se o passo "Leitura" da rotina guiada pode avançar — marcar 1 de 3
   // capítulos não conta.)
   function guidedReadingComplete(set) {
+    // Plano por tema com os textos de hoje definidos: todos eles lidos.
+    const todayKeys = sessionRef.current?.activePlan?.kind === 'theme' ? sessionRef.current.activePlan.todayKeys : null
+    if (todayKeys?.length) {
+      return todayKeys.every(k => {
+        const i = k.lastIndexOf(':')
+        const [a, b] = k.slice(i + 1).split('-').map(Number)
+        for (let ch = a; ch <= b; ch++) if (!set.has(`${k.slice(0, i)}:${ch}`)) return false
+        return true
+      })
+    }
     const ts = sessionRef.current?.todaySession
     if (!ts || ts.needsThemePick || ts.chStart == null || ts.type === 'reflection') return true
     for (let ch = ts.chStart; ch <= ts.chEnd; ch++) {
@@ -2011,12 +2049,15 @@ export default function App() {
       console.error('[meta] recalcular com os dias novos', err)
     }
   }
+  // Plano por tema ou de grupo em destaque: o trecho de hoje é dele, não da
+  // leitura contínua da Bíblia (o cronológico É a leitura contínua).
+  const goalIgnoresPlan = readingAltPlan?.type === 'theme' || readingAltPlan?.type === 'group'
   async function saveReadingGoal({ goal, minutes, readingDays, fromZero = false }) {
     if (!authUser) return
     // A primeira leitura da meta começa onde a pessoa está (goal.start).
     // (Com um plano por tema, cronológico ou de grupo ativo, o trecho de
     // hoje é desse plano: o ponto vem da fila do plano da Bíblia.)
-    goal = withGoalStart(goal, fromZero ? null : firstUnreadOf(readingAltPlan ? upcomingReadingSessions?.[0] : sessionRef.current?.todaySession, completedSetRef.current))
+    goal = withGoalStart(goal, fromZero ? null : firstUnreadOf(goalIgnoresPlan ? upcomingReadingSessions?.[0] : sessionRef.current?.todaySession, completedSetRef.current))
     await persistReadingGoal(goal)
     await persistStepMinutes({ reading: minutes })
     setStepMinutesState(prev => ({ ...prev, reading: minutes }))
@@ -2067,10 +2108,11 @@ export default function App() {
     setTodaySplit(points ? { key: dateKey(), points } : null)
     setGoalSplit(goalStartPoints(goal))
     setReadingPausedDay(pauseOn(activeGoal(goal)?.pauses) ? dateKey() : null)
+    setReadingGoalOn(!!activeGoal(goal))
   }
   // Ao abrir o app: uma troca feita mais cedo hoje continua valendo.
   useEffect(() => {
-    if (!authUser?.id) { setTodaySplit(null); setGoalSplit(null); setReadingPausedDay(null); return }
+    if (!authUser?.id) { setTodaySplit(null); setGoalSplit(null); setReadingPausedDay(null); setReadingGoalOn(false); return }
     let alive = true
     getReadingGoal().then(g => { if (alive) applyTodaySplit(g) }).catch(() => {})
     return () => { alive = false }
@@ -2159,7 +2201,9 @@ export default function App() {
         return
       }
       setThemeAutoOpenId(activeAltPlan.planId)
-      setThemeAutoOpenKeys(todayThemePicks?.planId === activeAltPlan.planId ? todayThemePicks.keys : null)
+      // Os textos de hoje: os escolhidos à mão ou, com meta, os que a meta
+      // separou (active.todayKeys).
+      setThemeAutoOpenKeys(active.todayKeys ?? (todayThemePicks?.planId === activeAltPlan.planId ? todayThemePicks.keys : null))
       goToTab('themePlan')
       return
     }
@@ -3270,7 +3314,7 @@ export default function App() {
   // frente, quais passos aquele dia específico precisa pra contar como
   // completo (ver isDayComplete em routineStreak.js), mesmo que a pessoa
   // troque de plano depois.
-  function markRoutineStep(step, done = true) {
+  function markRoutineStep(step, done = true, { readingMinutes: givenMinutes = null } = {}) {
     if (!authUser) return
     const key = dateKey()
     // Os minutos do trecho de hoje, guardados quando a leitura é feita: a
@@ -3278,7 +3322,7 @@ export default function App() {
     // mostrando o tempo do que foi lido (src/plan/readingTimes.js).
     // (O número é o da última tela desenhada: aqui os capítulos já foram
     // marcados, e a conta do que falta daria o trecho inteiro.)
-    const readingMinutes = step === 'reading' && done ? (sessionRef.current?.todayReadingMinutes ?? null) : null
+    const readingMinutes = step === 'reading' && done ? (givenMinutes ?? sessionRef.current?.todayReadingMinutes ?? null) : null
     setDailyRoutine(prev => {
       const today = { ...prev[key], planId }
       // Mesma gravação de src/routine/dailyRoutineStore.js (inclusive a hora
@@ -3488,7 +3532,10 @@ export default function App() {
     if (done && newlyDoneKeys.length) logChaptersRead(newlyDoneKeys, 'sessao')
     if (done && newlyDoneKeys.length) scheduleGamificationCheck()
     if (done) {
-      markRoutineStep('reading')
+      // A leitura do dia só fica feita com o trecho de hoje inteiro lido
+      // (decisão dela, 2026-12-19): ler outro texto conta no progresso, mas
+      // o plano de hoje continua por fazer.
+      if (guidedReadingComplete(nextSet)) markRoutineStep('reading')
       // Marcar uma sessão como lida também conta como "último texto lido"
       // — o card "Continue sua leitura" volta pra ela (ver
       // findPlanSession).
@@ -3532,7 +3579,13 @@ export default function App() {
     if (done && newlyDoneKeys.length) logChaptersRead(newlyDoneKeys, 'sessao')
     if (done && newlyDoneKeys.length) scheduleGamificationCheck()
     if (done) {
-      markRoutineStep('reading')
+      // Um capítulo avulso não fecha a leitura do dia: só o trecho de hoje
+      // inteiro lido (decisão dela, 2026-12-19). Fechando capítulo a
+      // capítulo, o tempo gravado é o do trecho todo, não o do último.
+      if (guidedReadingComplete(nextSet)) {
+        const ts = sessionRef.current?.todaySession
+        markRoutineStep('reading', true, { readingMinutes: ts && key.startsWith(`${ts.book}:`) ? passageMinutes(ts) : null })
+      }
       setLastReadPosition(session.book, chapter)
       setLastReadPositionState({ book: session.book, chapter })
       if (guidedReadingComplete(nextSet)) advanceGuided('reading')
@@ -3714,7 +3767,11 @@ export default function App() {
   // as telas que mostram a meta leem de novo. (Fica aqui, e não dentro de
   // buildSession, que é uma função de fora do componente.)
   session.readingGoalVersion = readingGoalVersion
-  session.readingAltPlanActive = !!readingAltPlan
+  // "Mudar só hoje" (trechos da Bíblia) não se aplica a plano por tema ou
+  // de grupo; no cronológico vale.
+  session.readingAltPlanActive = session.activePlan?.kind === 'theme' || session.activePlan?.kind === 'group'
+  session.planExtraSplit = planOrder.extraSplit
+  session.planReadingMinutes = stepMinutes.reading ?? null
   session.readingPausedToday = readingPausedDay === dateKey() && planId !== 'none'
   // Os tempos de leitura que TODA tela mostra (src/plan/readingTimes.js): o
   // trecho de hoje (ou o que foi lido hoje) e o da próxima leitura. Num
@@ -3723,10 +3780,15 @@ export default function App() {
   {
     const entry = dailyRoutine?.[dateKey()] ?? null
     session.todayReadingMinutes = todayReadingMinutes({ todaySession: session.todaySession, dayEntry: entry, fallback: session.plan?.readingMinutes ?? null, completedSet })
+    // Plano por tema com mais de um texto hoje (escolhidos à mão ou pela
+    // meta): o tempo de hoje é a soma do que falta ler deles.
+    if (session.activePlan?.kind === 'theme' && !entry?.reading && (session.activePlan.todayKeys?.length ?? 0) > 1 && session.activePlan.readingMinutes > 0) {
+      session.todayReadingMinutes = session.activePlan.readingMinutes
+    }
     // O título do trecho de hoje, só com o que falta ler.
     session.todayReadingTitle = session.todaySession && !session.todaySession.needsThemePick && session.todaySession.type !== 'reflection'
       ? unreadPassageTitle(session.todaySession, completedSet, session.lang) : ''
-    session.nextReadingMinutes = nextReadingMinutes({ upcoming: readingAltPlan || planId === 'none' ? null : upcomingReadingSessions, readingDoneToday: !!entry?.reading, fallback: session.plan?.readingMinutes ?? null, completedSet })
+    session.nextReadingMinutes = nextReadingMinutes({ upcoming: goalIgnoresPlan || planId === 'none' ? null : upcomingReadingSessions, readingDoneToday: !!entry?.reading, fallback: session.plan?.readingMinutes ?? null, completedSet })
   }
   session.guided = guidedFlow
     ? { steps: guidedFlow.steps, idx: guidedFlow.idx, total: guidedFlow.steps.length, step: guidedFlow.steps[guidedFlow.idx] }
