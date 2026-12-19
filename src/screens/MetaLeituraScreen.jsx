@@ -6,7 +6,7 @@
 // leitura de cada dia. Vale para o grátis e para o Premium. Push, sem barra
 // de abas. A conta inteira está em src/plan/readingGoalMath.js (pura,
 // testada em scripts/test-meta-leitura.mjs).
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import AppIcon from '../icons/AppIcon'
 import ReiniciarLeituraSheet from '../components/biblia/ReiniciarLeituraSheet'
 import { t } from '../i18n'
@@ -18,6 +18,7 @@ import {
   GOAL_PRESETS, MIN_GOAL_DAYS, MAX_GOAL_DAYS, computeGoal, customGoalDays, goalProgress, makeGoal,
   formatDailyMinutes, formatGoalDate, presetLabel, chaptersPerDayText, daysPerWeekText,
   normalizePauses, pauseRangeText, pauseLength, goalDateKey, parseGoalDateKey, goalDaysUntil, goalDateBounds,
+  goalFromDailyMinutes, daysPhrase, DAILY_MINUTES_MIN, DAILY_MINUTES_MAX, DAILY_MINUTES_STEP,
 } from '../plan/readingGoalMath'
 
 const FONT = 'var(--font-bento)'
@@ -26,7 +27,7 @@ const UNITS = ['days', 'months', 'years']
 const HEAVY_MINUTES = 60
 const NOTHING_READ = new Set()
 
-export default function MetaLeituraScreen({ session, completedSet: readSet, stepMinutes, onSave, onRestartFromZero, onOpenTodayTime, onBack }) {
+export default function MetaLeituraScreen({ focus = null, session, completedSet: readSet, stepMinutes, onSave, onRestartFromZero, onOpenTodayTime, onBack }) {
   const { lang, plan, planBooks } = session
   const M = (k, vars) => t(`metaTx.${k}`, vars, lang)
   const books = planBooks ?? null
@@ -42,6 +43,14 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
   // "Data exata": o dia em que a pessoa quer terminar (pedido dela,
   // 2026-12-17) — o prazo sai da data, não o contrário.
   const [endDate, setEndDate] = useState('')
+  // Os dois caminhos (2026-12-19): "Tenho uma data" (o app calcula o tempo
+  // por dia) ou "Tenho um tempo por dia" (o app calcula a data). No
+  // segundo, `perDay` são os minutos por dia, em média (preset 'time').
+  const [path, setPath] = useState('date')
+  const [perDay, setPerDay] = useState(20)
+  const daysRef = useRef(null)
+  const choiceRef = useRef(null)
+  const scrollTo = ref => ref.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
   // Pausas (férias, viagem): intervalos sem leitura. O que falta é
   // distribuído nos outros dias e a data da meta continua a mesma.
   const [pauses, setPauses] = useState([])
@@ -77,6 +86,7 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
         setPauses(normalizePauses(g.pauses))
         if (GOAL_PRESETS.some(p => p.id === g.preset)) setPreset(g.preset)
         else if (g.preset === 'date') { setPreset('date'); setEndDate(g.endKey) }
+        else if (g.preset === 'time') { setPreset('time'); setPath('time'); if (g.perDay > 0) setPerDay(g.perDay) }
         else { setPreset('custom'); setAmount(String(g.days)); setUnit('days') }
       }
       setLoaded(true)
@@ -88,11 +98,19 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
   // Mantém a data da meta salva? Só se ela ainda não passou.
   const keepGoal = savedGoal && !pickedNew && savedGoal.endKey >= todayKey ? savedGoal : null
   const dateBounds = goalDateBounds()
+  // "Tenho um tempo por dia": o prazo sai dos minutos (e dos dias, das
+  // pausas e do que já foi lido). Sem dia marcado ou sem nada para ler, um
+  // prazo qualquer deixa a conta de baixo dizer isso.
+  const timeGoal = useMemo(
+    () => (preset === 'time' && !keepGoal ? goalFromDailyMinutes({ minutes: perDay, weeklyDays: days, completedSet, books, pauses }) : null),
+    [preset, keepGoal, perDay, days, completedSet, books, pauses],
+  )
   const goalDays = keepGoal ? keepGoal.days
+    : preset === 'time' ? (timeGoal?.status === 'ok' ? timeGoal.days : 365)
     : preset === 'custom' ? customGoalDays(amount, unit)
     : preset === 'date' ? goalDaysUntil(endDate)
-    : GOAL_PRESETS.find(p => p.id === preset).days
-  const validDays = goalDays != null && goalDays >= MIN_GOAL_DAYS && goalDays <= MAX_GOAL_DAYS
+    : GOAL_PRESETS.find(p => p.id === preset)?.days ?? null
+  const validDays = goalDays != null && goalDays <= MAX_GOAL_DAYS && (goalDays >= MIN_GOAL_DAYS || (preset === 'time' && goalDays > 0) || !!keepGoal)
   const result = useMemo(
     () => (validDays ? computeGoal({ ...(keepGoal ? { end: parseGoalDateKey(keepGoal.endKey) } : { days: goalDays }), weeklyDays: days, completedSet, books, pauses }) : null),
     [validDays, goalDays, keepGoal, days, completedSet, books, pauses],
@@ -124,6 +142,33 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
     }
   }
 
+  // Trocar de caminho. No "tempo por dia", abre nos minutos que a pessoa
+  // já lê (a média de hoje, arredondada de 5 em 5).
+  function pickPath(next) {
+    if (next === path) return
+    setPath(next)
+    setPickedNew(true)
+    if (next === 'time') {
+      const avg = result?.status === 'ok' ? result.averageMinutes : 20
+      setPerDay(Math.min(DAILY_MINUTES_MAX, Math.max(DAILY_MINUTES_MIN, Math.round(avg / DAILY_MINUTES_STEP) * DAILY_MINUTES_STEP)))
+      setPreset('time')
+    } else {
+      // Volta para a data que estava valendo, para a pessoa só ajustar.
+      const end = result?.endKey
+      if (end && end >= dateBounds.minKey && end <= dateBounds.maxKey) { setEndDate(end); setPreset('date') }
+      else setPreset('y1')
+    }
+  }
+  function stepPerDay(delta) {
+    setPickedNew(true)
+    setPreset('time')
+    setPerDay(v => Math.min(DAILY_MINUTES_MAX, Math.max(DAILY_MINUTES_MIN, v + delta)))
+  }
+  // "Dias e pausas" (Meu Plano): a tela abre nos dias de leitura.
+  useEffect(() => {
+    if (loaded && focus === 'days') scrollTo(daysRef)
+  }, [loaded, focus])
+
   function closePauseForm() {
     setAddingPause(false)
     setPauseStart('')
@@ -139,7 +184,8 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
   function undoRestart() {
     setPickedNew(false)
     setPauses(normalizePauses(savedGoal?.pauses))
-    if (GOAL_PRESETS.some(p => p.id === savedGoal?.preset) || savedGoal?.preset === 'date') setPreset(savedGoal.preset)
+    if (GOAL_PRESETS.some(p => p.id === savedGoal?.preset) || ['date', 'time'].includes(savedGoal?.preset)) setPreset(savedGoal.preset)
+    setPath(savedGoal?.preset === 'time' ? 'time' : 'date')
     setRestarted(false)
     setWipe(false)
   }
@@ -154,7 +200,7 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
     setPauses(prev => prev.filter(x => x.startKey !== p.startKey || x.endKey !== p.endKey))
   }
 
-  const payload = () => ({ goal: makeGoal({ preset, days: goalDays, pauses, keep: keepGoal }), minutes: result.minutes, readingDays: days })
+  const payload = () => ({ goal: makeGoal({ preset, days: goalDays, pauses, keep: keepGoal, perDay }), minutes: result.minutes, readingDays: days })
 
   async function handleSave() {
     if (saving || result?.status !== 'ok') return
@@ -228,7 +274,101 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
           </div>
         )}
 
-        <div style={s.card}>
+        {/* Os dois caminhos e a escolha numa frase: tocar num pedaço leva
+            para onde ele muda. O resultado vem logo abaixo, a cada toque. */}
+        <div style={s.paths} role="radiogroup" aria-label={M('pathsAria')}>
+          {['date', 'time'].map(p => (
+            <button key={p} type="button" role="radio" aria-checked={path === p} style={{ ...s.path, ...(path === p ? s.pathOn : {}) }} onClick={() => pickPath(p)}>
+              {M(p === 'date' ? 'pathDate' : 'pathTime')}
+            </button>
+          ))}
+        </div>
+        <p style={s.sentence}>
+          {path === 'time' ? (
+            <>
+              {M('sentRead')}{' '}
+              <button type="button" style={s.chip} onClick={() => scrollTo(choiceRef)}>{formatDailyMinutes(keepGoal && result?.status === 'ok' ? result.averageMinutes : perDay)}</button>{' '}
+              {M('sentPerDay')}{' '}
+              <button type="button" style={s.chip} onClick={() => scrollTo(daysRef)}>{daysPhrase(days, lang)}</button>
+              {M(books ? 'sentWhatBooksEnd' : 'sentWhatEnd')}
+            </>
+          ) : (
+            <>
+              {M(books ? 'sentReadBooks' : 'sentReadBible')}{' '}
+              <button type="button" style={s.chip} onClick={() => scrollTo(choiceRef)}>{result?.end ? formatGoalDate(result.end, lang) : M('sentNoDate')}</button>
+              {M('sentReading')}{' '}
+              <button type="button" style={s.chip} onClick={() => scrollTo(daysRef)}>{daysPhrase(days, lang)}</button>.
+            </>
+          )}
+        </p>
+
+        {/* O resultado: aparece na hora, a cada toque. */}
+        <div style={s.result} aria-live="polite">
+          <p style={s.resultLabel}>{M('resultLabel')}</p>
+          {!loaded ? (
+            <div className="rb-context-skeleton" style={{ height: 78, borderRadius: 12, background: 'rgba(255,255,255,.08)' }} />
+          ) : !validDays ? (
+            <p style={s.resultMsg}>{preset === 'time' && !keepGoal ? M('timeTooLong') : preset === 'date' && !keepGoal
+              ? M(endDate ? 'dateInvalid' : 'datePick', { min: formatGoalDate(parseGoalDateKey(dateBounds.minKey), lang), max: formatGoalDate(parseGoalDateKey(dateBounds.maxKey), lang) })
+              : M('invalid', { min: MIN_GOAL_DAYS, max: MAX_GOAL_DAYS / 365 })}</p>
+          ) : result.status === 'noDays' ? (
+            <p style={s.resultMsg}>{M('noDays')}</p>
+          ) : result.status === 'done' ? (
+            <p style={s.resultMsg}>{M('done')}</p>
+          ) : result.status === 'tooShort' ? (
+            <p style={s.resultMsg}>{M(result.minDays === 1 ? 'tooShortOne' : 'tooShortMany', { n: result.minDays })}</p>
+          ) : (
+            <>
+              {path === 'time' ? (
+                <>
+                  <p style={s.resultLine}>{M('finishLead')}</p>
+                  <p style={{ ...s.big, fontSize: 24, margin: '2px 0 8px' }}>{formatGoalDate(result.end, lang)}</p>
+                  <p style={s.resultLine}>{M('aboutPerDay', { min: formatDailyMinutes(result.averageMinutes) })} · {chaptersPerDayText(result.chaptersPerDay, lang)}</p>
+                </>
+              ) : (
+                <>
+                  <p style={s.big}>
+                    {formatDailyMinutes(result.averageMinutes)}
+                    <span style={s.bigSub}> {M('perDayAvg')}</span>
+                  </p>
+                  <p style={s.resultLine}>{chaptersPerDayText(result.chaptersPerDay, lang)} · {daysPerWeekText(days.filter(Boolean).length, lang)}</p>
+                </>
+              )}
+              {result.minutes > result.averageMinutes && <p style={s.resultLine}>{M('longest', { max: formatDailyMinutes(result.minutes) })}</p>}
+              <div style={s.resultDivider} />
+              {path !== 'time' && <p style={s.finish}>{M('finishOn', { date: formatGoalDate(result.end, lang) })}</p>}
+              <p style={s.resultLine}>
+                {M(result.chapters === 1 ? 'leftOne' : 'leftMany', { n: result.chapters.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}
+                {' · '}
+                {M(result.readingDays === 1 ? 'readingDaysOne' : 'readingDaysMany', { n: result.readingDays.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}
+              </p>
+              {result.averageMinutes >= HEAVY_MINUTES && <p style={s.heavy}>{M('heavy')}</p>}
+            </>
+          )}
+        </div>
+
+
+        {path === 'time' && (
+          <div style={s.card} ref={choiceRef}>
+            <p style={s.label}>{M('perDayLabel')}</p>
+            <div style={s.perDayRow}>
+              <button type="button" style={{ ...s.perDayBtn, opacity: perDay <= DAILY_MINUTES_MIN ? 0.35 : 1 }} disabled={perDay <= DAILY_MINUTES_MIN} onClick={() => stepPerDay(-DAILY_MINUTES_STEP)} aria-label={M('todayLess')}>
+                <AppIcon name="Minus" size={18} strokeWidth={2.6} color="var(--bento-ink)" />
+              </button>
+              <div style={s.perDayValue} aria-live="polite">
+                <p style={s.perDayBig}>{formatDailyMinutes(perDay)}</p>
+                <p style={s.perDaySub}>{M('perDayAvg')}</p>
+              </div>
+              <button type="button" style={{ ...s.perDayBtn, opacity: perDay >= DAILY_MINUTES_MAX ? 0.35 : 1 }} disabled={perDay >= DAILY_MINUTES_MAX} onClick={() => stepPerDay(DAILY_MINUTES_STEP)} aria-label={M('todayMore')}>
+                <AppIcon name="Plus" size={18} strokeWidth={2.6} color="var(--bento-ink)" />
+              </button>
+            </div>
+            <p style={{ ...s.help, margin: '12px 2px 0' }}>{M(keepGoal ? 'perDayKeep' : 'perDayHelp')}</p>
+          </div>
+        )}
+
+        {path === 'date' && (
+        <div style={s.card} ref={choiceRef}>
           <p style={s.label}>{M('howLong')}</p>
           <div style={s.options} role="radiogroup" aria-label={M('howLong')}>
             {[...GOAL_PRESETS.map(p => ({ id: p.id, text: presetLabel(p.id, lang) })), { id: 'custom', text: M('presetCustom') }, { id: 'date', text: M('presetDate') }].map(o => {
@@ -270,8 +410,9 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
             </label>
           )}
         </div>
+        )}
 
-        <div style={s.card}>
+        <div style={s.card} ref={daysRef}>
           <div style={s.cardHead}>
             <p style={s.label}>{M('whichDays')}</p>
             <p style={s.headRight}>{daysPerWeekText(days.filter(Boolean).length, lang)}</p>
@@ -341,45 +482,15 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
           )}
         </div>
 
-        {/* O resultado: aparece na hora, a cada toque. */}
-        <div style={s.result} aria-live="polite">
-          <p style={s.resultLabel}>{M('resultLabel')}</p>
-          {!loaded ? (
-            <div className="rb-context-skeleton" style={{ height: 78, borderRadius: 12, background: 'rgba(255,255,255,.08)' }} />
-          ) : !validDays ? (
-            <p style={s.resultMsg}>{preset === 'date' && !keepGoal
-              ? M(endDate ? 'dateInvalid' : 'datePick', { min: formatGoalDate(parseGoalDateKey(dateBounds.minKey), lang), max: formatGoalDate(parseGoalDateKey(dateBounds.maxKey), lang) })
-              : M('invalid', { min: MIN_GOAL_DAYS, max: MAX_GOAL_DAYS / 365 })}</p>
-          ) : result.status === 'noDays' ? (
-            <p style={s.resultMsg}>{M('noDays')}</p>
-          ) : result.status === 'done' ? (
-            <p style={s.resultMsg}>{M('done')}</p>
-          ) : result.status === 'tooShort' ? (
-            <p style={s.resultMsg}>{M(result.minDays === 1 ? 'tooShortOne' : 'tooShortMany', { n: result.minDays })}</p>
-          ) : (
-            <>
-              <p style={s.big}>
-                {formatDailyMinutes(result.averageMinutes)}
-                <span style={s.bigSub}> {M('perDayAvg')}</span>
-              </p>
-              <p style={s.resultLine}>{chaptersPerDayText(result.chaptersPerDay, lang)} · {daysPerWeekText(days.filter(Boolean).length, lang)}</p>
-              {result.minutes > result.averageMinutes && <p style={s.resultLine}>{M('longest', { max: formatDailyMinutes(result.minutes) })}</p>}
-              <div style={s.resultDivider} />
-              <p style={s.finish}>{M('finishOn', { date: formatGoalDate(result.end, lang) })}</p>
-              <p style={s.resultLine}>
-                {M(result.chapters === 1 ? 'leftOne' : 'leftMany', { n: result.chapters.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}
-                {' · '}
-                {M(result.readingDays === 1 ? 'readingDaysOne' : 'readingDaysMany', { n: result.readingDays.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}
-              </p>
-              {result.averageMinutes >= HEAVY_MINUTES && <p style={s.heavy}>{M('heavy')}</p>}
-            </>
-          )}
-        </div>
-
         {error && <p style={s.error} role="alert">{M('saveError')}</p>}
       </div>
 
       <div style={s.footer}>
+        {loaded && result?.status === 'ok' && (
+          <p style={s.footSummary} aria-hidden="true">
+            {M('footSummary', { min: formatDailyMinutes(result.averageMinutes), date: formatGoalDate(result.end, lang) })}
+          </p>
+        )}
         <button type="button" style={{ ...s.save, opacity: canSave ? 1 : 0.45, cursor: canSave ? 'pointer' : 'default' }} disabled={!canSave} onClick={handleSave}>
           {saving ? M('saving') : M(wiping ? 'saveWipe' : 'save')}
         </button>
@@ -397,6 +508,17 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
 }
 
 const s = {
+  paths: { display: 'flex', gap: 4, padding: 4, borderRadius: 16, background: 'var(--bento-line)', flexShrink: 0 },
+  path: { flex: 1, minWidth: 0, minHeight: 42, padding: '6px 4px', borderRadius: 12, border: 'none', background: 'transparent', fontFamily: FONT, fontSize: 13, fontWeight: 800, color: 'var(--bento-t2)', cursor: 'pointer' },
+  pathOn: { background: '#fff', color: 'var(--bento-ink)' },
+  sentence: { fontFamily: FONT, fontSize: 17, fontWeight: 800, lineHeight: 1.75, letterSpacing: '-.4px', color: 'var(--bento-ink)', margin: '2px 2px 0' },
+  chip: { display: 'inline', padding: '3px 9px', borderRadius: 10, border: 'none', background: 'var(--bento-mark)', fontFamily: FONT, fontSize: 17, fontWeight: 800, letterSpacing: '-.4px', color: 'var(--bento-now-text)', cursor: 'pointer' },
+  perDayRow: { display: 'flex', alignItems: 'center', gap: 12 },
+  perDayBtn: { width: 52, height: 52, flexShrink: 0, borderRadius: 17, border: 'none', background: 'var(--bento-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  perDayValue: { flex: 1, minWidth: 0, textAlign: 'center' },
+  perDayBig: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1px', color: 'var(--bento-ink)', margin: 0 },
+  perDaySub: { fontFamily: FONT, fontSize: 11.5, fontWeight: 600, color: 'var(--bento-t3)', margin: '4px 0 0' },
+  footSummary: { fontFamily: FONT, fontSize: 12, fontWeight: 700, lineHeight: 1.35, color: 'var(--bento-t2)', textAlign: 'center', margin: '0 0 8px' },
   screen: { height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bento-bg)' },
   header: { flex: 'none', display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 0' },
   backBtn: { width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
