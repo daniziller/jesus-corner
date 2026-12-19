@@ -3123,7 +3123,7 @@ export default function App() {
     // próxima conta no mesmo aparelho via as perguntas à IA, o "você parou
     // em…" e os capítulos recentes de quem saiu.
     try {
-      for (const k of ['jc_passage_questions', 'jc_last_read_position', 'jc_recent_chapters', 'jc_free_reading_position', 'jc_library_recent_searches', 'jc_bible_recent_searches']) localStorage.removeItem(k)
+      for (const k of ['jc_passage_questions', 'jc_last_read_position', 'jc_recent_chapters', 'jc_free_reading_position', 'jc_library_recent_searches', 'jc_bible_recent_searches', 'jc_activity_seen_at', 'jc_listen_last', 'jc_chapter_context_seen']) localStorage.removeItem(k)
     } catch { /* sem localStorage */ }
     setLastReadPositionState(null)
     setActiveTab('home')

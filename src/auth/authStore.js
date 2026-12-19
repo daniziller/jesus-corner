@@ -87,8 +87,33 @@ function mapUser(authUser) {
 // currentLanguage() (i18n/index.js) leia o idioma da conta sem precisar virar
 // assíncrona, já que t() é chamada em toda a UI sem poder esperar uma Promise.
 let cachedUser = null
-supabase.auth.onAuthStateChange((_event, session) => {
+
+// "Redefina com um clique" do e-mail de recuperação: o link abre o app já
+// com sessão — sem isto, a pessoa entrava e a senha esquecida continuava a
+// mesma. A marca fica no aparelho até a senha ser trocada de fato (ou a
+// pessoa sair), e needsPasswordChange() a usa pra abrir a troca obrigatória.
+const RECOVERY_PENDING_KEY = 'jc_recovery_pending'
+function markRecoveryPending(on) {
+  try {
+    if (on) localStorage.setItem(RECOVERY_PENDING_KEY, '1')
+    else localStorage.removeItem(RECOVERY_PENDING_KEY)
+  } catch { /* armazenamento indisponível */ }
+}
+export function isRecoveryPending() {
+  try { return localStorage.getItem(RECOVERY_PENDING_KEY) === '1' } catch { return false }
+}
+// O link chega com type=recovery no endereço; lido já na carga, antes de o
+// Supabase consumir e limpar a URL (o evento abaixo cobre os outros casos).
+try {
+  if (typeof window !== 'undefined' && /[#&?]type=recovery(&|$)/.test(`${window.location.hash}${window.location.search}`)) {
+    markRecoveryPending(true)
+  }
+} catch { /* sem window (testes) */ }
+
+supabase.auth.onAuthStateChange((event, session) => {
   cachedUser = mapUser(session?.user ?? null)
+  if (event === 'PASSWORD_RECOVERY') markRecoveryPending(true)
+  else if (event === 'SIGNED_OUT') markRecoveryPending(false)
 })
 
 export function getCachedUser() {
@@ -394,6 +419,7 @@ export async function resetPassword({ email, code, newPassword }) {
     throw unexpected('resetPassword', updateError)
   }
   verifiedRecovery = null
+  markRecoveryPending(false)
 
   // A senha nova já nasce no padrão forte, então não faz sentido pedir troca
   // de novo no próximo login — mesmo raciocínio de changePassword() abaixo.
@@ -409,6 +435,7 @@ export async function resetPassword({ email, code, newPassword }) {
 export async function needsPasswordChange() {
   const userId = await getSessionUserId()
   if (!userId) return false
+  if (isRecoveryPending()) return true
   // A policy de SELECT em profiles também libera amigos aceitos e colegas
   // de grupo, não só o dono (ver 0002_friends_groups_challenges.sql) — sem
   // o .eq() abaixo, quem tem qualquer amigo faz essa query bater em mais de
@@ -445,5 +472,6 @@ export async function changePassword(newPassword) {
   const userId = await getSessionUserId()
   const { error } = await supabase.auth.updateUser({ password: newPassword })
   if (error) throw isSamePasswordError(error.message) ? new Error('same_as_old_password') : unexpected('changePassword', error)
+  markRecoveryPending(false)
   await clearPasswordNeedsUpdate(userId)
 }

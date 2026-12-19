@@ -8,6 +8,7 @@
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { getSubscriptionPurchase, playSubscriptionRow, acknowledgeSubscription } from './_lib/googlePlay.js'
+import { purchaseOwnerWasDeleted } from './_lib/accountOwner.js'
 import { googlePlayEvents, recordBillingEvents } from './_lib/billingLedger.js'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2026-06-24.dahlia' })
@@ -59,8 +60,12 @@ export default async function handler(req, res) {
   // foi mandado no momento da compra (ver startPlayBillingPurchase) exatamente
   // pra permitir essa checagem aqui.
   const accountId = purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId
+  // Exceção: a conta que comprou foi excluída e a assinatura segue viva no
+  // Play — a compra passa pra conta nova (ver purchaseOwnerWasDeleted).
   if (accountId && accountId !== caller.id) {
-    return res.status(403).json({ error: 'account_mismatch' })
+    if (!await purchaseOwnerWasDeleted(supabaseAdmin, accountId)) {
+      return res.status(403).json({ error: 'account_mismatch' })
+    }
   }
 
   const { data: existing } = await supabase
