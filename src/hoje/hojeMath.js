@@ -173,6 +173,9 @@ export function planSteps(state, ctx, lang = 'pt') {
 // (`ctx.goalLine`, "Bíblia inteira até abril de 2028") e os botões pelos
 // dois que o grátis tem: ler e mexer na meta.
 const FREE_GOAL_EXTRA = { labelKey: 'freeBtnGoal', icon: 'Calendar', action: 'goal' }
+// "Tempo de hoje" (2026-12-17): com meta escolhida e leitura por fazer, a
+// pessoa muda quanto lê só hoje (TempoDeHojeSheet.jsx).
+const FREE_TODAY_EXTRA = { labelKey: 'freeBtnToday', icon: 'Clock', action: 'todayTime' }
 const FREE_BUTTONS = {
   before: { labelKey: 'freeBtnRead', primary: true, arrow: true, action: 'read', extras: true },
   during: { labelKey: 'freeBtnContinue', primary: true, arrow: true, action: 'read', extras: true },
@@ -190,7 +193,10 @@ function buildFreePlanCard({ kind: planKind, state, ctx, nextWeekdayIdx, lang })
   const reading = withReading ? state.steps.find(s => s.key === 'reading') : null
   const { labelKey, extras, ...rest } = FREE_BUTTONS[kind]
   const button = { label: tx(lang, labelKey), ...rest }
-  if (extras) button.extras = [{ label: tx(lang, FREE_GOAL_EXTRA.labelKey), icon: FREE_GOAL_EXTRA.icon, action: FREE_GOAL_EXTRA.action }]
+  if (extras) {
+    const list = ctx.canSetToday && (kind === 'before' || kind === 'during') ? [FREE_TODAY_EXTRA, FREE_GOAL_EXTRA] : [FREE_GOAL_EXTRA]
+    button.extras = list.map(x => ({ label: tx(lang, x.labelKey), icon: x.icon, action: x.action }))
+  }
   const right = kind === 'done' ? [tx(lang, 'freeDone'), `${state.totalMinutes} min`]
     : reading ? [`${ctx.readingMinutes ?? reading.minutes} min`, tx(lang, 'freeOfReading')]
     : null
