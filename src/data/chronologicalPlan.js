@@ -89,14 +89,17 @@ export const CHRONOLOGICAL_MOVEMENTS = [
   },
 ]
 
-function buildChronoSessionsByMovement(planPaceId, splitPoints = null) {
+// `readingMinutesPerDay`: o tamanho de sessão salvo (o tempo que a pessoa
+// escolheu, ou o que a meta de leitura pede) — vale no lugar do ritmo.
+function buildChronoSessionsByMovement(planPaceId, splitPoints = null, readingMinutesPerDay = null) {
   const pace = PLANS.find(p => p.id === planPaceId) ?? PLANS.find(p => p.id === 'standard')
   // Livre não tem meta de tempo — targetWords 0 faz buildBookSessions nunca
   // agrupar 2 capítulos numa sessão só (a 1ª condição do chunking, "chunkWords
   // > 0", só passa depois de já ter fechado o capítulo anterior), resultando
   // em exatamente 1 sessão por capítulo — mesmo comportamento do plano Livre
   // fixo (ver SESSIONS_BY_PLAN.free em bibleBlocks.js).
-  const targetWords = pace.readingMinutes == null ? 0 : pace.readingMinutes * WORDS_PER_MINUTE
+  const minutes = readingMinutesPerDay > 0 ? readingMinutesPerDay : pace.readingMinutes
+  const targetWords = minutes == null ? 0 : minutes * WORDS_PER_MINUTE
   const sessionsByMovement = {}
   for (const movement of CHRONOLOGICAL_MOVEMENTS) {
     let nextId = 1
@@ -116,8 +119,8 @@ function buildChronoSessionsByMovement(planPaceId, splitPoints = null) {
 // nem IA, já que a ordem é fixa (não depende do usuário nem muda com o tempo).
 // `splitPoints`: onde a divisão de um livro recomeça (o ponto de partida do
 // plano — ver buildBookSessions em dynamicSessions.js).
-export function deriveChronoProgress(completedSet, planPaceId, splitPoints = null) {
-  const sessionsByMovementRaw = buildChronoSessionsByMovement(planPaceId, splitPoints)
+export function deriveChronoProgress(completedSet, planPaceId, splitPoints = null, readingMinutesPerDay = null) {
+  const sessionsByMovementRaw = buildChronoSessionsByMovement(planPaceId, splitPoints, readingMinutesPerDay)
   const blocks = []
   const sessionsByBlock = {}
 

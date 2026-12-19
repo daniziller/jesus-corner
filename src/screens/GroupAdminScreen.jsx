@@ -27,7 +27,7 @@ import {
   getGroupDetail, getPendingJoinRequests, updateGroupInfo, setGroupPinnedNotice,
 } from '../groups/groupsStore'
 import { getLatestGroupPlan } from '../groups/groupPlansStore'
-import { getActiveGroupChallenge } from '../groups/groupChallengesStore'
+import { getActiveGroupChallenge, getGroupActiveChallenge, endGroupChallenge } from '../groups/groupChallengesStore'
 import { getPendingGroupReports } from '../groups/reportsStore'
 import { getGroupReadingActivity, withPlanContext, stoppedMembers } from '../groups/readingActivityStore'
 import { parseLocalDateKey } from '../utils/dateKey'
@@ -68,6 +68,10 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
   const [requests, setRequests] = useState([])
   const [groupPlan, setGroupPlan] = useState(undefined) // undefined = ainda carregando, null = nenhum
   const [challenge, setChallenge] = useState(undefined)
+  // O desafio em andamento de qualquer tipo (com IA ou de livros): o
+  // grupo tem um por vez, e "Criar desafio" espera ele terminar.
+  const [anyChallenge, setAnyChallenge] = useState(null)
+  const [endingChallenge, setEndingChallenge] = useState(false)
   const [pendingReports, setPendingReports] = useState([])
   const [activity, setActivity] = useState([])
   const [loading, setLoading] = useState(true)
@@ -84,6 +88,24 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
 
   const [reloadKey, setReloadKey] = useState(0)
 
+  // Encerra o desafio com IA em andamento (o de livros se encerra na aba
+  // Desafio do grupo) — libera o grupo para um novo.
+  async function handleEndChallenge() {
+    if (!anyChallenge || endingChallenge) return
+    if (!window.confirm(L('endChallengeConfirm', { title: anyChallenge.title }))) return
+    setEndingChallenge(true)
+    try {
+      await endGroupChallenge(anyChallenge.id)
+      setChallenge(null)
+      setAnyChallenge(null)
+    } catch (err) {
+      console.error('Failed to end group challenge', err)
+      window.alert(L('endChallengeError'))
+    } finally {
+      setEndingChallenge(false)
+    }
+  }
+
   useEffect(() => {
     if (!groupId) { setLoading(false); return }
     let cancelled = false
@@ -92,12 +114,14 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
     Promise.all([
       getGroupDetail(groupId), getPendingJoinRequests(groupId), getLatestGroupPlan(groupId),
       getActiveGroupChallenge(groupId), getPendingGroupReports(groupId), getGroupReadingActivity(groupId),
-    ]).then(([detail, pending, plan, activeChallenge, reports, activityRows]) => {
+      getGroupActiveChallenge(groupId),
+    ]).then(([detail, pending, plan, activeChallenge, reports, activityRows, currentChallenge]) => {
       if (cancelled) return
       setGroup(detail)
       setRequests(pending)
       setGroupPlan(plan)
       setChallenge(activeChallenge)
+      setAnyChallenge(currentChallenge)
       setPendingReports(reports)
       setActivity(activityRows)
       setLoading(false)
@@ -306,8 +330,8 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
           </div>
           <div style={styles.statCard}>
             <p style={styles.statLabel}>{L('challengeLabel')}</p>
-            <p style={styles.statValue}>{challenge ? challenge.title : '—'}</p>
-            <p style={styles.statSub}>{challenge ? L('challengeActiveSub') : L('challengeNone')}</p>
+            <p style={styles.statValue}>{challenge?.title || anyChallenge?.title || '—'}</p>
+            <p style={styles.statSub}>{challenge || anyChallenge ? L('challengeActiveSub') : L('challengeNone')}</p>
           </div>
         </div>
 
@@ -373,9 +397,24 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
         </div>
       </div>
 
+      {anyChallenge && (
+        <div style={{ padding: '10px 20px 0', background: 'var(--bento-bg)' }} data-desafio="um-por-vez">
+          <p style={{ fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t2)', margin: 0 }}>
+            {L('challengeOneAtATime', { title: anyChallenge.title })}
+            {anyChallenge.kind === 'ai' && (
+              <>
+                {' '}
+                <button type="button" disabled={endingChallenge} onClick={handleEndChallenge} style={{ border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', textDecoration: 'underline', cursor: 'pointer' }}>
+                  {L('endChallengeBtn')}
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+      )}
       <div style={styles.footer}>
         <button type="button" style={styles.footerSecondaryBtn} onClick={() => onNavigate?.('createStudy')}>{L('createStudyBtn')}</button>
-        <button type="button" style={styles.footerPrimaryBtn} onClick={() => onNavigate?.('createChallenge')}>{L('createChallengeBtn')}</button>
+        <button type="button" disabled={!!anyChallenge} style={{ ...styles.footerPrimaryBtn, ...(anyChallenge ? { opacity: 0.45, cursor: 'default' } : null) }} onClick={() => onNavigate?.('createChallenge')}>{L('createChallengeBtn')}</button>
       </div>
 
       {editOpen && (

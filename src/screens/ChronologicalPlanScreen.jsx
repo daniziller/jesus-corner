@@ -52,8 +52,14 @@ export default function ChronologicalPlanScreen({
   // recomeça ali (a mesma que App.jsx usa pra achar a sessão de hoje).
   const start = session.activePlan?.kind === 'chrono' ? session.planQueue?.start ?? null : null
   const { blocks, sessionsByBlock } = useMemo(
-    () => deriveChronoProgress(completedSet, paceId, splitPointsFor(start)),
-    [completedSet, paceId, start]
+    // O mesmo tamanho de sessão e a mesma divisão que o App usa para a
+    // leitura de hoje (meta de leitura e "Mudar só hoje" inclusive).
+    () => {
+      const base = splitPointsFor(start)
+      const extra = session.activePlan?.kind === 'chrono' ? session.planExtraSplit ?? null : null
+      return deriveChronoProgress(completedSet, paceId, base || extra ? { ...(base ?? {}), ...(extra ?? {}) } : null, session.activePlan?.kind === 'chrono' ? session.planReadingMinutes ?? null : null)
+    },
+    [completedSet, paceId, start, session.planExtraSplit, session.planReadingMinutes, session.activePlan?.kind]
   )
 
   if (activeMovementId != null) {
