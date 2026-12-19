@@ -52,7 +52,7 @@ import { pedidosApi as realPedidosApi } from '../pedidos/pedidosApi'
 import { bookNameFor } from '../utils/progress'
 import { computeProjection } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
-import { goalProgress, goalHomeLine, pauseOn, formatGoalDate, parseGoalDateKey, activeGoal } from '../plan/readingGoalMath'
+import { goalProgress, goalHomeLine, pauseOn, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 import { WORDS_PER_MINUTE } from '../data/bibleBlocks'
 import TrialBanner from '../components/TrialBanner'
 
@@ -322,8 +322,9 @@ export default function HomeScreen({
       readingPassage: hasNoPlan ? '' : (freePlan && todayReadingTitle) || (currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''),
       readingDonePassage: lastReadPosition?.book && lastReadPosition?.chapter ? `${bookNameFor(lastReadPosition.book, lang)} ${lastReadPosition.chapter}` : '',
       goalLine: freeGoalLine,
-      // Com meta valendo, o cartão oferece "Tempo de hoje".
-      canSetToday: freePlan && !hasNoPlan && !!activeGoal(readingGoal),
+      // O cartão oferece "Tempo de hoje" (sem meta ainda, a folha leva
+      // para escolher uma).
+      canSetToday: freePlan && !hasNoPlan,
       // Hoje dentro de uma pausa da meta (férias): o cartão diz até quando.
       pausedUntil: pauseToday ? formatGoalDate(parseGoalDateKey(pauseToday.endKey), lang) : '',
       // Os minutos do trecho de hoje de verdade (livro curto e fim de livro

@@ -26,7 +26,7 @@ const UNITS = ['days', 'months', 'years']
 const HEAVY_MINUTES = 60
 const NOTHING_READ = new Set()
 
-export default function MetaLeituraScreen({ session, completedSet: readSet, stepMinutes, onSave, onRestartFromZero, onBack }) {
+export default function MetaLeituraScreen({ session, completedSet: readSet, stepMinutes, onSave, onRestartFromZero, onOpenTodayTime, onBack }) {
   const { lang, plan, planBooks } = session
   const M = (k, vars) => t(`metaTx.${k}`, vars, lang)
   const books = planBooks ?? null
@@ -212,6 +212,13 @@ export default function MetaLeituraScreen({ session, completedSet: readSet, step
                   <p style={s.noteText}>{M(current.daysBehind === 1 ? 'currentBehindOne' : 'currentBehindMany', { n: current.daysBehind })}</p>
                 )}
                 {keepGoal && <p style={s.noteText}>{M('keepNote')}</p>}
+                {/* Ler menos ou mais só hoje, sem mexer na meta (TempoDeHojeSheet). */}
+                {keepGoal && onOpenTodayTime && (
+                  <button type="button" style={{ ...s.noteBtn, marginRight: 8 }} onClick={onOpenTodayTime}>
+                    <AppIcon name="Clock" size={13} strokeWidth={2.2} color="var(--bento-ink)" />
+                    {M('todayOpen')}
+                  </button>
+                )}
                 <button type="button" style={s.noteBtn} onClick={restart}>
                   <AppIcon name="RotateCcw" size={13} strokeWidth={2.2} color="var(--bento-ink)" />
                   {M('restart')}

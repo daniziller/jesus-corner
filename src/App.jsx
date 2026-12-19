@@ -3772,7 +3772,7 @@ export default function App() {
     // "Seu plano" (handoff-meu-plano-47, P6) — push a partir da linha
     // "Seu plano" do Meu Plano; sem barra de abas.
     // Minha meta de leitura — grátis e Premium (sem trava).
-    readingGoal: <MetaLeituraScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} onSave={saveReadingGoal} onRestartFromZero={restartGoalFromZero} onBack={goBack} />,
+    readingGoal: <MetaLeituraScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} onSave={saveReadingGoal} onRestartFromZero={restartGoalFromZero} onOpenTodayTime={() => navigateTo('todayTime')} onBack={goBack} />,
     seuPlano: <SeuPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={completedSet} stepMinutes={stepMinutes} onBack={goBack} onNavigate={navigateTo} onChangeDays={() => { setAdjustOpenStep('reading'); navigateTo('adjustPlan') }} />,
     // Turno 35, Bloco 1 (handoff-meu-plano-35/) — 35c substitui a 5a por
     // inteiro: passos com dias próprios em vez de um "ritmo da semana" só;

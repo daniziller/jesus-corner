@@ -18,7 +18,7 @@ import { dateKey } from '../utils/dateKey'
 import { useIsWide } from '../utils/useIsDesktop'
 import { computeMeuPlano, resolveMinutes, tomorrowCard } from '../meuPlano/meuPlanoMath'
 import { buildPlanCard } from '../hoje/hojeMath'
-import { goalProgress, pauseOn, normalizePauses, formatGoalDate, parseGoalDateKey, formatDailyMinutes, daysPerWeekText, activeGoal, todayOverride } from '../plan/readingGoalMath'
+import { goalProgress, pauseOn, normalizePauses, formatGoalDate, parseGoalDateKey, formatDailyMinutes, daysPerWeekText, todayOverride } from '../plan/readingGoalMath'
 import { upcomingReadings, upcomingRowsText, goalStatusText, sessionMinutes } from '../meuPlano/planoGratisMath'
 
 const FONT = 'var(--font-bento)'
@@ -148,7 +148,7 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   )
   // "Tempo de hoje": com meta valendo e leitura por fazer, a pessoa muda
   // quanto lê só hoje — os outros dias absorvem (TempoDeHojeSheet.jsx).
-  const canSetToday = !hasNoPlan && !!activeGoal(goal) && (card.kind === 'before' || card.kind === 'during')
+  const canSetToday = !hasNoPlan && (card.kind === 'before' || card.kind === 'during')
   const changedToday = goal ? todayOverride(goal) : null
   const blocoHoje = (
     <>
