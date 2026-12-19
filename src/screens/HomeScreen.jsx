@@ -53,7 +53,7 @@ import { bookNameFor } from '../utils/progress'
 import { computeProjection } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
 import { goalProgress, goalHomeLine, pauseOn, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
-import { WORDS_PER_MINUTE } from '../data/bibleBlocks'
+import { minutesForToday } from '../plan/readingTimes'
 import TrialBanner from '../components/TrialBanner'
 
 
@@ -281,7 +281,11 @@ export default function HomeScreen({
   // hoje) — o Hoje nunca discorda da aba Meu Plano sobre o que é hoje.
   // buildPlanCard só escolhe as palavras do cartão.
   const todayWeekdayIdx = weekdayIndexMonday(new Date())
+  // `planMinutes`: o tamanho das sessões (a conta da meta e da projeção).
+  // `todayMinutes`: o que o cartão MOSTRA — a leitura é o trecho de hoje de
+  // verdade, o mesmo número do Meu Plano e do relógio (readingTimes.js).
   const planMinutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
+  const todayMinutes = useMemo(() => minutesForToday(planMinutes, session), [planMinutes, session.todayReadingMinutes])
   const planDayEntry = dailyRoutine?.[todayKeyStr]
   // No grátis o cartão é "Sua leitura de hoje": só o passo de leitura entra
   // na conta (os outros são do plano guiado, Premium) e nada do Premium
@@ -289,8 +293,8 @@ export default function HomeScreen({
   const freePlan = !session.hasPremium
   const cardModules = useMemo(() => (freePlan ? ['reading'] : routineModules), [freePlan, routineModules])
   const planState = useMemo(
-    () => (stepDays ? computeMeuPlano({ routineModules: cardModules, stepDays, minutes: planMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx }) : null),
-    [cardModules, stepDays, planMinutes, planDayEntry, todayWeekdayIdx],
+    () => (stepDays ? computeMeuPlano({ routineModules: cardModules, stepDays, minutes: todayMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx }) : null),
+    [cardModules, stepDays, todayMinutes, planDayEntry, todayWeekdayIdx],
   )
   // A meta na linha do cartão grátis: quando a leitura termina, no ritmo de
   // hoje (minutos por dia × dias marcados) — a mesma conta do Meu Plano.
@@ -307,7 +311,7 @@ export default function HomeScreen({
   const freeGoalLine = useMemo(() => {
     if (!freePlan || hasNoPlan || !stepDays) return ''
     if (readingGoal) return goalHomeLine(goalProgress({ goal: readingGoal, minutes: planMinutes.reading, weeklyDays: stepDays.reading, completedSet, books: session.planBooks ?? null }), lang)
-    const { finishDateLabel } = computeProjection({ completedSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang })
+    const { finishDateLabel } = computeProjection({ completedSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks ?? null })
     return finishDateLabel ? translate('hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
   }, [freePlan, hasNoPlan, stepDays, readingGoal, completedSet, planMinutes.reading, session.planBooks, lang])
   const pauseToday = freePlan && readingGoal ? pauseOn(readingGoal.pauses) : null
@@ -329,7 +333,7 @@ export default function HomeScreen({
       pausedUntil: pauseToday ? formatGoalDate(parseGoalDateKey(pauseToday.endKey), lang) : '',
       // Os minutos do trecho de hoje de verdade (livro curto e fim de livro
       // dão dias menores que o tamanho da sessão).
-      readingMinutes: todaySession?.words ? Math.max(1, Math.round(todaySession.words / WORDS_PER_MINUTE)) : null,
+      readingMinutes: session.todayReadingMinutes ?? null,
     },
     nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: cardModules, stepDays, minutes: planMinutes, todayIdx: todayWeekdayIdx })?.weekdayIdx ?? null) : null,
     lang,

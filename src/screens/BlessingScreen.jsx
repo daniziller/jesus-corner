@@ -33,7 +33,7 @@ export default function BlessingScreen({ session, stepMinutes, onContinueSession
 
   function stepName(k) { return t(`home.routine${cap(k)}`, undefined, lang) }
   function stepMinutesFor(k) {
-    if (k === 'reading') return stepMinutes?.reading ?? session.plan.readingMinutes
+    if (k === 'reading') return session.todayReadingMinutes ?? stepMinutes?.reading ?? session.plan.readingMinutes
     if (k === 'reflection') return stepMinutes?.reflection ?? session.plan.reflectionMinutes
     // Mesmo fallback de Home/App (stepMinutes.study ?? 15) — mostrava os
     // minutos de Leitura (varredura 2026-10-25).

@@ -10,8 +10,9 @@
 // terminar e a data prevista. Pura, sem I/O: fácil de testar (ver
 // scripts/test-reading-projection.mjs) e de chamar direto da UI a cada
 // toque no +/− sem esperar rede.
-import { BIBLE_BLOCKS, SESSIONS_BY_PLAN, WORDS_PER_MINUTE } from '../data/bibleBlocks.js'
+import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../data/bibleBlocks.js'
 import { sessionKeys } from '../utils/progress.js'
+import { remainingReading, daysForReadingDays } from './readingGoalMath.js'
 
 const MONTH_NAMES_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const MONTH_NAMES_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -46,33 +47,6 @@ export function countChaptersRead(completedSet) {
   return count
 }
 
-// Palavras restantes = soma de `words` de cada capítulo ainda não lido.
-// `words` já vem calculado por capítulo em bibleBlocks.js (mesma fonte que
-// chapterWordCounts.js usa), então não recalcula nada, só filtra.
-// `books` (nomes de livro): só esses contam — o plano em "minha ordem",
-// em que a pessoa escolhe quais livros entram. null = a Bíblia inteira.
-function remainingWords(completedSet, books = null) {
-  const inPlan = books ? new Set(books) : null
-  let words = 0
-  let chaptersRemaining = 0
-  for (const session of allChapterSessions()) {
-    if (inPlan && !inPlan.has(session.book)) continue
-    // Sessões de bibleBlocks.js podem cobrir mais de 1 capítulo; `words` é
-    // o total da sessão, então divide igualmente entre os capítulos dela
-    // pra poder contar por capítulo individual (completedSet é por
-    // capítulo, não por sessão).
-    const chapterCount = session.chEnd - session.chStart + 1
-    const wordsPerChapter = session.words / chapterCount
-    for (let ch = session.chStart; ch <= session.chEnd; ch++) {
-      if (!completedSet.has(`${session.book}:${ch}`)) {
-        words += wordsPerChapter
-        chaptersRemaining++
-      }
-    }
-  }
-  return { words, chaptersRemaining }
-}
-
 export function countMarkedDays(weeklyDays) {
   return weeklyDays.filter(Boolean).length
 }
@@ -81,25 +55,29 @@ export function countMarkedDays(weeklyDays) {
 //   finishDateLabel } — readingMinutesPerDay <= 0 devolve null em tudo
 // (sem leitura, sem projeção possível; a UI mostra "sem plano" nesse caso).
 // `from` é o dia de referência pra calcular a data final (default: agora).
-// `books`: os livros do plano, quando não é a Bíblia inteira (ver
-// remainingWords).
+// `books`: os livros do plano, quando não é a Bíblia inteira ("minha
+// ordem"); null = a Bíblia inteira.
 export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang = 'pt', from = new Date(), books = null }) {
   const daysPerWeek = countMarkedDays(weeklyDays)
   if (!readingMinutesPerDay || readingMinutesPerDay <= 0 || daysPerWeek === 0) {
     return { chaptersRemaining: null, chaptersPerDay: null, monthsRemaining: null, finishDate: null, finishDateLabel: null }
   }
 
-  const { words, chaptersRemaining } = remainingWords(completedSet, books)
-  const wordsPerReadingDay = readingMinutesPerDay * WORDS_PER_MINUTE
-  const readingDaysNeeded = Math.ceil(words / wordsPerReadingDay)
-  const calendarDaysNeeded = Math.ceil((readingDaysNeeded / daysPerWeek) * 7)
+  // A leitura de cada dia é UMA sessão (data/dynamicSessions.js: nunca
+  // junta dois livros nem corta um capítulo), então o que decide a data é
+  // quantas sessões faltam — a mesma conta da meta de leitura
+  // (readingGoalMath.js). Dividir as palavras pelos minutos dava uma data
+  // mais cedo do que a pessoa chega de verdade, e diferente da meta.
+  const left = remainingReading({ minutes: readingMinutesPerDay, completedSet, books })
+  const chaptersRemaining = left.chapters
+  const calendarDaysNeeded = daysForReadingDays(left.sessions, weeklyDays, from)
 
+  // O último dia de leitura (hoje conta como o dia 1).
   const finishDate = new Date(from)
-  finishDate.setDate(finishDate.getDate() + calendarDaysNeeded)
+  finishDate.setDate(finishDate.getDate() + Math.max(0, calendarDaysNeeded - 1))
 
   const monthsRemaining = calendarDaysNeeded / 30.44 // média de dias por mês
-  const avgWordsPerChapterRemaining = chaptersRemaining > 0 ? words / chaptersRemaining : 0
-  const chaptersPerDay = avgWordsPerChapterRemaining > 0 ? wordsPerReadingDay / avgWordsPerChapterRemaining : 0
+  const chaptersPerDay = left.sessions > 0 ? left.chapters / left.sessions : 0
 
   const monthNames = lang === 'en' ? MONTH_NAMES_EN : MONTH_NAMES_PT
   const finishDateLabel = lang === 'en'

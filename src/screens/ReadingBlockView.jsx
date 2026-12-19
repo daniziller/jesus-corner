@@ -51,6 +51,7 @@ import { usePlanClockLink } from '../timer/PlanClockContext'
 import { dayBarSegments, dayBarAria, stepSubtitle } from '../passos/passosMath'
 import { resolveMinutes } from '../meuPlano/meuPlanoMath'
 import { formatClock } from '../timer/formatClock'
+import { passageMinutes, minutesForToday } from '../plan/readingTimes'
 
 export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialTextOpen, initialFocusVerse, onBack, onCelebrateNow, onGoToReflection, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
   const { lang, hasPremium, hasAI } = session
@@ -259,7 +260,13 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const [readingClockPrefs, setReadingClockPrefsState] = useState(null)
   useEffect(() => { getReadingClockPrefs().then(setReadingClockPrefsState).catch(() => {}) }, [])
   const showReadingClock = !freeReading && ['fixed', 'chrono'].includes(session.activePlan?.kind) && heroSession.type !== 'reflection' && !!readingClockPrefs?.showOnReading
-  const targetClockSeconds = Math.max(0, (session.plan.readingMinutes ?? 0) * 60)
+  // O relógio conta o tempo do TRECHO aberto (o mesmo número do cartão do
+  // Hoje e do Meu Plano), não o tamanho máximo da sessão.
+  // Na leitura de hoje é `session.todayReadingMinutes` (só o que falta ler,
+  // e o mesmo número depois de feita); noutra sessão, o trecho dela.
+  const ts = session.todaySession
+  const isTodaysReading = !!session.todayRoutine?.reading || (!!ts && ts.book === heroSession.book && ts.chStart === heroSession.chStart)
+  const targetClockSeconds = Math.max(0, ((isTodaysReading ? session.todayReadingMinutes : null) ?? passageMinutes(heroSession) ?? session.plan.readingMinutes ?? 0) * 60)
 
   const [clockPaused, setClockPaused] = useState(false)
   const clockPausedRef = useRef(false)
@@ -1128,7 +1135,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
           clock: showReadingClock
             ? <RelogioDoPasso lang={lang} totalSeconds={targetClockSeconds} elapsedSeconds={stepElapsedSeconds} running={!clockPaused} onToggle={toggleReadingClock} flash={zeroFlash} />
             : null,
-          daySegments: dayBarSegments({ todaysSteps: session.todaysSteps, minutes: resolveMinutes(stepMinutes, session.plan), dayEntry: session.todayRoutine, current: 'reading' }),
+          daySegments: dayBarSegments({ todaysSteps: session.todaysSteps, minutes: minutesForToday(resolveMinutes(stepMinutes, session.plan), session), dayEntry: session.todayRoutine, current: 'reading' }),
           dayLabel: dayBarAria(session.todaysSteps, 'reading', lang),
         })}
       />

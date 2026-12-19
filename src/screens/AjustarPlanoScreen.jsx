@@ -23,6 +23,7 @@ import { getMyReminderSchedule } from '../notifications/pushStore'
 import { computeProjection } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
 import { activeGoal, computeGoal, goalMonthLabel, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
+import { planPace } from '../plan/readingTimes'
 import { WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
 import { loadActiveStudy } from '../meuPlano/activeStudy'
 import WeekdayChipRow from '../components/WeekdayChipRow'
@@ -108,7 +109,18 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   const draft = draftState?.draft ?? null
   const hasActiveStudy = !!activeStudy
   const changes = useMemo(() => (saved && draft ? diffPlans(saved, draft, lang) : []), [saved, draft, lang])
-  const mins = useMemo(() => (draft ? weekMinutes(draft, hasActiveStudy) : null), [draft, hasActiveStudy])
+  // O ritmo da leitura: a MÉDIA de um dia comum e o dia mais longo. A
+  // semana (as colunas) soma a média — o mesmo número de Minha meta de
+  // leitura e do Meu Plano; o tamanho da sessão é só o teto
+  // (src/plan/readingTimes.js).
+  const readingPace = useMemo(
+    () => (draft?.enabled.reading && !hasNoPlan ? planPace({ cap: draft.minutes.reading, goal, completedSet, books: session.planBooks ?? null }) : null),
+    [draft?.enabled.reading, draft?.minutes.reading, hasNoPlan, goal, completedSet, session.planBooks],
+  )
+  const mins = useMemo(
+    () => (draft ? weekMinutes(readingPace ? { ...draft, minutes: { ...draft.minutes, reading: readingPace.average } } : draft, hasActiveStudy) : null),
+    [draft, hasActiveStudy, readingPace],
+  )
   const proj = draft && draft.enabled.reading && !hasNoPlan
     ? computeProjection({ completedSet, readingMinutesPerDay: draft.minutes.reading, weeklyDays: draft.stepDays.reading, lang, books: session.planBooks })
     : null
@@ -174,7 +186,12 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   // Texto de apoio de QUANTO TEMPO (HANDOFF §12.3).
   function timeHint(key) {
     if (key === 'prayer') return draft.prayerMethod === 'acts' ? stageMinutes(draft.minutes.prayer, lang) : null
-    if (key === 'reading') return pace ? chaptersApprox(chaptersPerSession(pace.wordsPerMinute, draft.minutes.reading, AVG_WORDS_PER_CHAPTER), lang) : null
+    if (key === 'reading') {
+      if (pace) return chaptersApprox(chaptersPerSession(pace.wordsPerMinute, draft.minutes.reading, AVG_WORDS_PER_CHAPTER), lang)
+      // O número ao lado é o TETO: a leitura fecha no fim do capítulo, então
+      // um dia comum dá um pouco menos — e é a média que as outras telas mostram.
+      return readingPace && readingPace.average < draft.minutes.reading ? P('ajReadingAvg', { avg: readingPace.average }) : null
+    }
     if (key === 'reflection') return draft.reflectionMethod === 'questions' ? P('ajQuestionsHint') : null
     return null
   }
@@ -303,8 +320,11 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                       <p style={s.sectionTitle}>{P('ajHowLong')}</p>
                       {key === 'reading' && goal ? (
                         <div style={s.timeRow}>
-                          <span style={s.timeHint}>{P('ajGoalHint')}</span>
-                          <span style={s.stepValue}><span style={s.stepNum}>{draft.minutes.reading}</span><span style={s.stepUnit}> min</span></span>
+                          <span style={s.timeHint}>
+                            {P('ajGoalHint')}
+                            {readingPace && readingPace.longest > readingPace.average ? ` ${P('ajGoalLongest', { max: readingPace.longest })}` : ''}
+                          </span>
+                          <span style={s.stepValue}><span style={s.stepNum}>{readingPace?.average ?? draft.minutes.reading}</span><span style={s.stepUnit}> {P('ajMinAvg')}</span></span>
                         </div>
                       ) : (
                       <div style={s.timeRow}>
