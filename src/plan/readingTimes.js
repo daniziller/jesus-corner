@@ -44,6 +44,25 @@ export function unreadPassageMinutes(session, completedSet = null) {
   return Math.max(1, Math.round(left / WORDS_PER_MINUTE))
 }
 
+// O título do que FALTA ler de um trecho: "Gênesis 12–18" quando o trecho
+// é 10–18 e os capítulos 10 e 11 já foram lidos — o par do tempo acima
+// (do primeiro ao último capítulo por ler). Com o trecho inteiro por ler,
+// todo lido, ou sem capítulos para conferir, é o título do trecho.
+export function unreadPassageTitle(session, completedSet = null, lang = 'pt') {
+  const whole = (lang === 'en' ? session?.titleEn : null) || session?.title || ''
+  if (!whole || !completedSet || session.type === 'reflection' || !session.book || session.chStart == null || session.chEnd == null) return whole
+  let first = null
+  let last = null
+  for (let ch = session.chStart; ch <= session.chEnd; ch++) {
+    if (completedSet.has(`${session.book}:${ch}`)) continue
+    if (first == null) first = ch
+    last = ch
+  }
+  if (first == null || (first === session.chStart && last === session.chEnd)) return whole
+  const name = (lang === 'en' ? session.bookEn : null) || session.book
+  return `${name} ${first === last ? first : `${first}–${last}`}`
+}
+
 // Os minutos da leitura de HOJE.
 //   dayEntry.readingMinutes — gravado quando a leitura de hoje foi feita
 //     (depois disso a "sessão de hoje" já é a de amanhã);

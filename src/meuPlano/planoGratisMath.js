@@ -7,7 +7,7 @@
 // não aparece aqui: ver MeuPlanoScreen.jsx.
 import { goalDateKey, parseGoalDateKey, normalizePauses, pauseOn, pauseRangeText } from '../plan/readingGoalMath.js'
 import { tr } from '../i18n/tr.js'
-import { passageMinutes, unreadPassageMinutes } from '../plan/readingTimes.js'
+import { passageMinutes, unreadPassageMinutes, unreadPassageTitle } from '../plan/readingTimes.js'
 
 const tx = (lang, key, vars) => tr(lang, `planoTx.${key}`, vars)
 // Segunda=0 … domingo=6, a convenção de step_days.
@@ -67,7 +67,7 @@ export function upcomingRowsText(rows, lang = 'pt', from = new Date(), completed
     return {
       key: r.dateKey, kind: 'reading', isToday: r.isToday,
       day: planDayLabel(r.date, lang, from),
-      title: (lang === 'en' ? r.session.titleEn : null) || r.session.title,
+      title: unreadPassageTitle(r.session, completedSet, lang),
       right: minutes ? `${minutes} min` : '',
     }
   })

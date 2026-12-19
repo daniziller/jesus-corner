@@ -1,7 +1,7 @@
 // Testa src/plan/readingTimes.js — a fonte única dos tempos de leitura: o
 // trecho de hoje, a média do plano e a data de término são os MESMOS em
 // toda tela. Roda com `node` puro (arquivo sem I/O).
-import { passageMinutes, unreadPassageMinutes, todayReadingMinutes, minutesForToday, minutesForNext, nextReadingMinutes, planPace, planFinish } from '../src/plan/readingTimes.js'
+import { passageMinutes, unreadPassageMinutes, unreadPassageTitle, todayReadingMinutes, minutesForToday, minutesForNext, nextReadingMinutes, planPace, planFinish } from '../src/plan/readingTimes.js'
 import { computeGoal, makeGoal, withTodayTime, previewTodayTime, todaySplitPoints, goalDateKey, remainingReading, readingDaysUntil } from '../src/plan/readingGoalMath.js'
 import { computeProjection } from '../src/plan/readingProjection.js'
 import { getChapterWords } from '../src/data/chapterWordCounts.js'
@@ -77,6 +77,15 @@ check('próxima: sem fila cai no tamanho da sessão', nextReadingMinutes({ upcom
   check('no dia seguinte o ponto de hoje não vale', todaySplitPoints(withTodayTime(goal, { minutes: 20, restore: 49, split: { book: 'Gênesis', chapter: 12 }, from: HOJE }), new Date(2026, 11, 16)), null)
   check('trecho que começa no capítulo 1 não guarda ponto', withTodayTime(goal, { minutes: 20, restore: 49, split: { book: 'Êxodo', chapter: 1 }, from: HOJE }).today.split, undefined)
   check('sem capítulos para conferir (plano por tema): o trecho', unreadPassageMinutes({ words: 900 }, lidos), 9)
+  // O título acompanha: só o que falta ler.
+  const a = trecho.chStart, z = trecho.chEnd
+  check('título: trecho inteiro por ler', unreadPassageTitle(trecho, NADA), `Gênesis ${a}–${z}`)
+  check('título: dois capítulos lidos', unreadPassageTitle(trecho, lidos), `Gênesis ${a + 2}–${z}`)
+  check('título em inglês', unreadPassageTitle(trecho, lidos, 'en'), `Genesis ${a + 2}–${z}`)
+  check('título: falta um capítulo só', unreadPassageTitle(trecho, new Set(Array.from({ length: z - a }, (_, i) => `Gênesis:${a + i}`))), `Gênesis ${z}`)
+  check('título: tudo lido fica o trecho', unreadPassageTitle(trecho, new Set(Array.from({ length: z - a + 1 }, (_, i) => `Gênesis:${a + i}`))), `Gênesis ${a}–${z}`)
+  check('título: reflexão de fim de livro não muda', unreadPassageTitle({ type: 'reflection', title: 'Reflexão: Gênesis', book: 'Gênesis' }, lidos), 'Reflexão: Gênesis')
+  check('título: sem trecho', unreadPassageTitle(null, lidos), '')
 }
 
 // ── Todas as telas de HOJE mostram o mesmo número ──
