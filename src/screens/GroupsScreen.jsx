@@ -12,7 +12,7 @@ import AddFriendsScreen from './AddFriendsScreen'
 import CreateGroupSheet from '../components/CreateGroupSheet'
 import { logActivity } from '../activity/activityStore'
 import { avatarInitialsOf } from '../utils/avatarInitials'
-import { getGroupMessagesSummary, getGroupMessages } from '../groups/messagesStore'
+import { getGroupMessagesSummary, getGroupMessages, markGroupRead } from '../groups/messagesStore'
 import ComunidadeRaiz from '../components/comunidade/ComunidadeRaiz'
 import GrupoInicio from '../components/comunidade/GrupoInicio'
 import GrupoDesafio from '../components/comunidade/GrupoDesafio'
@@ -80,6 +80,21 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
   const detailOpen = !!openGroupId || friendsOpen
 
   const openGroup = myGroups.find(g => g.groupId === openGroupId) ?? null
+
+  // Abrir um grupo marca as mensagens dele como lidas — ao entrar e de novo
+  // ao sair (o que chegou durante a visita também foi visto). Depois, o
+  // selo da linha, o cartão de novidades e o da aba se atualizam.
+  useEffect(() => {
+    if (!openGroupId) return
+    const id = openGroupId
+    const refresh = () => {
+      getGroupMessagesSummary().then(setMessagesSummary).catch(() => {})
+      onSocialChange?.()
+    }
+    markGroupRead(id).then(refresh)
+    return () => { markGroupRead(id).then(refresh) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openGroupId])
 
   // Chegando de 33b ("Ver" num item de mensagem/pedido de amizade) — abre
   // direto no grupo certo ou em Adicionar amigos, mesmo padrão de

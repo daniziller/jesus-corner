@@ -3103,7 +3103,8 @@ export default function App() {
         setGroupPlans(acceptedGroupPlans)
         setPendingGroupPlanInvites(pendingGroupPlans)
       })
-      .catch(err => console.error('Failed to refresh social state', err))
+      .catch(err => console.error('Failed to refresh social state', err))    // O selo de mensagens novas da aba Comunidade (abrir um grupo marca lido).
+    getGroupMessagesSummary().then(summary => setUnreadMessages(totalUnreadMessages(summary)))
   }
 
   function selectPlan(id) {
