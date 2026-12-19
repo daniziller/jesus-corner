@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { logout, isValidPassword, needsPasswordChange, changePassword, getCurrentUser } from '../auth/authStore'
+import { logout, isValidPassword, needsPasswordChange, changePassword, getCurrentUser, isRecoveryPending } from '../auth/authStore'
 import { authErrorMessage } from '../auth/authErrors'
 import { t, currentLanguage } from '../i18n'
 import { needsConsentRefresh, flushPendingConsents } from '../privacy/consent'
@@ -145,6 +145,9 @@ function ForceChangePasswordStep({ onDone }) {
   const [loading, setLoading] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
+  // Veio do link "redefina com um clique" do e-mail: o texto é o de
+  // recuperação, não o da troca de PIN por senha forte.
+  const [fromRecovery] = useState(() => isRecoveryPending())
 
   async function confirmChange() {
     if (password !== confirm) { setError(t('auth.passwordsDontMatch')); return }
@@ -176,8 +179,8 @@ function ForceChangePasswordStep({ onDone }) {
 
   return (
     <>
-      <p style={s.title}>{t('auth.forceChangeTitle')}</p>
-      <p style={s.subtitle}>{t('auth.forceChangeBody')}</p>
+      <p style={s.title}>{t(fromRecovery ? 'auth.recoveryChangeTitle' : 'auth.forceChangeTitle')}</p>
+      <p style={s.subtitle}>{t(fromRecovery ? 'auth.recoveryChangeBody' : 'auth.forceChangeBody')}</p>
 
       <AccountPasswordField label={t('auth.newPasswordLabel')} value={password} onChange={setPassword} height={50} marginBottom={16} autoComplete="new-password" hint={t('account.passwordHint', undefined, lang)} />
       <AccountPasswordField label={t('auth.confirmNewPasswordLabel')} value={confirm} onChange={setConfirm} height={50} marginBottom={16} autoComplete="new-password" />

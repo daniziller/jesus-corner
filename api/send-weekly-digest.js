@@ -244,8 +244,12 @@ export default async function handler(req, res) {
   const { weekKey, startKey, endKey } = weekRangeFor(monday)
   // Bordas do intervalo em timestamptz (created_at) — endKey + 1 dia,
   // exclusivo, cobre o domingo inteiro até meia-noite.
-  const endExclusiveIso = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7).toISOString()
-  const startIso = monday.toISOString()
+  // O servidor roda em UTC e a semana de quem usa o app é a do Brasil
+  // (UTC−3): as bordas andam 3 h, senão a noite de domingo da semana
+  // anterior entrava nesta e a desta ficava de fora.
+  const BRAZIL_OFFSET_MS = 3 * 60 * 60 * 1000
+  const endExclusiveIso = new Date(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7).getTime() + BRAZIL_OFFSET_MS).toISOString()
+  const startIso = new Date(monday.getTime() + BRAZIL_OFFSET_MS).toISOString()
 
   let userDataRows, sessionRows, chapterRows, intentionRows, memberRows, commentRows, pushSubs, aiChatRows, subscriptionRows
   try {

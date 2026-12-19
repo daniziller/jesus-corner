@@ -9,6 +9,7 @@
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../_lib/adminAuth.js'
+import { userLanguage } from '../_lib/userLang.js'
 import { eraseAccount } from '../_lib/eraseAccount.js'
 import { readDeletedEmailInfo, sendAccountDeletedEmail } from '../_lib/accountDeletedEmail.js'
 import { stopBillingOnBlock } from '../_lib/blockBilling.js'
@@ -92,7 +93,12 @@ async function blockAccount(req, res, callerId) {
     scope: 'platform', actor_id: callerId, target_user_id: userId,
     action: 'blocked_account', reason: reason.trim(), source: 'manual',
   })
-  await supabaseAdmin.from('notifications').insert({ user_id: userId, type: 'moderation_decision', title: 'Sua conta foi bloqueada', body: 'Motivo: ' + reason.trim() })
+  const en = await userLanguage(supabaseAdmin, userId) === 'en'
+  await supabaseAdmin.from('notifications').insert({
+    user_id: userId, type: 'moderation_decision',
+    title: en ? 'Your account was blocked' : 'Sua conta foi bloqueada',
+    body: (en ? 'Reason: ' : 'Motivo: ') + reason.trim(),
+  })
   // A conta já está bloqueada: falha no Stripe não desfaz isso, só volta
   // na resposta pro painel avisar.
   const billing = await stopBillingOnBlock(userId, { db: supabaseAdmin, stripe })
@@ -114,10 +120,11 @@ async function enterAs(req, res, callerId) {
     scope: 'platform', actor_id: callerId, target_user_id: userId,
     action: 'viewed_as_user', reason: null, source: 'manual',
   })
+  const viewEn = await userLanguage(supabaseAdmin, userId) === 'en'
   await supabaseAdmin.from('notifications').insert({
     user_id: userId, type: 'admin_viewed_account',
-    title: 'A equipe do Jesus Corner visualizou sua conta',
-    body: 'Em modo somente leitura, para dar suporte. Nenhuma alteração foi feita.',
+    title: viewEn ? "The Jesus' Corner team viewed your account" : 'A equipe do Jesus Corner visualizou sua conta',
+    body: viewEn ? 'In read-only mode, to provide support. No changes were made.' : 'Em modo somente leitura, para dar suporte. Nenhuma alteração foi feita.',
   })
   return res.status(200).json({ ok: true })
 }

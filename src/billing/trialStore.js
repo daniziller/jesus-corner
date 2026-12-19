@@ -20,9 +20,14 @@ export function trialOffered() {
 // A linha do teste de quem está logado (RLS: só a própria) ou null. Sem a
 // tabela no banco ainda (migração não aplicada), volta null sem quebrar.
 export async function getMyTrial() {
-  const { data, error } = await supabase.from('premium_trials').select('started_at, ends_at').maybeSingle()
-  if (error) return null
-  return data
+  // Uma falha de rede não pode virar "sem teste": quem está no período de
+  // teste perderia o Premium até reabrir o app. Tenta de novo antes.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data, error } = await supabase.from('premium_trials').select('started_at, ends_at').maybeSingle()
+    if (!error) return data
+    await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)))
+  }
+  return null
 }
 
 // ── Escolha do onboarding, guardada até existir conta ─────────────────────
