@@ -191,14 +191,17 @@ const FREE_BUTTONS = {
 function buildFreePlanCard({ kind: planKind, state, ctx, nextWeekdayIdx, lang }) {
   // Hoje cai numa pausa da meta (férias): sem leitura marcada, mas quem
   // quiser ler lê. Se a pessoa já leu hoje, o cartão mostra a leitura feita.
-  const paused = !!ctx.pausedUntil && (planKind === 'before' || planKind === 'during')
+  // "Hoje não vou ler" (skippedToday) é uma pausa só de hoje: o cartão diz
+  // isso com as palavras da folha e deixa "Mudar só hoje" para voltar atrás.
+  const skipped = !!ctx.skippedToday
+  const paused = (!!ctx.pausedUntil || skipped) && (planKind === 'before' || planKind === 'during')
   const kind = paused ? 'rest' : planKind
   const withReading = kind === 'before' || kind === 'during' || kind === 'done'
   const reading = withReading ? state.steps.find(s => s.key === 'reading') : null
   const { labelKey, extras, ...rest } = FREE_BUTTONS[kind]
   const button = { label: tx(lang, labelKey), ...rest }
   if (extras) {
-    const list = ctx.canSetToday && (kind === 'before' || kind === 'during') ? [FREE_TODAY_EXTRA, FREE_GOAL_EXTRA] : [FREE_GOAL_EXTRA]
+    const list = ctx.canSetToday && (kind === 'before' || kind === 'during' || (paused && skipped)) ? [FREE_TODAY_EXTRA, FREE_GOAL_EXTRA] : [FREE_GOAL_EXTRA]
     button.extras = list.map(x => ({ label: tx(lang, x.labelKey), icon: x.icon, action: x.action }))
   }
   const right = kind === 'done' ? [tx(lang, 'freeDone'), `${state.totalMinutes} min`]
@@ -207,10 +210,10 @@ function buildFreePlanCard({ kind: planKind, state, ctx, nextWeekdayIdx, lang })
   return {
     kind, free: true,
     label: tx(lang, 'freeTodayReading'),
-    title: paused ? tx(lang, 'freePausedTitle') : kind === 'noPlan' ? tx(lang, 'freeNoPlanTitle') : planTitle(kind, state, ctx, lang),
+    title: paused ? tx(lang, skipped ? 'freeSkippedTitle' : 'freePausedTitle') : kind === 'noPlan' ? tx(lang, 'freeNoPlanTitle') : planTitle(kind, state, ctx, lang),
     right,
     // No descanso a linha é "Volta quinta."; no resto, a meta.
-    line: paused ? tx(lang, 'freePausedLine', { date: ctx.pausedUntil })
+    line: paused ? (skipped ? tx(lang, 'freeSkippedLine') : tx(lang, 'freePausedLine', { date: ctx.pausedUntil }))
       : planLine(kind, nextWeekdayIdx, lang) ?? (kind === 'noPlan' ? tx(lang, 'freeNoPlanLine') : ctx.goalLine || null),
     steps: [],
     button,

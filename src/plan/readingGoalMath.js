@@ -242,10 +242,12 @@ export function goalProgress({ goal, minutes, weeklyDays, completedSet, books = 
 // `keep`: a meta que já existia, quando a pessoa só mexeu nos dias ou nas
 // pausas — o prazo e a data continuam os mesmos (salvar de novo recalcula a
 // leitura de cada dia, não empurra a data).
-export function makeGoal({ preset, days, from = new Date(), pauses = null, keep = null }) {
+// `perDay`: os minutos por dia de quem escolheu "tenho um tempo por dia"
+// (preset 'time') — só para a tela abrir de novo no que a pessoa escolheu.
+export function makeGoal({ preset, days, from = new Date(), pauses = null, keep = null, perDay = null }) {
   const base = keep
-    ? { preset: keep.preset, days: keep.days, setKey: keep.setKey, endKey: keep.endKey }
-    : { preset, days, setKey: goalDateKey(from), endKey: goalDateKey(goalEndDate(days, from)) }
+    ? { preset: keep.preset, days: keep.days, setKey: keep.setKey, endKey: keep.endKey, ...(keep.perDay ? { perDay: keep.perDay } : {}) }
+    : { preset, days, setKey: goalDateKey(from), endKey: goalDateKey(goalEndDate(days, from)), ...(preset === 'time' && perDay > 0 ? { perDay } : {}) }
   const clean = normalizePauses(pauses, from)
   return clean.length ? { ...base, pauses: clean } : base
 }
@@ -350,6 +352,19 @@ export function todaySplitPoints(goal, from = new Date()) {
   const split = todayOverride(goal, from)?.split
   return split?.book && split.chapter > 1 ? { [split.book]: split.chapter } : null
 }
+// Onde a leitura estava quando a meta foi salva: goal.start = { book,
+// chapter }. A divisão em sessões recomeça ali, para a primeira leitura da
+// meta começar onde a pessoa está e ter o tamanho de um dia (sem isso,
+// quem estava no meio de um trecho antigo via "4 min" no primeiro dia).
+export function withGoalStart(goal, start) {
+  if (!goal) return goal
+  const { start: _old, ...rest } = goal
+  return start?.book && start.chapter > 1 ? { ...rest, start: { book: start.book, chapter: start.chapter } } : rest
+}
+export function goalStartPoints(goal, from = new Date()) {
+  const start = activeGoal(goal, from)?.start
+  return start?.book && start.chapter > 1 ? { [start.book]: start.chapter } : null
+}
 export function withoutTodayTime(goal) {
   if (!goal) return goal
   const { today: _today, ...rest } = goal
@@ -365,6 +380,53 @@ export function settleTodayTime({ goal, weeklyDays, completedSet, books = null, 
   const restore = Number.isFinite(goal?.today?.restore) && goal.today.restore > 0 ? goal.today.restore : null
   const result = end && end >= startOfDay(from) ? computeGoal({ end, weeklyDays, completedSet, books, from, pauses: goal.pauses }) : null
   return { goal: withoutTodayTime(goal), minutes: result?.status === 'ok' ? result.minutes : restore }
+}
+
+// ── "Tenho um tempo por dia" (pedido dela, 2026-12-19) ──────────────────
+// O caminho inverso da meta: a pessoa diz QUANTO lê por dia (em média) e o
+// app diz quando termina. Procura o tamanho de sessão cuja média de um dia
+// comum fica mais perto do pedido, conta as sessões e acha o dia em que a
+// última cai. Devolve o prazo em dias corridos (`days`) — daí em diante é
+// uma meta como as outras (computeGoal com esse prazo).
+//   status 'ok' — days, end, endKey, averageMinutes;  'done';  'noDays'.
+export const DAILY_MINUTES_MIN = 5
+export const DAILY_MINUTES_MAX = 120
+export const DAILY_MINUTES_STEP = 5
+export function goalFromDailyMinutes({ minutes, weeklyDays, completedSet, books = null, from = new Date(), pauses = null }) {
+  if (!(minutes > 0)) return null
+  if (!weeklyDays.some(Boolean)) return { status: 'noDays' }
+  if (remainingReading({ minutes: MAX_READING_MINUTES, completedSet, books }).chapters === 0) return { status: 'done' }
+  let best = null
+  const top = Math.min(MAX_READING_MINUTES, minutes * 3 + 20)
+  for (let cap = minutes; cap <= top; cap++) {
+    const left = remainingReading({ minutes: cap, completedSet, books })
+    const average = Math.max(1, Math.round(left.words / left.sessions / WORDS_PER_MINUTE))
+    const diff = Math.abs(average - minutes)
+    if (!best || diff < best.diff) best = { cap, sessions: left.sessions, average, diff }
+    if (average >= minutes) break
+  }
+  const days = daysForReadingDays(best.sessions, weeklyDays, from, pauses)
+  const end = goalEndDate(days, from)
+  return { status: 'ok', days, end, endKey: goalDateKey(end), averageMinutes: best.average }
+}
+
+// "Hoje não vou ler": hoje vira uma pausa de um dia — a leitura passa para
+// os outros dias e a data da meta continua a mesma.
+export function todayOnlyPause(goal, from = new Date()) {
+  const key = goalDateKey(from)
+  const p = pauseOn(goal?.pauses, from)
+  return p && p.startKey === key && p.endKey === key ? p : null
+}
+export function withTodaySkipped(goal, from = new Date()) {
+  const key = goalDateKey(from)
+  return { ...withoutTodayTime(goal), pauses: normalizePauses([...(goal?.pauses ?? []), { startKey: key, endKey: key }], from) }
+}
+export function withoutTodaySkipped(goal, from = new Date()) {
+  if (!todayOnlyPause(goal, from)) return goal
+  const key = goalDateKey(from)
+  const rest = (goal.pauses ?? []).filter(p => !(p.startKey === key && p.endKey === key))
+  const { pauses: _pauses, ...base } = goal
+  return rest.length ? { ...base, pauses: rest } : base
 }
 
 // A meta que ainda vale: válida e com o prazo de hoje em diante (null se
@@ -406,6 +468,15 @@ export function presetLabel(id, lang = 'pt') {
 export function chaptersPerDayText(n, lang = 'pt') {
   const shown = Number.isInteger(n) ? String(n) : n.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR', { maximumFractionDigits: 1 })
   return (n > 1 ? tx(lang, 'chaptersPerDayMany', { n: shown }) : tx(lang, 'chaptersPerDayOne', { n: shown }))
+}
+
+// Os dias de leitura numa frase: "todos os dias", "de segunda a sexta",
+// "3 dias por semana". `days`: sete booleanos, segunda primeiro.
+export function daysPhrase(days, lang = 'pt') {
+  const n = days.filter(Boolean).length
+  if (n === 0) return tx(lang, 'daysNone')
+  if (n === 5 && days.slice(0, 5).every(Boolean)) return tx(lang, 'daysWeekdays')
+  return daysPerWeekText(n, lang)
 }
 
 export function daysPerWeekText(n, lang = 'pt') {

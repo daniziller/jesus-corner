@@ -52,7 +52,7 @@ import { pedidosApi as realPedidosApi } from '../pedidos/pedidosApi'
 import { bookNameFor } from '../utils/progress'
 import { computeProjection } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
-import { goalProgress, goalHomeLine, pauseOn, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
+import { goalProgress, goalHomeLine, pauseOn, todayOnlyPause, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 import { minutesForToday } from '../plan/readingTimes'
 import TrialBanner from '../components/TrialBanner'
 
@@ -292,9 +292,16 @@ export default function HomeScreen({
   // aparece — pedido dela, 2026-12-15. Ver buildFreePlanCard em hojeMath.js.
   const freePlan = !session.hasPremium
   const cardModules = useMemo(() => (freePlan ? ['reading'] : routineModules), [freePlan, routineModules])
+  // No plano guiado, numa pausa da meta de leitura (férias ou "Hoje não vou
+  // ler") a leitura sai dos passos de hoje — a não ser que já tenha sido
+  // feita. (No grátis o cartão vira o de descanso: buildFreePlanCard.)
+  const todayModules = useMemo(
+    () => (!freePlan && session.readingPausedToday && !planDayEntry?.reading ? cardModules.filter(k => k !== 'reading') : cardModules),
+    [freePlan, session.readingPausedToday, planDayEntry?.reading, cardModules],
+  )
   const planState = useMemo(
-    () => (stepDays ? computeMeuPlano({ routineModules: cardModules, stepDays, minutes: todayMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx }) : null),
-    [cardModules, stepDays, todayMinutes, planDayEntry, todayWeekdayIdx],
+    () => (stepDays ? computeMeuPlano({ routineModules: todayModules, stepDays, minutes: todayMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx }) : null),
+    [todayModules, stepDays, todayMinutes, planDayEntry, todayWeekdayIdx],
   )
   // A meta na linha do cartão grátis: quando a leitura termina, no ritmo de
   // hoje (minutos por dia × dias marcados) — a mesma conta do Meu Plano.
@@ -318,12 +325,12 @@ export default function HomeScreen({
   // Só o que falta ler do trecho (readingTimes.js) — o par dos minutos.
   const todayReadingTitle = session.todayReadingTitle ?? ''
   const planCard = buildPlanCard({
-    loadError: stepDaysLoadError, stepDays, routineModules: cardModules, state: planState, free: freePlan,
+    loadError: stepDaysLoadError, stepDays, routineModules: todayModules, state: planState, free: freePlan,
     ctx: {
       prayerMethod, reflectionMethod, study: activeStudy,
       // No grátis o título é o trecho inteiro de hoje ("Gênesis 1–2"), que é
       // o que a meta pede; no plano guiado, o capítulo onde a pessoa está.
-      readingPassage: hasNoPlan ? '' : (freePlan && todayReadingTitle) || (currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''),
+      readingPassage: hasNoPlan ? '' : todayReadingTitle || (currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''),
       readingDonePassage: lastReadPosition?.book && lastReadPosition?.chapter ? `${bookNameFor(lastReadPosition.book, lang)} ${lastReadPosition.chapter}` : '',
       goalLine: freeGoalLine,
       // O cartão oferece "Tempo de hoje" (sem meta ainda, a folha leva
@@ -331,6 +338,9 @@ export default function HomeScreen({
       canSetToday: !hasNoPlan,
       // Hoje dentro de uma pausa da meta (férias): o cartão diz até quando.
       pausedUntil: pauseToday ? formatGoalDate(parseGoalDateKey(pauseToday.endKey), lang) : '',
+      // "Hoje não vou ler" (uma pausa só de hoje): o cartão diz isso, e dá
+      // para voltar atrás em "Mudar só hoje".
+      skippedToday: !!pauseToday && !!todayOnlyPause(readingGoal),
       // Os minutos do trecho de hoje de verdade (livro curto e fim de livro
       // dão dias menores que o tamanho da sessão).
       readingMinutes: session.todayReadingMinutes ?? null,
