@@ -334,8 +334,9 @@ export default function HomeScreen({
       readingDonePassage: lastReadPosition?.book && lastReadPosition?.chapter ? `${bookNameFor(lastReadPosition.book, lang)} ${lastReadPosition.chapter}` : '',
       goalLine: freeGoalLine,
       // O cartão oferece "Tempo de hoje" (sem meta ainda, a folha leva
-      // para escolher uma).
-      canSetToday: !hasNoPlan,
+      // para escolher uma). Com a leitura de hoje já feita, ou num plano
+      // que não segue a meta (cronológico, por tema, do grupo), não aparece.
+      canSetToday: !hasNoPlan && !session.readingAltPlanActive && (!planDayEntry?.reading || (!!pauseToday && !!todayOnlyPause(readingGoal))),
       // Hoje dentro de uma pausa da meta (férias): o cartão diz até quando.
       pausedUntil: pauseToday ? formatGoalDate(parseGoalDateKey(pauseToday.endKey), lang) : '',
       // "Hoje não vou ler" (uma pausa só de hoje): o cartão diz isso, e dá

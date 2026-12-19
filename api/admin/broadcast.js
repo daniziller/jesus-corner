@@ -27,6 +27,7 @@ const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SU
 const NOTIFICATION_TYPE = 'admin_broadcast'
 const NOTIFICATION_BATCH_SIZE = 500
 const PUSH_ID_CHUNK = 200
+const PUSH_SEND_CHUNK = 25
 const EMAIL_CONCURRENCY = 15
 const APP_URL = 'https://app.jesuscorner.app'
 
@@ -267,6 +268,22 @@ export default async function handler(req, res) {
     }
   }
 
+  // O histórico é gravado ANTES de e-mail e push: se a função estourar o
+  // tempo no meio, o envio aparece em "Enviadas recentemente" e o admin
+  // não manda tudo de novo achando que não saiu.
+  // (23c) Sem taxa de abertura (não
+  // existe rastreio de abertura de push/email neste app); só o que
+  // realmente sabemos: pra quem, quantos, por qual canal.
+  const { error: logErr } = await supabaseAdmin.from('admin_broadcast_log').insert({
+    segment_label: segmentLabel,
+    recipient_count: recipients.length,
+    channels: [shouldSendEmail && 'email', shouldSendPush && 'push', 'inapp'].filter(Boolean),
+    title: titlePt?.trim() || titleEn?.trim() || null,
+    sent_by: caller.id,
+  })
+  if (logErr) console.error('Failed to log broadcast:', logErr.message)
+
+
   let emailsSent = 0
   let emailsFailed = 0
   if (shouldSendEmail) {
@@ -298,9 +315,11 @@ export default async function handler(req, res) {
       subs.push(...(data ?? []))
     }
     const contentByUser = new Map(recipients.map(r => [r.id, r]))
-    for (const sub of subs) {
+    // Em blocos paralelos: um por vez, algumas centenas de aparelhos
+    // estouravam o tempo da função antes de terminar.
+    const sendOne = async sub => {
       const content = contentByUser.get(sub.user_id)
-      if (!content) continue
+      if (!content) return
       try {
         await webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
@@ -316,19 +335,10 @@ export default async function handler(req, res) {
         }
       }
     }
+    for (let i = 0; i < subs.length; i += PUSH_SEND_CHUNK) {
+      await Promise.all(subs.slice(i, i + PUSH_SEND_CHUNK).map(sendOne))
+    }
   }
-
-  // Histórico "Enviadas recentemente" (23c) — sem taxa de abertura (não
-  // existe rastreio de abertura de push/email neste app); só o que
-  // realmente sabemos: pra quem, quantos, por qual canal.
-  const { error: logErr } = await supabaseAdmin.from('admin_broadcast_log').insert({
-    segment_label: segmentLabel,
-    recipient_count: recipients.length,
-    channels: [shouldSendEmail && 'email', shouldSendPush && 'push', 'inapp'].filter(Boolean),
-    title: titlePt?.trim() || titleEn?.trim() || null,
-    sent_by: caller.id,
-  })
-  if (logErr) console.error('Failed to log broadcast:', logErr.message)
 
   return res.status(200).json({ ok: true, recipients: recipients.length, emailsSent, emailsFailed, pushSent, pushFailed, pushError })
 }

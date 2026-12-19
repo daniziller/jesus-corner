@@ -32,7 +32,7 @@ function weeksLabel(totalDays, daysPerWeek, lang) {
   return L('weeksHalf', { n: Math.floor(rounded) })
 }
 
-export default function StudyOrganizeScreen({ session, onEndStudy, onNavigate, onBack, onOpenStudyDetail }) {
+export default function StudyOrganizeScreen({ session, onEndStudy, onNavigate, onBack, onOpenStudyDetail, onStepDaysChanged }) {
   const { lang, activeStudyId } = session
   const L = (k, vars) => t(`studyOrganize.${k}`, vars, lang)
   const abbr = { pt: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }[lang] ?? ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
@@ -176,6 +176,8 @@ export default function StudyOrganizeScreen({ session, onEndStudy, onNavigate, o
                 // desatualizado).
                 const next = { ...(stepDays ?? {}), study: days }
                 setStepDaysState(next)
+                // O app (passos de hoje, Meu Plano) lê os dias do estado dele.
+                onStepDaysChanged?.(next)
                 persistStepDays(next).catch(err => console.error('Failed to persist study days', err))
               }}
             />

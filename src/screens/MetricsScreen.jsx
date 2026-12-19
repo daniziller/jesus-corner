@@ -18,6 +18,7 @@
 // períodos mais baixos que o real nos primeiros dias após o lançamento.
 // "Desde o começo" nunca tem esse problema (usa completed_keys via
 // countChaptersRead, não chapters_read).
+import { computeBibleProgress } from '../gamification/bibleProgressMath'
 import { useState, useEffect, useMemo } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
@@ -114,7 +115,8 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
 
   const avgSeconds = useMemo(() => averageSessionSeconds(sessionRows, sinceDate, untilDate), [sessionRows, sinceDate, untilDate])
   const commonHour = useMemo(() => mostCommonHour(sessionRows, 'reading', sinceDate, untilDate), [sessionRows, sinceDate, untilDate])
-  const completedBooks = useMemo(() => computeCompletedBooks(completedSet, sessionsByBlock ?? {}).size, [completedSet, sessionsByBlock])
+  // Todos os capítulos lidos = livro concluído, a mesma conta dos selos.
+  const completedBooks = useMemo(() => computeBibleProgress(completedSet).livrosCompletos, [completedSet])
 
   const prayingHM = splitHoursMinutes(totals.prayer)
   const readingHM = splitHoursMinutes(totals.reading)

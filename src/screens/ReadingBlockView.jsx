@@ -2085,6 +2085,9 @@ function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVe
         const endVerseEl = focusEl?.closest('[data-verse]')
         const chapterEl = anchorEl?.closest('[data-chapter]')
         if (!startVerseEl || !endVerseEl || !chapterEl) return
+        // Seleção que atravessa dois capítulos: os números dos versículos
+        // são de capítulos diferentes e a marcação cairia no trecho errado.
+        if (focusEl?.closest('[data-chapter]') !== chapterEl) return
         let vStart = Number(startVerseEl.dataset.verse)
         let vEnd = Number(endVerseEl.dataset.verse)
         if (vStart > vEnd) { const tmp = vStart; vStart = vEnd; vEnd = tmp }

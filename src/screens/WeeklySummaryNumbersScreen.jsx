@@ -111,11 +111,11 @@ export default function WeeklySummaryNumbersScreen({ session, weeklyDays, summar
         <div style={{ display: 'flex', gap: 8 }}>
           <div style={s.statCard}>
             <p style={s.statNumber}>{current.chapters.length}</p>
-            <p style={s.statLabel}>{L('chaptersLabel')}{chaptersLabel ? <><br />{chaptersLabel}</> : null}</p>
+            <p style={s.statLabel}>{L(current.chapters.length === 1 ? 'chaptersLabelOne' : 'chaptersLabel')}{chaptersLabel ? <><br />{chaptersLabel}</> : null}</p>
           </div>
           <div style={s.statCard}>
             <p style={s.statNumber}>{current.notesCount}</p>
-            <p style={s.statLabel}>{L('notesLabel')}</p>
+            <p style={s.statLabel}>{L(current.notesCount === 1 ? 'notesLabelOne' : 'notesLabel')}</p>
           </div>
           <div style={{ ...s.statCard, background: 'var(--bento-sand)' }}>
             <p style={{ ...s.statNumber, color: 'var(--bento-sand-icon)' }}>

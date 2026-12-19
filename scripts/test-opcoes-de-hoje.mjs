@@ -94,6 +94,15 @@ const lidos = n => new Set(Array.from({ length: n }, (_, i) => `Gênesis:${i + 1
   check('desfazer tira só a pausa de hoje', desfeito.pauses, [{ startKey: '2027-01-10', endKey: '2027-01-20' }])
   check('desfazer sem outras pausas não deixa lista vazia', 'pauses' in withoutTodaySkipped(withTodaySkipped(makeGoal({ preset: 'y1', days: 365, from: HOJE }), HOJE), HOJE), false)
   check('amanhã a pausa de hoje não vale', pauseOn(pulado.pauses, new Date(2026, 11, 16)), null)
+  // Férias que começam AMANHÃ: a pausa de hoje emenda nelas, e mesmo assim
+  // "hoje" continua reconhecido e pode ser desfeito sem apagar as férias.
+  const comFerias = makeGoal({ preset: 'y1', days: 365, from: HOJE, pauses: [{ startKey: '2026-12-16', endKey: '2026-12-30' }] })
+  const puladoFerias = withTodaySkipped(comFerias, HOJE)
+  check('a pausa de hoje emenda nas férias de amanhã', puladoFerias.pauses, [{ startKey: '2026-12-15', endKey: '2026-12-30' }])
+  ok('e ainda é reconhecida como "hoje não vou ler"', !!todayOnlyPause(puladoFerias, HOJE))
+  check('desfazer devolve só as férias', withoutTodaySkipped(puladoFerias, HOJE).pauses, [{ startKey: '2026-12-16', endKey: '2026-12-30' }])
+  check('desfazer tira a marca', 'skip' in withoutTodaySkipped(puladoFerias, HOJE), false)
+  check('no dia seguinte são só férias', todayOnlyPause(puladoFerias, new Date(2026, 11, 16)), null)
   // Férias que começam hoje não são "hoje não vou ler".
   check('férias não contam como pular hoje', todayOnlyPause(makeGoal({ preset: 'y1', days: 365, from: HOJE, pauses: [{ startKey: '2026-12-15', endKey: '2026-12-20' }] }), HOJE), null)
 }

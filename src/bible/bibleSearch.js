@@ -45,6 +45,8 @@ export function loadSearchIndex(lang) {
     // dobraria o tamanho baixado só pra economizar um cálculo que roda
     // uma vez por sessão, ver comentário em build-bible-search-index.mjs).
     .then(entries => entries.map(e => ({ ...e, norm: normalizeForSearch(e.text) })))
+  // Falha (sem rede) não fica guardada: a próxima busca tenta de novo.
+  promise.catch(() => { if (indexCache.get(folder) === promise) indexCache.delete(folder) })
   indexCache.set(folder, promise)
   return promise
 }

@@ -5,6 +5,7 @@
 //
 // As regras (quem sugerir, de onde é um pedido, o que a busca envia) são
 // de comunidadeMath.js. `api` é trocável na pré-visualização.
+import { computeBibleProgress } from '../gamification/bibleProgressMath'
 import { useState, useEffect, useMemo } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
@@ -49,7 +50,7 @@ function readingOf(summary) {
   if (!summary?.isPublic) return null
   const { blocks } = deriveProgress(new Set(summary.completedKeys), summary.planId)
   const block = pickActiveBlock(blocks)
-  return { block: block.name, blockEn: block.nameEn, percent: computeOverallStats(blocks).biblePercent }
+  return { block: block.name, blockEn: block.nameEn, percent: computeBibleProgress(new Set(summary.completedKeys)).percent }
 }
 
 export default function AddFriendsScreen({ session, authUser, onBack, onChange, api = realApi }) {

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { formatPct } from '../gamification/format'
 import { useIsWide } from '../utils/useIsDesktop'
 import { createPortal } from 'react-dom'
 import { t, LANGUAGES } from '../i18n'
@@ -285,7 +286,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
             <p style={s.userEmail}>{authUser.email}</p>
             {profile?.bio && <p style={s.bioDisplay}>{profile.bio}</p>}
             <div style={{ display: 'flex', gap: 20, marginTop: 14 }}>
-              <StatItem value={`${session.biblePercent}%`} label={L('bibleLabel')} />
+              <StatItem value={formatPct(session.biblePercent ?? 0, lang)} label={L('bibleLabel')} />
               <StatItem value={session.chaptersRead} label={t('home.chaptersLabel', undefined, lang)} />
               {session.hasPremium && <StatItem value={friendsCount} label={L('friendsLabel')} />}
             </div>
@@ -310,7 +311,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
           a gaveta "Mais opções" (aqui há espaço de sobra pra mostrar
           tudo de uma vez). */}
       <div style={s.card}>
-        <Row icon="Crown" label={t('billing.mySubscriptionLabel', undefined, lang)} sub={subscriptionSub(subscription, session.hasPremium, lang)} onPress={handleSubscriptionClick} />
+        <Row icon="Crown" label={t('billing.mySubscriptionLabel', undefined, lang)} sub={subscriptionSub(subscription, session.hasPremium, lang, session.trial)} onPress={handleSubscriptionClick} />
         <Row
           icon="Bell" label={L('remindersLabel')} sub={`${reminderHourLabel()} · ${reminderDaysLabel()}`}
           onPress={() => setRemindersConfigOpen(v => !v)}

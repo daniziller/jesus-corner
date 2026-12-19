@@ -214,7 +214,9 @@ function GroupDetailView({ groupId, groupName, readingMode, lang, authUser, hasA
     // tentar de novo — nunca fica em branco.
     getGroupDetail(groupId).then(found => { if (found) setDetail(found); else setDetailLoadError(true) }).catch(err => {
       console.error('Failed to load group detail', err)
-      setDetailLoadError(true)
+      // Uma atualização de fundo que falha não derruba a tela aberta (a
+      // nota que a pessoa estava escrevendo se perdia).
+      setDetail(prev => { if (!prev) setDetailLoadError(true); return prev })
     })
   }, [groupId, reloadKey])
   // Quem entra, sai ou é removido aparece sem sair e entrar no grupo.

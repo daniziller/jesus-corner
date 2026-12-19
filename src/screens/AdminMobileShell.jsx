@@ -281,7 +281,7 @@ function OverviewMobile({ lang, session, onOpenAlerts }) {
         <div style={styles.threeColSubs}>
           <p style={styles.chipSubMuted}>{M('pctOfBase', { pct: dauPct }, lang)}</p>
           <p style={styles.chipSubMuted}>{M('trialsConvert', { pct: subscriptions.trialConversionPct ?? '—' }, lang)}</p>
-          <p style={styles.chipSubMuted}>{M('activeSuffix', undefined, lang)}</p>
+          <p style={styles.chipSubMuted}>{M('totalSuffix', undefined, lang)}</p>
         </div>
 
         <AccountsCard lang={lang} accounts={metrics.accounts} paid={metrics.paid} origin={metrics.origin} compact />
@@ -536,8 +536,9 @@ function PeopleMobile({ lang }) {
 
   useEffect(() => {
     if (!query.trim()) { setResults([]); return }
-    const id = setTimeout(() => { searchAdminUsers(query).then(setResults).catch(() => {}) }, 300)
-    return () => clearTimeout(id)
+    let cancelled = false
+    const id = setTimeout(() => { searchAdminUsers(query).then(r => { if (!cancelled) setResults(r) }).catch(() => {}) }, 300)
+    return () => { cancelled = true; clearTimeout(id) }
   }, [query])
 
   if (selected) return <PersonDetailMobile lang={lang} userId={selected} onBack={() => setSelected(null)} />
@@ -601,6 +602,8 @@ function PersonDetailMobile({ lang, userId, onBack }) {
   const planLabel = !sub || sub.status === 'none' ? M('planFree', undefined, lang)
     : sub.accessType === 'lifetime' ? M('planLifetime', undefined, lang)
     : isTrialing ? M('planTrial', undefined, lang)
+    : sub.accessType === 'free' ? M('planCourtesy', undefined, lang)
+    : sub.status !== 'active' ? (l => (l.startsWith('admin.users.status.') ? sub.status : l))(t('admin.users.status.' + sub.status, undefined, lang))
     : sub.plan === 'annual' ? M('planAnnual', undefined, lang) : M('planMonthly', undefined, lang)
   const adminCount = person.groups.filter(g => g.role === 'moderator').length
 
@@ -1162,7 +1165,12 @@ function MoreMessagesMobile({ lang, onBack }) {
     setDone(false)
     setPushPartial(false)
     try {
-      const res = await sendBroadcast({ languages: ['pt'], titlePt, titleEn: titlePt, bodyPt, bodyEn: bodyPt, sendPush: true, recipientMode: 'all' })
+      // Envio sem volta para todo mundo: confirma com a contagem real,
+      // como no painel do computador.
+      const payload = { languages: ['pt'], titlePt, titleEn: titlePt, bodyPt, bodyEn: bodyPt, sendPush: true, recipientMode: 'all' }
+      const dry = await sendBroadcast({ ...payload, dryRun: true })
+      if (!window.confirm(t('admin.broadcast.sendConfirm', { count: dry.recipients }, lang))) return
+      const res = await sendBroadcast(payload)
       setTitlePt('')
       setBodyPt('')
       setDone(true)

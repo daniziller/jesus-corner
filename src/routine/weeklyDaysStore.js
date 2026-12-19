@@ -39,7 +39,13 @@ export function setWeeklyDays(days) {
   return withRowLock(async () => {
     const row = await fetchRow()
     const dias = countTrue(days)
-    const history = appendGoalHistory(Array.isArray(row?.weekly_goal_history) ? row.weekly_goal_history : [], dias)
+    // Conta antiga, sem histórico: a meta que valia até agora entra como
+    // ponto de partida — sem isso a primeira troca de meta reavaliava todas
+    // as semanas passadas pela meta nova.
+    const stored = Array.isArray(row?.weekly_goal_history) ? row.weekly_goal_history : []
+    const previous = Number(row?.weekly_goal_days)
+    const seeded = stored.length === 0 && previous > 0 && previous !== dias ? [{ desde: '0000-01-01', dias: previous }] : stored
+    const history = appendGoalHistory(seeded, dias)
     await updateRow({ weekly_days: days, weekly_goal_days: dias, weekly_goal_history: history })
   })
 }

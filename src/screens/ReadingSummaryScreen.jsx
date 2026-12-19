@@ -15,6 +15,7 @@
 // marcado, outra como a nota que você escreveu sobre ele, se escreveu).
 // Qualquer bloco vazio (sem marcação, sem nota, ou o resumo indisponível)
 // simplesmente não aparece.
+import { bookNameFor } from '../utils/progress'
 import { useState, useEffect, useMemo } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
@@ -41,7 +42,7 @@ export default function ReadingSummaryScreen({ session, authUser, descriptor, on
   // mostra o que já é da pessoa (marcações, tempo) e segue pra Reflexão.
   const canSummarize = hasChapter && !!session.hasAI
   const minutes = Math.max(1, Math.round((descriptor?.words ?? 0) / WORDS_PER_MINUTE))
-  const chapterLabel = hasChapter ? `${descriptor.book} ${verseSpan(descriptor.chStart, descriptor.chEnd)}` : ''
+  const chapterLabel = hasChapter ? `${bookNameFor(descriptor.book, lang)} ${verseSpan(descriptor.chStart, descriptor.chEnd)}` : ''
 
   const [summary, setSummary] = useState(null)
   const [summaryFailed, setSummaryFailed] = useState(false)
@@ -82,9 +83,9 @@ export default function ReadingSummaryScreen({ session, authUser, descriptor, on
       const chapterData = chapterVerseText[String(h.chapter)]
       const sorted = [...h.verses].sort((a, b) => a - b)
       const quote = sorted.map(v => chapterData?.verses?.[String(v)]).filter(Boolean).join(' ')
-      return quote ? { id: h.id, quote, reference: `${descriptor.book} ${h.chapter}:${formatVerseRanges(h.verses)}` } : null
+      return quote ? { id: h.id, quote, reference: `${bookNameFor(descriptor.book, lang)} ${h.chapter}:${formatVerseRanges(h.verses)}` } : null
     }).filter(Boolean)
-  }, [todaysChapterHighlights, chapterVerseText, descriptor])
+  }, [todaysChapterHighlights, chapterVerseText, descriptor, lang])
 
   const noteItems = todaysChapterHighlights.filter(h => h.text?.trim())
 

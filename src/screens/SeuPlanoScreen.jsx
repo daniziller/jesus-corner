@@ -36,9 +36,16 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
     getStepDays().then(d => { if (alive) setStepDays(d) }).catch(err => console.error('[seu plano] dias', err))
     getUseLearnedPace().then(v => { if (alive) setUseLearnedPace(!!v) }).catch(() => {})
     getMyReminderSchedule().then(r => { if (alive) setReminder(r) }).catch(() => {})
-    getReadingGoal().then(g => { if (alive) setGoal(activeGoal(g)) }).catch(() => {})
     return () => { alive = false }
   }, [])
+  // A meta é lida de novo a cada gravação ("Mudar só hoje" abre por cima
+  // desta tela): sem isso o ritmo e o "em dia" ficavam com os minutos de
+  // hoje e a meta antiga até fechar e abrir.
+  useEffect(() => {
+    let alive = true
+    getReadingGoal().then(g => { if (alive) setGoal(activeGoal(g)) }).catch(() => {})
+    return () => { alive = false }
+  }, [session.readingGoalVersion])
 
   const minutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
   // A semana: cada dia soma a MÉDIA da leitura (o número do plano) e hoje,

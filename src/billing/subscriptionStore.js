@@ -8,12 +8,15 @@ import { findTierByGooglePlayProductId } from './storeTiers'
 // então um select sem filtro nenhum já devolve exatamente isso. null se a
 // pessoa nunca assinou (nenhuma linha ainda).
 export async function getMySubscription() {
-  const { data, error } = await supabase.from('subscriptions').select('*').maybeSingle()
-  if (error) {
+  // Uma falha de rede aqui virava "nunca assinou" e quem paga ficava no
+  // grátis até recarregar: tenta de novo antes de desistir.
+  for (let attempt = 0; ; attempt++) {
+    const { data, error } = await supabase.from('subscriptions').select('*').maybeSingle()
+    if (!error) return data
     console.error('Failed to fetch subscription', error)
-    return null
+    if (attempt >= 2) return null
+    await new Promise(r => setTimeout(r, 600 * (attempt + 1)))
   }
-  return data
 }
 
 export function isPremiumActive(subscription, nowMs = Date.now()) {

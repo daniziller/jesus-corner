@@ -147,11 +147,13 @@ function collectWeekNotes(notes, weekStartKey, weekEndKey) {
   // "A que ficou" (31b) — a mais recente cumprida, senão a mais recente
   // escrita; o TOTAL/fulfilled de verdade (31a "3 de 4") conta todas as
   // frases da semana, não só esta.
-  const application = applicationEntries.find(a => a.fulfilled) ?? applicationEntries[applicationEntries.length - 1] ?? null
+  const application = [...applicationEntries].reverse().find(a => a.fulfilled) ?? applicationEntries[applicationEntries.length - 1] ?? null
 
   return {
     notesText: readingLines.join('\n'),
     noteQuotes: quotes.slice(0, 3).map(({ date, text, ref }) => ({ date, text, ref })),
+    // Quantas notas a semana teve de verdade (as citações acima são só 3).
+    notesTotal: quotes.length,
     application,
     applicationsFulfilledCount: applicationEntries.filter(a => a.fulfilled).length,
     applicationsTotalCount: applicationEntries.length,
@@ -269,6 +271,15 @@ export default async function handler(req, res) {
 
   const sessionByUser = groupBy(sessionRows, r => r.user_id)
   const premiumUsers = new Set(subscriptionRows.filter(r => isActive(r)).map(r => r.user_id))
+  // O teste grátis vale como Premium em todo o app (entitlement.js): quem
+  // está nele também recebe o texto escrito. Se a leitura falhar, segue só
+  // com os assinantes.
+  try {
+    const trials = await fetchAllPaged('premium_trials', 'user_id, ends_at', ['user_id'], q => q.gt('ends_at', new Date().toISOString()))
+    for (const t of trials) premiumUsers.add(t.user_id)
+  } catch (err) {
+    console.error('Failed to load premium trials for weekly digest:', err.message)
+  }
 
   // Consentimentos (revisão de LGPD, 2026-11-18): o texto escrito por IA
   // lê as anotações da semana e vai pra fora do Brasil — só com o
@@ -331,8 +342,8 @@ export default async function handler(req, res) {
 
       // notesCount aqui já filtra pela semana (collectWeekNotes abaixo) —
       // calculado antes só pra alimentar isBlankWeek.
-      const { notesText, noteQuotes, application, applicationsFulfilledCount, applicationsTotalCount } = collectWeekNotes(row.notes, startKey, endKey)
-      if (isBlankWeek({ stepSeconds, chaptersCount: myChapters.length, notesCount: noteQuotes.length + applicationsTotalCount })) {
+      const { notesText, noteQuotes, notesTotal, application, applicationsFulfilledCount, applicationsTotalCount } = collectWeekNotes(row.notes, startKey, endKey)
+      if (isBlankWeek({ stepSeconds, chaptersCount: myChapters.length, notesCount: notesTotal + applicationsTotalCount })) {
         skippedBlank++
         continue
       }
@@ -376,7 +387,7 @@ export default async function handler(req, res) {
         daysMet, daysMetCount, daysGoalTotal: weeklyGoalDays,
         weeksMetStreak,
         chapters: myChapters,
-        notesCount: noteQuotes.length,
+        notesCount: notesTotal,
         applicationsFulfilled: applicationsFulfilledCount,
         applicationsTotal: applicationsTotalCount,
         applicationText: application?.text ?? null,

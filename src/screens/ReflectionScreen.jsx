@@ -117,7 +117,7 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     load().then(p => { if (!cancelled) setPassage(p) }).catch(() => {})
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email, withQuestions])
+  }, [email, withQuestions, lastReadChapterInfo?.book, lastReadChapterInfo?.chStart, lastReadChapterInfo?.chEnd])
 
   const noteKey = `reflection:${dateKey()}`
 
@@ -148,11 +148,16 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     }).then(pair => { seenQuestionsRef.current = [...seenQuestionsRef.current, ...pair]; return pair })
   }
   useEffect(() => {
-    if (!withQuestions || !hasChapter) return
+    if (!withQuestions || !hasChapter) return undefined
+    // O trecho mudou (a pessoa voltou e leu outro): as perguntas do trecho
+    // anterior saem, e só a resposta do trecho atual vale.
+    let cancelled = false
     setQuestionsError('')
-    fetchPair().then(setQuestions).catch(err => setQuestionsError(questionsErrorText(err)))
+    setQuestions(null)
+    fetchPair().then(pair => { if (!cancelled) setQuestions(pair) }).catch(err => { if (!cancelled) setQuestionsError(questionsErrorText(err)) })
+    return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [withQuestions, hasChapter])
+  }, [withQuestions, hasChapter, lastReadChapterInfo?.book, lastReadChapterInfo?.chStart, lastReadChapterInfo?.chEnd])
 
   // ── A pergunta fixa — sempre a mesma, vira a frase de aplicação ─────
   const applicationPhraseKey = dailyApplicationKeyFor()

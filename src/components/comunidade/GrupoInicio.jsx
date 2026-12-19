@@ -13,7 +13,9 @@ import FolhaInferior from '../FolhaInferior'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { formatRelativeTime } from '../../utils/time'
 import { getRoomStats } from '../../groups/chapterRoomStore'
-import { getPrayerRequestsFeed } from '../../groups/prayerRequestsStore'
+import { getPrayerRequestsFeed, getMyPrayerIntentions } from '../../groups/prayerRequestsStore'
+import { prayedTodayIds } from '../../pedidos/pedidosMath'
+import { dateKey } from '../../utils/dateKey'
 import { getComments } from '../../groups/commentsStore'
 import { getChallengesForGroup, getChallengeLeaderboard } from '../../groups/challengesStore'
 import { orarPor } from '../../pedidos/orei'
@@ -25,7 +27,17 @@ const TILE_ICONS = { prayer: 'Heart', talk: 'MessageCircle', challenge: 'Award',
 const TILE_NAMES = { prayer: 'tilePrayerName', talk: 'tileTalkName', challenge: 'tileChallengeLabel', people: 'tilePeopleName' }
 const realApi = {
   roomStats: getRoomStats,
-  prayers: groupId => getPrayerRequestsFeed(groupId, 50),
+  // "Orei hoje" pelo dia do APARELHO (as próprias marcas), como a tela
+  // Oração do grupo: o feed usa o dia do servidor e, das 21h à meia-noite,
+  // o botão voltava ativo aqui.
+  prayers: async groupId => {
+    const [list, intentions] = await Promise.all([
+      getPrayerRequestsFeed(groupId, 50),
+      getMyPrayerIntentions().catch(() => null),
+    ])
+    const today = intentions ? prayedTodayIds(intentions, dateKey()) : null
+    return today ? list.map(r => ({ ...r, prayingByMe: today.has(r.id) })) : list
+  },
   comments: getComments,
   challenges: getChallengesForGroup,
   leaderboard: getChallengeLeaderboard,
