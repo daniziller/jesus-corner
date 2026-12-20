@@ -120,9 +120,10 @@ function formatPassageList(passages) {
     .join('\n')
 }
 
-async function generateDraftPassages(scope, canonicalBooks, lang, targetWords, days) {
+async function generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, timeoutMs) {
   const { output } = await generateText({
     model: MODEL,
+    ...callLimit(timeoutMs),
     output: Output.object({ schema: buildThemePassagesSchema(days) }),
     prompt: `Você é um estudioso bíblico ajudando a montar um plano de leitura devocional sobre um assunto específico.
 
@@ -149,9 +150,10 @@ ${buildLangInstruction(lang)}`,
 // mas não são as mais relevantes, ou passagens importantes que ficaram de
 // fora. Custa uma segunda chamada de IA (dobra o tempo/custo da geração),
 // mas o ganho de qualidade compensa — ver decisão com o usuário.
-async function reviewThemePassages(scope, draft, canonicalBooks, lang, targetWords, days) {
+async function reviewThemePassages(scope, draft, canonicalBooks, lang, targetWords, days, timeoutMs) {
   const { output } = await generateText({
     model: MODEL,
+    ...callLimit(timeoutMs),
     output: Output.object({ schema: buildThemePassagesSchema(days) }),
     prompt: `Você é um revisor teológico criterioso. Outra pessoa (ou IA) montou um rascunho de plano de leitura devocional sobre um assunto — sua tarefa é revisar esse rascunho com espírito crítico e devolver a versão FINAL, corrigida.
 
@@ -191,9 +193,41 @@ ${buildLangInstruction(lang)}`,
 // Duas chamadas sequenciais (gerar rascunho → revisar criticamente) em vez
 // de uma só — o ganho de qualidade da revisão compensa o dobro de tempo/
 // custo (ambas usam o mesmo modelo, ver MODEL acima).
+//
+// Com prazo (2026-12-20): uma chamada ao modelo que não respondia segurava
+// a função até o limite da Vercel (240 s) e a pessoa ficava presa em
+// "Montando…" sem resposta. Agora cada chamada tem tempo máximo, o
+// rascunho ganha uma segunda tentativa, e a revisão é opcional: se ela
+// falhar ou não couber no tempo, vale o rascunho (que já é um plano
+// completo). Tudo termina antes de THEME_PLAN_BUDGET_MS.
+const THEME_PLAN_BUDGET_MS = 210_000
+const DRAFT_TIMEOUT_MS = 85_000
+const REVIEW_TIMEOUT_MS = 75_000
+const MIN_CALL_MS = 25_000
+
+// Sem as tentativas automáticas do SDK: aqui o tempo é contado à mão.
+function callLimit(timeoutMs) {
+  return timeoutMs > 0 ? { abortSignal: AbortSignal.timeout(timeoutMs), maxRetries: 0 } : {}
+}
+
 export async function findThemePassages(scope, canonicalBooks, lang, targetWords = 0, days = 7) {
-  const draft = await generateDraftPassages(scope, canonicalBooks, lang, targetWords, days)
-  return reviewThemePassages(scope, draft, canonicalBooks, lang, targetWords, days)
+  const startedAt = Date.now()
+  const left = () => THEME_PLAN_BUDGET_MS - (Date.now() - startedAt)
+  let draft
+  try {
+    draft = await generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, DRAFT_TIMEOUT_MS)
+  } catch (err) {
+    console.error('[findThemePassages] rascunho falhou, tentando de novo:', err?.message)
+    draft = await generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, Math.min(DRAFT_TIMEOUT_MS, left() - 5_000))
+  }
+  const reviewMs = Math.min(REVIEW_TIMEOUT_MS, left() - 5_000)
+  if (reviewMs < MIN_CALL_MS) return draft
+  try {
+    return await reviewThemePassages(scope, draft, canonicalBooks, lang, targetWords, days, reviewMs)
+  } catch (err) {
+    console.error('[findThemePassages] revisão falhou, usando o rascunho:', err?.message)
+    return draft
+  }
 }
 
 // "Trocar" um dia da proposta (35e) — pede só 1 passagem nova pro mesmo

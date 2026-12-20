@@ -145,6 +145,7 @@ import MeuPlanoScreen from './screens/MeuPlanoScreen'
 import SeuPlanoScreen from './screens/SeuPlanoScreen'
 import MeuPlanoGratisScreen from './screens/MeuPlanoGratisScreen'
 import TempoLeituraScreen from './screens/TempoLeituraScreen'
+import MontandoEstudo from './components/estudos/MontandoEstudo'
 import { takeLegacyReadingGoal, clearLegacyReadingGoal } from './plan/readingGoalStore'
 import { todayOverride } from './plan/readingGoalMath'
 import { todayReadingMinutes, nextReadingMinutes, unreadPassageTitle, passageMinutes } from './plan/readingTimes'
@@ -211,6 +212,8 @@ const CampaignsPanelScreen = lazy(() => import('./screens/CampaignsPanelScreen')
 
 // Junta os pontos em que a divisão em sessões recomeça ({ livro: cap }).
 // O primeiro capítulo por ler de um trecho: { book, chapter } ou null.
+const STUDY_BUILD_CANCELLED = Symbol('study-build-cancelled')
+
 function firstUnreadOf(s, completedSet) {
   if (!s?.book || s.type === 'reflection' || s.chStart == null || s.chEnd == null || !completedSet) return null
   for (let ch = s.chStart; ch <= s.chEnd; ch++) if (!completedSet.has(`${s.book}:${ch}`)) return { book: s.book, chapter: ch }
@@ -2436,6 +2439,8 @@ export default function App() {
   // chamar a IA; só aplica o resultado se ainda for o número mais recente
   // quando a resposta voltar.
   const aiStudyGenerationRef = useRef(0)
+  // A tela de espera "Montando seu estudo" ({ cancel }) ou null.
+  const [studyBuilding, setStudyBuilding] = useState(null)
   // Turno 41, Bloco 3 — o dia que ACABOU de ser concluído em 41d (por
   // enquanto 'studyDay' sempre mostra o dia ATUAL, que já avançou pro
   // seguinte no instante em que 41e precisa mostrar o que a pessoa
@@ -2460,7 +2465,19 @@ export default function App() {
       goToTab('studyProposalNew')
       return
     }
-    const fresh = await generateThemePlan(scope, 'standard', session.lang, days)
+    // A IA leva de meio minuto a alguns minutos: a pessoa vai para uma tela
+    // de espera que diz isso (pedido dela, 2026-12-20), com "Cancelar". Um
+    // erro fecha a espera e volta pra tela de onde veio, que mostra o aviso.
+    let cancel
+    const cancelled = new Promise(resolve => { cancel = () => resolve(STUDY_BUILD_CANCELLED) })
+    setStudyBuilding({ cancel })
+    let fresh
+    try {
+      fresh = await Promise.race([generateThemePlan(scope, 'standard', session.lang, days), cancelled])
+    } finally {
+      setStudyBuilding(null)
+    }
+    if (fresh === STUDY_BUILD_CANCELLED) { aiStudyGenerationRef.current++; return }
     if (aiStudyGenerationRef.current !== myGeneration) return // abandonada por uma geração mais nova
     setAiStudyDraft({ ...fresh, format, publicToBank, mode: 'generate' })
     goToTab('studyProposalNew')
@@ -2484,7 +2501,17 @@ export default function App() {
   async function handleRefazeAiStudyDraft() {
     if (!aiStudyDraft?.scope) return
     const myGeneration = ++aiStudyGenerationRef.current
-    const fresh = await generateThemePlan(aiStudyDraft.scope, 'standard', session.lang, aiStudyDraft.days)
+    // A mesma tela de espera de "Montar estudo".
+    let cancel
+    const cancelled = new Promise(resolve => { cancel = () => resolve(STUDY_BUILD_CANCELLED) })
+    setStudyBuilding({ cancel })
+    let fresh
+    try {
+      fresh = await Promise.race([generateThemePlan(aiStudyDraft.scope, 'standard', session.lang, aiStudyDraft.days), cancelled])
+    } finally {
+      setStudyBuilding(null)
+    }
+    if (fresh === STUDY_BUILD_CANCELLED) { aiStudyGenerationRef.current++; return }
     if (aiStudyGenerationRef.current !== myGeneration) return
     setAiStudyDraft(prev => ({ ...prev, ...fresh }))
   }
@@ -4432,6 +4459,9 @@ export default function App() {
           onSubscribe={() => { markTrialEndSeen(authUser.id); setTrialEndDismissed(true); navigateTo('upgrade') }}
           onStayFree={() => { markTrialEndSeen(authUser.id); setTrialEndDismissed(true) }}
         />
+      )}
+      {studyBuilding && authUser && (
+        <MontandoEstudo lang={session.lang} onCancel={studyBuilding.cancel} />
       )}
       {friendLink && authUser && (
         <FriendLinkSheet

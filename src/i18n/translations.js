@@ -785,6 +785,13 @@ export const STRINGS = {
       readWipeHintOne: 'O capítulo lido volta a “por ler” e a meta conta tudo de novo. Ao salvar, o app pede uma confirmação, porque isso não tem volta.', readWipeHintMany: 'Os {n} capítulos lidos voltam a “por ler” e a meta conta tudo de novo. Ao salvar, o app pede uma confirmação, porque isso não tem volta.',
       saveWipe: 'Salvar e zerar a leitura',
     },
+    montandoTx: {
+      title: 'Montando o seu estudo',
+      text: 'Isso pode levar alguns minutos. Estamos escolhendo as passagens e conferindo cada uma na Bíblia.',
+      step1: 'Procurando as passagens sobre o tema…', step2: 'Revisando a seleção…', step3: 'Quase lá, conferindo os capítulos…',
+      keepOpen: 'Deixe o app aberto nesta tela. Assim que ficar pronto, o estudo aparece para você aprovar.',
+      cancel: 'Cancelar',
+    },
     tempoTx: {
       title: 'Meu tempo de leitura', back: 'Voltar',
       intro: 'Escolha quanto tempo você quer ler por dia e em que dias da semana. O app monta a leitura de cada dia e mostra em quanto tempo você termina.',
@@ -5160,6 +5167,13 @@ export const STRINGS = {
       readKeepHintOne: 'The chapter you have read stays marked and the goal counts only what is left.', readKeepHintMany: 'The {n} chapters you have read stay marked and the goal counts only what is left.',
       readWipeHintOne: 'The chapter you read goes back to “unread” and the goal counts everything again. When you save, the app asks you to confirm, because this can’t be undone.', readWipeHintMany: 'The {n} chapters you read go back to “unread” and the goal counts everything again. When you save, the app asks you to confirm, because this can’t be undone.',
       saveWipe: 'Save and reset reading',
+    },
+    montandoTx: {
+      title: 'Building your study',
+      text: 'This can take a few minutes. We are choosing the passages and checking each one against the Bible.',
+      step1: 'Looking for passages on the theme…', step2: 'Reviewing the selection…', step3: 'Almost there, checking the chapters…',
+      keepOpen: 'Keep the app open on this screen. As soon as it is ready, the study shows up for you to approve.',
+      cancel: 'Cancel',
     },
     tempoTx: {
       title: 'My reading time', back: 'Back',
