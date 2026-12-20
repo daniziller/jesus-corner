@@ -77,7 +77,7 @@ check('reserva padrão de US$0,02', DEFAULT_RESERVE_MICROS, 20_000)
 {
   const db = fakeDb(0, { missing: true })
   const r = await meterAi('u1', 'teste', async () => { recordModelUsage(MODEL, { outputTokens: 1000 }); return 'ok' }, { db, nowMs: agora })
-  check('sem reserva possível: gera e grava só o custo real', [r, db.calls, db.total], ['ok', ['reserve_ai_usage', 'add_ai_usage'], 10_000])
+  check('sem reserva possível: gera e grava só o custo real', [r, db.calls, db.total], ['ok', ['reserve_ai_usage', 'add_ai_usage', 'add_ai_feature_usage'], 10_000])
 }
 
 // ── A resposta de erro dos endpoints ────────────────────────────────────

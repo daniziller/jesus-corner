@@ -2,7 +2,8 @@
 // estudos gerados por pessoa, por mês.
 // node scripts/test-admin-custo-ia.mjs
 import { readFileSync } from 'node:fs'
-import { buildAiCost, lastMonths, monthRange, monthKey } from '../api/_lib/aiCostView.js'
+import { readdirSync } from 'node:fs'
+import { buildAiCost, lastMonths, monthRange, monthKey, FEATURE_GROUPS, GROUP_ORDER, groupOfFeature } from '../api/_lib/aiCostView.js'
 import { STRINGS } from '../src/i18n/translations.js'
 
 let failures = 0
@@ -32,6 +33,14 @@ const base = {
     { user_id: 'x', month: '2026-12', cost_micros: 50_000, calls: 1, input_tokens: 1, output_tokens: 1 }, // conta excluída
     { user_id: 'a', month: '2026-01', cost_micros: 999_000, calls: 9, input_tokens: 1, output_tokens: 1 }, // fora dos 6 meses
   ],
+  featureUsage: [
+    { user_id: 'a', month: '2026-12', feature: 'estudo', cost_micros: 600_000, calls: 3 },
+    { user_id: 'a', month: '2026-12', feature: 'plano-por-tema', cost_micros: 300_000, calls: 2 },
+    { user_id: 'a', month: '2026-12', feature: 'pergunta-texto', cost_micros: 100_000, calls: 9 },
+    { user_id: 'b', month: '2026-12', feature: 'pergunta-trecho', cost_micros: '250000', calls: 5 },
+    { user_id: 'b', month: '2026-12', feature: 'recurso-novo', cost_micros: 1_000_000, calls: 1 },
+    { user_id: 'a', month: '2026-11', feature: 'estudo', cost_micros: 400_000, calls: 9 },
+  ],
   studyGenerations: [{ user_id: 'a', month: '2026-12', generated: 4 }, { user_id: 'b', month: '2026-11', generated: 2 }],
   userData: [
     // Admin: fora da tabela de gerações, conta pelos salvos criados no mês.
@@ -58,6 +67,19 @@ check('perguntas e voz só do mês', [pessoa('c').questions, pessoa('b').voice, 
 check('conta excluída aparece sem nome e sem situação', [pessoa('x').deleted, pessoa('x').name, pessoa('x').status], [true, null, null])
 check('situação da conta', [pessoa('a').status, pessoa('b').status], ['paid', 'free'])
 check('histórico de 6 meses', v.history.slice(4).map(h => [h.month, h.costMicros, h.people, h.studies]), [['2026-11', 400000, 1, 3], ['2026-12', 2900000, 4, 6]])
+check('por recurso, no mês: custo, chamadas e pessoas de cada grupo', v.byGroup, [
+  { group: 'studies', costMicros: 900000, calls: 5, people: 1 },
+  { group: 'questions', costMicros: 350000, calls: 14, people: 2 },
+  { group: 'other', costMicros: 1000000, calls: 1, people: 1 },
+])
+check('por recurso, por pessoa, e o que ficou sem detalhe', [pessoa('a').byGroup, pessoa('a').undetailedMicros, pessoa('c').byGroup, pessoa('c').undetailedMicros, v.undetailedMicros], [[{ group: 'studies', costMicros: 900000 }, { group: 'questions', costMicros: 100000 }], 500000, [], 100000, 650000])
+check('recurso desconhecido cai em "other"', [groupOfFeature('estudo'), groupOfFeature('qualquer-coisa')], ['studies', 'other'])
+// Todo recurso que o servidor mede precisa de um grupo no painel.
+const medidos = new Set()
+const varrer = dir => { for (const f of readdirSync(new URL(`../${dir}/`, import.meta.url), { withFileTypes: true })) { if (f.isDirectory()) varrer(`${dir}/${f.name}`); else if (f.name.endsWith('.js')) for (const m of ler(`${dir}/${f.name}`).matchAll(/meterAi\([^,]+, '([^']+)'/g)) medidos.add(m[1]) } }
+varrer('api')
+check('todo recurso medido no servidor tem grupo', [...medidos].filter(f => groupOfFeature(f) === 'other'), [])
+check('nenhum grupo aponta para recurso que não existe', Object.values(FEATURE_GROUPS).flat().filter(f => !medidos.has(f)), [])
 const nov = buildAiCost({ ...base, month: '2026-11' })
 check('mês anterior escolhido', [nov.month, nov.people.map(p => p.userId), nov.totals.studies, nov.totals.questions], ['2026-11', ['a', 'b', 'd', 'c'], 3, 1])
 check('mês fora da janela cai no atual', buildAiCost({ ...base, month: '2026-01' }).month, '2026-12')
@@ -71,7 +93,13 @@ check('o conteúdo dos estudos não vai para o painel', /\.map\(p => \(\{ origin
 check('limites vêm das mesmas constantes do app', [api.includes('MONTHLY_BUDGET_MICROS'), api.includes('MAX_STUDIES_PER_MONTH')], [true, true])
 check('tela ligada no computador', ler('src/screens/AdminScreen.jsx').includes("section === 'aiCost' && <AiCostSection"), true)
 check('tela ligada no celular', ler('src/screens/AdminMobileShell.jsx').includes('<AiCostSection lang={lang} compact />'), true)
+const medidor = ler('api/_lib/aiBudget.js')
+check('o medidor grava o gasto por recurso, sem depender dele para o limite', [/rpcSafe\(db, 'add_ai_feature_usage', \{[^}]*p_feature: feature/.test(medidor), medidor.indexOf("'add_ai_feature_usage'") > medidor.indexOf("'settle_ai_usage'")], [true, true])
+const mig = ler('supabase/migrations/0114_custo_ia_por_recurso.sql')
+check('migração: tabela com RLS, leitura só das próprias linhas e função só do servidor', [/create table if not exists public\.ai_usage_by_feature/.test(mig), /enable row level security/.test(mig), /for select to authenticated using \(\(select auth\.uid\(\)\) = user_id\)/.test(mig), /revoke all on function public\.add_ai_feature_usage[^;]*from public, anon, authenticated/.test(mig), /grant execute on function public\.add_ai_feature_usage[^;]*to service_role/.test(mig)], [true, true, true, true, true])
+check('o detalhe entra na exportação dos dados e na limpeza por prazo', [ler('api/export-my-data.js').includes("'ai_usage_by_feature'"), ler('api/retention.js').includes("table: 'ai_usage_by_feature'")], [true, true])
 for (const lang of ['pt', 'en']) {
+  check(`${lang}: nome e explicação de cada grupo`, GROUP_ORDER.every(g => STRINGS[lang].admin.aiCost[`group_${g}`] && STRINGS[lang].admin.aiCost[`groupHint_${g}`]), true)
   const admin = STRINGS[lang].admin
   check(`${lang}: nome no menu do computador e do celular`, [!!admin.nav.aiCost, !!admin.mobile.nav2.aiCost, !!admin.aiCost.title], [true, true, true])
 }

@@ -70,7 +70,8 @@ await meterAi('u1', 'teste', async () => {
   recordModelUsage(MODEL, { inputTokens: 50_000, outputTokens: 0 }) // US$0,10
   return 'ok'
 }, { db, nowMs: agora })
-check('meterAi reserva e acerta a soma das chamadas, no mês certo', db.rpcCalls.map(([n, a]) => [n, a.p_user_id, a.p_month, a.p_est_micros ?? a.p_cost_micros, a.p_reserved_micros ?? null, a.p_input_tokens ?? null, a.p_output_tokens ?? null]), [['reserve_ai_usage', 'u1', '2026-11', 20_000, null, null, null], ['settle_ai_usage', 'u1', '2026-11', 400_000, 20_000, 150_000, 10_000]])
+check('meterAi reserva e acerta a soma das chamadas, no mês certo', db.rpcCalls.map(([n, a]) => [n, a.p_user_id, a.p_month, a.p_est_micros ?? a.p_cost_micros, a.p_reserved_micros ?? null, a.p_input_tokens ?? null, a.p_output_tokens ?? null]), [['reserve_ai_usage', 'u1', '2026-11', 20_000, null, null, null], ['settle_ai_usage', 'u1', '2026-11', 400_000, 20_000, 150_000, 10_000], ['add_ai_feature_usage', 'u1', '2026-11', 400_000, null, 150_000, 10_000]])
+check('o mesmo gasto vai aberto por recurso', db.rpcCalls[2][1].p_feature, 'teste')
 check('a reserva vira o custo real', db.total(), 1_400_000)
 check('com US$1,40 gastos, ainda libera', (await readBudget('u1', { db, nowMs: agora })).exhausted, false)
 await meterAi('u1', 'teste', async () => { recordModelUsage(MODEL, { outputTokens: 20_000 }) }, { db, nowMs: agora })
