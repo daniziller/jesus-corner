@@ -60,9 +60,9 @@ check('…e os ids não se repetem entre tipos', new Set(esperando.map(i => i.id
 check('nada esperando: lista vazia', waitingItems({}), [])
 
 // Meus grupos.
-check('linha do grupo: pessoas e como o grupo lê', groupRowSub({ myRole: 'member', readingMode: 'shared' }, 12).map(p => p.key), ['community.peopleMany', 'community.readingShared'])
-check('…cada um no seu plano', groupRowSub({ myRole: 'member', readingMode: 'individual' }, 1).map(p => p.key), ['community.peopleOne', 'community.readingIndividual'])
-check('…quem modera vê "Você modera"', groupRowSub({ myRole: 'moderator', readingMode: 'shared' }, 6)[1].key, 'community.youModerate')
+check('linha do grupo: pessoas e a meta do grupo', groupRowSub({ myRole: 'member' }, 12, 'Novo Testamento'), [{ key: 'community.peopleMany', vars: { n: 12 } }, { key: 'community.groupGoalLabel', vars: { goal: 'Novo Testamento' } }])
+check('…sem meta, só as pessoas', groupRowSub({ myRole: 'member' }, 1).map(p => p.key), ['community.peopleOne'])
+check('…quem modera vê "Você modera"', groupRowSub({ myRole: 'moderator' }, 6, 'Novo Testamento')[1].key, 'community.youModerate')
 const grupos = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ groupId: id, name: id.toUpperCase() }))
 const lista = groupRows(grupos, [{ groupId: 'e', unreadCount: 2 }, { groupId: 'c', unreadCount: 5 }])
 check('grupos com mensagem nova sobem (mais novas em cima); o resto fica na ordem', lista.rows.map(g => `${g.groupId}:${g.unread}`), ['c:5', 'e:2', 'a:0', 'b:0'])
@@ -80,6 +80,12 @@ check('sem amigos: fileira vazia', friendTiles(null), { tiles: [], total: 0 })
 // ── O grupo ──
 check('leitura de hoje: o trecho com capítulo', todayReading({ book: 'João', bookEn: 'John', chStart: 3, chEnd: 4, type: 'reading' }), { book: 'João', bookEn: 'John', chStart: 3, chEnd: 4 })
 check('…reflexão de fim de livro, "escolha os textos" e dia sem leitura não abrem sala', [todayReading({ book: 'João', type: 'reflection' }), todayReading({ needsThemePick: true }), todayReading(null), todayReading({ book: 'João', chStart: null })], [null, null, null, null])
+// Revisão de 2026-12-20: desafio criado com IA em andamento, pedidos de
+// entrada e data do desafio.
+check('quadro Desafio: sem desafio de livros mas com um de IA, diz qual é', groupTiles({ prayers: [], comments: [], members: [], challenge: null, otherChallengeTitle: '7 dias em Salmos' })[2], { id: 'challenge', value: null, sub: { key: 'community.tileChallengeName', vars: { name: '7 dias em Salmos' } } })
+check('quadro Pessoas: pedido de entrada esperando vem antes dos moderadores', groupTiles({ prayers: [], comments: [], members: [{ role: 'moderator' }], challenge: null, joinRequests: 2 })[3].sub, { key: 'community.tileRequestsMany', vars: { n: 2 } })
+check('desafio com data que já passou é recusado', challengeFormError({ name: 'x', books: ['Rute'], duration: 'custom', customDate: '2026-12-19', todayKey: '2026-12-20' }), 'community.challengePastDate')
+check('desafio até hoje ainda vale (vai até o fim do dia)', challengeFormError({ name: 'x', books: ['Rute'], duration: 'custom', customDate: '2026-12-20', todayKey: '2026-12-20' }), null)
 check('quantos já leram hoje, e a barra', readingProgress({ members: 12, completed: 5 }), { done: 5, total: 12, percent: 42 })
 check('…sem números (ou grupo vazio), nada', [readingProgress(null), readingProgress({ members: 0, completed: 0 })], [null, null])
 check('…nunca passa do total', readingProgress({ members: 3, completed: 9 }).done, 3)

@@ -3,37 +3,20 @@
 // (GroupAdminScreen.jsx); o estudo pessoal com IA é a tela nova,
 // CreateAiStudyScreen.jsx (35d).
 //
-// Só dois formatos, os dois montados aqui mesmo, sem IA: Livro (capítulo a
-// capítulo, buildBookPlan) e "Para o grupo". Os formatos Temático e
-// Referências cruzadas saíram desta tela (item N8): o servidor exige o
-// número de dias e esta tela nunca mandou, então os dois sempre davam erro.
-// A tela nova já oferece os dois, com a duração. Sem formato com assunto,
-// o campo de texto livre e as sugestões também saíram.
-//
-// "Para o grupo" (22a → 22d) só aparece pra quem modera algum grupo (mesmo
-// gate/simplificação de "Administração do grupo" em GroupAdminScreen.jsx:
-// trata "o grupo que modero" como singular). Único exemplo do mockup de
-// plano de grupo é formato Livro (ver src/groups/groupBookPlan.js) — então
-// usa o mesmo seletor de livro do formato Livro.
+// Um formato só, montado aqui mesmo, sem IA: Livro (capítulo a capítulo,
+// buildBookPlan). Temático e Referências cruzadas saíram (item N8) e
+// "Para o grupo" também: ler junto agora é a meta de leitura do grupo
+// (groupGoalMath.js), então não se envia mais plano de grupo novo.
 import { useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { buildBookPlan, allBooksFlat } from '../themePlans/bookPlan'
-import { buildGroupPlan } from '../groups/groupBookPlan'
 
 const FONT = 'var(--font-bento)'
-const FORMATS = [
-  { id: 'book', labelKey: 'formatBookLabel', subKey: 'formatBookSub' },
-  { id: 'group', labelKey: 'formatGroupLabel', subKey: 'formatGroupSub' },
-]
-
 export default function CreateStudyScreen({ session, onBack, onGenerated }) {
   const lang = session.lang
   const L = (k, vars) => t(`createStudy.${k}`, vars, lang)
 
-  const moderatedGroup = session.myGroups?.find(g => g.myRole === 'moderator')
-
-  const [format, setFormat] = useState('book')
   const [selectedBook, setSelectedBook] = useState(null)
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
@@ -46,11 +29,7 @@ export default function CreateStudyScreen({ session, onBack, onGenerated }) {
     setGenerating(true)
     setError('')
     try {
-      if (format === 'group') {
-        onGenerated?.({ ...buildGroupPlan(selectedBook, lang), format, groupId: moderatedGroup.groupId, groupName: moderatedGroup.name })
-      } else {
-        onGenerated?.(buildBookPlan(selectedBook, lang))
-      }
+      onGenerated?.(buildBookPlan(selectedBook, lang))
     } catch (err) {
       console.error('Failed to build study', err)
       setError(L('errorGeneric'))
@@ -87,25 +66,6 @@ export default function CreateStudyScreen({ session, onBack, onGenerated }) {
                 {b.displayName}
               </button>
             ))}
-          </div>
-        </div>
-
-        <div style={s.card}>
-          <p style={s.cardLabel}>{L('formatLabel')}</p>
-          <div style={s.formatGrid}>
-            {FORMATS.map(f => {
-              // "Para o grupo" (quadro 22a: "só admin") só aparece pra quem
-              // modera algum grupo — quem não modera nenhum não vê nem a
-              // opção, em vez de ver e descobrir depois que não pode usar.
-              if (f.id === 'group' && !moderatedGroup) return null
-              const on = format === f.id
-              return (
-                <button key={f.id} style={{ ...s.formatCell, ...(on ? s.formatCellOn : {}) }} onClick={() => setFormat(f.id)}>
-                  <span style={{ ...s.formatCellLabel, color: on ? '#fff' : 'var(--bento-ink)' }}>{L(f.labelKey)}</span>
-                  <span style={{ ...s.formatCellSub, color: on ? 'rgba(255,255,255,.5)' : 'var(--bento-t4)' }}>{L(f.subKey)}</span>
-                </button>
-              )
-            })}
           </div>
         </div>
 

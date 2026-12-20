@@ -6,7 +6,7 @@ import { computeBookChapterCounts } from '../utils/progress'
 import { getFriends, getPendingRequests, respondToFriendRequest } from '../friends/friendsStore'
 import {
   getMyGroups, getPendingGroupInvites, getGroupDetail, createGroup, respondToGroupInvite, leaveGroup,
-  redeemGroupInviteCode, getGroupMemberCounts, leaveGroupWithNewModerator, deleteGroup,
+  redeemGroupInviteCode, getGroupMemberCounts, leaveGroupWithNewModerator, deleteGroup, getPendingJoinRequests,
 } from '../groups/groupsStore'
 import AddFriendsScreen from './AddFriendsScreen'
 import CreateGroupSheet from '../components/CreateGroupSheet'
@@ -22,6 +22,8 @@ import GrupoPessoas from '../components/comunidade/GrupoPessoas'
 import Cabecalho from '../components/comunidade/Cabecalho'
 import FolhaDeConfirmacao from '../components/FolhaDeConfirmacao'
 import { leavePlan } from '../comunidade/comunidadeMath'
+import { getMyGroupsReadingGoals } from '../groups/groupGoalStore'
+import { groupGoalScopeText } from '../groups/groupGoalMath'
 import { useAtualizarSozinho } from '../comunidade/useAtualizarSozinho'
 import { useIsWide } from '../utils/useIsDesktop'
 
@@ -33,7 +35,7 @@ const ALL_BLOCKS_WITH_BOOKS = BIBLE_BLOCKS.map(b => ({ id: b.id, name: b.name, n
 // sempre o mesmo) — usa o plano 'standard' só como fonte dos dados brutos.
 const BOOK_CHAPTER_COUNTS = computeBookChapterCounts(SESSIONS_BY_PLAN.standard)
 
-export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarChange, pendingGroupPlanInvites, onRespondGroupPlanInvite, onSocialChange, onOpenGroupRoom, onOpenBiblePassage, onOpenMessages, onOpenProfile, entryTarget, onEntryTargetConsumed }) {
+export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarChange, pendingGroupPlanInvites, onRespondGroupPlanInvite, onSocialChange, onOpenGroupRoom, onOpenBiblePassage, onOpenMessages, onOpenProfile, onOpenAdjustPlan, onGroupGoalChanged, onCreateAiChallenge, entryTarget, onEntryTargetConsumed }) {
   const { lang, todaySession } = session
   const [myGroups, setMyGroups] = useState([])
   const [memberCounts, setMemberCounts] = useState({})
@@ -54,6 +56,10 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
   // Enquanto os grupos não chegam, a raiz mostra o esqueleto — sem isso a
   // tela de "primeira vez" piscava pra quem já tem grupo.
   const [loaded, setLoaded] = useState(false)
+  // As metas de leitura dos grupos da pessoa: o rótulo de cada grupo
+  // ("Meta: Novo Testamento") na lista e no cabeçalho do grupo.
+  const [groupGoals, setGroupGoals] = useState([])
+  const goalLabels = Object.fromEntries(groupGoals.map(g => [g.groupId, groupGoalScopeText(g, lang)]))
 
   function reload() {
     setReloadKey(k => k + 1)
@@ -73,6 +79,7 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
     getPendingRequests().then(setFriendRequests).catch(() => {})
     getGroupMessagesSummary().then(setMessagesSummary).catch(() => {})
     getGroupMessages(20).then(setMessages).catch(() => {})
+    getMyGroupsReadingGoals().then(setGroupGoals).catch(() => {})
   }, [reloadKey])
 
   // Uma tela interna aberta (um grupo ou Amigos) toma o lugar da lista no
@@ -108,8 +115,8 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entryTarget])
 
-  async function handleCreateGroup(name, readingMode) {
-    const created = await createGroup(name, readingMode)
+  async function handleCreateGroup(name) {
+    const created = await createGroup(name)
     setCreateSheetOpen(false)
     // Recarrega a lista antes de abrir: sem o grupo novo nela, a tela
     // mostraria "grupo indisponível" por um instante.
@@ -146,7 +153,7 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
       <div className={`master-pane${detailOpen ? ' hide-on-mobile' : ''}`} style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch', height: '100%', background: 'var(--bento-bg)' }}>
         <ComunidadeRaiz
           session={session} authUser={authUser} avatarUrl={avatarUrl} onAvatarChange={onAvatarChange}
-          loaded={loaded} groups={myGroups} memberCounts={memberCounts} messagesSummary={messagesSummary} messages={messages}
+          loaded={loaded} groups={myGroups} memberCounts={memberCounts} goalLabels={goalLabels} messagesSummary={messagesSummary} messages={messages}
           planInvites={pendingGroupPlanInvites} groupInvites={groupInvites} friendRequests={friendRequests} friends={friends}
           onOpenMessages={() => onOpenMessages?.()} onOpenProfile={() => onOpenProfile?.()} onOpenGroup={setOpenGroupId} onOpenFriends={() => setFriendsOpen(true)}
           onCreateGroup={() => setCreateSheetOpen(true)} onJoinWithCode={joinWithCode} onAnswer={answerWaiting}
@@ -162,13 +169,18 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
             key={openGroupId}
             groupId={openGroupId}
             groupName={openGroup.name}
-            readingMode={openGroup.readingMode}
+            goalLabel={goalLabels[openGroupId] ?? null}
             lang={lang}
             authUser={authUser}
             hasAI={session.hasAI}
             todaySession={todaySession}
             onOpenGroupRoom={onOpenGroupRoom}
             onOpenBiblePassage={onOpenBiblePassage}
+            groupSchedule={session.groupReading?.groupId === openGroupId ? session.groupSchedule : null}
+            readingWithThisGroup={session.groupReading?.groupId === openGroupId}
+            onOpenAdjustPlan={onOpenAdjustPlan}
+            onCreateAiChallenge={onCreateAiChallenge}
+            onGroupGoalChanged={() => { setReloadKey(k => k + 1); onGroupGoalChanged?.() }}
             onBack={() => setOpenGroupId(null)}
             onLeft={() => { setOpenGroupId(null); reload() }}
           />
@@ -211,7 +223,7 @@ function GroupsEmptyState({ lang, onBack = null }) {
 // Desafio e Pessoas abrem a partir dos quadros dela. Sair do grupo passa
 // por uma folha de confirmação — e, para a única moderadora, por escolher
 // quem assume (ver leavePlan em comunidadeMath.js).
-function GroupDetailView({ groupId, groupName, readingMode, lang, authUser, hasAI, todaySession, onOpenGroupRoom, onOpenBiblePassage, onBack, onLeft }) {
+function GroupDetailView({ groupId, groupName, goalLabel = null, lang, authUser, hasAI, todaySession, onOpenGroupRoom, onOpenBiblePassage, groupSchedule = null, readingWithThisGroup = false, onOpenAdjustPlan, onGroupGoalChanged, onCreateAiChallenge, onBack, onLeft }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   // 'home' | 'challenge' | 'prayer' | 'writePrayer' | 'talk' | 'people' | 'invite' | 'leaveModerator'
   const [view, setView] = useState('home')
@@ -240,6 +252,13 @@ function GroupDetailView({ groupId, groupName, readingMode, lang, authUser, hasA
   const myMembership = detail?.members.find(m => m.userId === authUser?.id)
   const isModerator = myMembership?.role === 'moderator'
   const otherMembers = (detail?.members ?? []).filter(m => m.userId !== authUser?.id)
+  // Para quem modera: quantos pediram para entrar pelo código e esperam
+  // resposta (o quadro Pessoas avisa; a resposta é na tela Pessoas).
+  const [joinRequests, setJoinRequests] = useState(0)
+  useEffect(() => {
+    if (!isModerator) { setJoinRequests(0); return }
+    getPendingJoinRequests(groupId).then(list => setJoinRequests(list.length)).catch(() => {})
+  }, [groupId, isModerator, reloadKey, view])
 
   // Quem sai sendo a única moderadora escolhe outra pessoa pra assumir, ou
   // apaga o grupo — nunca deixa o grupo sem moderador. Sem mais ninguém no
@@ -317,9 +336,9 @@ function GroupDetailView({ groupId, groupName, readingMode, lang, authUser, hasA
     return (
       <>
         <GrupoInicio
-          lang={lang} groupId={groupId} groupName={groupName} readingMode={readingMode}
+          lang={lang} groupId={groupId} groupName={groupName} goalLabel={goalLabel}
           members={detail.members} pinnedNotice={detail.pinnedNotice} todaySession={todaySession}
-          myUserId={authUser?.id} chapterCounts={BOOK_CHAPTER_COUNTS}
+          myUserId={authUser?.id} chapterCounts={BOOK_CHAPTER_COUNTS} joinRequests={joinRequests}
           onBack={onBack}
           onInvite={() => setView('invite')}
           onOpen={setView}
@@ -334,7 +353,7 @@ function GroupDetailView({ groupId, groupName, readingMode, lang, authUser, hasA
 
   const back = () => setView('home')
   const common = { lang, groupId, groupName, myUserId: authUser?.id, isModerator, onBack: back }
-  if (view === 'challenge') return <GrupoDesafio {...common} chapterCounts={BOOK_CHAPTER_COUNTS} blocks={ALL_BLOCKS_WITH_BOOKS} onOpenBible={onOpenBiblePassage} />
+  if (view === 'challenge') return <GrupoDesafio {...common} chapterCounts={BOOK_CHAPTER_COUNTS} blocks={ALL_BLOCKS_WITH_BOOKS} onOpenBible={onOpenBiblePassage} groupSchedule={groupSchedule} readingWithThisGroup={readingWithThisGroup} onReadTogether={onOpenAdjustPlan} onGoalChanged={onGroupGoalChanged} hasAI={hasAI} onCreateWithAI={onCreateAiChallenge ? () => onCreateAiChallenge(groupId) : undefined} />
   if (view === 'talk') return <GrupoConversa {...common} members={detail.members} pinnedNotice={detail.pinnedNotice} onMembersChange={reload} />
   if (view === 'people' || view === 'invite') return <GrupoPessoas {...common} members={detail.members} createdBy={detail.createdBy} focusInvite={view === 'invite'} onChange={reload} />
   return <GrupoOracao {...common} authUser={authUser} hasAI={hasAI} startWriting={view === 'writePrayer'} />

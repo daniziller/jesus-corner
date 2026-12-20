@@ -1,17 +1,10 @@
-// CreateGroupSheet.jsx — "Criar um grupo" (quadro 24b, Bloco 10). Folha em
-// duas decisões, nome e o que o grupo lê (cada um no seu plano / um plano
-// só), mais um texto fixo de quem entra. Substitui o antigo formulário só-de-nome embutido em
-// GroupsListSection (GroupsScreen.jsx).
+// CreateGroupSheet.jsx — "Criar um grupo": só o nome, mais um texto fixo de
+// quem entra (código de 6 letras com aprovação do moderador, ou convite de
+// um membro a um amigo).
 //
-// "Quem entra" é só um texto fixo, não um campo gravado: todo grupo entra
-// pelo MESMO mecanismo (código de 6 letras com aprovação do moderador —
-// ver redeemGroupInviteCode/join_requests — ou convite direto de um membro
-// a um amigo, invite_friend_to_group). Antes havia dois botões ('Só com meu
-// convite' / 'Com o código') que mudavam de cor mas não salvavam nada; foram
-// trocados pelo texto (item X12). "O que o grupo lê" grava de verdade
-// (reading_mode, migration 0051), mas com uma limitação documentada: opção
-// 'shared' ainda não sincroniza a leitura de ninguém, só guarda a intenção
-// (ver nota na própria migração e em GroupHomeView.jsx).
+// A escolha "o que o grupo lê" (cada um no seu plano / um plano só) saiu em
+// 2026-12-20: ela só mudava um rótulo, nunca a leitura de ninguém. Ler
+// junto é a meta de leitura do grupo, que o moderador define em Desafio.
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
@@ -25,7 +18,6 @@ export default function CreateGroupSheet({ lang, onClose, onCreate }) {
   useBackHandler(onClose)
   const L = (k, vars) => t(`createGroup.${k}`, vars, lang)
   const [name, setName] = useState('')
-  const [readingMode, setReadingMode] = useState('individual')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -35,7 +27,7 @@ export default function CreateGroupSheet({ lang, onClose, onCreate }) {
     setLoading(true)
     setError('')
     try {
-      await onCreate(clean, readingMode)
+      await onCreate(clean)
     } catch (err) {
       // O texto do servidor é técnico e só em português — vai pro console.
       console.error('[grupo] criar', err)
@@ -66,24 +58,6 @@ export default function CreateGroupSheet({ lang, onClose, onCreate }) {
           </div>
 
           <div style={s.card}>
-            <p style={s.sectionLabel}>{L('whatReadsLabel')}</p>
-            <button type="button" style={s.radioRow} onClick={() => setReadingMode('individual')}>
-              <Radio on={readingMode === 'individual'} />
-              <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                <p style={s.radioTitle}>{L('individualTitle')}</p>
-                <p style={s.radioSub}>{L('individualSub')}</p>
-              </div>
-            </button>
-            <button type="button" style={{ ...s.radioRow, borderTop: '1px solid var(--bento-line)', marginTop: 12, paddingTop: 12 }} onClick={() => setReadingMode('shared')}>
-              <Radio on={readingMode === 'shared'} />
-              <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                <p style={s.radioTitle}>{L('sharedTitle')}</p>
-                <p style={s.radioSub}>{L('sharedSub')}</p>
-              </div>
-            </button>
-          </div>
-
-          <div style={s.card}>
             <p style={s.sectionLabel}>{L('whoJoinsLabel')}</p>
             <p style={s.joinHint}>{L('joinHint')}</p>
           </div>
@@ -108,19 +82,6 @@ export default function CreateGroupSheet({ lang, onClose, onCreate }) {
   )
 }
 
-function Radio({ on }) {
-  return (
-    <span style={{
-      width: 20, height: 20, borderRadius: 99, flexShrink: 0, boxSizing: 'border-box',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: on ? 'var(--bento-accent)' : 'transparent',
-      border: on ? 'none' : '2px solid var(--bento-t6)',
-    }}>
-      {on && <span style={{ width: 7, height: 7, borderRadius: 99, background: 'var(--bento-ink)' }} />}
-    </span>
-  )
-}
-
 const s = {
   backdrop: { position: 'fixed', inset: 0, zIndex: 140, background: 'rgba(26,23,20,.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' },
   sheet: { width: '100%', maxWidth: 'var(--max-width)', maxHeight: '88vh', background: 'var(--bento-bg)', borderRadius: '34px 34px 0 0', display: 'flex', flexDirection: 'column' },
@@ -134,9 +95,6 @@ const s = {
   sectionLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 0 10px' },
   avatarPreview: { width: 40, height: 40, flexShrink: 0, borderRadius: 13, background: 'var(--bento-ink)', color: 'var(--bento-accent)', fontFamily: FONT, fontSize: 12, fontWeight: 800, lineHeight: '40px', textAlign: 'center' },
   nameInput: { flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'none', fontFamily: FONT, fontSize: 16, fontWeight: 700, color: 'var(--bento-ink)' },
-  radioRow: { width: '100%', display: 'flex', alignItems: 'center', gap: 12, border: 'none', background: 'none', padding: 0, cursor: 'pointer' },
-  radioTitle: { fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: 'var(--bento-ink)', margin: '0 0 2px' },
-  radioSub: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.25, color: 'var(--bento-t3)', margin: 0 },
   joinHint: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t3)', margin: 0 },
   noteCard: { borderRadius: 22, background: 'var(--bento-sand)', padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 12 },
   noteIcon: { width: 32, height: 32, flexShrink: 0, borderRadius: 11, background: 'var(--bento-sand-icon)', display: 'flex', alignItems: 'center', justifyContent: 'center' },

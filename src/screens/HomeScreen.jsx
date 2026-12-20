@@ -55,6 +55,7 @@ import { getReadingGoal } from '../plan/readingGoalStore'
 import { goalProgress, goalHomeLine, pauseOn, todayOnlyPause, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 import { minutesForToday } from '../plan/readingTimes'
 import TrialBanner from '../components/TrialBanner'
+import { groupBehindLine } from '../groups/groupGoalMath'
 
 
 // "Terça, 2 de setembro" / "Tuesday, September 2" — mesmo formato de
@@ -315,12 +316,14 @@ export default function HomeScreen({
     getReadingGoal().then(g => { if (alive) setReadingGoalState(g) }).catch(err => console.error('[hoje] meta de leitura', err))
     return () => { alive = false }
   }, [freePlan, session.readingGoalVersion])
+  // O que o plano considera lido (sem o que ele ainda vai reler).
+  const planSet = session.planCompletedSet ?? completedSet
   const freeGoalLine = useMemo(() => {
     if (!freePlan || hasNoPlan || !stepDays) return ''
-    if (readingGoal) return goalHomeLine(goalProgress({ goal: readingGoal, minutes: planMinutes.reading, weeklyDays: stepDays.reading, completedSet, books: session.planBooks ?? null }), lang)
-    const { finishDateLabel } = computeProjection({ completedSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks ?? null })
+    if (readingGoal) return goalHomeLine(goalProgress({ goal: readingGoal, minutes: planMinutes.reading, weeklyDays: stepDays.reading, completedSet: planSet, books: session.planBooks ?? null }), lang)
+    const { finishDateLabel } = computeProjection({ completedSet: planSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks ?? null })
     return finishDateLabel ? translate('hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
-  }, [freePlan, hasNoPlan, stepDays, readingGoal, completedSet, planMinutes.reading, session.planBooks, lang])
+  }, [freePlan, hasNoPlan, stepDays, readingGoal, planSet, planMinutes.reading, session.planBooks, lang])
   const pauseToday = freePlan && readingGoal ? pauseOn(readingGoal.pauses) : null
   // Só o que falta ler do trecho (readingTimes.js) — o par dos minutos.
   const todayReadingTitle = session.todayReadingTitle ?? ''
@@ -502,8 +505,20 @@ export default function HomeScreen({
   )
   // Bloco 2 — SEU PLANO DE HOJE (handoff-hoje-50 §4). Pinta assim que
   // os dias do plano chegam, sem esperar o resto da tela.
+  // Lendo com o grupo e atrasada em relação ao cronograma do grupo (meta de
+  // leitura do grupo, 0117): um aviso acima do plano, que leva a ajustar o
+  // ritmo.
+  const groupBehind = session.groupSchedule?.status === 'behind' ? session.groupSchedule : null
   const blocoPlano = (
-    <CartaoPlano wide={wide} card={planCard} onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} />
+    <>
+      {groupBehind && (
+        <div style={styles.groupBehind} role="status" data-aviso-grupo="atrasado">
+          <p style={styles.groupBehindText}>{groupBehindLine(groupBehind, lang)}</p>
+          <button type="button" style={styles.groupBehindBtn} onClick={() => onNavigate?.('adjustPlan')}>{translate('groupGoal.homeBehindAction', undefined, lang)}</button>
+        </div>
+      )}
+      <CartaoPlano wide={wide} card={planCard} onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} />
+    </>
   )
   // Bloco 3 — SUA TRILHA, com esqueleto enquanto a carga não vem. A trilha
   // é do Premium: no grátis o cartão não aparece (nada do Premium no Hoje
@@ -628,6 +643,9 @@ function recapPeriodLabel(summary, lang) {
 
 const FONT = 'var(--font-bento)'
 const styles = {
+  groupBehind: { flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, borderRadius: 20, background: 'var(--bento-sand)', padding: '12px 14px' },
+  groupBehindText: { flex: 1, minWidth: 0, fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 700, lineHeight: 1.4, color: 'var(--bento-sand-ink-strong)', margin: 0 },
+  groupBehindBtn: { flexShrink: 0, height: 40, padding: '0 14px', borderRadius: 13, border: 'none', background: 'var(--bento-ink)', fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 800, color: '#fff', cursor: 'pointer' },
   // Embrulho só para o passeio guiado achar o cartão; não muda o layout.
   tourWrap: { display: 'contents' },
   screen: { background: 'var(--bento-bg)', height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch', display: 'flex', flexDirection: 'column' },

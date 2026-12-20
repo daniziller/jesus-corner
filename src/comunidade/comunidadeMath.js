@@ -83,13 +83,14 @@ export function waitingItems({ planInvites, groupInvites, friendRequests }) {
 
 export const GROUPS_SHOWN = 4
 
-// A segunda linha de um grupo: "12 pessoas · Um plano só" — e, se a pessoa
-// modera, "Você modera" no lugar do tipo de leitura (cabe uma coisa só).
-export function groupRowSub(group, memberCount) {
+// A segunda linha de um grupo: "12 pessoas · Meta: Novo Testamento" — e,
+// se a pessoa modera, "Você modera" no lugar da meta (cabe uma coisa só).
+// `goalLabel`: o que a meta de leitura do grupo pede ("Novo Testamento"),
+// já no idioma; sem meta, a linha fica só com as pessoas.
+export function groupRowSub(group, memberCount, goalLabel = null) {
   const people = plural('community.people', memberCount ?? 0)
-  const detail = group.myRole === 'moderator' ? 'community.youModerate'
-    : group.readingMode === 'shared' ? 'community.readingShared' : 'community.readingIndividual'
-  return [people, { key: detail, vars: {} }]
+  if (group.myRole === 'moderator') return [people, { key: 'community.youModerate', vars: {} }]
+  return goalLabel ? [people, { key: 'community.groupGoalLabel', vars: { goal: goalLabel } }] : [people]
 }
 
 // Os grupos da lista: os com mensagem nova primeiro (mais novas em cima),
@@ -144,16 +145,58 @@ export function challengePercent(done, books, chapterCounts) {
 // própria pessoa, se ela participa.
 export function challengeBoard(challenge, leaderboard, chapterCounts, myUserId) {
   const total = (challenge?.books ?? []).reduce((sum, book) => sum + (chapterCounts[book] ?? 0), 0)
+  // doneCount vem do banco (get_challenge_board, 0117); a lista de
+  // capítulos só chega na linha da própria pessoa.
+  const count = p => p.doneCount ?? (p.completedKeys ?? []).length
   const rows = [...(leaderboard ?? [])]
-    .sort((a, b) => b.completedKeys.length - a.completedKeys.length || String(a.joinedAt ?? '').localeCompare(String(b.joinedAt ?? '')))
-    .map((p, i) => ({ userId: p.userId, name: p.name, done: Math.min(p.completedKeys.length, total), percent: challengePercent(p.completedKeys.length, challenge.books, chapterCounts), position: i + 1, isMe: p.userId === myUserId }))
+    .sort((a, b) => count(b) - count(a) || String(a.joinedAt ?? '').localeCompare(String(b.joinedAt ?? '')))
+    .map((p, i) => ({ userId: p.userId, name: p.name, done: Math.min(count(p), total), percent: challengePercent(count(p), challenge.books, chapterCounts), position: i + 1, isMe: p.userId === myUserId }))
   return { total, rows, mine: rows.find(r => r.isMe) ?? null }
+}
+
+// Como se pode começar um desafio: escolhendo livros (qualquer pessoa do
+// grupo) ou criando com IA (só o moderador, e só com o Premium).
+export function challengeEntryOptions({ isModerator, hasAI }) {
+  return isModerator && hasAI ? ['books', 'ai'] : ['books']
+}
+
+// O desafio criado com IA, dia a dia, para a tela Desafio: cada dia com a
+// leitura e a situação ('done' feito, 'today' o de hoje, 'missed' já passou
+// sem marcar, 'upcoming' ainda não chegou), o dia de hoje e quanto a pessoa
+// já fez. `challenge` é o de getActiveGroupChallenge ({ startsAt:
+// 'AAAA-MM-DD', days: [{ book, bookEn, chStart, chEnd, dayTitle }] });
+// `completedDays`, os índices que a pessoa marcou.
+export function aiChallengeView(challenge, completedDays, now = new Date()) {
+  const days = challenge?.days ?? []
+  if (!challenge || days.length === 0) return null
+  const total = days.length
+  const [y, m, d] = String(challenge.startsAt ?? '').split('-').map(Number)
+  const start = new Date(y, (m || 1) - 1, d || 1)
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  // round, não floor: um dia com 23h ou 25h (horário de verão) conta um.
+  const elapsed = Math.round((today.getTime() - start.getTime()) / 86400000)
+  const todayIndex = elapsed >= 0 && elapsed < total ? elapsed : null
+  const doneSet = new Set((completedDays ?? []).filter(i => Number.isInteger(i) && i >= 0 && i < total))
+  const rows = days.map((day, index) => ({
+    index, book: day.book, bookEn: day.bookEn ?? null, chStart: day.chStart, chEnd: day.chEnd ?? day.chStart, title: day.dayTitle ?? null,
+    status: doneSet.has(index) ? 'done' : index === todayIndex ? 'today' : index < elapsed ? 'missed' : 'upcoming',
+  }))
+  return {
+    total, todayIndex, done: doneSet.size, percent: Math.round((doneSet.size / total) * 100),
+    today: todayIndex === null ? null : rows[todayIndex], rows,
+  }
+}
+
+// "João 3" / "João 3-4" de um dia do desafio com IA, no idioma do app.
+export function aiChallengeDayRef(day, lang = 'pt') {
+  const book = lang === 'en' ? (day.bookEn ?? day.book) : day.book
+  return `${book} ${day.chStart === day.chEnd ? day.chStart : `${day.chStart}-${day.chEnd}`}`
 }
 
 // Os quatro quadros da tela do grupo: Oração, Conversa, Desafio e Pessoas
 // — o número grande e a linha de apoio de cada um. `value` nulo = sem
 // número (nenhum desafio em andamento).
-export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent, members }) {
+export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent, members, otherChallengeTitle = null, joinRequests = 0 }) {
   const open = (prayers ?? []).filter(p => p.status !== 'closed').length
   const talk = (comments ?? []).length
   const moderators = (members ?? []).filter(m => m.role === 'moderator').length
@@ -162,8 +205,13 @@ export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPerce
     { id: 'talk', value: talk, sub: (pinnedNotice ?? '').trim() ? { key: `community.tileTalkPinned${talk === 1 ? 'One' : 'Many'}`, vars: { n: talk } } : plural('community.tileTalk', talk) },
     challenge
       ? { id: 'challenge', value: myPercent ?? 0, percent: true, sub: { key: 'community.tileChallengeName', vars: { name: challenge.name || challenge.books.join(', ') } } }
-      : { id: 'challenge', value: null, sub: { key: 'community.tileChallengeNone', vars: {} } },
-    { id: 'people', value: (members ?? []).length, sub: plural('community.tilePeople', moderators) },
+      // Desafio criado com IA em andamento: sem percentual aqui (as
+      // leituras ficam no Hoje), mas o quadro diz qual é.
+      : otherChallengeTitle
+        ? { id: 'challenge', value: null, sub: { key: 'community.tileChallengeName', vars: { name: otherChallengeTitle } } }
+        : { id: 'challenge', value: null, sub: { key: 'community.tileChallengeNone', vars: {} } },
+    // Para quem modera, pedido de entrada esperando resposta vem antes.
+    { id: 'people', value: (members ?? []).length, sub: joinRequests > 0 ? plural('community.tileRequests', joinRequests) : plural('community.tilePeople', moderators) },
   ]
 }
 
@@ -206,10 +254,13 @@ export const CHALLENGE_DURATIONS = [{ id: '7d', days: 7 }, { id: '14d', days: 14
 
 // O que falta pra propor um desafio (a chave da frase), ou null se está
 // tudo preenchido.
-export function challengeFormError({ name, books, duration, customDate }) {
+// `todayKey` (AAAA-MM-DD do aparelho): a data escolhida não pode já ter
+// passado — o desafio vai até o fim desse dia, então hoje ainda vale.
+export function challengeFormError({ name, books, duration, customDate, todayKey = null }) {
   if (!(name ?? '').trim()) return 'community.challengeNeedsName'
   if (!books || books.length === 0) return 'community.challengeNeedsBook'
   if (duration === 'custom' && !customDate) return 'community.challengeNeedsDate'
+  if (duration === 'custom' && todayKey && customDate < todayKey) return 'community.challengePastDate'
   return null
 }
 
@@ -373,4 +424,18 @@ export function friendSearch(text) {
   const clean = (text ?? '').trim()
   if (!clean) return null
   return clean.includes('@') && clean.includes('.') && !clean.startsWith('@') ? { by: 'email', value: clean } : { by: 'username', value: clean.replace(/^@/, '') }
+}
+
+// Lista de pessoas de um grupo grande: a busca pelo nome (sem diferenciar
+// acento nem maiúscula) e só as primeiras `limit` na tela — o resto entra
+// com "Ver mais". `hidden` diz quantas ficaram de fora.
+export const MEMBERS_PAGE = 50
+export const MEMBERS_SEARCH_FROM = 20
+function foldName(text) {
+  return String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+}
+export function visibleMembers(members, query = '', limit = MEMBERS_PAGE) {
+  const q = foldName(query)
+  const matching = q ? (members ?? []).filter(m => foldName(m.name).includes(q)) : (members ?? [])
+  return { rows: matching.slice(0, limit), matching: matching.length, hidden: Math.max(0, matching.length - limit) }
 }

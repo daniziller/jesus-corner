@@ -10,13 +10,13 @@
 //
 // Duração fixa (3/7/14/21/30) e "Deixar público no banco" são novos deste
 // quadro — só fazem sentido pros formatos gerados por IA (Plano temático/
-// Tema); Livro e Para o grupo têm o próprio tamanho/destino (ver
-// needsBook/isGroupFormat abaixo).
+// Tema); Livro tem o próprio tamanho (ver needsBook abaixo). O formato
+// "Para o grupo" saiu: ler junto agora é a meta de leitura do grupo
+// (groupGoalMath.js), definida no painel do moderador ou em Desafio.
 import { useState, useEffect, useRef } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { buildBookPlan, allBooksFlat } from '../themePlans/bookPlan'
-import { buildGroupPlan } from '../groups/groupBookPlan'
 import { CREATE_STUDY_DURATION_CHIPS, DEFAULT_STUDY_DAYS } from '../studies/studyDurationOptions'
 import { ordinalWord } from '../studies/estudosStore'
 
@@ -27,7 +27,6 @@ const FORMATS = [
   { id: 'thematic', labelKey: 'formatThematicLabel', subKey: 'formatThematicSub' },
   { id: 'book', labelKey: 'formatBookLabel', subKey: 'formatBookSub' },
   { id: 'crossref', labelKey: 'formatCrossrefLabel', subKey: 'formatCrossrefSub' },
-  { id: 'group', labelKey: 'formatGroupLabel', subKey: 'formatGroupSub' },
 ]
 
 // Web Speech API — só existe em alguns navegadores (principalmente Chrome/
@@ -38,11 +37,10 @@ function getSpeechRecognition() {
   return typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null
 }
 
-export default function CreateAiStudyScreen({ session, quota, initialText = '', onBack, onGeneratePersonal, onGeneratedGroup }) {
+export default function CreateAiStudyScreen({ session, quota, initialText = '', onBack, onGeneratePersonal }) {
   const lang = session.lang
   const L = (k, vars) => t(`createStudy.${k}`, vars, lang)
 
-  const moderatedGroup = session.myGroups?.find(g => g.myRole === 'moderator')
   // Cartão do limite (41b) — "Nº de 4 em <mês>" no cabeçalho é o ORDINAL do
   // que está sendo criado AGORA (quota.used + 1), não o que já foi usado.
   const creatingOrdinal = Math.min((quota?.used ?? 0) + 1, quota?.max ?? 4)
@@ -60,7 +58,7 @@ export default function CreateAiStudyScreen({ session, quota, initialText = '', 
 
   const books = allBooksFlat(lang)
   const trimmed = text.trim()
-  const needsBook = format === 'book' || format === 'group'
+  const needsBook = format === 'book'
   const canDictate = !needsBook && !!getSpeechRecognition()
   // Defensivo — na navegação normal 41a já bloqueia chegar aqui com a
   // cota esgotada ("tocar explica, não abre 41b"); isto só cobre a
@@ -69,7 +67,7 @@ export default function CreateAiStudyScreen({ session, quota, initialText = '', 
 
   function chooseFormat(id) {
     setFormat(id)
-    setBookPickerOpen(id === 'book' || id === 'group')
+    setBookPickerOpen(id === 'book')
   }
 
   // O reconhecimento fica guardado pra poder PARAR de verdade: tocar de
@@ -103,10 +101,6 @@ export default function CreateAiStudyScreen({ session, quota, initialText = '', 
     setGenerating(true)
     setError('')
     try {
-      if (format === 'group') {
-        onGeneratedGroup?.({ ...buildGroupPlan(selectedBook, lang), format, groupId: moderatedGroup.groupId, groupName: moderatedGroup.name })
-        return
-      }
       if (format === 'book') {
         await onGeneratePersonal?.({ plan: buildBookPlan(selectedBook, lang), format, publicToBank: false })
         return
@@ -206,9 +200,6 @@ export default function CreateAiStudyScreen({ session, quota, initialText = '', 
           <p style={s.cardLabel}>{L('formatLabel')}</p>
           <div style={s.formatGrid}>
             {FORMATS.map(f => {
-              // "Para o grupo" (quadro 22a/35d: "só admin") só aparece pra
-              // quem modera algum grupo.
-              if (f.id === 'group' && !moderatedGroup) return null
               const on = format === f.id
               return (
                 <button key={f.id} style={{ ...s.formatCell, ...(on ? s.formatCellOn : {}) }} onClick={() => chooseFormat(f.id)}>

@@ -1,0 +1,98 @@
+// Meta de leitura do grupo (migration 0117) — o que fala com o Supabase.
+// A regra (livros da meta, cronograma, ritmo) mora em groupGoalMath.js.
+// Quem define ou tira a meta é conferido no banco (set_group_reading_goal /
+// clear_group_reading_goal: só moderador).
+import { supabase } from '../lib/supabaseClient'
+import { fetchRow, updateRow } from '../backend/userDataStore'
+import { goalFromRow } from './groupGoalMath'
+
+const COLUMNS = 'group_id, scope, books, starts_on, ends_on, set_by'
+
+// A meta de um grupo, ou null se o grupo não tem meta (ou a pessoa não é
+// do grupo: a RLS esconde). Erro de rede LANÇA — quem chama não pode
+// confundir "não deu para buscar" com "não há meta".
+export async function getGroupReadingGoal(groupId) {
+  const { data, error } = await supabase.from('group_reading_goals').select(COLUMNS).eq('group_id', groupId).maybeSingle()
+  if (error) throw new Error(error.message)
+  return goalFromRow(data)
+}
+
+// Para quem lê com um grupo: a meta desse grupo e a certeza de que a
+// resposta vale. `confirmed` só é true quando a mesma sessão conseguiu ler
+// a própria linha de user_data — sem isso, uma sessão expirada (a RLS
+// devolve vazio, sem erro) pareceria "o grupo não tem mais meta" e tiraria
+// a pessoa da leitura em grupo à toa.
+export async function checkGroupReadingGoal(groupId) {
+  const [goalRes, meRes] = await Promise.all([
+    supabase.from('group_reading_goals').select(COLUMNS).eq('group_id', groupId).maybeSingle(),
+    supabase.from('user_data').select('user_id').limit(1),
+  ])
+  if (goalRes.error) throw new Error(goalRes.error.message)
+  if (meRes.error) throw new Error(meRes.error.message)
+  return { goal: goalFromRow(goalRes.data), confirmed: (meRes.data ?? []).length === 1 }
+}
+
+// As metas dos grupos em que a pessoa está (a RLS só deixa ver as desses
+// grupos), com o nome do grupo — a lista de "Ler com o grupo".
+export async function getMyGroupsReadingGoals() {
+  const { data, error } = await supabase.from('group_reading_goals').select(`${COLUMNS}, reading_groups(name)`)
+  if (error) { console.error('[groupGoalStore] getMyGroupsReadingGoals failed:', error.message); return [] }
+  return (data ?? [])
+    .map(row => {
+      const goal = goalFromRow(row)
+      return goal ? { ...goal, groupName: row.reading_groups?.name ?? '' } : null
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.groupName.localeCompare(b.groupName))
+}
+
+// Para o moderador: quem segue a meta e quantos capítulos dela cada um já
+// leu (migration 0119). null quando o banco ainda não tem a função — o
+// painel fica como antes; outro erro LANÇA.
+export async function getGroupGoalProgress(groupId) {
+  const { data, error } = await supabase.rpc('get_group_goal_progress', { target_group_id: groupId })
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') return null
+    throw new Error(error.message)
+  }
+  return (data ?? []).map(row => ({
+    userId: row.member_user_id, name: row.member_name ?? '', role: row.member_role, isMe: !!row.is_me,
+    following: !!row.following, chaptersDone: row.chapters_done ?? null,
+  }))
+}
+
+export async function setGroupReadingGoal(groupId, { scope, books, startKey, endKey }) {
+  const { error } = await supabase.rpc('set_group_reading_goal', {
+    p_group_id: groupId, p_scope: scope, p_books: scope === 'books' ? books : [], p_starts_on: startKey, p_ends_on: endKey,
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function clearGroupReadingGoal(groupId) {
+  const { error } = await supabase.rpc('clear_group_reading_goal', { p_group_id: groupId })
+  if (error) throw new Error(error.message)
+}
+
+// "Ler com o grupo" na linha da pessoa: { groupId, saved } ou null.
+export async function getMyGroupReading() {
+  const row = await fetchRow()
+  const value = row?.group_reading
+  return value && typeof value === 'object' && typeof value.groupId === 'string' ? value : null
+}
+
+export async function setMyGroupReading(value) {
+  await updateRow({ group_reading: value ?? null })
+}
+
+// A troca sozinho ↔ grupo numa gravação só: a ordem do plano, os livros e
+// a escolha (com o plano de antes guardado) mudam juntos ou não mudam. Em
+// gravações separadas, uma falha no meio deixava o plano com os livros do
+// grupo e sem o "como estava" para voltar.
+// `planPosition` (opcional) leva junto a posição do plano com "o que reler"
+// (a resposta sobre os trechos já lidos, src/plan/planRereadMath.js).
+export async function saveGroupReadingChoice({ mode, customOrder, groupReading, planPosition = undefined }) {
+  await updateRow({
+    bible_order_mode: mode, custom_book_order: customOrder ?? null, group_reading: groupReading ?? null,
+    ...(planPosition ? { reading_plan_position: planPosition } : null),
+  })
+}

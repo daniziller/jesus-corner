@@ -12,10 +12,10 @@ import FolhaRemoverDoGrupo from '../FolhaRemoverDoGrupo'
 import { e, Esqueleto } from './estilos'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { getFriends } from '../../friends/friendsStore'
-import { setMemberRole, inviteFriendToGroup } from '../../groups/groupsStore'
-import { plural, invitableFriends, removableMemberIds, canChangeRole, roleErrorKey } from '../../comunidade/comunidadeMath'
+import { setMemberRole, inviteFriendToGroup, getPendingJoinRequests, respondToJoinRequest } from '../../groups/groupsStore'
+import { plural, invitableFriends, removableMemberIds, canChangeRole, roleErrorKey, visibleMembers, MEMBERS_PAGE, MEMBERS_SEARCH_FROM } from '../../comunidade/comunidadeMath'
 
-const realApi = { friends: getFriends, setRole: setMemberRole, invite: inviteFriendToGroup }
+const realApi = { friends: getFriends, setRole: setMemberRole, invite: inviteFriendToGroup, requests: getPendingJoinRequests, answerRequest: respondToJoinRequest }
 
 export default function GrupoPessoas({ lang, groupId, groupName, members, isModerator, myUserId, createdBy, focusInvite = false, onBack, onChange, api = realApi, blockApi, removeApi }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
@@ -30,11 +30,29 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
   const [blocking, setBlocking] = useState(null)
   const [removing, setRemoving] = useState(null)
   const removable = removableMemberIds(members, myUserId)
+  // Grupo grande: busca pelo nome e a lista em partes de 50.
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(MEMBERS_PAGE)
+  const shown = visibleMembers(members, query, limit)
 
   useEffect(() => {
     api.friends().then(setFriends).catch(err => { console.error('[grupo] amigos', err); setFriends([]) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // Quem pediu para entrar pelo código do grupo: só o moderador vê e
+  // responde. Antes isso só aparecia no painel do grupo (Perfil), e o
+  // pedido ficava esperando sem ninguém ver.
+  const [requests, setRequests] = useState([])
+  useEffect(() => {
+    if (!isModerator || !api.requests) return
+    api.requests(groupId).then(setRequests).catch(err => console.error('[grupo] pedidos de entrada', err))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupId, isModerator])
+  const answerRequest = (r, accept) => act(r.userId, async () => {
+    await api.answerRequest(groupId, r.userId, accept)
+    setRequests(list => list.filter(x => x.userId !== r.userId))
+    if (accept) onChange?.()
+  })
   // Vindo do "Convidar" do grupo, a tela já abre na parte de convidar.
   useEffect(() => {
     if (focusInvite && friends) inviteRef.current?.scrollIntoView({ block: 'start' })
@@ -64,9 +82,31 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
     <div style={e.screen} data-comunidade="pessoas">
       <Cabecalho lang={lang} title={L('peopleTitle')} sub={`${groupName} · ${t(plural('community.people', members.length).key, { n: members.length }, lang)}`} onBack={onBack} />
       <div style={e.body}>
-        <section style={e.listCard} aria-label={L('peopleTitle')}>
-          {members.map((m, i) => (
-            <div key={m.userId} style={{ ...e.row, ...(i === members.length - 1 ? e.rowLast : null) }} data-pessoa={m.userId}>
+        {requests.length > 0 && (
+          <>
+            <h2 style={e.label}>{L('joinRequestsLabel')}</h2>
+            <section style={e.listCard} aria-label={L('joinRequestsLabel')} data-pedidos-de-entrada>
+              {requests.map((r, i) => (
+                <div key={r.userId} style={{ ...e.row, ...(i === requests.length - 1 ? e.rowLast : null) }}>
+                  <span aria-hidden="true" style={e.avatar}>{avatarInitialsOf(r.name).slice(0, 1)}</span>
+                  <span style={e.rowText}><span style={e.rowTitle}>{r.name}</span></span>
+                  <button type="button" style={e.textBtn} disabled={busy === r.userId} onClick={() => answerRequest(r, false)}>{L('joinRequestDecline')}</button>
+                  <button type="button" style={e.small} disabled={busy === r.userId} onClick={() => answerRequest(r, true)}>{L('joinRequestAccept')}</button>
+                </div>
+              ))}
+            </section>
+          </>
+        )}
+        {members.length > MEMBERS_SEARCH_FROM && (
+          <input
+            type="search" value={query} onChange={ev => { setQuery(ev.target.value); setLimit(MEMBERS_PAGE) }}
+            placeholder={L('peopleSearch')} aria-label={L('peopleSearch')} style={s2.search} data-busca-pessoas
+          />
+        )}
+        {query && shown.matching === 0 && <section style={e.card}><p style={e.empty}>{L('peopleSearchNone')}</p></section>}
+        {shown.rows.length > 0 && <section style={e.listCard} aria-label={L('peopleTitle')}>
+          {shown.rows.map((m, i) => (
+            <div key={m.userId} style={{ ...e.row, ...(i === shown.rows.length - 1 ? e.rowLast : null) }} data-pessoa={m.userId}>
               <span aria-hidden="true" style={e.avatar}>{avatarInitialsOf(m.name).slice(0, 1)}</span>
               <span style={e.rowText}>
                 <span style={e.rowTitle}>{m.userId === myUserId ? L('you') : m.name}</span>
@@ -86,7 +126,12 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
               )}
             </div>
           ))}
-        </section>
+        </section>}
+        {shown.hidden > 0 && (
+          <button type="button" style={e.textBtn} onClick={() => setLimit(n => n + MEMBERS_PAGE)} data-ver-mais-pessoas>
+            {L('peopleMore', { n: shown.hidden })}
+          </button>
+        )}
         {failed && <p style={e.error} role="alert">{L(failed)}</p>}
 
         <h2 style={e.label} ref={inviteRef}>{L('inviteFriendsLabel')}</h2>
@@ -141,5 +186,6 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
 }
 
 const s2 = {
+  search: { boxSizing: 'border-box', width: '100%', height: 46, flexShrink: 0, border: '1px solid var(--bento-line)', borderRadius: 15, background: 'var(--bento-card)', padding: '0 16px', fontFamily: 'var(--font-bento)', fontSize: 14, fontWeight: 600, color: 'var(--bento-ink)' },
   more: { width: 44, height: 44, flexShrink: 0, border: 'none', background: 'none', padding: 0, marginRight: -10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
 }

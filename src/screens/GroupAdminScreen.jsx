@@ -23,12 +23,18 @@ import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
+import FolhaDeConfirmacao from '../components/FolhaDeConfirmacao'
 import {
   getGroupDetail, getPendingJoinRequests, updateGroupInfo, setGroupPinnedNotice,
 } from '../groups/groupsStore'
 import { getLatestGroupPlan } from '../groups/groupPlansStore'
 import { getActiveGroupChallenge, getGroupActiveChallenge, endGroupChallenge } from '../groups/groupChallengesStore'
 import { getPendingGroupReports } from '../groups/reportsStore'
+import { getGroupReadingGoal, getGroupGoalProgress } from '../groups/groupGoalStore'
+import { groupGoalPanel, groupGoalScopeText, groupGoalDates } from '../groups/groupGoalMath'
+import GrupoMeta from '../components/comunidade/GrupoMeta'
+import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../data/bibleBlocks'
+import { computeBookChapterCounts } from '../utils/progress'
 import { getGroupReadingActivity, withPlanContext, stoppedMembers } from '../groups/readingActivityStore'
 import { parseLocalDateKey } from '../utils/dateKey'
 
@@ -59,7 +65,11 @@ function hoursAgoLabel(iso, lang) {
 // `myGroup`: o grupo administrado agora; `moderatedGroups`: todos os que a
 // pessoa modera — com mais de um, o painel mostra a troca de grupo (antes
 // só o primeiro da lista era administrável).
-export default function GroupAdminScreen({ session, authUser, myGroup, moderatedGroups = [], onSwitchGroup, onBack, onNavigate, onOpenGroupRoom, onOpenMembers, onOpenReadingActivity, onOpenReportedMessages, onOpenGroupPlan }) {
+// Para a folha da meta (livros por bloco) e as contas de capítulos.
+const BLOCKS_WITH_BOOKS = BIBLE_BLOCKS.map(b => ({ id: b.id, name: b.name, nameEn: b.nameEn, books: b.books, booksEn: b.booksEn }))
+const BOOK_CHAPTER_COUNTS = computeBookChapterCounts(SESSIONS_BY_PLAN.standard)
+
+export default function GroupAdminScreen({ session, authUser, myGroup, moderatedGroups = [], onSwitchGroup, onBack, onNavigate, onOpenGroupRoom, onOpenMembers, onOpenReadingActivity, onOpenReportedMessages, onOpenGroupPlan, onGoalChanged }) {
   const lang = session.lang
   const L = (k, vars) => t(`groupAdmin.${k}`, vars, lang)
   const groupId = myGroup?.groupId
@@ -73,6 +83,11 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
   const [anyChallenge, setAnyChallenge] = useState(null)
   const [endingChallenge, setEndingChallenge] = useState(false)
   const [pendingReports, setPendingReports] = useState([])
+  // Com meta de leitura no grupo: quantos estão atrás do cronograma (0119).
+  // null = sem meta (ou banco sem a função): vale o "parou de ler" do plano.
+  const [goalBehind, setGoalBehind] = useState(null)
+  // A meta de leitura do grupo (null = nenhuma), para o cartão do resumo.
+  const [goal, setGoal] = useState(null)
   const [activity, setActivity] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -90,20 +105,13 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
 
   // Encerra o desafio com IA em andamento (o de livros se encerra na aba
   // Desafio do grupo) — libera o grupo para um novo.
+  // A confirmação é a folha do app (FolhaDeConfirmacao), que espera a
+  // gravação e avisa se ela falhar — antes eram as caixas do navegador.
   async function handleEndChallenge() {
-    if (!anyChallenge || endingChallenge) return
-    if (!window.confirm(L('endChallengeConfirm', { title: anyChallenge.title }))) return
-    setEndingChallenge(true)
-    try {
-      await endGroupChallenge(anyChallenge.id)
-      setChallenge(null)
-      setAnyChallenge(null)
-    } catch (err) {
-      console.error('Failed to end group challenge', err)
-      window.alert(L('endChallengeError'))
-    } finally {
-      setEndingChallenge(false)
-    }
+    await endGroupChallenge(anyChallenge.id)
+    setChallenge(null)
+    setAnyChallenge(null)
+    setEndingChallenge(false)
   }
 
   useEffect(() => {
@@ -137,6 +145,15 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
       setLoading(false)
       setLoadError(true)
     })
+    // À parte do resto: se falhar, o painel abre do mesmo jeito.
+    setGoalBehind(null)
+    Promise.all([getGroupReadingGoal(groupId), getGroupGoalProgress(groupId)])
+      .then(([goalNow, rows]) => {
+        if (cancelled) return
+        setGoal(goalNow)
+        setGoalBehind(goalNow && rows ? groupGoalPanel({ goal: goalNow, rows, chapterCounts: BOOK_CHAPTER_COUNTS }).behind.length : null)
+      })
+      .catch(err => console.error('[painel do grupo] meta', err))
     return () => { cancelled = true }
   }, [groupId, reloadKey])
 
@@ -245,7 +262,7 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
     planDayIndex = Math.min(Math.max(elapsedDays, 1), planTotalDays)
     const todayPassage = groupPlan.passages?.[planDayIndex - 1]
     if (todayPassage) {
-      // passages é achatado num livro só (buildGroupPlan, groupBookPlan.js)
+      // passages é achatado num livro só (era montado por buildGroupPlan)
       // — cada entrada só tem `book` (pt), sem variante por idioma; o
       // nome em inglês vem do PLANO (book_en), não da passagem.
       const bookLabel = lang === 'en' ? groupPlan.book_en : groupPlan.book
@@ -270,7 +287,13 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
       onClick: () => onOpenReportedMessages?.(groupId),
     })
   }
-  if (stoppedCount > 0) {
+  if (goalBehind > 0) {
+    waitingLines.push({
+      key: 'behindGoal',
+      text: L(goalBehind === 1 ? 'waitingBehindGoalOne' : 'waitingBehindGoalMany', { n: goalBehind }),
+      onClick: () => onOpenReadingActivity?.(groupId),
+    })
+  } else if (goalBehind === null && stoppedCount > 0) {
     waitingLines.push({
       key: 'stopped',
       text: L(stoppedCount === 1 ? 'waitingStoppedOne' : 'waitingStoppedMany', { n: stoppedCount }),
@@ -324,15 +347,36 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
             <p style={styles.statSub}>{L('readingTodaySub', { pct: weekPct })}</p>
           </div>
           <div style={styles.statCard}>
-            <p style={styles.statLabel}>{L('inPlanLabel')}</p>
-            <p style={styles.statValue}>{planTodayRef ?? '—'}</p>
-            <p style={styles.statSub}>{groupPlan ? L('inPlanSub', { day: planDayIndex, total: planTotalDays }) : L('inPlanNone')}</p>
+            {/* A meta é o "ler junto" de agora; o plano do grupo só aparece
+                enquanto durar um que já tinha sido enviado. */}
+            {goal || !groupPlan ? (
+              <>
+                <p style={styles.statLabel}>{L('goalLabel')}</p>
+                <p style={styles.statValue}>{goal ? groupGoalScopeText(goal, lang) : '—'}</p>
+                <p style={styles.statSub}>{goal ? groupGoalDates(goal, lang) : L('goalNone')}</p>
+              </>
+            ) : (
+              <>
+                <p style={styles.statLabel}>{L('inPlanLabel')}</p>
+                <p style={styles.statValue}>{planTodayRef ?? '—'}</p>
+                <p style={styles.statSub}>{L('inPlanSub', { day: planDayIndex, total: planTotalDays })}</p>
+              </>
+            )}
           </div>
           <div style={styles.statCard}>
             <p style={styles.statLabel}>{L('challengeLabel')}</p>
             <p style={styles.statValue}>{challenge?.title || anyChallenge?.title || '—'}</p>
             <p style={styles.statSub}>{challenge || anyChallenge ? L('challengeActiveSub') : L('challengeNone')}</p>
           </div>
+        </div>
+
+        {/* Definir, mudar ou tirar a meta de leitura, aqui mesmo no painel
+            (o mesmo cartão da tela Desafio do grupo). */}
+        <div data-painel="meta-de-leitura">
+          <GrupoMeta
+            lang={lang} groupId={groupId} isModerator chapterCounts={BOOK_CHAPTER_COUNTS} blocks={BLOCKS_WITH_BOOKS}
+            onChanged={() => { setReloadKey(k => k + 1); onGoalChanged?.() }}
+          />
         </div>
 
         <div style={styles.card}>
@@ -360,22 +404,24 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
             <span style={styles.actionIconWrap}><AppIcon name="BarChart3" size={17} color="var(--bento-t2)" /></span>
             <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
               <p style={styles.actionLabel}>{L('readingActivityRowLabel')}</p>
-              <p style={styles.actionSub}>{L(stoppedCount === 1 ? 'readingActivityRowSubOne' : 'readingActivityRowSubMany', { n: stoppedCount })}</p>
+              <p style={styles.actionSub}>{goalBehind !== null ? L(goalBehind === 1 ? 'readingActivityRowSubGoalOne' : 'readingActivityRowSubGoalMany', { n: goalBehind }) : L(stoppedCount === 1 ? 'readingActivityRowSubOne' : 'readingActivityRowSubMany', { n: stoppedCount })}</p>
             </div>
             <span style={styles.chevron}><AppIcon name="ChevronRight" size={14} strokeWidth={2.2} style={{ verticalAlign: '-2px' }} /></span>
           </button>
 
-          <button
+          {/* Plano de grupo novo não se envia mais; a linha fica só para
+              abrir um que já estava em andamento. */}
+          {groupPlan && <button
             type="button" style={{ ...styles.actionRow, borderBottom: '1px solid var(--bento-line)' }}
-            onClick={() => (groupPlan ? onOpenGroupPlan?.(groupPlan) : onNavigate?.('createStudy'))}
+            onClick={() => onOpenGroupPlan?.(groupPlan)} data-painel="plano-antigo"
           >
             <span style={styles.actionIconWrap}><AppIcon name="StickyNote" size={17} color="var(--bento-t2)" /></span>
             <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
               <p style={styles.actionLabel}>{L('groupPlanLabel')}</p>
-              <p style={styles.actionSub}>{groupPlan ? L('groupPlanSub', { book: lang === 'en' ? groupPlan.book_en : groupPlan.book, days: planTotalDays }) : L('groupPlanNone')}</p>
+              <p style={styles.actionSub}>{L('groupPlanSub', { book: lang === 'en' ? groupPlan.book_en : groupPlan.book, days: planTotalDays })}</p>
             </div>
             <span style={styles.chevron}><AppIcon name="ChevronRight" size={14} strokeWidth={2.2} style={{ verticalAlign: '-2px' }} /></span>
-          </button>
+          </button>}
 
           <button type="button" style={{ ...styles.actionRow, borderBottom: '1px solid var(--bento-line)' }} onClick={startEditNotice}>
             <span style={styles.actionIconWrap}><AppIcon name="Bookmark" size={17} color="var(--bento-t2)" /></span>
@@ -404,7 +450,7 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
             {anyChallenge.kind === 'ai' && (
               <>
                 {' '}
-                <button type="button" disabled={endingChallenge} onClick={handleEndChallenge} style={{ border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', textDecoration: 'underline', cursor: 'pointer' }}>
+                <button type="button" onClick={() => setEndingChallenge(true)} style={{ border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', textDecoration: 'underline', cursor: 'pointer' }}>
                   {L('endChallengeBtn')}
                 </button>
               </>
@@ -413,10 +459,15 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
         </div>
       )}
       <div style={styles.footer}>
-        <button type="button" style={styles.footerSecondaryBtn} onClick={() => onNavigate?.('createStudy')}>{L('createStudyBtn')}</button>
         <button type="button" disabled={!!anyChallenge} style={{ ...styles.footerPrimaryBtn, ...(anyChallenge ? { opacity: 0.45, cursor: 'default' } : null) }} onClick={() => onNavigate?.('createChallenge')}>{L('createChallengeBtn')}</button>
       </div>
 
+      {endingChallenge && anyChallenge && (
+        <FolhaDeConfirmacao
+          lang={lang} title={L('endChallengeConfirm', { title: anyChallenge.title })} confirmLabel={L('endChallengeBtn')}
+          onClose={() => setEndingChallenge(false)} onConfirm={handleEndChallenge}
+        />
+      )}
       {editOpen && (
         <EditGroupSheet
           L={L} name={editName} description={editDescription} saving={savingInfo} error={saveError}
@@ -538,7 +589,6 @@ const styles = {
   badge: { flexShrink: 0, marginRight: 16, minWidth: 22, height: 22, borderRadius: 99, background: 'var(--bento-accent)', color: 'var(--bento-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontSize: 11, fontWeight: 800, padding: '0 6px' },
 
   footer: { flexShrink: 0, display: 'flex', gap: 10, padding: '12px 20px calc(12px + var(--safe-bottom))' },
-  footerSecondaryBtn: { flex: 1, height: 50, border: 'none', borderRadius: 16, background: 'var(--bento-card)', fontFamily: FONT, fontSize: 14, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
   footerPrimaryBtn: { flex: 1, height: 50, border: 'none', borderRadius: 16, background: 'var(--bento-accent)', fontFamily: FONT, fontSize: 14, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
 
   sheetBackdrop: { position: 'fixed', inset: 0, zIndex: 160, background: 'rgba(26,23,20,.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' },

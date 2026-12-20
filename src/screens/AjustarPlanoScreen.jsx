@@ -42,11 +42,12 @@ import {
 import { STEP_KEYS } from '../routine/stepDaysMath'
 import { daysWithSomething } from '../meuPlano/seuPlanoMath'
 import { bookNameFor } from '../utils/progress'
+import LeituraEmGrupo from '../components/LeituraEmGrupo'
 
 const FONT = 'var(--font-bento)'
 const AVG_WORDS_PER_CHAPTER = BIBLE_TOTAL_WORDS / totalBibleChapters()
 
-export default function AjustarPlanoScreen({ onOpenProfile, session, completedSet, stepMinutes, draftState, onDraftChange, onClearDraft, onSave, onBack, onNavigate, initialOpenStep = null, scrollToDays = false }) {
+export default function AjustarPlanoScreen({ onOpenProfile, session, completedSet, stepMinutes, draftState, onDraftChange, onClearDraft, onSave, onChooseGroupReading, onBack, onNavigate, initialOpenStep = null, scrollToDays = false }) {
   const { lang, plan, routineModules, activeStudyId, currentBlock, hasNoPlan } = session
   const P = (k, vars) => t(`planoTx.${k}`, vars, lang)
   const [saved, setSaved] = useState(null)
@@ -260,6 +261,17 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
               </div>
               <p style={s.weekFooter}>{weekFooter(draft, hasActiveStudy, finishLabel, lang, { customPlan: Array.isArray(session.planBooks) })}</p>
             </div>
+
+            {/* Sozinho ou com o grupo (meta de leitura do grupo, 0117). */}
+            {!hasNoPlan && (
+              <LeituraEmGrupo
+                lang={lang} groupReading={session.groupReading} schedule={session.groupSchedule}
+                completedSet={completedSet} weeklyDays={draft.stepDays.reading} readingMinutes={draft.minutes.reading}
+                minMinutes={MIN_MINUTES} maxMinutes={MAX_MINUTES}
+                onChoose={onChooseGroupReading}
+                onUseMinutes={n => { update(withMinutes(draft.enabled.reading ? draft : withEnabled(draft, 'reading', true), 'reading', n)); setOpenKey('reading') }}
+              />
+            )}
 
             <p style={s.sectionLabel}>{P('ajStepsLabel')}</p>
 

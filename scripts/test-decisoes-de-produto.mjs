@@ -31,8 +31,8 @@ check('X13: a chave "Aviso do grupo" está escondida (e não busca nada à toa),
 
 // N8 — formatos antigos fora da tela antiga; "Refazer" manda a duração
 const criarEstudo = ler('screens/CreateStudyScreen.jsx')
-check('N8: a tela antiga só tem Livro e "Para o grupo", sem IA',
-  [/id: 'thematic'|id: 'crossref'/.test(criarEstudo), /generateThemePlan/.test(criarEstudo), /id: 'book'/.test(criarEstudo), /id: 'group'/.test(criarEstudo)], [false, false, true, true])
+check('N8: a tela antiga só tem Livro (o plano de grupo deu lugar à meta), sem IA',
+  [/id: 'thematic'|id: 'crossref'/.test(criarEstudo), /generateThemePlan/.test(criarEstudo), /buildBookPlan\(selectedBook, lang\)/.test(criarEstudo), /id: 'group'/.test(criarEstudo)], [false, false, true, false])
 check('N8: a duração da proposta, se válida; senão a padrão da tela nova',
   [studyDaysOf({ days: 14 }), studyDaysOf({ days: 9 }), studyDaysOf({}), studyDaysOf(null), studyDaysOf({ days: '21' })], [14, DEFAULT_STUDY_DAYS, DEFAULT_STUDY_DAYS, DEFAULT_STUDY_DAYS, 21])
 const app = ler('App.jsx')

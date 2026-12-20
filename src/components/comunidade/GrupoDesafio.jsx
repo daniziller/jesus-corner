@@ -1,24 +1,34 @@
 // GrupoDesafio.jsx — os desafios de leitura de um grupo: cada desafio em
 // andamento com o progresso da pessoa e o placar ("quem está onde"),
 // propor um desafio e os desafios anteriores. Moderador pode concluir um
-// desafio antes do prazo. Um grupo pode ter mais de um em andamento.
+// desafio antes do prazo. O grupo tem um desafio por vez (0112), de livros
+// ou criado com IA — este aparece aqui inteiro: a leitura de hoje, o que a
+// pessoa já fez e todos os dias. "Propor um desafio" é a entrada única dos
+// dois tipos (FolhaTipoDeDesafio).
 import { useEffect, useState } from 'react'
 import { t } from '../../i18n'
 import AppIcon from '../../icons/AppIcon'
 import Cabecalho from './Cabecalho'
 import FolhaDeConfirmacao from '../FolhaDeConfirmacao'
 import FolhaProporDesafio from './FolhaProporDesafio'
+import FolhaTipoDeDesafio from './FolhaTipoDeDesafio'
+import GrupoMeta from './GrupoMeta'
 import { e, Esqueleto } from './estilos'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { bookNameFor } from '../../utils/progress'
 import { createChallenge, getChallengesForGroup, getChallengeLeaderboard, completeChallenge } from '../../groups/challengesStore'
-import { getGroupActiveChallenge } from '../../groups/groupChallengesStore'
-import { plural, challengeBoard, daysLeft, nextChallengeChapter, pastChallengeSummary } from '../../comunidade/comunidadeMath'
+import { getGroupActiveChallenge, getActiveGroupChallenge, getMyGroupChallengeProgress, markGroupChallengeDayDone } from '../../groups/groupChallengesStore'
+import { plural, challengeBoard, daysLeft, nextChallengeChapter, pastChallengeSummary, challengeEntryOptions, aiChallengeView, aiChallengeDayRef } from '../../comunidade/comunidadeMath'
 
 const ROWS_SHOWN = 4
-const realApi = { list: getChallengesForGroup, board: getChallengeLeaderboard, complete: completeChallenge, create: createChallenge, current: getGroupActiveChallenge }
+// Dias do desafio com IA à mostra antes de "ver todos".
+const DAYS_SHOWN = 5
+const realApi = {
+  list: getChallengesForGroup, board: getChallengeLeaderboard, complete: completeChallenge, create: createChallenge, current: getGroupActiveChallenge,
+  aiChallenge: getActiveGroupChallenge, aiProgress: getMyGroupChallengeProgress, aiMarkDay: markGroupChallengeDayDone,
+}
 
-export default function GrupoDesafio({ lang, groupId, groupName, isModerator, myUserId, chapterCounts, blocks, onBack, onOpenBible, api = realApi }) {
+export default function GrupoDesafio({ lang, groupId, groupName, isModerator, myUserId, chapterCounts, blocks, onBack, onOpenBible, groupSchedule = null, readingWithThisGroup = false, onReadTogether, onGoalChanged, goalApi, hasAI = false, onCreateWithAI, api = realApi }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const say = piece => t(piece.key, piece.vars, lang)
   // null enquanto carrega; depois, [{ challenge, leaderboard }].
@@ -26,6 +36,11 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
   // O desafio em andamento do grupo, de qualquer tipo (o de livros desta
   // tela ou o criado com IA): o grupo tem um por vez.
   const [current, setCurrent] = useState(null)
+  // O desafio criado com IA em andamento ({ challenge, completed }), para
+  // mostrar os dias e o progresso aqui; null quando não há.
+  const [ai, setAi] = useState(null)
+  const [allDays, setAllDays] = useState(false)
+  // false fechado; 'kind' escolhendo o tipo; 'books' na folha dos livros.
   const [proposing, setProposing] = useState(false)
   const [completing, setCompleting] = useState(null)
   const [expanded, setExpanded] = useState([])
@@ -33,7 +48,11 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
   async function reload() {
     try {
       const list = await api.list(groupId)
-      setCurrent(await Promise.resolve(api.current?.(groupId) ?? null).catch(() => null))
+      const now = await Promise.resolve(api.current?.(groupId) ?? null).catch(() => null)
+      setCurrent(now)
+      // Sem conseguir carregar os dias, a tela ainda diz qual é o desafio.
+      const challenge = now?.kind === 'ai' && api.aiChallenge ? await api.aiChallenge(groupId).catch(() => null) : null
+      setAi(challenge ? { challenge, completed: await Promise.resolve(api.aiProgress?.(challenge.id) ?? []).catch(() => []) } : null)
       setItems(await Promise.all(list.map(async challenge => ({ challenge, leaderboard: await api.board(challenge.id) }))))
     } catch (err) {
       console.error('[grupo] desafios', err)
@@ -42,6 +61,25 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { reload() }, [groupId])
+
+  // Marca um dia do desafio com IA como lido: aparece na hora e volta atrás
+  // se o servidor recusar.
+  async function markAiDay(index) {
+    if (!ai || ai.completed.includes(index)) return
+    const before = ai.completed
+    setAi(a => (a ? { ...a, completed: [...a.completed, index] } : a))
+    try {
+      await api.aiMarkDay(ai.challenge.id, index)
+    } catch (err) {
+      console.error('[grupo] dia do desafio', err)
+      setAi(a => (a ? { ...a, completed: before } : a))
+    }
+  }
+
+  // Entrada única: com mais de um jeito de criar, pergunta qual.
+  const entryOptions = challengeEntryOptions({ isModerator, hasAI: hasAI && !!onCreateWithAI })
+  const startProposing = () => setProposing(entryOptions.length > 1 ? 'kind' : 'books')
+  const aiView = ai ? aiChallengeView(ai.challenge, ai.completed) : null
 
   const active = (items ?? []).filter(i => i.challenge.active)
   const past = (items ?? []).filter(i => !i.challenge.active)
@@ -53,8 +91,78 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
     <div style={e.screen} data-comunidade="desafio">
       <Cabecalho lang={lang} title={L('challengeTitle')} sub={groupName} onBack={onBack} />
       <div style={e.body}>
+        {/* A meta de leitura do grupo (0117): o que todos leem e até quando. */}
+        <GrupoMeta
+          lang={lang} groupId={groupId} isModerator={isModerator} chapterCounts={chapterCounts} blocks={blocks}
+          schedule={groupSchedule} readingWithThisGroup={readingWithThisGroup} onReadTogether={onReadTogether} onChanged={onGoalChanged} {...(goalApi ? { api: goalApi } : {})}
+        />
         {items === null && <Esqueleto heights={[230, 250]} />}
-        {items && active.length === 0 && <section style={e.card} data-desafio="nenhum"><p style={e.empty}>{L('challengeNone')}</p></section>}
+        {items && active.length === 0 && !current && <section style={e.card} data-desafio="nenhum"><p style={e.empty}>{L('challengeNone')}</p></section>}
+        {/* Desafio criado com IA: a leitura de hoje, o progresso e os dias. */}
+        {items && active.length === 0 && current && !aiView && (
+          <section style={e.inkCard} data-desafio="no-hoje">
+            <p style={e.inkLabel}>{L('challengeRunning')}</p>
+            <p style={s.title}>{current.title}</p>
+            <p style={s.meta}>{L('challengeInToday')}</p>
+          </section>
+        )}
+        {items && active.length === 0 && current && aiView && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }} data-desafio="com-ia">
+            <section style={e.inkCard}>
+              <p style={e.inkLabel}>{L('challengeRunning')}{aiView.todayIndex !== null ? ` · ${L('aiDayOf', { day: aiView.todayIndex + 1, total: aiView.total })}` : ''}</p>
+              <div>
+                <p style={s.title}>{ai.challenge.title}</p>
+                {ai.challenge.explanation && <p style={{ ...s.meta, marginTop: 8 }}>{ai.challenge.explanation}</p>}
+              </div>
+              <div style={s.mine}>
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
+                  <p style={s.mineText}>{L('aiYouDid', { done: aiView.done, total: aiView.total })}</p>
+                  <p style={s.minePercent}>{aiView.percent}%</p>
+                </div>
+                <div role="img" aria-label={L('percentRead', { n: aiView.percent })} style={s.track}><div style={{ ...s.fill, width: `${aiView.percent}%` }} /></div>
+              </div>
+              {aiView.today && onOpenBible && (
+                <button type="button" style={s.read} onClick={() => onOpenBible(aiView.today.book, aiView.today.chStart)} data-acao="ler-hoje">
+                  {L('readNext', { ref: aiChallengeDayRef(aiView.today, lang) })}
+                  <AppIcon name="ArrowRight" size={16} strokeWidth={2.4} color="var(--bento-ink)" />
+                </button>
+              )}
+              {aiView.today && (aiView.today.status === 'done'
+                ? <p style={{ ...s.mineText, textAlign: 'center' }} data-hoje="feito">{L('aiTodayDone')}</p>
+                : <button type="button" style={s.finish} onClick={() => markAiDay(aiView.today.index)} data-acao="marcar-hoje">{L('aiMarkToday')}</button>)}
+              {!aiView.today && <p style={s.meta}>{L('aiNotStarted')}</p>}
+            </section>
+
+            <h2 style={e.label}>{L('aiDaysLabel')}</h2>
+            <section style={e.listCard} aria-label={L('aiDaysLabel')}>
+              {(() => {
+                // Fechada, a lista começa no primeiro dia que ficou sem marcar
+                // (se houver) ou na véspera de hoje.
+                const firstMissed = aiView.rows.findIndex(r => r.status === 'missed')
+                const anchor = firstMissed >= 0 ? firstMissed : (aiView.todayIndex ?? 0) - 1
+                const from = allDays ? 0 : Math.max(0, Math.min(anchor, aiView.total - DAYS_SHOWN))
+                const shown = allDays ? aiView.rows : aiView.rows.slice(from, from + DAYS_SHOWN)
+                return shown.map((r, i) => (
+                  <div key={r.index} style={{ ...e.row, ...(i === shown.length - 1 && aiView.total <= DAYS_SHOWN ? e.rowLast : null) }} data-dia={r.index + 1} data-situacao={r.status}>
+                    <span style={s.position}>{r.index + 1}</span>
+                    <span style={e.rowText}>
+                      <span style={e.rowTitle}>{aiChallengeDayRef(r, lang)}</span>
+                      {r.title && <span style={e.rowSub}>{r.title}</span>}
+                    </span>
+                    {r.status === 'missed'
+                      ? <button type="button" style={e.small} onClick={() => markAiDay(r.index)}>{L('aiMarkDay')}</button>
+                      : <span style={{ ...e.badge, ...(r.status === 'done' ? { background: 'var(--bento-sand)', color: 'var(--bento-sand-ink-strong)' } : r.status === 'today' ? { background: 'var(--bento-ink)', color: '#fff' } : null) }}>{L(`aiDay_${r.status}`)}</span>}
+                  </div>
+                ))
+              })()}
+              {aiView.total > DAYS_SHOWN && (
+                <button type="button" style={{ ...e.textBtn, width: '100%', minHeight: 48 }} onClick={() => setAllDays(v => !v)}>
+                  {allDays ? L('seeLess') : L('aiSeeAllDays', { n: aiView.total })}
+                </button>
+              )}
+            </section>
+          </div>
+        )}
 
         {active.map(({ challenge, leaderboard }) => {
           const board = challengeBoard(challenge, leaderboard, chapterCounts, myUserId)
@@ -123,7 +231,7 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
             {L('challengeOneAtATime', { title: current?.title || active[0]?.challenge.name || (active[0] ? books(active[0].challenge) : '') })}
           </p>
         ) : (
-          <button type="button" style={{ ...e.secondary, marginTop: 4 }} onClick={() => setProposing(true)}>
+          <button type="button" style={{ ...e.secondary, marginTop: 4 }} onClick={startProposing} data-acao="propor-desafio">
             <AppIcon name="Plus" size={16} strokeWidth={2.4} color="var(--bento-ink)" />
             {L('proposeFirst')}
           </button>
@@ -151,7 +259,13 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
         )}
       </div>
 
-      {proposing && (
+      {proposing === 'kind' && (
+        <FolhaTipoDeDesafio
+          lang={lang} options={entryOptions} onClose={() => setProposing(false)}
+          onChoose={kind => { if (kind === 'ai') { setProposing(false); onCreateWithAI() } else setProposing('books') }}
+        />
+      )}
+      {proposing === 'books' && (
         <FolhaProporDesafio
           lang={lang} blocks={blocks} onClose={() => setProposing(false)}
           onCreate={async ({ name, description, books: picked, endsAt }) => { await api.create(groupId, picked, endsAt, name, description); setProposing(false); await reload() }}
