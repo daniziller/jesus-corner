@@ -1097,11 +1097,12 @@ function GrupoPreview() {
         // A leitura é a DO GRUPO (a meta): &leitura=nao (sem meta), &relacao=minha|separada (padrão: pergunta), &moderador=sim
         goal={params.get('leitura') === 'nao' ? null : { groupId: 'g1', groupName: 'Grupo Semente', scope: 'books', books: ['João', 'Marcos'], startKey: dateKey(new Date(Date.now() - 2 * 86400000)), endKey: dateKey(new Date(Date.now() + 34 * 86400000)) }}
         isModerator={params.get('moderador') === 'sim'} readingWithThisGroup={params.get('relacao') === 'minha'}
+        groupProgress={new Set(['Marcos:1', 'Marcos:2'])} planDays={[true, true, true, true, true, true, true]}
         onReadTogether={async () => { await new Promise(r => setTimeout(r, 300)); if (params.get('juntar') === 'falha') throw new Error('sem rede'); window.__juntou = true }}
         onOpenBible={(book, chapter) => alert(`abrir a Bíblia: ${book} ${chapter}`)}
         myUserId="u5" chapterCounts={{ Marcos: 16, João: 21 }}
         api={{
-          keptSeparate: () => params.get('relacao') === 'separada', keepSeparate: () => { window.__separado = true },
+          keptSeparate: () => params.get('relacao') === 'separada', keepSeparate: () => { window.__separado = true }, days: () => null, dayStart: (_g, _d, done) => done,
           roomStats: async () => ({ members: 12, completed: 5 }),
           prayers: async () => pedidos, comments: async () => recados,
           challenges: async () => (params.get('desafio') === 'nao' ? [{ id: 'd0', active: false, name: 'Antigo', books: ['Marcos'] }] : [{ id: 'd1', active: true, name: 'Maratona de Marcos', books: ['Marcos'] }]),

@@ -59,7 +59,7 @@ check('rótulos dos dias (en)', [groupDayLabel('2026-12-21', 'en', dia(21)), gro
 check('trechos em inglês', groupDayRangesText([{ book: 'Rute', from: 4, to: 4 }, { book: 'Jonas', from: 1, to: 2 }], 'en'), 'Ruth 4, Jonah 1–2')
 check('resumo (pt)', groupDailySummary(plano({ weeklyDays: SEG_QUA_SEX }), 'pt'), 'Faltam 8 capítulos em 3 dias de leitura, até 27 de dezembro de 2026: cerca de 2,7 por dia de leitura.')
 check('resumo (en)', groupDailySummary(plano({ weeklyDays: SEG_QUA_SEX }), 'en'), '8 chapters left over 3 reading days, by December 27, 2026: about 2.7 per reading day.')
-check('resumo da meta encerrada', groupDailySummary(plano({ today: dia(28) }), 'pt'), 'A meta terminou em 27 de dezembro de 2026. Ainda faltam 8 capítulos para você.')
+check('resumo da meta encerrada', groupDailySummary(plano({ today: dia(28) }), 'pt'), 'O desafio terminou em 27 de dezembro de 2026. Ainda faltam 8 capítulos para você.')
 
 // Estrutura.
 const cartao = ler('src/components/comunidade/GrupoLeituraPorDia.jsx')

@@ -23,8 +23,8 @@ import { getChallengesForGroup, getChallengeLeaderboard } from '../../groups/cha
 import { getGroupActiveChallenge } from '../../groups/groupChallengesStore'
 import { orarPor } from '../../pedidos/orei'
 import { plural, readingProgress, challengeBoard, groupTiles, markPrayed } from '../../comunidade/comunidadeMath'
-import { groupGoalTodayChapter, groupReadingRelation, groupGoalScopeText, groupGoalDates, groupScheduleLine, groupOwnProgress } from '../../groups/groupGoalMath'
-import { keptGroupReadingSeparate, keepGroupReadingSeparate } from '../../groups/groupReadingAskStore'
+import { groupGoalTodayChapter, groupReadingRelation, groupGoalScopeText, groupGoalDates, groupScheduleLine, groupOwnProgress, groupDailyPlan, groupDayRangesText, groupDayLabel, groupGoalBooks, chaptersReadIn } from '../../groups/groupGoalMath'
+import { keptGroupReadingSeparate, keepGroupReadingSeparate, groupReadingDays, groupDayStartDone } from '../../groups/groupReadingAskStore'
 import { bookNameFor } from '../../utils/progress'
 
 const FONT = 'var(--font-bento)'
@@ -51,12 +51,14 @@ const realApi = {
   pray: orarPor,
   keptSeparate: keptGroupReadingSeparate,
   keepSeparate: keepGroupReadingSeparate,
+  days: groupReadingDays,
+  dayStart: groupDayStartDone,
 }
 
 export default function GrupoInicio({
   lang, groupId, groupName, goalLabel = null, members, pinnedNotice, myUserId, chapterCounts, joinRequests = 0,
   // A meta de leitura do grupo: undefined enquanto carrega, null sem meta.
-  goal, isModerator = false, readingWithThisGroup = false, groupSchedule = null, groupProgress = null, onReadTogether, onOpenBible,
+  goal, isModerator = false, readingWithThisGroup = false, groupSchedule = null, groupProgress = null, planDays = null, onReadTogether, onOpenBible,
   onBack, onInvite, onOpen, onWrite, onOpenRoom, onLeave, api = realApi,
 }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
@@ -115,7 +117,22 @@ export default function GrupoInicio({
 
   const ready = prayers !== null && comments !== null && challenge !== undefined
   // O quadro Desafio: o quanto a pessoa já leu da leitura do grupo.
-  const own = goal ? groupOwnProgress(goal, groupProgress, chapterCounts) : null
+  const own = goal && groupProgress ? groupOwnProgress(goal, groupProgress, chapterCounts) : null
+  // A parte DA PESSOA hoje (a mesma conta de "O que ler em cada dia", no
+  // Desafio): o capítulo do alto é onde o grupo está pelo calendário, e as
+  // duas coisas podem ser diferentes — quem lê em outros dias, quem entrou
+  // depois. Sem isso a tela do grupo e o Desafio diziam "hoje" para trechos
+  // diferentes.
+  const myDays = (!readingWithThisGroup && api.days?.(groupId)) || planDays
+  const myPlan = goal && groupProgress
+    ? groupDailyPlan({ goal, completedSet: groupProgress, chapterCounts, weeklyDays: myDays, doneAtDayStart: api.dayStart ? api.dayStart(groupId, dateKey(), chaptersReadIn(groupGoalBooks(goal), groupProgress, chapterCounts)) : null })
+    : null
+  const myNext = myPlan?.days.find(d => d.count > 0) ?? null
+  const myLine = !myPlan || myPlan.status === 'ended' ? null
+    : myPlan.status === 'done' ? L('groupReadingMyDone')
+    : myPlan.today.finished ? L('groupReadingMyTodayDone')
+    : myNext?.isToday ? L('groupReadingMyToday', { ref: groupDayRangesText(myNext.ranges, lang) })
+    : myNext ? L('groupReadingMyNext', { day: groupDayLabel(myNext.dateKey, lang), ref: groupDayRangesText(myNext.ranges, lang) }) : null
   const ownGoal = own ? { percent: own.percent, name: groupGoalScopeText(goal, lang) } : null
   const tiles = groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent: challenge?.myPercent, members, otherChallengeTitle: otherChallenge, joinRequests, goal: ownGoal })
   const progress = readingProgress(roomStats)
@@ -185,6 +202,13 @@ export default function GrupoInicio({
                 <AppIcon name="ArrowRight" size={16} strokeWidth={2.4} color={onOpenBible ? '#fff' : 'var(--bento-ink)'} />
               </button>
             </div>
+
+            {myLine && (
+              <button type="button" style={s.readingMyPart} onClick={() => onOpen('challenge')} data-minha-parte>
+                <span style={{ flex: 1, minWidth: 0 }}>{myLine}</span>
+                <span style={s.readingMyPartLink}>{L('groupReadingSeeDays')}</span>
+              </button>
+            )}
 
             {/* A leitura do grupo e a da pessoa são coisas separadas, até
                 ela dizer que quer juntar. */}
@@ -309,6 +333,8 @@ const s = {
   readingAvatar: { width: 28, height: 28, boxSizing: 'content-box', borderRadius: 10, border: '2px solid var(--bento-ink)', color: 'var(--bento-ink)', fontFamily: FONT, fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' },
   readingGoal: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.4, color: 'rgba(255,255,255,.72)', margin: '8px 0 0' },
   readingBtnQuiet: { background: 'rgba(255,255,255,.12)', color: '#fff' },
+  readingMyPart: { width: '100%', minHeight: 48, border: 'none', borderRadius: 14, background: 'rgba(255,255,255,.1)', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', fontFamily: FONT, fontSize: 13, fontWeight: 700, lineHeight: 1.35, color: '#fff', cursor: 'pointer' },
+  readingMyPartLink: { flexShrink: 0, fontFamily: FONT, fontSize: 12, fontWeight: 800, color: 'var(--bento-accent)' },
   readingMine: { borderTop: '1px solid rgba(255,255,255,.1)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 6 },
   readingMineTitle: { fontFamily: FONT, fontSize: 14, fontWeight: 800, lineHeight: 1.3, color: '#fff', margin: 0 },
   readingMineText: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'rgba(255,255,255,.72)', margin: 0 },

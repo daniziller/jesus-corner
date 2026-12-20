@@ -50,9 +50,12 @@ check('idempotente', [/create table if not exists/.test(sql), /drop policy if ex
 
 // ── O app ───────────────────────────────────────────────────────────────
 const app = ler('src/App.jsx')
-check('capítulo lido (ou relido) entra na leitura dos grupos da pessoa', /for \(const goal of myGroupGoalsRef\.current\) \{\s*const matching = keysForGroupGoal\(doneKeys, goal\)/.test(app), true)
+check('capítulo lido (ou relido) entra na leitura dos grupos da pessoa', /for \(const goal of readNow \? myGroupGoalsRef\.current : \[\]\) \{\s*const matching = keysForGroupGoal\(doneKeys, goal\)/.test(app), true)
+check('"Marcar lidos" (quem já leu antes do app) não entra na leitura do grupo', /Failed to persist manual chapter marks', err\)\)\n\s*if \(done\) recordChallengeProgressForKeys\(keys, \{ readNow: false \}\)/.test(app), true)
+check('progresso do grupo ainda carregando não parece "não leu nada"', [/useState\(null\)\n  const myGroupGoalsRef/.test(app), /groupProgress=\{groupGoalProgress \? \(groupGoalProgress\[openGroupId\] \?\? NO_KEYS\) : null\}/.test(ler('src/screens/GroupsScreen.jsx'))], [true, true])
+check('a tela do grupo mostra a parte da pessoa, pela mesma conta do Desafio', /data-minha-parte/.test(ler('src/components/comunidade/GrupoInicio.jsx')) && /groupDailyPlan\(\{ goal, completedSet: groupProgress/.test(ler('src/components/comunidade/GrupoInicio.jsx')), true)
 check('…mesmo sem desafio de livros em andamento', app.indexOf('keysForGroupGoal(doneKeys, goal)') < app.indexOf('if (activeChallenges.length === 0) return'), true)
-check('o cronograma de quem lê com o grupo usa o progresso do grupo', /groupSchedule\(\{ goal: groupReadingGoal, completedSet: groupGoalProgress\[groupReadingOn\.groupId\] \?\? NO_KEYS/.test(app), true)
+check('o cronograma de quem lê com o grupo usa o progresso do grupo', /groupSchedule\(\{ goal: groupReadingGoal, completedSet: groupGoalProgress\?\.\[groupReadingOn\.groupId\] \?\? NO_KEYS/.test(app), true)
 const store = ler('src/groups/groupGoalStore.js')
 check('banco sem a 0121: o app segue sem gravar', /PGRST202' \|\| error\.code === '42883'\) return null/.test(store) && /42P01/.test(store), true)
 const porDia = ler('src/components/comunidade/GrupoLeituraPorDia.jsx')
