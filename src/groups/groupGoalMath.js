@@ -11,7 +11,7 @@
 // de readingGoalMath.js). Capítulos lidos como 'Livro:capítulo', a chave do
 // completedSet.
 import { canonicalBookOrder } from '../reading/bibleOrderMath.js'
-import { computeGoal, goalDateKey, parseGoalDateKey, formatGoalDate } from '../plan/readingGoalMath.js'
+import { computeGoal, goalDateKey, parseGoalDateKey, formatGoalDate, readingDaysUntil } from '../plan/readingGoalMath.js'
 import { tr, trN } from '../i18n/tr.js'
 import { bookNameFor } from '../utils/progress.js'
 
@@ -71,31 +71,42 @@ export function chaptersReadIn(books, completedSet, chapterCounts) {
 //   status 'upcoming' — a meta ainda não começou;
 //          'done'     — já leu tudo o que a meta pede;
 //          'ended'    — a data final passou e ainda falta ler;
-//          'behind'   — leu menos do que o grupo deveria ter lido até hoje
-//                       (`chaptersBehind`, `daysBehind` no ritmo do grupo);
+//          'behind'   — leu menos do que deveria ter lido até ontem
+//                       (`chaptersBehind`, `daysBehind` em dias de leitura);
 //          'onTrack'  — em dia (ou adiantada: `chaptersAhead`).
-// `expected` conta o dia de hoje inteiro: quem lê hoje fica em dia hoje.
-export function groupSchedule({ goal, completedSet, chapterCounts, today = new Date() }) {
+//
+// O cronograma é o do grupo (mesmos livros, mesmas datas) distribuído pelos
+// dias de leitura DA PESSOA (`weeklyDays`, segunda=0): quem lê só segunda,
+// quarta e sexta não aparece atrasada na terça. Sem dias marcados (ou sem
+// `weeklyDays`), vale todo dia. Conta até ONTEM: o dia de hoje ainda está
+// em aberto, então ninguém amanhece "atrasada" por não ter lido ainda.
+const EVERY_DAY = [true, true, true, true, true, true, true]
+export function groupSchedule({ goal, completedSet, chapterCounts, weeklyDays = null, today = new Date() }) {
   const books = groupGoalBooks(goal)
   const total = chaptersIn(books, chapterCounts)
   const done = Math.min(total, chaptersReadIn(books, completedSet, chapterCounts))
   const start = parseGoalDateKey(goal?.startKey)
   const end = parseGoalDateKey(goal?.endKey)
   if (!start || !end || total === 0) return null
-  const totalDays = Math.max(1, daysBetween(start, end))
-  const elapsed = Math.min(totalDays, Math.max(0, daysBetween(start, today) + 1))
-  const expected = Math.min(total, Math.ceil((total * elapsed) / totalDays))
+  let days = Array.isArray(weeklyDays) && weeklyDays.some(Boolean) ? weeklyDays : EVERY_DAY
+  // Dias marcados que não caem nenhuma vez no período (meta curta): todo dia.
+  if (readingDaysUntil(end, days, start) === 0) days = EVERY_DAY
+  const totalDays = readingDaysUntil(end, days, start)
+  const yesterday = startOfDay(today)
+  yesterday.setDate(yesterday.getDate() - 1)
+  const until = yesterday > end ? end : yesterday
+  const elapsed = until < start ? 0 : readingDaysUntil(until, days, start)
+  const expected = Math.min(total, Math.floor((total * elapsed) / totalDays))
   const daysLeft = Math.max(0, daysBetween(today, end))
-  const perDay = total / totalDays
   const base = { total, done, expected, daysLeft, totalDays, percent: Math.round((done / total) * 100), expectedPercent: Math.round((expected / total) * 100) }
   if (done >= total) return { ...base, status: 'done' }
   if (daysBetween(start, today) < 0) return { ...base, status: 'upcoming', daysToStart: daysBetween(today, start) }
   if (daysBetween(end, today) > 0) return { ...base, status: 'ended', chaptersBehind: total - done }
   if (done < expected) {
-    const chaptersBehind = expected - done
-    // Em dias: quantos dias do cronograma o que ela leu cobre, contra os
-    // dias que já passaram.
-    return { ...base, status: 'behind', chaptersBehind, daysBehind: Math.max(1, elapsed - Math.floor(done / perDay)) }
+    // Em dias de leitura: quantos dias do cronograma o que ela leu cobre,
+    // contra os que já passaram.
+    const covered = Math.floor((done * totalDays) / total)
+    return { ...base, status: 'behind', chaptersBehind: expected - done, daysBehind: Math.max(1, elapsed - covered) }
   }
   return { ...base, status: 'onTrack', chaptersAhead: done - expected }
 }

@@ -8,12 +8,28 @@ import { goalFromRow } from './groupGoalMath'
 
 const COLUMNS = 'group_id, scope, books, starts_on, ends_on, set_by'
 
-// A meta de um grupo, ou null se o grupo não tem meta. Banco antes da 0117
-// (tabela ainda não existe) também dá null: a tela só não mostra a meta.
+// A meta de um grupo, ou null se o grupo não tem meta (ou a pessoa não é
+// do grupo: a RLS esconde). Erro de rede LANÇA — quem chama não pode
+// confundir "não deu para buscar" com "não há meta".
 export async function getGroupReadingGoal(groupId) {
   const { data, error } = await supabase.from('group_reading_goals').select(COLUMNS).eq('group_id', groupId).maybeSingle()
-  if (error) { console.error('[groupGoalStore] getGroupReadingGoal failed:', error.message); return null }
+  if (error) throw new Error(error.message)
   return goalFromRow(data)
+}
+
+// Para quem lê com um grupo: a meta desse grupo e a certeza de que a
+// resposta vale. `confirmed` só é true quando a mesma sessão conseguiu ler
+// a própria linha de user_data — sem isso, uma sessão expirada (a RLS
+// devolve vazio, sem erro) pareceria "o grupo não tem mais meta" e tiraria
+// a pessoa da leitura em grupo à toa.
+export async function checkGroupReadingGoal(groupId) {
+  const [goalRes, meRes] = await Promise.all([
+    supabase.from('group_reading_goals').select(COLUMNS).eq('group_id', groupId).maybeSingle(),
+    supabase.from('user_data').select('user_id').limit(1),
+  ])
+  if (goalRes.error) throw new Error(goalRes.error.message)
+  if (meRes.error) throw new Error(meRes.error.message)
+  return { goal: goalFromRow(goalRes.data), confirmed: (meRes.data ?? []).length === 1 }
 }
 
 // As metas dos grupos em que a pessoa está (a RLS só deixa ver as desses
@@ -51,4 +67,12 @@ export async function getMyGroupReading() {
 
 export async function setMyGroupReading(value) {
   await updateRow({ group_reading: value ?? null })
+}
+
+// A troca sozinho ↔ grupo numa gravação só: a ordem do plano, os livros e
+// a escolha (com o plano de antes guardado) mudam juntos ou não mudam. Em
+// gravações separadas, uma falha no meio deixava o plano com os livros do
+// grupo e sem o "como estava" para voltar.
+export async function saveGroupReadingChoice({ mode, customOrder, groupReading }) {
+  await updateRow({ bible_order_mode: mode, custom_book_order: customOrder ?? null, group_reading: groupReading ?? null })
 }

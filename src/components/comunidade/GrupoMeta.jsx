@@ -13,7 +13,7 @@ import { groupGoalScopeText, groupGoalDates, groupChaptersPerDay, groupScheduleL
 
 const realApi = { get: getGroupReadingGoal, set: setGroupReadingGoal, clear: clearGroupReadingGoal }
 
-export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, blocks, schedule = null, readingWithThisGroup = false, onReadTogether, api = realApi }) {
+export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, blocks, schedule = null, readingWithThisGroup = false, onReadTogether, onChanged, api = realApi }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   // undefined enquanto carrega; null sem meta.
   const [goal, setGoal] = useState(undefined)
@@ -57,13 +57,13 @@ export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, b
         <FolhaMetaDoGrupo
           lang={lang} blocks={blocks} chapterCounts={chapterCounts} initial={goal}
           onClose={() => setEditing(false)}
-          onSave={async form => { await api.set(groupId, form); setEditing(false); await reload() }}
+          onSave={async form => { await api.set(groupId, form); setEditing(false); await reload(); onChanged?.() }}
         />
       )}
       {removing && (
         <FolhaDeConfirmacao
           lang={lang} title={G('removeTitle')} text={G('removeBody')} confirmLabel={G('remove')}
-          onClose={() => setRemoving(false)} onConfirm={async () => { await api.clear(groupId); setRemoving(false); await reload() }}
+          onClose={() => setRemoving(false)} onConfirm={async () => { await api.clear(groupId); setRemoving(false); await reload(); onChanged?.() }}
         />
       )}
     </>
