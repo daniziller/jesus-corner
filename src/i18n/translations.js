@@ -945,6 +945,9 @@ export const STRINGS = {
       unmarkTextsText: 'Quer desmarcar para ler de novo como parte do plano?',
       keepMarkedBtn: 'Deixar como estão',
     },
+    noticeSheet: {
+      ok: 'Entendi',
+    },
     alreadyRead: {
       titleOne: 'Você já leu 1 capítulo deste plano',
       titleMany: 'Você já leu {count} capítulos deste plano',
@@ -1426,6 +1429,8 @@ export const STRINGS = {
       statusAhead: 'Você está à frente do grupo: {chapters} a mais.',
       statusOnTrack: 'Você está em dia com o grupo.',
       title: 'Meta de leitura do grupo',
+      endedTitle: 'Sua leitura voltou ao plano individual',
+      endedText: 'A meta de leitura do grupo não vale mais para você: o grupo ficou sem meta ou você não faz mais parte dele. Seu plano voltou a ser o de antes, e nada do que você já leu foi perdido.',
       none: 'O grupo ainda não tem meta de leitura.',
       noneModerator: 'Defina o que o grupo vai ler e até quando. Cada pessoa escolhe os próprios dias, e o app mostra se ela está em dia.',
       set: 'Definir meta',
@@ -5608,6 +5613,9 @@ export const STRINGS = {
       unmarkTextsText: 'Unmark them to read again as part of the plan?',
       keepMarkedBtn: 'Leave them',
     },
+    noticeSheet: {
+      ok: 'Got it',
+    },
     alreadyRead: {
       titleOne: 'You’ve already read 1 chapter of this plan',
       titleMany: 'You’ve already read {count} chapters of this plan',
@@ -6032,6 +6040,8 @@ export const STRINGS = {
       statusAhead: "You're ahead of the group by {chapters}.",
       statusOnTrack: "You're keeping pace with the group.",
       title: 'Group reading goal',
+      endedTitle: 'Your reading is back to your own plan',
+      endedText: "The group's reading goal no longer applies to you: the group has no goal now, or you're no longer part of it. Your plan is back to what it was, and nothing you've read was lost.",
       none: "This group doesn't have a reading goal yet.",
       noneModerator: "Choose what the group will read and by when. Everyone picks their own days, and the app shows whether they're on pace.",
       set: 'Set a goal',
