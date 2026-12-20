@@ -46,6 +46,7 @@ export default function AiCostSection({ lang, compact = false }) {
     [C('statQuestions', undefined, lang), totals.questions, C('statQuestionsSub', { n: totals.voice }, lang)],
     [C('statLimit', undefined, lang), totals.atLimit, C('statLimitSub', { n: totals.nearLimit }, lang)],
   ] : []
+  const maxGroup = Math.max(1, ...(data?.byGroup ?? []).map(g => g.costMicros))
   const maxMonth = Math.max(1, ...(data?.history ?? []).map(h => h.costMicros))
 
   return (
@@ -89,6 +90,30 @@ export default function AiCostSection({ lang, compact = false }) {
           </div>
 
           <div style={s.card}>
+            <p style={s.kicker}>{C('groupTitle', { month: monthLabel(data.month, lang, true) }, lang)}</p>
+            {data.byGroup.length === 0 ? <p style={s.note}>{C('groupEmpty', undefined, lang)}</p> : (
+              <ul style={s.list}>
+                {[...data.byGroup].sort((a, b) => b.costMicros - a.costMicros).map(g => (
+                  <li key={g.group} style={s.groupRow}>
+                    <div style={s.rowTop}>
+                      <div style={s.rowMain}>
+                        <p style={s.name}>{C(`group_${g.group}`, undefined, lang)}</p>
+                        <p style={s.groupHint}>{C(`groupHint_${g.group}`, undefined, lang)}</p>
+                      </div>
+                      <div style={s.rowRight}>
+                        <p style={s.cost}>{usd(g.costMicros, lang)}</p>
+                        <p style={s.rightBottom}>{count(g.calls, 'callsOne', 'callsMany', lang)} · {count(g.people, 'peopleOne', 'peopleMany', lang)}</p>
+                      </div>
+                    </div>
+                    <div style={s.track}><span style={{ ...s.fill, width: `${Math.max(1.5, Math.round((g.costMicros / maxGroup) * 100))}%`, background: 'var(--bento-accent)' }} /></div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {data.undetailedMicros > 0 && <p style={{ ...s.note, margin: '10px 0 0' }}>{C('undetailedNote', { value: usd(data.undetailedMicros, lang) }, lang)}</p>}
+          </div>
+
+          <div style={s.card}>
             <p style={s.kicker}>{C('listTitle', { month: monthLabel(data.month, lang, true) }, lang)}</p>
             <p style={s.note}>{C('listNote', { limit: usd(data.budgetMicros, lang), max: data.maxStudies }, lang)}</p>
             {data.people.length === 0 ? <p style={s.empty}>{C('empty', undefined, lang)}</p> : (
@@ -116,6 +141,11 @@ export default function AiCostSection({ lang, compact = false }) {
                         </div>
                       </div>
                       <div style={s.track} role="img" aria-label={C('ofLimit', { pct: p.budgetPct }, lang)}><span style={{ ...s.fill, width: `${Math.max(p.costMicros ? 1.5 : 0, pct)}%`, background: tone }} /></div>
+                      {p.byGroup.length > 0 && (
+                        <p style={s.split}>
+                          {[...p.byGroup.map(g => `${C(`group_${g.group}`, undefined, lang)} ${usd(g.costMicros, lang)}`), p.undetailedMicros > 0 ? `${C('undetailed', undefined, lang)} ${usd(p.undetailedMicros, lang)}` : null].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
                       <div style={s.chips}>
                         {chips.map(([label, chipTone]) => (
                           <span key={label} style={{ ...s.chip, ...(chipTone === 'good' ? s.chipGood : chipTone === 'warn' ? s.chipWarn : chipTone === 'muted' ? s.chipMuted : null) }}>{label}</span>
@@ -184,6 +214,9 @@ const s = {
   rowRight: { flexShrink: 0, textAlign: 'right' },
   cost: { fontSize: 15, fontWeight: 800, color: 'var(--bento-ink)', margin: '0 0 3px', whiteSpace: 'nowrap' },
   rightBottom: { fontSize: 11.5, fontWeight: 500, lineHeight: 1.35, color: 'var(--bento-t3)', margin: 0 },
+  split: { fontSize: 12, fontWeight: 600, lineHeight: 1.45, color: 'var(--bento-t2)', margin: '8px 0 0' },
+  groupRow: { padding: '10px 0' },
+  groupHint: { fontSize: 12, fontWeight: 500, lineHeight: 1.35, color: 'var(--bento-t3)', margin: '2px 0 0' },
   track: { height: 8, borderRadius: 99, background: 'var(--bento-line)', overflow: 'hidden' },
   fill: { display: 'block', height: '100%', borderRadius: 99 },
   chips: { display: 'flex', gap: 5, flexWrap: 'wrap', margin: '9px 0 0' },

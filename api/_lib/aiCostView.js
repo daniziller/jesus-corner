@@ -12,12 +12,30 @@
 //    então os estudos salvos criados no mês (user_data.theme_plans +
 //    ai_studies) servem de piso — a mesma regra do limite
 //    (src/studies/studyGenerationQuota.js).
+//  - ai_usage_by_feature (0114, 2026-12-20): o mesmo custo aberto por
+//    recurso. Só existe para o que foi gasto depois dessa data; o resto do
+//    mês aparece como "sem detalhe".
 //  - text_ai_chats: perguntas feitas ao assistente.
 //  - tts_daily_usage: trechos de voz gerados (fora do teto de custo).
 import { accountStatus } from './recentActivity.js'
 
 const BRAZIL_OFFSET_MS = 3 * 60 * 60 * 1000
 export const HISTORY_MONTHS = 6
+
+// Cada `feature` de meterAi (api/*.js) cai num destes grupos, que é o que
+// o painel mostra. Recurso novo sem grupo aparece como "other" até entrar
+// aqui (scripts/test-admin-custo-ia.mjs confere que nenhum fica de fora).
+export const FEATURE_GROUPS = {
+  studies: ['estudo', 'plano-por-tema', 'dia-de-estudo', 'sintese-do-estudo', 'trocar-passagem'],
+  questions: ['pergunta-texto', 'pergunta-trecho', 'sugestoes-de-pergunta'],
+  summaries: ['resumo-da-leitura', 'contexto-do-capitulo', 'sintese-da-pregacao', 'resumo-da-semana'],
+  reflection: ['perguntas-da-reflexao'],
+  prayer: ['pedido-de-oracao'],
+  groups: ['desafio-do-grupo', 'pergunta-da-semana'],
+}
+export const GROUP_ORDER = [...Object.keys(FEATURE_GROUPS), 'other']
+const GROUP_OF = Object.fromEntries(Object.entries(FEATURE_GROUPS).flatMap(([g, fs]) => fs.map(f => [f, g])))
+export const groupOfFeature = feature => GROUP_OF[feature] ?? 'other'
 
 export function monthKey(ms) {
   return new Date(ms - BRAZIL_OFFSET_MS).toISOString().slice(0, 7)
@@ -42,7 +60,7 @@ function createdIn(plans, start, end) {
 }
 
 export function buildAiCost({
-  users = [], subscriptions = [], trials = [], usage = [], studyGenerations = [], userData = [], chats = [], voice = [],
+  users = [], subscriptions = [], trials = [], usage = [], featureUsage = [], studyGenerations = [], userData = [], chats = [], voice = [],
   now = new Date(), month = null, budgetMicros = 1_500_000, maxStudies = 4,
 }) {
   const nowMs = now.getTime()
@@ -54,7 +72,7 @@ export function buildAiCost({
 
   const rows = new Map()
   const entry = id => {
-    if (!rows.has(id)) rows.set(id, { costMicros: 0, calls: 0, inputTokens: 0, outputTokens: 0, studies: 0, studiesSaved: 0, questions: 0, voice: 0 })
+    if (!rows.has(id)) rows.set(id, { costMicros: 0, byGroup: {}, calls: 0, inputTokens: 0, outputTokens: 0, studies: 0, studiesSaved: 0, questions: 0, voice: 0 })
     return rows.get(id)
   }
 
@@ -69,6 +87,20 @@ export function buildAiCost({
     e.calls += u.calls ?? 0
     e.inputTokens += Number(u.input_tokens) || 0
     e.outputTokens += Number(u.output_tokens) || 0
+  }
+
+  // O custo do mês aberto por grupo de recurso, por pessoa e no total.
+  const groupTotals = Object.fromEntries(GROUP_ORDER.map(g => [g, { group: g, costMicros: 0, calls: 0, people: new Set() }]))
+  for (const f of featureUsage) {
+    if (f.month !== selected) continue
+    const cost = Number(f.cost_micros) || 0
+    if (cost <= 0 && !(f.calls > 0)) continue
+    const g = groupOfFeature(f.feature)
+    const e = entry(f.user_id)
+    e.byGroup[g] = (e.byGroup[g] ?? 0) + cost
+    groupTotals[g].costMicros += cost
+    groupTotals[g].calls += f.calls ?? 0
+    groupTotals[g].people.add(f.user_id)
   }
 
   // Estudos: o maior entre a contagem por geração e os salvos criados no mês.
@@ -108,6 +140,9 @@ export function buildAiCost({
       deleted: !u,
       status: u ? accountStatus(subByUser.get(id), trialByUser.get(id), nowMs) : null,
       ...r,
+      byGroup: GROUP_ORDER.filter(g => r.byGroup[g] > 0).map(g => ({ group: g, costMicros: r.byGroup[g] })),
+      // Gasto de antes de o detalhe por recurso existir (ou que não gravou).
+      undetailedMicros: Math.max(0, r.costMicros - Object.values(r.byGroup).reduce((n, v) => n + v, 0)),
       budgetPct: budgetMicros ? Math.round((r.costMicros / budgetMicros) * 100) : 0,
       studiesAtLimit: r.studies >= maxStudies,
     }
@@ -132,6 +167,8 @@ export function buildAiCost({
       nearLimit: people.filter(p => p.budgetPct >= 80 && p.budgetPct < 100).length,
       atLimit: people.filter(p => p.budgetPct >= 100).length,
     },
+    byGroup: GROUP_ORDER.map(g => ({ group: g, costMicros: groupTotals[g].costMicros, calls: groupTotals[g].calls, people: groupTotals[g].people.size })).filter(g => g.costMicros > 0 || g.calls > 0),
+    undetailedMicros: people.reduce((n, p) => n + p.undetailedMicros, 0),
     history: [...history.values()],
     people,
   }

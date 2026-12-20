@@ -26,11 +26,12 @@ export default async function handler(req, res) {
   const endIso = new Date(end).toISOString()
 
   try {
-    const [users, subs, trials, usage, studyGenerations, userData, chats, voice] = await Promise.all([
+    const [users, subs, trials, usage, featureUsage, studyGenerations, userData, chats, voice] = await Promise.all([
       listAllUsers(),
       fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id, status, access_type', { order: ['user_id'] }),
       fetchAllPaged(supabaseAdmin, 'premium_trials', 'user_id, ends_at', { order: ['user_id'] }),
       fetchAllPaged(supabaseAdmin, 'ai_usage_monthly', 'user_id, month, cost_micros, calls, input_tokens, output_tokens', { apply: q => q.gte('month', months[0]), order: ['user_id', 'month'] }),
+      fetchAllPaged(supabaseAdmin, 'ai_usage_by_feature', 'user_id, month, feature, cost_micros, calls', { apply: q => q.eq('month', month), order: ['user_id', 'feature'] }),
       fetchAllPaged(supabaseAdmin, 'study_generations_monthly', 'user_id, month, generated', { apply: q => q.gte('month', months[0]), order: ['user_id', 'month'] }),
       fetchAllPaged(supabaseAdmin, 'user_data', 'user_id, theme_plans, ai_studies', { order: ['user_id'] }),
       fetchAllPaged(supabaseAdmin, 'text_ai_chats', 'id, user_id, created_at', { apply: q => q.eq('role', 'user').gte('created_at', startIso).lt('created_at', endIso) }),
@@ -42,7 +43,7 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'query_failed' })
     }
     // Sem estas, a tela continua valendo: só sai sem a parte que faltou.
-    for (const [name, r] of [['study_generations_monthly', studyGenerations], ['user_data', userData], ['text_ai_chats', chats], ['tts_daily_usage', voice]]) {
+    for (const [name, r] of [['ai_usage_by_feature', featureUsage], ['study_generations_monthly', studyGenerations], ['user_data', userData], ['text_ai_chats', chats], ['tts_daily_usage', voice]]) {
       if (r.error) console.error(`admin/ai-cost ${name} query failed:`, r.error.message)
     }
     // Dos estudos salvos só a data e a origem saem do banco para a conta;
@@ -53,7 +54,7 @@ export default async function handler(req, res) {
       ai_studies: (d.ai_studies ?? []).map(p => ({ origin: p?.origin, createdAt: p?.createdAt })),
     }))
     return res.status(200).json(buildAiCost({
-      users, subscriptions: subs.data, trials: trials.data, usage: usage.data,
+      users, subscriptions: subs.data, trials: trials.data, usage: usage.data, featureUsage: featureUsage.data ?? [],
       studyGenerations: studyGenerations.data ?? [], userData: slim, chats: chats.data ?? [], voice: voice.data ?? [],
       now, month, budgetMicros: MONTHLY_BUDGET_MICROS, maxStudies: MAX_STUDIES_PER_MONTH,
     }))
