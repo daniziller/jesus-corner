@@ -59,7 +59,7 @@ check('o cronograma de quem lê com o grupo usa o progresso do grupo', /groupSch
 const store = ler('src/groups/groupGoalStore.js')
 check('banco sem a 0121: o app segue sem gravar', /PGRST202' \|\| error\.code === '42883'\) return null/.test(store) && /42P01/.test(store), true)
 const porDia = ler('src/components/comunidade/GrupoLeituraPorDia.jsx')
-check('"Marcar como lido" conta a parte de hoje no grupo', porDia.includes('data-acao="marcar-parte-de-hoje"') && porDia.includes('await onMarkRead(keys)'), true)
+check('"Marcar como lido" conta a parte de hoje no grupo', porDia.includes("'marcar-parte-de-hoje'") && porDia.includes('await onMarkRead(keys)'), true)
 check('a exportação dos dados inclui o progresso na leitura do grupo', ler('api/export-my-data.js').includes("'group_reading_goal_progress'"), true)
 
 // ── O desafio é a leitura que a moderação define ────────────────────────

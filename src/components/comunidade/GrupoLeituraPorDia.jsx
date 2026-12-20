@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react'
 import { t } from '../../i18n'
 import { e } from './estilos'
-import { groupDailyPlan, groupDayRangesText, groupDayLabel, groupDailySummary, groupGoalBooks, chaptersReadIn } from '../../groups/groupGoalMath'
+import { groupDailyPlan, groupSchedule, groupScheduleLine, groupDayRangesText, groupDayLabel, groupDailySummary, groupGoalBooks, chaptersReadIn } from '../../groups/groupGoalMath'
 import { groupReadingDays, setGroupReadingDays, groupDayStartDone } from '../../groups/groupReadingAskStore'
 import { WEEKDAY_ABBR3, WEEKDAY_FULL } from '../../routine/weeklyDaysMath'
 import { dateKey } from '../../utils/dateKey'
@@ -17,7 +17,7 @@ const FIRST_DAYS = 7
 const MORE_DAYS = 30
 const realApi = { days: groupReadingDays, setDays: setGroupReadingDays, dayStart: groupDayStartDone }
 
-export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, chapterCounts, planDays = null, readingWithThisGroup = false, onOpenBible, onMarkRead, api = realApi }) {
+export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, chapterCounts, planDays = null, readingWithThisGroup = false, joinedKey = null, onOpenBible, onMarkRead, api = realApi }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   // Os dias escolhidos só para a leitura do grupo; sem escolha, começam
   // iguais aos do plano da pessoa.
@@ -34,6 +34,14 @@ export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, 
     return groupDailyPlan({ goal, completedSet, chapterCounts, weeklyDays: days, doneAtDayStart })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goal, completedSet, chapterCounts, days.join(), groupId])
+  // Quem mantém separado não tem o cronograma do plano: a conta de quanto
+  // está adiantada é feita aqui, com os dias que escolheu para o grupo.
+  const ahead = useMemo(() => {
+    if (readingWithThisGroup) return null
+    const schedule = groupSchedule({ goal, completedSet, chapterCounts, weeklyDays: days, joinedKey })
+    return schedule?.daysAhead > 0 ? schedule : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goal, completedSet, chapterCounts, days.join(), joinedKey, readingWithThisGroup])
   if (!plan) return null
 
   function toggle(index) {
@@ -59,6 +67,9 @@ export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, 
   const full = WEEKDAY_FULL[lang] ?? WEEKDAY_FULL.pt
   const open = plan.status === 'running' || plan.status === 'upcoming'
   const visible = plan.days.slice(0, shown)
+  // A próxima parte a ler: a de hoje ou, com hoje feito (ou sem leitura
+  // hoje), a do próximo dia — quem quiser adiantar, pode.
+  const nextIndex = visible.findIndex(d => d.count > 0)
   return (
     <section style={e.card} data-leitura-por-dia={plan.status}>
       <p style={{ ...e.label, padding: 0 }}>{G('dailyTitle')}</p>
@@ -75,6 +86,7 @@ export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, 
         </>
       ))}
       <p style={s.summary} data-resumo>{groupDailySummary(plan, lang)}</p>
+      {open && ahead && <p style={s.ahead} data-adiantada={ahead.daysAhead}>{groupScheduleLine(ahead, lang)}</p>}
       {open && plan.everyDayFallback && <p style={s.hint} data-todos-os-dias>{G('dailyAllDays')}</p>}
       {open && visible.length > 0 && (
         <div style={s.list}>
@@ -87,11 +99,12 @@ export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, 
                   <p style={{ ...s.when, ...(day.isToday ? s.whenToday : null) }}>{groupDayLabel(day.dateKey, lang)}</p>
                   <p style={s.what}>{day.count === 0 ? G('dailyTodayDone') : text}</p>
                   {day.count > 0 && <p style={s.count}>{G(day.count === 1 ? 'chaptersOne' : 'chaptersMany', { n: day.count })}</p>}
+                  {i === nextIndex && !day.isToday && <p style={s.count} data-pode-adiantar>{G('dailyAheadHint')}</p>}
                 </div>
-                {day.isToday && first && (
+                {i === nextIndex && first && (
                   <div style={s.actions}>
-                    {onOpenBible && <button type="button" style={s.read} onClick={() => onOpenBible(first.book, first.from)} data-acao="ler-parte-de-hoje">{G('dailyRead')}</button>}
-                    {onMarkRead && <button type="button" disabled={marking} style={s.mark} onClick={() => markToday(day)} data-acao="marcar-parte-de-hoje">{G('dailyMark')}</button>}
+                    {onOpenBible && <button type="button" style={s.read} onClick={() => onOpenBible(first.book, first.from)} data-acao={day.isToday ? 'ler-parte-de-hoje' : 'ler-adiantado'}>{G('dailyRead')}</button>}
+                    {onMarkRead && <button type="button" disabled={marking} style={s.mark} onClick={() => markToday(day)} data-acao={day.isToday ? 'marcar-parte-de-hoje' : 'marcar-adiantado'}>{G('dailyMark')}</button>}
                   </div>
                 )}
               </div>
@@ -122,6 +135,7 @@ const s = {
   whenToday: { color: 'var(--bento-now-text)' },
   what: { fontFamily: FONT, fontSize: 14.5, fontWeight: 800, lineHeight: 1.3, color: 'var(--bento-ink)', margin: '3px 0 0' },
   count: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, color: 'var(--bento-t2)', margin: '2px 0 0' },
+  ahead: { fontFamily: FONT, fontSize: 12.5, fontWeight: 700, lineHeight: 1.45, color: 'var(--bento-accent, var(--accent))', margin: '6px 0 0' },
   actions: { flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 6 },
   mark: { height: 44, border: 'none', borderRadius: 14, background: 'var(--bento-line)', padding: '0 12px', fontFamily: FONT, fontSize: 12, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
   read: { flexShrink: 0, height: 44, border: 'none', borderRadius: 14, background: 'var(--bento-accent)', padding: '0 16px', fontFamily: FONT, fontSize: 13, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },

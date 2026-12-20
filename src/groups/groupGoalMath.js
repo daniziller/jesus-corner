@@ -73,7 +73,8 @@ export function chaptersReadIn(books, completedSet, chapterCounts) {
 //          'ended'    — a data final passou e ainda falta ler;
 //          'behind'   — leu menos do que deveria ter lido até ontem
 //                       (`chaptersBehind`, `daysBehind` em dias de leitura);
-//          'onTrack'  — em dia (ou adiantada: `chaptersAhead`).
+//          'onTrack'  — em dia (ou adiantada: `chaptersAhead`, e
+//                       `daysAhead` em dias de leitura além de hoje).
 //
 // O cronograma é o do grupo (mesmos livros, mesmas datas) distribuído pelos
 // dias de leitura DA PESSOA (`weeklyDays`, segunda=0): quem lê só segunda,
@@ -112,6 +113,7 @@ export function groupSchedule({ goal, completedSet, chapterCounts, weeklyDays = 
   // Dias marcados que não caem nenhuma vez no período (meta curta): todo dia.
   if (readingDaysUntil(end, days, from) === 0) days = EVERY_DAY
   const totalDays = readingDaysUntil(end, days, from)
+  const now = startOfDay(today)
   const yesterday = startOfDay(today)
   yesterday.setDate(yesterday.getDate() - 1)
   const until = yesterday > end ? end : yesterday
@@ -128,7 +130,11 @@ export function groupSchedule({ goal, completedSet, chapterCounts, weeklyDays = 
     const covered = Math.floor((done * totalDays) / total)
     return { ...base, status: 'behind', chaptersBehind: expected - done, daysBehind: Math.max(1, elapsed - covered) }
   }
-  return { ...base, status: 'onTrack', chaptersAhead: done - expected }
+  // Adiantada: quantos dias de leitura o que ela leu cobre ALÉM de hoje
+  // (ler a parte de hoje é estar em dia, não adiantada).
+  const elapsedToday = now > end ? totalDays : now < from ? 0 : readingDaysUntil(now, days, from)
+  const coveredDays = Math.floor((done * totalDays) / total)
+  return { ...base, status: 'onTrack', chaptersAhead: done - expected, daysAhead: Math.max(0, coveredDays - elapsedToday) }
 }
 
 // Quanto tempo por dia de leitura a pessoa precisa, nos dias da semana que
@@ -234,7 +240,9 @@ export function groupScheduleLine(schedule, lang = 'pt') {
       days: trN(lang, 'groupGoal.days', schedule.daysBehind),
       chapters: trN(lang, 'groupGoal.chapters', schedule.chaptersBehind),
     })
-    default: return schedule.chaptersAhead > 0
+    default: return schedule.daysAhead > 0
+      ? tr(lang, 'groupGoal.statusAheadDays', { days: trN(lang, 'groupGoal.days', schedule.daysAhead) })
+      : schedule.chaptersAhead > 0
       ? tr(lang, 'groupGoal.statusAhead', { chapters: trN(lang, 'groupGoal.chapters', schedule.chaptersAhead) })
       : tr(lang, 'groupGoal.statusOnTrack')
   }

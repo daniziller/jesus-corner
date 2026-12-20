@@ -41,7 +41,7 @@ const metaInicial = estado === 'semmeta' ? null : {
 // O que "a pessoa" já leu: atrasada lê só 60 capítulos; em dia, o bastante.
 const livros = metaInicial ? groupGoalBooks(metaInicial) : []
 const lidos = new Set()
-const alvo = estado === 'emdia' ? 400 : 15
+const alvo = Math.max(estado === 'emdia' ? 400 : 15, Number(q.get('grupo') ?? 0))
 for (const b of livros) for (let c = 1; c <= (counts[b] ?? 0) && lidos.size < alvo; c++) lidos.add(`${b}:${c}`)
 
 function Preview() {

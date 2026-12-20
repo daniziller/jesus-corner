@@ -2,7 +2,8 @@
 // partir da entrada (a leitura toda, da entrada até a data final), em vez
 // de já chegar "atrasada" — no cronograma dela e no painel do moderador.
 import { readFileSync } from 'node:fs'
-import { groupSchedule, groupCountFrom, joinedDateKey, groupGoalExpected, groupGoalPanel } from '../src/groups/groupGoalMath.js'
+import { groupSchedule, groupScheduleLine, groupCountFrom, joinedDateKey, groupGoalExpected, groupGoalPanel } from '../src/groups/groupGoalMath.js'
+import { STRINGS } from '../src/i18n/translations.js'
 import { goalDateKey } from '../src/plan/readingGoalMath.js'
 
 let failed = 0
@@ -64,6 +65,29 @@ check('painel busca só quem entrou depois do início', /getLateJoinDates[\s\S]*
 for (const tela of ['src/screens/GroupReadingActivityScreen.jsx', 'src/screens/GroupAdminScreen.jsx']) {
   check(`${tela} usa os dados do painel com a entrada`, ler(tela).includes('getGroupGoalPanelData(groupId)'), true)
 }
+
+// Adiantar a leitura: pode, e o app diz quantos dias de leitura à frente.
+// Semana de 10 capítulos em 5 dias (2 por dia), de 1 a 5 de março de 2027.
+const cinco = { scope: 'books', books: ['Rute', 'Judas', 'Obadias', 'Jonas'], startKey: '2027-03-01', endKey: '2027-03-05' }
+const c10 = { Rute: 4, Judas: 1, Obadias: 1, Jonas: 4 }
+const lidos = n => new Set(['Rute:1', 'Rute:2', 'Rute:3', 'Rute:4', 'Judas:1', 'Obadias:1', 'Jonas:1', 'Jonas:2', 'Jonas:3'].slice(0, n))
+const em = (n, dia, extra = {}) => groupSchedule({ goal: cinco, completedSet: lidos(n), chapterCounts: c10, today: d(2027, 3, dia), ...extra })
+check('leu só a parte de hoje: em dia, não adiantada', [em(2, 1).status, em(2, 1).daysAhead], ['onTrack', 0])
+check('leu hoje e amanhã: 1 dia adiantada', em(4, 1).daysAhead, 1)
+check('leu três dias a mais: 3 dias adiantada', em(8, 1).daysAhead, 3)
+check('no dia seguinte sem ler de novo: a folga diminui', em(8, 2).daysAhead, 2)
+check('nada lido no primeiro dia: 0 dias', em(0, 1).daysAhead, 0)
+check('atrasada não tem dias adiantados', em(0, 3).daysAhead, undefined)
+check('adiantada com dias de leitura só seg/qua/sex', em(8, 1, { weeklyDays: [true, false, true, false, true, false, false] }).daysAhead, 1)
+check('quem entrou depois também pode adiantar', em(6, 4, { joinedKey: '2027-03-04' }).daysAhead, 0)
+check('texto: dias adiantada', groupScheduleLine(em(8, 1), 'pt'), 'Você está 3 dias de leitura à frente do grupo.')
+check('texto no singular', groupScheduleLine(em(4, 1), 'pt'), 'Você está 1 dia de leitura à frente do grupo.')
+check('texto em inglês', groupScheduleLine(em(8, 1), 'en'), "You're 3 days of reading ahead of the group.")
+check('só capítulos a mais (menos de um dia): texto antigo', groupScheduleLine(em(3, 1), 'pt'), 'Você está à frente do grupo: 3 capítulos a mais.')
+const card = ler('src/components/comunidade/GrupoLeituraPorDia.jsx')
+check('o card mostra o aviso de adiantada para quem mantém separado', card.includes('data-adiantada') && card.includes('groupScheduleLine(ahead, lang)'), true)
+check('o card deixa ler e marcar a próxima parte (adiantar)', card.includes("'marcar-adiantado'") && card.includes("'ler-adiantado'") && card.includes('data-pode-adiantar'), true)
+for (const lang of ['pt', 'en']) check(`textos novos em ${lang}`, ['statusAheadDays', 'dailyAheadHint'].every(k => typeof STRINGS[lang].groupGoal[k] === 'string'), true)
 
 if (failed) { console.log(`\n${failed} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')
