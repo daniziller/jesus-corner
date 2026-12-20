@@ -23,7 +23,7 @@ import Cabecalho from '../components/comunidade/Cabecalho'
 import FolhaDeConfirmacao from '../components/FolhaDeConfirmacao'
 import { leavePlan } from '../comunidade/comunidadeMath'
 import { getMyGroupsReadingGoals, getGroupReadingGoal } from '../groups/groupGoalStore'
-import { groupGoalScopeText } from '../groups/groupGoalMath'
+import { groupGoalScopeText, joinedDateKey } from '../groups/groupGoalMath'
 import { useAtualizarSozinho } from '../comunidade/useAtualizarSozinho'
 import { useIsWide } from '../utils/useIsDesktop'
 
@@ -181,7 +181,7 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
             readingWithThisGroup={session.groupReading?.groupId === openGroupId}
             onOpenAdjustPlan={onOpenAdjustPlan}
             onChooseGroupReading={onChooseGroupReading}
-            groupProgress={groupGoalProgress ? (groupGoalProgress[openGroupId] ?? NO_KEYS) : null} onMarkGroupReading={onMarkGroupReading} readingDays={readingDays}
+            groupProgress={groupGoalProgress ? (groupGoalProgress[openGroupId] ?? NO_KEYS) : null} onMarkGroupReading={onMarkGroupReading} readingDays={readingDays} joinedKey={joinedDateKey(openGroup.joinedAt)}
             onGroupGoalChanged={() => { setReloadKey(k => k + 1); onGroupGoalChanged?.() }}
             onBack={() => setOpenGroupId(null)}
             onLeft={() => { setOpenGroupId(null); reload() }}
@@ -225,7 +225,7 @@ function GroupsEmptyState({ lang, onBack = null }) {
 // Desafio e Pessoas abrem a partir dos quadros dela. Sair do grupo passa
 // por uma folha de confirmação — e, para a única moderadora, por escolher
 // quem assume (ver leavePlan em comunidadeMath.js).
-function GroupDetailView({ groupId, groupName, goalLabel = null, lang, authUser, hasAI, onOpenGroupRoom, onOpenBiblePassage, groupSchedule = null, readingWithThisGroup = false, onOpenAdjustPlan, onGroupGoalChanged, onChooseGroupReading, groupProgress = null, onMarkGroupReading, readingDays = null, onBack, onLeft }) {
+function GroupDetailView({ groupId, groupName, goalLabel = null, lang, authUser, hasAI, onOpenGroupRoom, onOpenBiblePassage, groupSchedule = null, readingWithThisGroup = false, onOpenAdjustPlan, onGroupGoalChanged, onChooseGroupReading, groupProgress = null, onMarkGroupReading, readingDays = null, joinedKey = null, onBack, onLeft }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   // 'home' | 'challenge' | 'prayer' | 'writePrayer' | 'talk' | 'people' | 'invite' | 'leaveModerator'
   const [view, setView] = useState('home')
@@ -368,7 +368,7 @@ function GroupDetailView({ groupId, groupName, goalLabel = null, lang, authUser,
 
   const back = () => setView('home')
   const common = { lang, groupId, groupName, myUserId: authUser?.id, isModerator, onBack: back }
-  if (view === 'challenge') return <GrupoDesafio {...common} groupProgress={groupProgress} onMarkRead={onMarkGroupReading ? keys => onMarkGroupReading(groupId, keys) : undefined} planDays={readingDays} chapterCounts={BOOK_CHAPTER_COUNTS} blocks={ALL_BLOCKS_WITH_BOOKS} onOpenBible={onOpenBiblePassage} groupSchedule={groupSchedule} readingWithThisGroup={readingWithThisGroup} onReadTogether={readTogether ?? onOpenAdjustPlan} onGoalChanged={onGroupGoalChanged} />
+  if (view === 'challenge') return <GrupoDesafio {...common} groupProgress={groupProgress} onMarkRead={onMarkGroupReading ? keys => onMarkGroupReading(groupId, keys) : undefined} planDays={readingDays} joinedKey={joinedKey} chapterCounts={BOOK_CHAPTER_COUNTS} blocks={ALL_BLOCKS_WITH_BOOKS} onOpenBible={onOpenBiblePassage} groupSchedule={groupSchedule} readingWithThisGroup={readingWithThisGroup} onReadTogether={readTogether ?? onOpenAdjustPlan} onGoalChanged={onGroupGoalChanged} />
   if (view === 'talk') return <GrupoConversa {...common} members={detail.members} pinnedNotice={detail.pinnedNotice} onMembersChange={reload} />
   if (view === 'people' || view === 'invite') return <GrupoPessoas {...common} members={detail.members} createdBy={detail.createdBy} focusInvite={view === 'invite'} onChange={reload} />
   return <GrupoOracao {...common} authUser={authUser} hasAI={hasAI} startWriting={view === 'writePrayer'} />

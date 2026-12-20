@@ -30,7 +30,7 @@ import {
 import { getLatestGroupPlan } from '../groups/groupPlansStore'
 import { getActiveGroupChallenge, getGroupActiveChallenge, endGroupChallenge } from '../groups/groupChallengesStore'
 import { getPendingGroupReports } from '../groups/reportsStore'
-import { getGroupReadingGoal, getGroupGoalProgress } from '../groups/groupGoalStore'
+import { getGroupGoalPanelData } from '../groups/groupGoalStore'
 import { groupGoalPanel, groupGoalScopeText, groupGoalDates } from '../groups/groupGoalMath'
 import GrupoMeta from '../components/comunidade/GrupoMeta'
 import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../data/bibleBlocks'
@@ -147,8 +147,8 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
     })
     // À parte do resto: se falhar, o painel abre do mesmo jeito.
     setGoalBehind(null)
-    Promise.all([getGroupReadingGoal(groupId), getGroupGoalProgress(groupId)])
-      .then(([goalNow, rows]) => {
+    getGroupGoalPanelData(groupId)
+      .then(({ goal: goalNow, rows }) => {
         if (cancelled) return
         setGoal(goalNow)
         setGoalBehind(goalNow && rows ? groupGoalPanel({ goal: goalNow, rows, chapterCounts: BOOK_CHAPTER_COUNTS }).behind.length : null)

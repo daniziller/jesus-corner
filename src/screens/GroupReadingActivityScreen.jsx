@@ -11,7 +11,7 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { getGroupReadingActivity, sendGroupEncouragement, withPlanContext, stoppedMembers } from '../groups/readingActivityStore'
 import { getLatestGroupPlan } from '../groups/groupPlansStore'
-import { getGroupReadingGoal, getGroupGoalProgress } from '../groups/groupGoalStore'
+import { getGroupGoalPanelData } from '../groups/groupGoalStore'
 import { groupGoalPanel, groupGoalScopeText, groupGoalDates } from '../groups/groupGoalMath'
 import { SESSIONS_BY_PLAN } from '../data/bibleBlocks'
 import { computeBookChapterCounts } from '../utils/progress'
@@ -51,8 +51,8 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
 
   useEffect(() => {
     if (!groupId) return
-    Promise.all([getGroupReadingGoal(groupId), getGroupGoalProgress(groupId)])
-      .then(([goal, rows]) => setGoalPanel(goal && rows ? { goal, ...groupGoalPanel({ goal, rows, chapterCounts: BOOK_CHAPTER_COUNTS }) } : null))
+    getGroupGoalPanelData(groupId)
+      .then(({ goal, rows }) => setGoalPanel(goal && rows ? { goal, ...groupGoalPanel({ goal, rows, chapterCounts: BOOK_CHAPTER_COUNTS }) } : null))
       .catch(err => { console.error('Failed to load group goal progress', err); setGoalPanel(null) })
     // .catch — sem ele, qualquer falha deixava a tela no esqueleto pra
     // sempre (varredura 2026-10-25); lista vazia ao menos tem saída.

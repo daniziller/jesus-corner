@@ -73,29 +73,51 @@ export function chaptersReadIn(books, completedSet, chapterCounts) {
 //          'ended'    — a data final passou e ainda falta ler;
 //          'behind'   — leu menos do que deveria ter lido até ontem
 //                       (`chaptersBehind`, `daysBehind` em dias de leitura);
-//          'onTrack'  — em dia (ou adiantada: `chaptersAhead`).
+//          'onTrack'  — em dia (ou adiantada: `chaptersAhead`, e
+//                       `daysAhead` em dias de leitura além de hoje).
 //
 // O cronograma é o do grupo (mesmos livros, mesmas datas) distribuído pelos
 // dias de leitura DA PESSOA (`weeklyDays`, segunda=0): quem lê só segunda,
 // quarta e sexta não aparece atrasada na terça. Sem dias marcados (ou sem
 // `weeklyDays`), vale todo dia. Conta até ONTEM: o dia de hoje ainda está
 // em aberto, então ninguém amanhece "atrasada" por não ter lido ainda.
+//
+// `joinedKey` ('AAAA-MM-DD'): o dia em que a pessoa entrou no grupo. Quem
+// entra com o desafio já andando conta a partir da entrada (a leitura toda
+// distribuída da entrada até a data final), em vez de já chegar atrasada.
 const EVERY_DAY = [true, true, true, true, true, true, true]
-export function groupSchedule({ goal, completedSet, chapterCounts, weeklyDays = null, today = new Date() }) {
+// De quando conta o cronograma de UMA pessoa: o início do desafio ou, se
+// ela entrou depois, o dia da entrada (nunca depois da data final).
+export function groupCountFrom(goal, joinedKey = null) {
+  const start = parseGoalDateKey(goal?.startKey)
+  const end = parseGoalDateKey(goal?.endKey)
+  const joined = parseGoalDateKey(typeof joinedKey === 'string' ? joinedKey.slice(0, 10) : null)
+  if (!start || !end || !joined || joined <= start) return start
+  return joined > end ? end : joined
+}
+// A data de entrada (timestamp do banco) como dia no fuso do aparelho.
+export function joinedDateKey(joinedAt) {
+  if (!joinedAt) return null
+  const d = new Date(joinedAt)
+  return Number.isNaN(d.getTime()) ? null : goalDateKey(d)
+}
+export function groupSchedule({ goal, completedSet, chapterCounts, weeklyDays = null, today = new Date(), joinedKey = null }) {
   const books = groupGoalBooks(goal)
   const total = chaptersIn(books, chapterCounts)
   const done = Math.min(total, chaptersReadIn(books, completedSet, chapterCounts))
   const start = parseGoalDateKey(goal?.startKey)
   const end = parseGoalDateKey(goal?.endKey)
   if (!start || !end || total === 0) return null
+  const from = groupCountFrom(goal, joinedKey)
   let days = Array.isArray(weeklyDays) && weeklyDays.some(Boolean) ? weeklyDays : EVERY_DAY
   // Dias marcados que não caem nenhuma vez no período (meta curta): todo dia.
-  if (readingDaysUntil(end, days, start) === 0) days = EVERY_DAY
-  const totalDays = readingDaysUntil(end, days, start)
+  if (readingDaysUntil(end, days, from) === 0) days = EVERY_DAY
+  const totalDays = readingDaysUntil(end, days, from)
+  const now = startOfDay(today)
   const yesterday = startOfDay(today)
   yesterday.setDate(yesterday.getDate() - 1)
   const until = yesterday > end ? end : yesterday
-  const elapsed = until < start ? 0 : readingDaysUntil(until, days, start)
+  const elapsed = until < from ? 0 : readingDaysUntil(until, days, from)
   const expected = Math.min(total, Math.floor((total * elapsed) / totalDays))
   const daysLeft = Math.max(0, daysBetween(today, end))
   const base = { total, done, expected, daysLeft, totalDays, percent: Math.round((done / total) * 100), expectedPercent: Math.round((expected / total) * 100) }
@@ -108,7 +130,11 @@ export function groupSchedule({ goal, completedSet, chapterCounts, weeklyDays = 
     const covered = Math.floor((done * totalDays) / total)
     return { ...base, status: 'behind', chaptersBehind: expected - done, daysBehind: Math.max(1, elapsed - covered) }
   }
-  return { ...base, status: 'onTrack', chaptersAhead: done - expected }
+  // Adiantada: quantos dias de leitura o que ela leu cobre ALÉM de hoje
+  // (ler a parte de hoje é estar em dia, não adiantada).
+  const elapsedToday = now > end ? totalDays : now < from ? 0 : readingDaysUntil(now, days, from)
+  const coveredDays = Math.floor((done * totalDays) / total)
+  return { ...base, status: 'onTrack', chaptersAhead: done - expected, daysAhead: Math.max(0, coveredDays - elapsedToday) }
 }
 
 // Quanto tempo por dia de leitura a pessoa precisa, nos dias da semana que
@@ -214,7 +240,9 @@ export function groupScheduleLine(schedule, lang = 'pt') {
       days: trN(lang, 'groupGoal.days', schedule.daysBehind),
       chapters: trN(lang, 'groupGoal.chapters', schedule.chaptersBehind),
     })
-    default: return schedule.chaptersAhead > 0
+    default: return schedule.daysAhead > 0
+      ? tr(lang, 'groupGoal.statusAheadDays', { days: trN(lang, 'groupGoal.days', schedule.daysAhead) })
+      : schedule.chaptersAhead > 0
       ? tr(lang, 'groupGoal.statusAhead', { chapters: trN(lang, 'groupGoal.chapters', schedule.chaptersAhead) })
       : tr(lang, 'groupGoal.statusOnTrack')
   }
@@ -420,9 +448,10 @@ export function groupDailySummary(plan, lang = 'pt') {
 // meta já leu (get_group_goal_progress, migration 0119). Ele não conhece os
 // dias de leitura de cada um, então o esperado aqui é por dias corridos:
 // a leitura distribuída por igual do início à data final, contada até
-// ontem. De quem não segue a meta não vem número nenhum.
-export function groupGoalExpected(goal, total, today = new Date()) {
-  const start = parseGoalDateKey(goal?.startKey)
+// ontem. De quem não segue a meta não vem número nenhum. Quem entrou no
+// grupo depois do início (`joinedKey`) conta da entrada até a data final.
+export function groupGoalExpected(goal, total, today = new Date(), joinedKey = null) {
+  const start = groupCountFrom(goal, joinedKey)
   const end = parseGoalDateKey(goal?.endKey)
   if (!start || !end || !(total > 0)) return 0
   const totalDays = daysBetween(start, end) + 1
@@ -430,7 +459,7 @@ export function groupGoalExpected(goal, total, today = new Date()) {
   return Math.min(total, Math.floor((total * elapsed) / totalDays))
 }
 
-// `rows`: [{ userId, name, isMe, following, chaptersDone }]. Devolve cada
+// `rows`: [{ userId, name, isMe, following, chaptersDone, joinedKey? }]. Devolve cada
 // membro com o status ('done' | 'onTrack' | 'behind' | 'upcoming' |
 // 'notFollowing') e as listas do painel. Quem segue vem primeiro, de quem
 // leu mais para quem leu menos.
@@ -442,7 +471,9 @@ export function groupGoalPanel({ goal, rows, chapterCounts, today = new Date() }
   const members = (rows ?? []).map(r => {
     if (!r.following) return { ...r, status: 'notFollowing', done: null, percent: null }
     const done = Math.min(total, Math.max(0, r.chaptersDone ?? 0))
-    const status = total > 0 && done >= total ? 'done' : notStarted ? 'upcoming' : done < expected ? 'behind' : 'onTrack'
+    // O esperado é de cada um: quem entrou depois conta da entrada.
+    const mine = r.joinedKey ? groupGoalExpected(goal, total, today, r.joinedKey) : expected
+    const status = total > 0 && done >= total ? 'done' : notStarted ? 'upcoming' : done < mine ? 'behind' : 'onTrack'
     return { ...r, status, done, percent: total > 0 ? Math.round((done / total) * 100) : 0 }
   })
   members.sort((a, b) => (b.following - a.following) || ((b.done ?? 0) - (a.done ?? 0)) || String(a.name ?? '').localeCompare(String(b.name ?? '')))
