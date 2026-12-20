@@ -34,15 +34,15 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
 
   if (!verifyUnsubscribeToken(u, p, t)) {
-    return res.status(400).send(page(`<h1>Link inválido</h1><p>Este link de descadastro não é válido. Você também pode desligar os e-mails no app, em Perfil → Privacidade.</p><p class="en">This unsubscribe link isn't valid. You can also turn emails off in the app, under Profile → Privacy.</p>`))
+    return res.status(400).send(page(`<h1>Link inválido</h1><p>Este link de descadastro não é válido. Você também pode desligar os e-mails no app, em Perfil → Conta e privacidade.</p><p class="en">This unsubscribe link isn't valid. You can also turn emails off in the app, under Profile → Account and privacy.</p>`))
   }
   const what = TEXT[p]
 
   if (req.method === 'GET') {
     const action = `/api/unsubscribe?${new URLSearchParams({ u, p, t })}`
     return res.status(200).send(page(`<h1>Parar de receber ${esc(what.pt)}?</h1>
-<p>Você continua usando o app normalmente. Dá para ligar de novo em Perfil → Privacidade.</p>
-<p class="en">Stop receiving ${esc(what.en)}? You can turn it back on in Profile → Privacy.</p>
+<p>Você continua usando o app normalmente. Dá para ligar de novo em Perfil → Conta e privacidade.</p>
+<p class="en">Stop receiving ${esc(what.en)}? You can turn it back on in Profile → Account and privacy.</p>
 <form method="post" action="${esc(action)}"><button type="submit">Parar de receber · Unsubscribe</button></form>`))
   }
   if (req.method !== 'POST') return res.status(405).send(page('<h1>Método não permitido</h1>'))
@@ -55,7 +55,7 @@ export default async function handler(req, res) {
   // Conta já excluída (FK): não há mais o que descadastrar — também é "pronto".
   if (error && error.code !== '23503') {
     console.error('unsubscribe: falha ao gravar:', error.message)
-    return res.status(500).send(page('<h1>Não deu certo agora</h1><p>Tente de novo em alguns minutos, ou desligue no app, em Perfil → Privacidade.</p><p class="en">Please try again in a few minutes, or turn it off in the app under Profile → Privacy.</p>'))
+    return res.status(500).send(page('<h1>Não deu certo agora</h1><p>Tente de novo em alguns minutos, ou desligue no app, em Perfil → Conta e privacidade.</p><p class="en">Please try again in a few minutes, or turn it off in the app under Profile → Account and privacy.</p>'))
   }
   return res.status(200).send(page(`<h1>Pronto</h1><p>Você não vai mais receber ${esc(what.pt)}.</p><p class="en">You won't receive ${esc(what.en)} anymore.</p><p><a href="https://app.jesuscorner.app">Abrir o app · Open the app</a></p>`))
 }
