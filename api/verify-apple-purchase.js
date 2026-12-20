@@ -11,6 +11,7 @@
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { getSubscriptionStatuses, decodeSignedTransaction, mapAppleSubscriptionState, appleCancelAtPeriodEnd, findSubscriptionStatus, Environment } from './_lib/apple.js'
+import { appleProductIdOf } from './_lib/accessRules.js'
 import { findTierByAppleProductId } from '../src/billing/storeTiers.js'
 import { purchaseOwnerWasDeleted } from './_lib/accountOwner.js'
 import { applePurchaseEvent, recordBillingEvents } from './_lib/billingLedger.js'
@@ -39,14 +40,9 @@ export default async function handler(req, res) {
   }
   const caller = userData.user
 
-  const { jws, productId } = req.body ?? {}
-  if (!jws || !productId) {
+  const { jws, productId: claimedProductId } = req.body ?? {}
+  if (!jws || !claimedProductId) {
     return res.status(400).json({ error: 'missing_fields' })
-  }
-
-  const tier = findTierByAppleProductId(productId)
-  if (!tier) {
-    return res.status(400).json({ error: 'unknown_product' })
   }
 
   let decoded
@@ -55,6 +51,14 @@ export default async function handler(req, res) {
   } catch (err) {
     console.error('Failed to decode Apple transaction JWS:', err.message)
     return res.status(400).json({ error: 'verification_failed' })
+  }
+
+  // O produto é o da transação assinada pela Apple, não o que o aparelho
+  // informou (ver appleProductIdOf).
+  const productId = appleProductIdOf(decoded, claimedProductId)
+  const tier = findTierByAppleProductId(productId)
+  if (!tier) {
+    return res.status(400).json({ error: 'unknown_product' })
   }
 
   // appAccountToken foi mandado no momento da compra (ver startIOSPurchase)
