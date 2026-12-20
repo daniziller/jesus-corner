@@ -233,6 +233,46 @@ export function groupBehindLine(schedule, lang = 'pt') {
   return tr(lang, 'groupGoal.homeBehind', { days: trN(lang, 'groupGoal.days', schedule.daysBehind) })
 }
 
+// ── A leitura do grupo, independente da de cada um ─────────────────────
+// O capítulo em que o grupo está hoje PELO CALENDÁRIO da meta: os capítulos
+// distribuídos por igual do início à data final. Não olha o plano nem o
+// progresso de ninguém — é o mesmo capítulo para todo o grupo (a sala do
+// capítulo, a tela do grupo). `status`: 'upcoming' (a meta ainda não
+// começou; mostra o primeiro capítulo), 'running' ou 'ended' (passou da
+// data; mostra o último). null sem meta válida.
+export function groupGoalTodayChapter(goal, chapterCounts, today = new Date()) {
+  const start = parseGoalDateKey(goal?.startKey)
+  const end = parseGoalDateKey(goal?.endKey)
+  const books = groupGoalBooks(goal)
+  const total = chaptersIn(books, chapterCounts)
+  if (!start || !end || !(total > 0)) return null
+  const totalDays = daysBetween(start, end) + 1
+  const elapsed = daysBetween(start, today)
+  const status = elapsed < 0 ? 'upcoming' : elapsed >= totalDays ? 'ended' : 'running'
+  const day = Math.min(totalDays - 1, Math.max(0, elapsed))
+  let index = Math.min(total - 1, Math.floor((total * day) / totalDays))
+  if (status === 'ended') index = total - 1
+  let left = index
+  for (const book of books) {
+    const n = chapterCounts[book] ?? 0
+    if (left < n) return { status, book, chapter: left + 1, index, total }
+    left -= n
+  }
+  return null
+}
+
+// O que a tela do grupo diz sobre a leitura do grupo e a da pessoa:
+//   'none'     o grupo não tem meta
+//   'mine'     a pessoa escolheu ler com este grupo (é a leitura diária dela)
+//   'ask'      há meta e ela ainda não respondeu: pergunta
+//   'separate' ela preferiu deixar separado (o plano dela não muda)
+// Entrar num grupo, ou criar um, nunca muda o plano de ninguém sozinho.
+export function groupReadingRelation({ goal, readingWithThisGroup = false, keptSeparate = false }) {
+  if (!goal) return 'none'
+  if (readingWithThisGroup) return 'mine'
+  return keptSeparate ? 'separate' : 'ask'
+}
+
 // ── O painel do moderador ───────────────────────────────────────────────
 // O moderador vê, de quem escolheu "Ler com o grupo", quantos capítulos da
 // meta já leu (get_group_goal_progress, migration 0119). Ele não conhece os

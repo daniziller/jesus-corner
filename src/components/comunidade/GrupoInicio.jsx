@@ -1,5 +1,7 @@
 // GrupoInicio.jsx — a tela de um grupo (redesenho de 2026-11): a leitura
-// de hoje e a sala do capítulo, quatro quadros que levam às partes do
+// DO GRUPO (a meta, pelo calendário dela — nunca a leitura individual de
+// quem abre a tela) com a sala do capítulo e a pergunta "quer que seja a
+// sua leitura diária?", quatro quadros que levam às partes do
 // grupo (Oração, Conversa, Desafio, Pessoas), o último pedido de oração, o
 // último recado, "Escrever no grupo" e "Sair do grupo".
 //
@@ -20,7 +22,10 @@ import { getComments } from '../../groups/commentsStore'
 import { getChallengesForGroup, getChallengeLeaderboard } from '../../groups/challengesStore'
 import { getGroupActiveChallenge } from '../../groups/groupChallengesStore'
 import { orarPor } from '../../pedidos/orei'
-import { plural, todayReading, readingProgress, challengeBoard, groupTiles, markPrayed } from '../../comunidade/comunidadeMath'
+import { plural, readingProgress, challengeBoard, groupTiles, markPrayed } from '../../comunidade/comunidadeMath'
+import { groupGoalTodayChapter, groupReadingRelation, groupGoalScopeText, groupGoalDates, groupScheduleLine } from '../../groups/groupGoalMath'
+import { keptGroupReadingSeparate, keepGroupReadingSeparate } from '../../groups/groupReadingAskStore'
+import { bookNameFor } from '../../utils/progress'
 
 const FONT = 'var(--font-bento)'
 const TONES = ['var(--bento-accent)', 'var(--bento-sand)', 'var(--bento-mark)']
@@ -44,10 +49,14 @@ const realApi = {
   leaderboard: getChallengeLeaderboard,
   current: getGroupActiveChallenge,
   pray: orarPor,
+  keptSeparate: keptGroupReadingSeparate,
+  keepSeparate: keepGroupReadingSeparate,
 }
 
 export default function GrupoInicio({
-  lang, groupId, groupName, goalLabel = null, members, pinnedNotice, todaySession, myUserId, chapterCounts, joinRequests = 0,
+  lang, groupId, groupName, goalLabel = null, members, pinnedNotice, myUserId, chapterCounts, joinRequests = 0,
+  // A meta de leitura do grupo: undefined enquanto carrega, null sem meta.
+  goal, isModerator = false, readingWithThisGroup = false, groupSchedule = null, onReadTogether, onOpenBible,
   onBack, onInvite, onOpen, onWrite, onOpenRoom, onLeave, api = realApi,
 }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
@@ -60,7 +69,27 @@ export default function GrupoInicio({
   const [otherChallenge, setOtherChallenge] = useState(null)
   const [writeOpen, setWriteOpen] = useState(false)
 
-  const reading = todayReading(todaySession)
+  // A leitura do grupo é a da META, pelo calendário dela: a mesma para
+  // todos, sem olhar onde cada um está no próprio plano.
+  const groupChapter = goal ? groupGoalTodayChapter(goal, chapterCounts) : null
+  const reading = groupChapter ? { book: groupChapter.book, bookEn: bookNameFor(groupChapter.book, 'en'), chStart: groupChapter.chapter, chEnd: groupChapter.chapter } : null
+  const [keptSeparate, setKeptSeparate] = useState(() => !!api.keptSeparate?.(groupId))
+  const [joining, setJoining] = useState(false)
+  const [joinFailed, setJoinFailed] = useState(false)
+  const relation = groupReadingRelation({ goal, readingWithThisGroup, keptSeparate })
+
+  // "Sim": a leitura do grupo vira a leitura diária (o App pergunta dos
+  // capítulos já lidos e grava). "Manter separado": o plano não muda.
+  async function makeItMine() {
+    if (joining || !onReadTogether) return
+    setJoining(true); setJoinFailed(false)
+    try { await onReadTogether(goal) } catch (err) { console.error('[grupo] ler com o grupo', err); setJoinFailed(true) }
+    setJoining(false)
+  }
+  function keepSeparate() {
+    api.keepSeparate?.(groupId, true)
+    setKeptSeparate(true)
+  }
 
   useEffect(() => {
     if (!reading) { setRoomStats(null); return }
@@ -102,7 +131,7 @@ export default function GrupoInicio({
     api.pray(latestPrayer).catch(err => { console.error('[grupo] orei', err); setPrayers(undo) })
   }
 
-  const chapterLabel = reading ? `${lang === 'en' ? reading.bookEn : reading.book} ${reading.chStart}${reading.chEnd !== reading.chStart ? `–${reading.chEnd}` : ''}` : ''
+  const chapterLabel = reading ? `${bookNameFor(reading.book, lang)} ${reading.chStart}` : ''
   const headerSub = [say(plural('community.people', members.length)), ...(goalLabel ? [L('groupGoalLabel', { goal: goalLabel })] : [])].join(' · ')
 
   return (
@@ -115,10 +144,20 @@ export default function GrupoInicio({
       </Cabecalho>
 
       <div style={s.body}>
+        {goal === null && isModerator && (
+          <section aria-label={L('groupReadingLabel')} style={s.readingNone} data-grupo="sem-leitura">
+            <p style={s.noteLabel}>{L('groupReadingLabel')}</p>
+            <p style={{ ...s.emptyText, color: 'var(--bento-t2)' }}>{L('groupReadingNone')}</p>
+            <button type="button" style={s.noteLink} onClick={() => onOpen('challenge')}>{L('groupReadingSet')}</button>
+          </section>
+        )}
         {reading && (
-          <section aria-label={L('readingLabel')} style={s.reading} data-grupo="leitura">
-            <p style={s.readingLabel}>{L('readingLabel')}</p>
-            <p style={s.readingTitle}>{chapterLabel}</p>
+          <section aria-label={L('groupReadingLabel')} style={s.reading} data-grupo="leitura" data-relacao={relation}>
+            <p style={s.readingLabel}>{L('groupReadingLabel')} · {L(`groupReading_${groupChapter.status}`)}</p>
+            <div>
+              <p style={s.readingTitle}>{chapterLabel}</p>
+              <p style={s.readingGoal}>{groupGoalScopeText(goal, lang)} · {groupGoalDates(goal, lang)}</p>
+            </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {progress && (
                 <div role="img" aria-label={L('readToday', { done: progress.done, total: progress.total })} style={s.readingTrack}>
@@ -132,10 +171,45 @@ export default function GrupoInicio({
                 {progress && <p style={s.readingStatus}>{L('readToday', { done: progress.done, total: progress.total })}</p>}
               </div>
             </div>
-            <button type="button" style={s.readingBtn} onClick={() => onOpenRoom({ group: { groupId, name: groupName }, book: reading.book, bookEn: reading.bookEn, chapter: reading.chStart })}>
-              {L('openRoom')}
-              <AppIcon name="ArrowRight" size={16} strokeWidth={2.4} color="var(--bento-ink)" />
-            </button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {onOpenBible && (
+                <button type="button" style={{ ...s.readingBtn, flex: 1 }} onClick={() => onOpenBible(reading.book, reading.chStart)} data-acao="ler-do-grupo">
+                  {L('readNext', { ref: chapterLabel })}
+                </button>
+              )}
+              <button type="button" style={{ ...s.readingBtn, flex: 1, ...(onOpenBible ? s.readingBtnQuiet : null) }} onClick={() => onOpenRoom({ group: { groupId, name: groupName }, book: reading.book, bookEn: reading.bookEn, chapter: reading.chStart })}>
+                {L('openRoom')}
+                <AppIcon name="ArrowRight" size={16} strokeWidth={2.4} color={onOpenBible ? '#fff' : 'var(--bento-ink)'} />
+              </button>
+            </div>
+
+            {/* A leitura do grupo e a da pessoa são coisas separadas, até
+                ela dizer que quer juntar. */}
+            <div style={s.readingMine}>
+              {relation === 'mine' && (
+                <>
+                  <p style={s.readingMineTitle} data-leitura="minha">{L('groupReadingIsMine')}</p>
+                  {groupSchedule && <p style={s.readingMineText}>{groupScheduleLine(groupSchedule, lang)}</p>}
+                </>
+              )}
+              {relation === 'ask' && (
+                <>
+                  <p style={s.readingMineTitle}>{L('groupReadingAskTitle')}</p>
+                  <p style={s.readingMineText}>{L('groupReadingAskText')}</p>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                    <button type="button" disabled={joining} style={{ ...s.readingChoice, background: '#fff', color: 'var(--bento-ink)' }} onClick={makeItMine} data-acao="ler-com-o-grupo">{L('groupReadingYes')}</button>
+                    <button type="button" disabled={joining} style={s.readingChoice} onClick={keepSeparate} data-acao="manter-separado">{L('groupReadingKeep')}</button>
+                  </div>
+                </>
+              )}
+              {relation === 'separate' && (
+                <>
+                  <p style={s.readingMineText} data-leitura="separada">{L('groupReadingSeparate')}</p>
+                  <button type="button" disabled={joining} style={s.readingLink} onClick={makeItMine} data-acao="ler-com-o-grupo">{L('groupReadingMakeMine')}</button>
+                </>
+              )}
+              {joinFailed && <p style={s.readingMineText} role="alert">{L('groupReadingFailed')}</p>}
+            </div>
           </section>
         )}
 
@@ -230,6 +304,14 @@ const s = {
   readingTrack: { height: 6, borderRadius: 99, background: 'rgba(255,255,255,.14)', overflow: 'hidden' },
   readingFill: { height: '100%', borderRadius: 99, background: 'var(--bento-accent)' },
   readingAvatar: { width: 28, height: 28, boxSizing: 'content-box', borderRadius: 10, border: '2px solid var(--bento-ink)', color: 'var(--bento-ink)', fontFamily: FONT, fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  readingGoal: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.4, color: 'rgba(255,255,255,.72)', margin: '8px 0 0' },
+  readingBtnQuiet: { background: 'rgba(255,255,255,.12)', color: '#fff' },
+  readingMine: { borderTop: '1px solid rgba(255,255,255,.1)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 6 },
+  readingMineTitle: { fontFamily: FONT, fontSize: 14, fontWeight: 800, lineHeight: 1.3, color: '#fff', margin: 0 },
+  readingMineText: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'rgba(255,255,255,.72)', margin: 0 },
+  readingChoice: { flex: 1, minHeight: 44, border: 'none', borderRadius: 14, background: 'rgba(255,255,255,.12)', color: '#fff', padding: '0 10px', fontFamily: FONT, fontSize: 12.5, fontWeight: 800, cursor: 'pointer' },
+  readingLink: { alignSelf: 'flex-start', minHeight: 44, border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: 'var(--bento-accent)', cursor: 'pointer' },
+  readingNone: { borderRadius: 24, background: 'var(--bento-card)', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 },
   readingStatus: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,.75)', margin: 0 },
   readingBtn: { height: 50, border: 'none', borderRadius: 16, background: 'var(--bento-accent)', color: 'var(--bento-ink)', fontFamily: FONT, fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' },
 

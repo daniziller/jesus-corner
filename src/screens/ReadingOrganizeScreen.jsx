@@ -16,6 +16,7 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import WeekdayChipRow from '../components/WeekdayChipRow'
 import { splitBold } from '../utils/boldSubstring'
+import LeituraEmGrupo from '../components/LeituraEmGrupo'
 import { getStepDays, setStepDays as persistStepDays } from '../routine/stepDaysStore'
 import { customBookLists, keepBooks, planQueue, resolveNextChapter } from '../reading/bibleOrderMath'
 import { getReadingPaceSessions, getUseLearnedPace, setUseLearnedPace } from '../reading/readingPaceStore'
@@ -46,7 +47,7 @@ const ORDER_OPTIONS = [
   { key: 'free', title: 'orderFreeTitle', sub: 'orderFreeSub' },
 ]
 
-export default function ReadingOrganizeScreen({ session, completedSet, blocks, bookChapterCounts, stepMinutes, bibleOrderMode: orderMode, customBookOrder, planPosition, readingOrder, onSaveBibleOrderMode, onSaveCustomBookOrder, onReadingDaysChanged, onSetStartPosition, onBack, draftReading = null, onDraftReadingDays }) {
+export default function ReadingOrganizeScreen({ session, completedSet, blocks, bookChapterCounts, stepMinutes, bibleOrderMode: orderMode, customBookOrder, planPosition, readingOrder, onSaveBibleOrderMode, onSaveCustomBookOrder, onChooseGroupReading, onReadingDaysChanged, onSetStartPosition, onBack, draftReading = null, onDraftReadingDays }) {
   const { lang, plan } = session
   // Aberta de dentro do Ajustar plano, a tela mostra (e muda) os dias e os
   // minutos do RASCUNHO de lá — `draftReading: { days, minutes }` — para as
@@ -155,10 +156,23 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
           )}
         </div>
 
+        {/* Leitura do grupo: a pessoa decide se a meta de um grupo vira a
+            leitura dela. Só aparece para quem está num grupo com meta. */}
+        {onChooseGroupReading && (
+          <LeituraEmGrupo
+            lang={lang} label={L('groupReadingLabel')} groupReading={session.groupReading} schedule={session.groupSchedule}
+            completedSet={completedSet} weeklyDays={readingDays} readingMinutes={readingMinutes}
+            onChoose={onChooseGroupReading}
+          />
+        )}
+
         {/* Em que ordem */}
         <div style={styles.card}>
           <p style={styles.sectionLabel}>{L('orderLabel')}</p>
-          {ORDER_OPTIONS.map(opt => {
+          {/* Lendo com o grupo, a fila é a da meta: trocar a ordem aqui
+              tiraria a pessoa da leitura do grupo sem ela perceber. */}
+          {session.groupReading && <p style={styles.hint} data-ordem="do-grupo">{L('orderFromGroup')}</p>}
+          {!session.groupReading && ORDER_OPTIONS.map(opt => {
             const on = orderMode === opt.key
             return (
               <button key={opt.key} data-ordem={opt.key} aria-pressed={on} style={{ ...styles.orderOption, ...(on ? styles.orderOptionOn : {}) }} onClick={() => onSaveBibleOrderMode?.(opt.key)}>
@@ -170,9 +184,9 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
               </button>
             )
           })}
-          <p style={styles.hint}>{L('orderHint')}</p>
+          {!session.groupReading && <p style={styles.hint}>{L('orderHint')}</p>}
 
-          {orderMode === 'custom' && (
+          {!session.groupReading && orderMode === 'custom' && (
             <div style={styles.customOrderBox}>
               <p style={styles.hint}>{L('customOrderHint')}</p>
               <p style={styles.quickLabel}>{L('customQuickLabel')}</p>
@@ -184,7 +198,7 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
               <FilaDeLivros lang={lang} included={customLists.included} excluded={customLists.excluded} onChange={onSaveCustomBookOrder} />
             </div>
           )}
-          {orderMode === 'free' && <p style={styles.hint}>{L('freeOrderHint')}</p>}
+          {!session.groupReading && orderMode === 'free' && <p style={styles.hint}>{L('freeOrderHint')}</p>}
         </div>
 
         {/* Seu ritmo de leitura */}

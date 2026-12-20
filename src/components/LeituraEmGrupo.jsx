@@ -16,7 +16,7 @@ import { formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 const FONT = 'var(--font-bento)'
 const realApi = { goals: getMyGroupsReadingGoals }
 
-export default function LeituraEmGrupo({ lang, groupReading, schedule, completedSet, weeklyDays, readingMinutes, minMinutes = 5, maxMinutes = 60, onChoose, onUseMinutes, api = realApi }) {
+export default function LeituraEmGrupo({ lang, groupReading, schedule, completedSet, weeklyDays, readingMinutes, minMinutes = 5, maxMinutes = 60, onChoose, onUseMinutes, label = null, api = realApi }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   const [goals, setGoals] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -47,7 +47,7 @@ export default function LeituraEmGrupo({ lang, groupReading, schedule, completed
 
   return (
     <div style={s.card} data-leitura-em-grupo={currentId ? 'grupo' : 'sozinho'}>
-      <p style={s.label}>{G('howLabel')}</p>
+      <p style={s.label}>{label ?? G('howLabel')}</p>
       <div style={s.modeRow} role="radiogroup" aria-label={G('howLabel')}>
         {[
           ['alone', G('alone'), G('aloneSub'), !currentId, () => choose(null)],
@@ -86,9 +86,9 @@ export default function LeituraEmGrupo({ lang, groupReading, schedule, completed
             : paceMin && (
               <div style={s.paceRow}>
                 <p style={{ ...s.line, flex: 1, margin: 0 }}>{G('paceLine', { date: endLabel, n: paceMin })}</p>
-                {paceMin !== readingMinutes
-                  ? <button type="button" style={s.useBtn} onClick={() => onUseMinutes?.(Math.max(minMinutes, Math.min(maxMinutes, paceMin)))} data-usar-minutos={paceMin}>{G('useMinutes', { n: paceMin })}</button>
-                  : <span style={s.ok}>{G('usingMinutes')}</span>}
+                {paceMin === readingMinutes
+                  ? <span style={s.ok}>{G('usingMinutes')}</span>
+                  : onUseMinutes && <button type="button" style={s.useBtn} onClick={() => onUseMinutes?.(Math.max(minMinutes, Math.min(maxMinutes, paceMin)))} data-usar-minutos={paceMin}>{G('useMinutes', { n: paceMin })}</button>}
               </div>
             )}
           <p style={s.note}>{G('joinNote')}</p>
