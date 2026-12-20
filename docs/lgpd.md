@@ -39,10 +39,9 @@
   Resend e Stripe. O banco de dados (Supabase) fica em São Paulo.
 - **TOTP no Supabase:** manter ligado (Authentication → MFA) para o painel
   do admin. A saída de emergência é a variável `ADMIN_REQUIRE_MFA=false`.
-  Desde 15/12/2026, a pedido da dona da conta, os e-mails em
-  `ADMIN_MFA_EXEMPT_EMAILS` entram só com e-mail e senha; as outras contas
-  (a agência de Campanhas) continuam com a segunda etapa. Esvaziar a
-  variável volta a exigir de todos.
+  A segunda etapa vale para todas as contas do painel: a lista de
+  dispensa (`ADMIN_MFA_EXEMPT_EMAILS`) existiu de 15 a 20/12/2026 e foi
+  retirada do código; a variável pode ser apagada na Vercel.
 - **Contas de menores antigas:** contas de 12 a 17 anos criadas antes da
   trava de idade estão mantidas no código (`src/privacy/minAge.js`,
   `App.jsx`). Falta decidir se elas são encerradas.

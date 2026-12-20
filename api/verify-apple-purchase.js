@@ -12,6 +12,7 @@ import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { getSubscriptionStatuses, decodeSignedTransaction, mapAppleSubscriptionState, appleCancelAtPeriodEnd, findSubscriptionStatus, Environment } from './_lib/apple.js'
 import { appleProductIdOf } from './_lib/accessRules.js'
+import { sandboxPurchaseAllowed } from './_lib/sandboxRule.js'
 import { findTierByAppleProductId } from '../src/billing/storeTiers.js'
 import { purchaseOwnerWasDeleted } from './_lib/accountOwner.js'
 import { applePurchaseEvent, recordBillingEvents } from './_lib/billingLedger.js'
@@ -78,6 +79,11 @@ export default async function handler(req, res) {
   // Ambiente da própria transação (Sandbox em TestFlight/revisão da Apple,
   // Production na loja) — a API de status tem URL própria por ambiente.
   const environment = String(decoded.environment ?? '').toLowerCase() === 'sandbox' ? Environment.SANDBOX : Environment.PRODUCTION
+  // Compra de teste só vale para as contas da lista, quando há lista
+  // (APPLE_SANDBOX_ALLOWED_EMAILS — ver sandboxRule.js).
+  if (!sandboxPurchaseAllowed({ isSandbox: environment === Environment.SANDBOX, email: caller.email })) {
+    return res.status(403).json({ error: 'sandbox_not_allowed' })
+  }
   let statusResponse
   try {
     statusResponse = await getSubscriptionStatuses(originalTransactionId, environment)

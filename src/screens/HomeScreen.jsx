@@ -55,7 +55,7 @@ import { getReadingGoal } from '../plan/readingGoalStore'
 import { goalProgress, goalHomeLine, pauseOn, todayOnlyPause, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 import { minutesForToday } from '../plan/readingTimes'
 import TrialBanner from '../components/TrialBanner'
-import { groupBehindLine } from '../groups/groupGoalMath'
+import { groupBehindLine, groupTodayLine } from '../groups/groupGoalMath'
 
 
 // "Terça, 2 de setembro" / "Tuesday, September 2" — mesmo formato de
@@ -83,7 +83,7 @@ function weekdayIndexMonday(date) {
 
 export default function HomeScreen({
   session, authUser, completedSet, stepMinutes,
-  onNavigate, onOpenProfile,
+  onNavigate, onOpenProfile, onOpenGroupReading,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
   applicationRefreshKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
   bell = null, primeirosPassos = null,
@@ -509,12 +509,21 @@ export default function HomeScreen({
   // leitura do grupo, 0117): um aviso acima do plano, que leva a ajustar o
   // ritmo.
   const groupBehind = session.groupSchedule?.status === 'behind' ? session.groupSchedule : null
+  // A parte de hoje no grupo, em capítulos (a mesma do Desafio): o plano
+  // abaixo fala em minutos, e sem isto as duas medidas não se encontravam.
+  const groupTodayText = groupTodayLine(session.groupToday, lang)
   const blocoPlano = (
     <>
       {groupBehind && (
         <div style={styles.groupBehind} role="status" data-aviso-grupo="atrasado">
           <p style={styles.groupBehindText}>{groupBehindLine(groupBehind, lang)}</p>
           <button type="button" style={styles.groupBehindBtn} onClick={() => onNavigate?.('adjustPlan')}>{translate('groupGoal.homeBehindAction', undefined, lang)}</button>
+        </div>
+      )}
+      {groupTodayText && (
+        <div style={styles.groupBehind} role="status" data-aviso-grupo="hoje">
+          <p style={styles.groupBehindText}>{groupTodayText}</p>
+          {onOpenGroupReading && <button type="button" style={styles.groupBehindBtn} onClick={onOpenGroupReading}>{translate('groupGoal.homeTodayAction', undefined, lang)}</button>}
         </div>
       )}
       <CartaoPlano wide={wide} card={planCard} onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} />

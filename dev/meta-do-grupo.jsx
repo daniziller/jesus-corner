@@ -68,7 +68,8 @@ function Preview() {
         <GrupoMeta key={meta ? meta.endKey + meta.scope : 'nada'} lang={lang} groupId="g1" isModerator={moderador} chapterCounts={counts} blocks={blocks}
           schedule={schedule} readingWithThisGroup={!!groupReading} onReadTogether={() => setGroupReading({ groupId: 'g1', saved: null })} api={goalApi}
           groupProgress={lidosNoGrupo} planDays={[true, false, true, false, true, false, false]} onOpenBible={(book, ch) => alert(`abrir a Bíblia: ${book} ${ch}`)}
-          onMarkRead={async keys => { await new Promise(r => setTimeout(r, 200)); setLidosNoGrupo(prev => new Set([...prev, ...keys])) }} />
+          onMarkRead={async keys => { await new Promise(r => setTimeout(r, 200)); setLidosNoGrupo(prev => new Set([...prev, ...keys])) }}
+          onUnmarkRead={async keys => { await new Promise(r => setTimeout(r, 200)); setLidosNoGrupo(prev => new Set([...prev].filter(k => !keys.includes(k)))) }} />
       </div>
       <div style={col}>
         <p style={titulo}>Ajustar meu plano · como você lê</p>

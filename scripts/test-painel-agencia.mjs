@@ -90,16 +90,14 @@ check('estar só na lista de contato, sem Campanhas, não dá acesso', [comumLis
 const donaLista = await call('campaigns.js', dona.aal2, { op: 'contacts' })
 check('a dona sempre vê a lista de contato', [donaLista.code, Array.isArray(donaLista.body?.contacts)], [200, true])
 
-// Conta dispensada da segunda etapa (ADMIN_MFA_EXEMPT_EMAILS): só ela entra
-// sem o código; a agência continua precisando.
-const donaSemCodigoAntes = await call('campaigns.js', dona.aal1, { op: 'report', days: 30 })
+// Não existe mais conta dispensada da segunda etapa: nem a dona entra sem
+// o código, mesmo com a variável antiga preenchida.
 process.env.ADMIN_MFA_EXEMPT_EMAILS = 'dona@teste.dev'
 const donaSemCodigo = await call('campaigns.js', dona.aal1, { op: 'report', days: 30 })
 const donaCk = await call('check.js', dona.aal1)
 const agenciaSemCodigo = await call('campaigns.js', agencia.aal1, { op: 'report', days: 30 })
-const agenciaCk = await call('check.js', agencia.aal1)
-check('conta dispensada entra sem a segunda etapa; antes da dispensa, não entrava', [donaSemCodigoAntes.code, donaSemCodigoAntes.body, donaSemCodigo.code, donaCk.body?.mfaRequired], [403, { error: 'mfa_required' }, 200, false])
-check('a dispensa de uma conta não vale para a agência', [agenciaSemCodigo.code, agenciaSemCodigo.body, agenciaCk.body?.mfaRequired], [403, { error: 'mfa_required' }, true])
+check('a dona não entra sem a segunda etapa, mesmo com a variável antiga', [donaSemCodigo.code, donaSemCodigo.body, donaCk.body?.mfaRequired], [403, { error: 'mfa_required' }, true])
+check('a agência também não', [agenciaSemCodigo.code, agenciaSemCodigo.body], [403, { error: 'mfa_required' }])
 delete process.env.ADMIN_MFA_EXEMPT_EMAILS
 
 // Tirar o e-mail da lista tira o acesso na hora.

@@ -71,6 +71,7 @@ export const EXPORT_SOURCES = [
   ['aparelho_e_privacidade', 'consentimentos', 'consents', 'purpose, granted, policy_version, ip, user_agent, created_at', 'user_id', ['created_at']],
   ['aparelho_e_privacidade', 'lembretes_por_notificacao', 'push_subscriptions', 'endpoint, timezone, reminder_hour, reminder_minute, reminder_days, created_at', 'user_id', ['id']],
   ['aparelho_e_privacidade', 'notificacoes_no_app', 'notifications', '*', 'user_id', ['created_at']],
+  ['aparelho_e_privacidade', 'passos_contados_de_anuncio', 'campaign_ping_counted', 'step, counted_on', 'user_id', ['step']],
   ['aparelho_e_privacidade', 'passos_do_cadastro', 'onboarding_events', 'step, language, created_at', 'user_id', ['id']],
 ]
 

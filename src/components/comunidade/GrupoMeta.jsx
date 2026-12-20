@@ -15,7 +15,7 @@ import { groupGoalScopeText, groupGoalDates, groupChaptersPerDay, groupScheduleL
 
 const realApi = { get: getGroupReadingGoal, set: setGroupReadingGoal, clear: clearGroupReadingGoal }
 
-export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, blocks, schedule = null, readingWithThisGroup = false, onReadTogether, onChanged, groupProgress = null, onMarkRead, planDays = null, onOpenBible, dayApi, joinedKey = null, api = realApi }) {
+export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, blocks, schedule = null, readingWithThisGroup = false, onReadTogether, onChanged, groupProgress = null, onMarkRead, onUnmarkRead, planDays = null, onOpenBible, dayApi, joinedKey = null, api = realApi }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   // undefined enquanto carrega; null sem meta.
   const [goal, setGoal] = useState(undefined)
@@ -64,7 +64,7 @@ export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, b
       {/* O que ler em cada dia, pelos dias de leitura da pessoa e pelo que falta para ela. */}
       {goal && groupProgress && (
         <GrupoLeituraPorDia
-          lang={lang} groupId={groupId} goal={goal} completedSet={groupProgress} onMarkRead={onMarkRead} chapterCounts={chapterCounts} planDays={planDays}
+          lang={lang} groupId={groupId} goal={goal} completedSet={groupProgress} onMarkRead={onMarkRead} onUnmarkRead={onUnmarkRead} chapterCounts={chapterCounts} planDays={planDays}
           readingWithThisGroup={readingWithThisGroup} joinedKey={joinedKey} onOpenBible={onOpenBible} {...(dayApi ? { api: dayApi } : {})}
         />
       )}
