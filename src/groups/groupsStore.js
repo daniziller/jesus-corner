@@ -16,7 +16,7 @@ export async function getMyGroups() {
   if (!userId) return []
   const { data, error } = await supabase
     .from('reading_group_members')
-    .select('group_id, role, reading_groups(id, name, created_at)')
+    .select('group_id, role, joined_at, reading_groups(id, name, created_at)')
     .eq('user_id', userId)
     .eq('status', 'joined')
   if (error) { console.error('[groupsStore] getMyGroups failed:', error.message); return [] }
@@ -26,6 +26,7 @@ export async function getMyGroups() {
       groupId: row.group_id,
       name: row.reading_groups.name,
       myRole: row.role,
+      joinedAt: row.joined_at ?? null,
     }))
 }
 

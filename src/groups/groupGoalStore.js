@@ -4,7 +4,8 @@
 // clear_group_reading_goal: só moderador).
 import { supabase } from '../lib/supabaseClient'
 import { fetchRow, updateRow } from '../backend/userDataStore'
-import { goalFromRow } from './groupGoalMath'
+import { goalFromRow, joinedDateKey } from './groupGoalMath'
+import { parseGoalDateKey } from '../plan/readingGoalMath'
 
 const COLUMNS = 'group_id, scope, books, starts_on, ends_on, set_by'
 
@@ -59,6 +60,33 @@ export async function getGroupGoalProgress(groupId) {
     userId: row.member_user_id, name: row.member_name ?? '', role: row.member_role, isMe: !!row.is_me,
     following: !!row.following, chaptersDone: row.chapters_done ?? null,
   }))
+}
+
+// Quem entrou no grupo depois que o desafio começou: { [userId]: 'AAAA-MM-DD' }.
+// O painel usa para contar o esperado dessas pessoas a partir da entrada.
+// Só essas (as demais contam do início); se falhar, {} — todo mundo conta
+// do início, como antes.
+export async function getLateJoinDates(groupId, startKey) {
+  const start = parseGoalDateKey(startKey)
+  if (!groupId || !start) return {}
+  const { data, error } = await supabase
+    .from('reading_group_members')
+    .select('user_id, joined_at')
+    .eq('group_id', groupId)
+    .eq('status', 'joined')
+    .gt('joined_at', start.toISOString())
+    .limit(1000)
+  if (error) { console.error('[groupGoalStore] getLateJoinDates failed:', error.message); return {} }
+  return Object.fromEntries((data ?? []).map(r => [r.user_id, joinedDateKey(r.joined_at)]).filter(([, k]) => k))
+}
+
+// O painel do moderador de uma vez: a meta e o progresso de cada um, com o
+// dia de entrada de quem chegou depois. rows null = banco sem a função.
+export async function getGroupGoalPanelData(groupId) {
+  const [goal, rows] = await Promise.all([getGroupReadingGoal(groupId), getGroupGoalProgress(groupId)])
+  if (!goal || !rows) return { goal, rows }
+  const joined = await getLateJoinDates(groupId, goal.startKey)
+  return { goal, rows: rows.map(r => ({ ...r, joinedKey: joined[r.userId] ?? null })) }
 }
 
 export async function setGroupReadingGoal(groupId, { scope, books, startKey, endKey }) {

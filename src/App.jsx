@@ -185,7 +185,7 @@ import { getMyGroupReading, setMyGroupReading, checkGroupReadingGoal, saveGroupR
 import { planSetOf, alreadyReadInBooks, alreadyReadOptions, applyAlreadyReadChoice, rereadWithout } from './plan/planRereadMath'
 import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
 import FolhaDeAviso from './components/FolhaDeAviso'
-import { joinGroupReading, leaveGroupReading, groupSchedule, groupQueueOutdated, groupGoalBooks, keysForGroupGoal } from './groups/groupGoalMath'
+import { joinGroupReading, leaveGroupReading, groupSchedule, groupQueueOutdated, groupGoalBooks, keysForGroupGoal, joinedDateKey } from './groups/groupGoalMath'
 import {
   getMyPendingGroupPlanInvites, getMyAcceptedGroupPlans,
   respondToGroupReadingPlan,
@@ -4023,7 +4023,7 @@ export default function App() {
   session.groupReading = groupReadingOn
   session.groupGoalProgress = groupGoalProgress
   session.groupSchedule = groupGoalProgress && groupReadingOn && groupReadingGoal && groupReadingGoal.groupId === groupReadingOn.groupId
-    ? groupSchedule({ goal: groupReadingGoal, completedSet: groupGoalProgress?.[groupReadingOn.groupId] ?? NO_KEYS, chapterCounts: bookChapterCounts, weeklyDays: stepDays?.reading ?? weeklyDays })
+    ? groupSchedule({ goal: groupReadingGoal, completedSet: groupGoalProgress?.[groupReadingOn.groupId] ?? NO_KEYS, chapterCounts: bookChapterCounts, weeklyDays: stepDays?.reading ?? weeklyDays, joinedKey: joinedDateKey(myGroups.find(g => g.groupId === groupReadingOn.groupId)?.joinedAt) })
     : null
   // "Mudar só hoje" (trechos da Bíblia) não se aplica a plano por tema ou
   // de grupo; no cronológico vale.
