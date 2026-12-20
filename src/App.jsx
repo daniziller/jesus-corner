@@ -184,6 +184,7 @@ import { getPendingGroupInvitesCount, getMyGroups } from './groups/groupsStore'
 import { getMyGroupReading, setMyGroupReading, checkGroupReadingGoal, saveGroupReadingChoice } from './groups/groupGoalStore'
 import { planSetOf, alreadyReadInBooks, alreadyReadOptions, applyAlreadyReadChoice, rereadWithout } from './plan/planRereadMath'
 import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
+import FolhaDeAviso from './components/FolhaDeAviso'
 import { joinGroupReading, leaveGroupReading, groupSchedule, groupQueueOutdated, groupGoalBooks } from './groups/groupGoalMath'
 import {
   getMyPendingGroupPlanInvites, getMyAcceptedGroupPlans,
@@ -1213,6 +1214,7 @@ export default function App() {
   // grupo foi apagado, ou o moderador tirou a meta — a pessoa volta a ler
   // sozinha, com o plano que tinha antes. Só com a resposta confirmada:
   // falha de rede ou sessão expirada não tiram ninguém da leitura em grupo.
+  const [groupReadingEndedNotice, setGroupReadingEndedNotice] = useState(false)
   useEffect(() => {
     const groupId = groupReading?.groupId
     if (!groupId) { setGroupReadingGoal(null); return }
@@ -1221,7 +1223,9 @@ export default function App() {
       .then(({ goal, confirmed }) => {
         if (!alive) return
         if (goal) setGroupReadingGoal(goal)
-        else if (confirmed) chooseGroupReading(null).catch(err => console.error('Failed to leave group reading', err))
+        // O app tirou a pessoa da leitura em grupo sozinho: avisa, para o
+        // plano não mudar sem ela saber por quê.
+        else if (confirmed) chooseGroupReading(null).then(() => setGroupReadingEndedNotice(true)).catch(err => console.error('Failed to leave group reading', err))
       })
       .catch(err => console.error('Failed to load group reading goal', err))
     return () => { alive = false }
@@ -4703,6 +4707,14 @@ export default function App() {
         />
       )}
 
+      {groupReadingEndedNotice && (
+        <FolhaDeAviso
+          lang={session.lang}
+          title={t('groupGoal.endedTitle', undefined, session.lang)}
+          text={t('groupGoal.endedText', undefined, session.lang)}
+          onClose={() => setGroupReadingEndedNotice(false)}
+        />
+      )}
       {alreadyReadAsk && (
         <FolhaTrechosJaLidos
           lang={session.lang}

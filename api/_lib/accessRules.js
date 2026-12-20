@@ -33,3 +33,14 @@ export function grantBlockedBy(sub) {
 export function likeContains(text) {
   return `%${String(text).replace(/[\\%_]/g, c => `\\${c}`)}%`
 }
+
+// Qual produto da Apple foi comprado: o que está DENTRO da transação que a
+// Apple assinou, não o que o aparelho diz. O app também manda o productId,
+// mas ele é só um palpite de quem chama — confiar nele deixava registrar
+// como anual uma compra mensal. O que o aparelho mandou só vale se a
+// transação vier sem o campo (nunca visto; fica como rede de segurança).
+export function appleProductIdOf(decodedTransaction, claimedProductId) {
+  const signed = decodedTransaction?.productId
+  if (typeof signed === 'string' && signed) return signed
+  return typeof claimedProductId === 'string' && claimedProductId ? claimedProductId : null
+}

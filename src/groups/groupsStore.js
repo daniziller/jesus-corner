@@ -3,6 +3,7 @@
 // "só moderador promove" mora nas RPCs do banco
 // (supabase/migrations/0002_friends_groups_challenges.sql), não aqui.
 import { supabase } from '../lib/supabaseClient'
+import { fetchAllPages } from '../lib/fetchAllPages'
 import { getSessionUserId } from '../lib/sessionUser'
 
 function getUserId() {
@@ -106,13 +107,21 @@ export async function getGroupDetail(groupId) {
   if (groupError) throw new Error(groupError.message)
   if (!group) return null
 
-  const { data: members, error: membersError } = await supabase
-    .from('reading_group_members')
-    .select('user_id, role, status, joined_at, silenced_until, member:profiles!reading_group_members_user_id_fkey(name)')
-    .eq('group_id', groupId)
-    .eq('status', 'joined')
-    .order('joined_at', { ascending: true })
-  if (membersError) throw new Error(membersError.message)
+  // Em páginas: o banco corta cada consulta em 1.000 linhas, e um grupo
+  // maior que isso perdia gente da lista. A ordem tem desempate (user_id)
+  // para ninguém repetir nem sumir entre uma página e outra.
+  const members = await fetchAllPages(async (from, to) => {
+    const { data, error } = await supabase
+      .from('reading_group_members')
+      .select('user_id, role, status, joined_at, silenced_until, member:profiles!reading_group_members_user_id_fkey(name)')
+      .eq('group_id', groupId)
+      .eq('status', 'joined')
+      .order('joined_at', { ascending: true })
+      .order('user_id', { ascending: true })
+      .range(from, to)
+    if (error) throw new Error(error.message)
+    return data
+  })
 
   return {
     id: group.id,
