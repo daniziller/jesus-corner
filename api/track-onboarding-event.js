@@ -16,7 +16,9 @@ import { supabaseAdmin } from './_lib/invites.js'
 const ALLOWED_STEPS = new Set([
   // 'time' (2026-12-20): tempo e dias numa tela só; 'history', 'minutes',
   // 'days' e 'reminder' são de versões antigas do onboarding.
-  'welcome', 'history', 'pains', 'demo', 'time', 'minutes', 'days', 'reminder', 'chooseStart', 'plans', 'result',
+  // 'login' (2026-12-20): tocou em "Já tenho conta" na boas-vindas — separa
+  // quem já tinha conta de quem desistiu ali.
+  'welcome', 'login', 'history', 'pains', 'demo', 'time', 'minutes', 'days', 'reminder', 'chooseStart', 'plans', 'result',
   'signup', 'signup_completed', 'checkout_started',
 ])
 
