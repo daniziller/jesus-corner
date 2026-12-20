@@ -70,7 +70,7 @@ await meterAi('u1', 'teste', async () => {
   recordModelUsage(MODEL, { inputTokens: 50_000, outputTokens: 0 }) // US$0,10
   return 'ok'
 }, { db, nowMs: agora })
-check('meterAi reserva e acerta a soma das chamadas, no mês certo', db.rpcCalls.map(([n, a]) => [n, a.p_user_id, a.p_month, a.p_est_micros ?? a.p_cost_micros, a.p_reserved_micros ?? null, a.p_input_tokens ?? null, a.p_output_tokens ?? null]), [['reserve_ai_usage', 'u1', '2026-11', 20_000, null, null, null], ['settle_ai_usage', 'u1', '2026-11', 400_000, 20_000, 150_000, 10_000], ['add_ai_feature_usage', 'u1', '2026-11', 400_000, null, 150_000, 10_000]])
+check('meterAi reserva e acerta a soma das chamadas, no mês certo', db.rpcCalls.map(([n, a]) => [n, a.p_user_id, a.p_month, a.p_est_micros ?? a.p_cost_micros, a.p_reserved_micros ?? null, a.p_input_tokens ?? null, a.p_output_tokens ?? null]), [['reserve_ai_usage', 'u1', '2026-11', 100_000, null, null, null], ['settle_ai_usage', 'u1', '2026-11', 400_000, 100_000, 150_000, 10_000], ['add_ai_feature_usage', 'u1', '2026-11', 400_000, null, 150_000, 10_000]])
 check('o mesmo gasto vai aberto por recurso', db.rpcCalls[2][1].p_feature, 'teste')
 check('a reserva vira o custo real', db.total(), 1_400_000)
 check('com US$1,40 gastos, ainda libera', (await readBudget('u1', { db, nowMs: agora })).exhausted, false)
@@ -105,7 +105,7 @@ check('a mensagem do limite diz que a voz natural continua', [STRINGS.pt.aiChat.
 
 // ── Toda geração passa pelo limite ──────────────────────────────────────
 const ai = ler('api/_lib/ai.js')
-check('ai.js chama o modelo só pelo generateText medido', [/import \{ generateText as sdkGenerateText, Output \} from 'ai'/.test(ai), /recordModelUsage\(options\.model, result\.totalUsage \?\? result\.usage\)/.test(ai), (ai.match(/sdkGenerateText\(/g) ?? []).length], [true, true, 1])
+check('ai.js chama o modelo só pelo generateText medido', [/import \{ generateText as sdkGenerateText, Output \} from 'ai'/.test(ai), /recordModelUsage\(opts\.model, result\.totalUsage \?\? result\.usage\)/.test(ai), (ai.match(/sdkGenerateText\(/g) ?? []).length], [true, true, 1])
 const endpoints = readdirSync(new URL('../api/', import.meta.url)).filter(f => f.endsWith('.js')).filter(f => /from '\.\/_lib\/ai\.js'/.test(ler(`api/${f}`)))
 check('15 endpoints e o resumo semanal usam IA', endpoints.length, 16)
 const semMedidor = endpoints.filter(f => !/meterAi\(/.test(ler(`api/${f}`)))
