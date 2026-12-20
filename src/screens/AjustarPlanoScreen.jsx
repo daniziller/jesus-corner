@@ -20,7 +20,7 @@ import { getPrayerMethod } from '../prayer/prayerMethodStore'
 import { getReflectionMethod } from '../reflection/reflectionMethodStore'
 import { getReadingClockPrefs } from '../reading/readingClockPrefsStore'
 import { getMyReminderSchedule } from '../notifications/pushStore'
-import { computeProjection } from '../plan/readingProjection'
+import { computeProjection, formatYearsMonths } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
 import { activeGoal, computeGoal, goalMonthLabel, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 import { planPace } from '../plan/readingTimes'
@@ -340,6 +340,15 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                         </div>
                       </div>
                       )}
+                      {/* A previsão de término, refeita a cada toque no tempo
+                          ou nos dias (pedido dela, 2026-12-20). */}
+                      {key === 'reading' && proj?.finishDateLabel && proj.chaptersRemaining > 0 && (
+                        <div style={s.forecast} aria-live="polite">
+                          <span style={s.forecastLabel}>{P(session.planBooks ? 'ajForecastLabelBooks' : 'ajForecastLabel')}</span>
+                          <span style={s.forecastValue}>{formatYearsMonths(proj.monthsRemaining, lang)}</span>
+                          <span style={s.forecastSub}>{P('ajForecastDate', { date: proj.finishDateLabel })}</span>
+                        </div>
+                      )}
                     </div>
                   )}
                   {open && !(key === 'study' && !activeStudy) && (
@@ -509,6 +518,10 @@ const s = {
   stepValue: { minWidth: 54, textAlign: 'center', whiteSpace: 'nowrap' },
   stepNum: { fontFamily: FONT, fontSize: 22, fontWeight: 800, letterSpacing: '-0.8px', color: 'var(--bento-ink)' },
   stepUnit: { fontFamily: FONT, fontSize: 12, fontWeight: 600, color: 'var(--bento-t3)' },
+  forecast: { display: 'flex', flexDirection: 'column', gap: 2, marginTop: 12, padding: '12px 14px', borderRadius: 16, background: 'var(--bento-ink)' },
+  forecastLabel: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'rgba(255,255,255,.5)' },
+  forecastValue: { fontFamily: FONT, fontSize: 20, fontWeight: 800, letterSpacing: '-.5px', color: '#fff' },
+  forecastSub: { fontFamily: FONT, fontSize: 12, fontWeight: 500, color: 'rgba(255,255,255,.65)' },
   daysNote: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, color: 'var(--bento-t3)', margin: '9px 0 0' },
   shortcut: { width: '100%', display: 'flex', alignItems: 'center', gap: 10, height: 52, border: 'none', borderTop: '1px solid var(--bento-line)', background: 'none', padding: '4px 0 0', marginTop: 14, textAlign: 'left', cursor: 'pointer' },
   shortcutTitle: { display: 'block', fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: 'var(--bento-ink)' },
