@@ -48,9 +48,10 @@ function Preview() {
   const [meta, setMeta] = useState(metaInicial)
   const [groupReading, setGroupReading] = useState(estado === 'sozinho' || !metaInicial ? null : { groupId: 'g1', saved: { mode: 'canonical', customOrder: null } })
   const [minutos, setMinutos] = useState(10)
-  // "Ler" no dia de hoje marca o capítulo como lido, para ver a conta andar.
-  const [lidosAgora, setLidosAgora] = useState(lidos)
-  const schedule = meta && groupReading ? groupSchedule({ goal: meta, completedSet: lidos, chapterCounts: counts }) : null
+  // O progresso PRÓPRIO da leitura do grupo: começa do zero, mesmo que a
+  // pessoa já tenha lido esses capítulos antes (`lidos`). &grupo=N começa com N.
+  const [lidosNoGrupo, setLidosNoGrupo] = useState(() => new Set([...lidos].slice(0, Number(q.get('grupo') ?? 0))))
+  const schedule = meta && groupReading ? groupSchedule({ goal: meta, completedSet: lidosNoGrupo, chapterCounts: counts }) : null
   const goalApi = {
     get: async () => meta,
     set: async (_id, form) => setMeta(m => ({ ...(m ?? { groupId: 'g1', groupName: 'Jovens da Igreja Central' }), ...form })),
@@ -66,7 +67,8 @@ function Preview() {
         <p style={titulo}>Desafio do grupo · meta</p>
         <GrupoMeta key={meta ? meta.endKey + meta.scope : 'nada'} lang={lang} groupId="g1" isModerator={moderador} chapterCounts={counts} blocks={blocks}
           schedule={schedule} readingWithThisGroup={!!groupReading} onReadTogether={() => setGroupReading({ groupId: 'g1', saved: null })} api={goalApi}
-          completedSet={lidosAgora} planDays={[true, false, true, false, true, false, false]} onOpenBible={(book, ch) => { const n = new Set(lidosAgora); n.add(`${book}:${ch}`); setLidosAgora(n) }} />
+          groupProgress={lidosNoGrupo} planDays={[true, false, true, false, true, false, false]} onOpenBible={(book, ch) => alert(`abrir a Bíblia: ${book} ${ch}`)}
+          onMarkRead={async keys => { await new Promise(r => setTimeout(r, 200)); setLidosNoGrupo(prev => new Set([...prev, ...keys])) }} />
       </div>
       <div style={col}>
         <p style={titulo}>Ajustar meu plano · como você lê</p>

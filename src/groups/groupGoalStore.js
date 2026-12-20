@@ -96,3 +96,30 @@ export async function saveGroupReadingChoice({ mode, customOrder, groupReading, 
     ...(planPosition ? { reading_plan_position: planPosition } : null),
   })
 }
+
+// ── O progresso próprio da leitura do grupo (migration 0121) ────────────
+// Os capítulos que a pessoa leu NA leitura de cada grupo: só conta o que
+// ela leu depois que a leitura do grupo existe (inclusive releitura). Não
+// é a marcação pessoal da conta. Devolve { [groupId]: ['Livro:cap', …] };
+// {} sem a tabela (banco antes da 0121) ou em erro.
+export async function getMyGroupGoalProgress() {
+  const { data, error } = await supabase.from('group_reading_goal_progress').select('group_id, completed_keys')
+  if (error) {
+    if (error.code !== '42P01' && error.code !== 'PGRST205') console.error('[groupGoalStore] getMyGroupGoalProgress failed:', error.message)
+    return {}
+  }
+  return Object.fromEntries((data ?? []).map(row => [row.group_id, row.completed_keys ?? []]))
+}
+
+// Soma capítulos lidos à leitura de um grupo. O banco confere tudo (membro,
+// leitura em andamento, livro e capítulo) e devolve a lista completa; null
+// quando o banco ainda não tem a função. Outro erro LANÇA.
+export async function addGroupGoalProgress(groupId, keys) {
+  if (!groupId || !keys || keys.length === 0) return null
+  const { data, error } = await supabase.rpc('add_group_goal_progress', { p_group_id: groupId, p_keys: keys })
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') return null
+    throw new Error(error.message)
+  }
+  return Array.isArray(data) ? data : []
+}

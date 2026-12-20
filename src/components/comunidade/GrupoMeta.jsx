@@ -1,5 +1,5 @@
-// GrupoMeta.jsx — o cartão da meta de leitura do grupo, no alto do Desafio
-// do grupo: o que o grupo lê, de quando a quando e quantos capítulos por
+// GrupoMeta.jsx — o desafio de leitura do grupo: a leitura que a moderação
+// define, no alto do Desafio do grupo: o que o grupo lê, de quando a quando e quantos capítulos por
 // dia. O moderador define, muda ou tira a meta (FolhaMetaDoGrupo); quem
 // lê com o grupo vê onde está no cronograma; os outros, como ler junto
 // (a escolha fica em Ajustar meu plano). Logo abaixo, "O que ler em cada
@@ -11,11 +11,11 @@ import FolhaMetaDoGrupo from './FolhaMetaDoGrupo'
 import GrupoLeituraPorDia from './GrupoLeituraPorDia'
 import { e, Esqueleto } from './estilos'
 import { getGroupReadingGoal, setGroupReadingGoal, clearGroupReadingGoal } from '../../groups/groupGoalStore'
-import { groupGoalScopeText, groupGoalDates, groupChaptersPerDay, groupScheduleLine } from '../../groups/groupGoalMath'
+import { groupGoalScopeText, groupGoalDates, groupChaptersPerDay, groupScheduleLine, groupOwnProgress } from '../../groups/groupGoalMath'
 
 const realApi = { get: getGroupReadingGoal, set: setGroupReadingGoal, clear: clearGroupReadingGoal }
 
-export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, blocks, schedule = null, readingWithThisGroup = false, onReadTogether, onChanged, completedSet = null, planDays = null, onOpenBible, dayApi, api = realApi }) {
+export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, blocks, schedule = null, readingWithThisGroup = false, onReadTogether, onChanged, groupProgress = null, onMarkRead, planDays = null, onOpenBible, dayApi, api = realApi }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   // undefined enquanto carrega; null sem meta.
   const [goal, setGoal] = useState(undefined)
@@ -31,6 +31,8 @@ export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, b
   if (goal === undefined) return <Esqueleto heights={[150]} />
 
   const perDay = goal ? groupChaptersPerDay(goal, chapterCounts) : null
+  // O quanto da leitura do grupo a pessoa já leu (progresso próprio, 0121).
+  const own = goal && groupProgress ? groupOwnProgress(goal, groupProgress, chapterCounts) : null
   return (
     <>
       <section style={goal ? e.sandCard : e.card} data-meta-do-grupo={goal ? goal.scope : 'nenhuma'}>
@@ -39,9 +41,12 @@ export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, b
           <>
             <p style={s.title}>{groupGoalScopeText(goal, lang)}</p>
             <p style={s.meta}>{groupGoalDates(goal, lang)}</p>
-            {perDay !== null && <p style={s.meta}>{G('perDay', { n: perDay.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}</p>}
+            {/* Com "O que ler em cada dia" logo abaixo, o número que vale é o da pessoa (pelos dias dela): dois ritmos diferentes confundem. */}
+            {perDay !== null && !groupProgress && <p style={s.meta}>{G('perDay', { n: perDay.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}</p>}
+            <p style={s.meta} data-definida-pela-moderacao>{G('setByModerator')}</p>
+            {own && <p style={s.status} data-meu-progresso={own.done}>{G('ownProgress', { done: own.done.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR'), total: own.total.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR'), percent: own.percent })}</p>}
             {readingWithThisGroup && schedule && <p style={{ ...s.status, ...(schedule.status === 'behind' || schedule.status === 'ended' ? s.statusLate : null) }} data-cronograma={schedule.status}>{groupScheduleLine(schedule, lang)}</p>}
-            {readingWithThisGroup && <p style={s.meta} data-moderador-ve>{G('moderatorSees')}</p>}
+            <p style={s.meta} data-moderador-ve>{G('moderatorSees')}</p>
             {!readingWithThisGroup && (onReadTogether
               ? <button type="button" style={{ ...e.small, marginTop: 12, background: 'var(--bento-ink)', color: '#fff' }} onClick={() => onReadTogether(goal)} data-ler-com-o-grupo>{G('readTogether')}</button>
               : <p style={s.meta}>{G('howToFollow')}</p>)}
@@ -57,9 +62,9 @@ export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, b
         )}
       </section>
       {/* O que ler em cada dia, pelos dias de leitura da pessoa e pelo que falta para ela. */}
-      {goal && completedSet && (
+      {goal && groupProgress && (
         <GrupoLeituraPorDia
-          lang={lang} groupId={groupId} goal={goal} completedSet={completedSet} chapterCounts={chapterCounts} planDays={planDays}
+          lang={lang} groupId={groupId} goal={goal} completedSet={groupProgress} onMarkRead={onMarkRead} chapterCounts={chapterCounts} planDays={planDays}
           readingWithThisGroup={readingWithThisGroup} onOpenBible={onOpenBible} {...(dayApi ? { api: dayApi } : {})}
         />
       )}

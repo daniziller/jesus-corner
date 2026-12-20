@@ -16,7 +16,7 @@ import { formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 const FONT = 'var(--font-bento)'
 const realApi = { goals: getMyGroupsReadingGoals }
 
-export default function LeituraEmGrupo({ lang, groupReading, schedule, completedSet, weeklyDays, readingMinutes, minMinutes = 5, maxMinutes = 60, onChoose, onUseMinutes, label = null, api = realApi }) {
+export default function LeituraEmGrupo({ lang, groupReading, schedule, completedSet, weeklyDays, readingMinutes, minMinutes = 5, maxMinutes = 60, onChoose, onUseMinutes, label = null, groupProgress = null, api = realApi }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   const [goals, setGoals] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -41,7 +41,7 @@ export default function LeituraEmGrupo({ lang, groupReading, schedule, completed
     setBusy(false)
   }
 
-  const pace = current && weeklyDays ? groupPace({ goal: current, weeklyDays, completedSet }) : null
+  const pace = current && weeklyDays ? groupPace({ goal: current, weeklyDays, completedSet: groupProgress ? (groupProgress[current.groupId] ?? new Set()) : completedSet }) : null
   const paceMin = pace?.status === 'ok' ? roundPaceMinutes(pace.minutes, 5, minMinutes, 600) : null
   const endLabel = current ? formatGoalDate(parseGoalDateKey(current.endKey), lang) : ''
 

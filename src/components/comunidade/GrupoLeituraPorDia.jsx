@@ -1,6 +1,7 @@
 // GrupoLeituraPorDia.jsx — "O que ler em cada dia", no Desafio do grupo: a
-// meta de leitura do grupo repartida pelos dias de leitura da pessoa, a
-// partir do que ainda falta para ela. Quem lê com o grupo usa os dias do
+// leitura do grupo repartida pelos dias de leitura da pessoa, a partir do
+// que ainda falta para ela NA LEITURA DO GRUPO (progresso próprio, 0121:
+// o que ela leu antes, por conta própria, não conta). Quem lê com o grupo usa os dias do
 // próprio plano; quem mantém a leitura do grupo separada escolhe aqui em
 // que dias da semana lê a do grupo (fica guardado no aparelho). A conta é
 // de groupDailyPlan (groupGoalMath.js).
@@ -16,12 +17,14 @@ const FIRST_DAYS = 7
 const MORE_DAYS = 30
 const realApi = { days: groupReadingDays, setDays: setGroupReadingDays, dayStart: groupDayStartDone }
 
-export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, chapterCounts, planDays = null, readingWithThisGroup = false, onOpenBible, api = realApi }) {
+export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, chapterCounts, planDays = null, readingWithThisGroup = false, onOpenBible, onMarkRead, api = realApi }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   // Os dias escolhidos só para a leitura do grupo; sem escolha, começam
   // iguais aos do plano da pessoa.
   const [ownDays, setOwnDays] = useState(() => api.days?.(groupId) ?? null)
   const [shown, setShown] = useState(FIRST_DAYS)
+  const [marking, setMarking] = useState(false)
+  const [markFailed, setMarkFailed] = useState(false)
   const fallbackDays = Array.isArray(planDays) && planDays.some(Boolean) ? planDays : [true, true, true, true, true, true, true]
   const days = readingWithThisGroup ? fallbackDays : (ownDays ?? fallbackDays)
 
@@ -40,6 +43,16 @@ export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, 
     api.setDays?.(groupId, next)
     setOwnDays(next)
     setShown(FIRST_DAYS)
+  }
+
+  // "Marcar como lido": conta a parte de hoje na leitura do grupo. Não
+  // mexe na marcação pessoal da Bíblia.
+  async function markToday(day) {
+    if (marking || !onMarkRead) return
+    const keys = day.ranges.flatMap(r => Array.from({ length: r.to - r.from + 1 }, (_, i) => `${r.book}:${r.from + i}`))
+    setMarking(true); setMarkFailed(false)
+    try { await onMarkRead(keys) } catch (err) { console.error('[grupo] marcar leitura', err); setMarkFailed(true) }
+    setMarking(false)
   }
 
   const abbr = WEEKDAY_ABBR3[lang] ?? WEEKDAY_ABBR3.pt
@@ -75,14 +88,18 @@ export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, 
                   <p style={s.what}>{day.count === 0 ? G('dailyTodayDone') : text}</p>
                   {day.count > 0 && <p style={s.count}>{G(day.count === 1 ? 'chaptersOne' : 'chaptersMany', { n: day.count })}</p>}
                 </div>
-                {day.isToday && first && onOpenBible && (
-                  <button type="button" style={s.read} onClick={() => onOpenBible(first.book, first.from)} data-acao="ler-parte-de-hoje">{G('dailyRead')}</button>
+                {day.isToday && first && (
+                  <div style={s.actions}>
+                    {onOpenBible && <button type="button" style={s.read} onClick={() => onOpenBible(first.book, first.from)} data-acao="ler-parte-de-hoje">{G('dailyRead')}</button>}
+                    {onMarkRead && <button type="button" disabled={marking} style={s.mark} onClick={() => markToday(day)} data-acao="marcar-parte-de-hoje">{G('dailyMark')}</button>}
+                  </div>
                 )}
               </div>
             )
           })}
         </div>
       )}
+      {markFailed && <p style={e.error} data-falhou>{G('dailyMarkFailed')}</p>}
       {open && plan.days.length > shown && (
         <button type="button" style={{ ...e.textBtn, marginTop: 4 }} onClick={() => setShown(n => n + MORE_DAYS)} data-acao="mais-dias">{G('dailyMore')}</button>
       )}
@@ -105,5 +122,7 @@ const s = {
   whenToday: { color: 'var(--bento-now-text)' },
   what: { fontFamily: FONT, fontSize: 14.5, fontWeight: 800, lineHeight: 1.3, color: 'var(--bento-ink)', margin: '3px 0 0' },
   count: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, color: 'var(--bento-t2)', margin: '2px 0 0' },
+  actions: { flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 6 },
+  mark: { height: 44, border: 'none', borderRadius: 14, background: 'var(--bento-line)', padding: '0 12px', fontFamily: FONT, fontSize: 12, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
   read: { flexShrink: 0, height: 44, border: 'none', borderRadius: 14, background: 'var(--bento-accent)', padding: '0 16px', fontFamily: FONT, fontSize: 13, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
 }

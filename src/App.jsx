@@ -181,11 +181,11 @@ import { detectLanguageFromIp } from './i18n/detectLanguage'
 import { t, currentLanguage } from './i18n'
 import { getMyActiveChallenges, recordChallengeProgress } from './groups/challengesStore'
 import { getPendingGroupInvitesCount, getMyGroups } from './groups/groupsStore'
-import { getMyGroupReading, setMyGroupReading, checkGroupReadingGoal, saveGroupReadingChoice } from './groups/groupGoalStore'
+import { getMyGroupReading, setMyGroupReading, checkGroupReadingGoal, saveGroupReadingChoice, getMyGroupsReadingGoals, getMyGroupGoalProgress, addGroupGoalProgress } from './groups/groupGoalStore'
 import { planSetOf, alreadyReadInBooks, alreadyReadOptions, applyAlreadyReadChoice, rereadWithout } from './plan/planRereadMath'
 import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
 import FolhaDeAviso from './components/FolhaDeAviso'
-import { joinGroupReading, leaveGroupReading, groupSchedule, groupQueueOutdated, groupGoalBooks } from './groups/groupGoalMath'
+import { joinGroupReading, leaveGroupReading, groupSchedule, groupQueueOutdated, groupGoalBooks, keysForGroupGoal } from './groups/groupGoalMath'
 import {
   getMyPendingGroupPlanInvites, getMyAcceptedGroupPlans,
   respondToGroupReadingPlan,
@@ -504,6 +504,8 @@ function Analytics() {
   return <VercelAnalytics beforeSend={analyticsBeforeSend} />
 }
 
+// Conjunto vazio estável: a leitura de um grupo em que a pessoa ainda não leu nada.
+const NO_KEYS = new Set()
 export default function App() {
   // Sidebar (nav lateral) só é visível em telas ≥768px (ver index.css) —
   // antes ficava sempre montada, só escondida por CSS no mobile, o que
@@ -1231,6 +1233,40 @@ export default function App() {
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupReading?.groupId, todayKey, myGroups, groupGoalVersion])
+  // A leitura de cada grupo da pessoa e o progresso PRÓPRIO dela em cada
+  // uma (migration 0121): só conta o que ela leu depois que a leitura do
+  // grupo existe — a marcação pessoal de antes não entra. É o que a tela
+  // do grupo, o cronograma e "o que ler em cada dia" usam.
+  const [myGroupGoals, setMyGroupGoals] = useState([])
+  const [groupGoalProgress, setGroupGoalProgress] = useState({})
+  const myGroupGoalsRef = useRef([])
+  myGroupGoalsRef.current = myGroupGoals
+  useEffect(() => {
+    if (!authUser?.id) { setMyGroupGoals([]); setGroupGoalProgress({}); return }
+    let alive = true
+    Promise.all([getMyGroupsReadingGoals(), getMyGroupGoalProgress()])
+      .then(([goals, progress]) => {
+        if (!alive) return
+        setMyGroupGoals(goals)
+        setGroupGoalProgress(Object.fromEntries(Object.entries(progress).map(([id, keys]) => [id, new Set(keys)])))
+      })
+      .catch(err => console.error('Failed to load group reading progress', err))
+    return () => { alive = false }
+  }, [authUser?.id, todayKey, myGroups, groupGoalVersion])
+  // Soma capítulos lidos à leitura de um grupo: aparece na hora e o banco
+  // devolve a lista conferida. Se o banco recusar, volta atrás.
+  function addToGroupReading(groupId, keys) {
+    if (!groupId || keys.length === 0) return Promise.resolve()
+    let before
+    setGroupGoalProgress(prev => { before = prev[groupId]; return { ...prev, [groupId]: new Set([...(prev[groupId] ?? []), ...keys]) } })
+    return addGroupGoalProgress(groupId, keys)
+      .then(saved => { if (saved) setGroupGoalProgress(prev => ({ ...prev, [groupId]: new Set([...saved, ...[...(prev[groupId] ?? [])].filter(k => !keys.includes(k))]) })) })
+      .catch(err => {
+        console.error('Failed to record group reading progress', err)
+        setGroupGoalProgress(prev => ({ ...prev, [groupId]: new Set([...(prev[groupId] ?? [])].filter(k => !keys.includes(k) || before?.has(k))) }))
+        throw err
+      })
+  }
   // Lendo com o grupo, a fila é sempre a da meta: se o moderador trocou os
   // livros, a fila acompanha (sem mexer no que já foi lido). E se o plano
   // deixou de ser "Minha ordem" por outro caminho (outro aparelho, versão
@@ -3364,9 +3400,10 @@ export default function App() {
     }
     const next = joinGroupReading({ goal, groupId, current: { mode: bibleOrderMode, customOrder: customBookOrder }, previous: groupReading })
     if (!next) return
-    // O plano do grupo começa: e os capítulos dele que já estão lidos?
-    const answer = await askAlreadyRead(next.customOrder)
-    if (!answer) return
+    // A leitura do grupo é para todos passarem pelo texto juntos: o plano
+    // percorre também os capítulos que a pessoa já leu antes, sem
+    // perguntar e sem desmarcar nada ("ler mesmo assim").
+    const answer = applyAlreadyReadChoice('reread', alreadyReadInBooks(next.customOrder, completedSetRef.current, bookChapterCounts), planRereadRef.current)
     await saveGroupReadingChoice({ mode: 'custom', customOrder: next.customOrder, groupReading: next.groupReading, planPosition: { ...planPositionRef.current, reread: answer.reread } })
     setPlanRereadLocal(answer.reread)
     unmarkAlreadyRead(answer.unmark)
@@ -3467,7 +3504,14 @@ export default function App() {
   // lido antes precisa ver a releitura contar. Gravar de novo é seguro:
   // recordChallengeProgress junta sem duplicar.
   function recordChallengeProgressForKeys(doneKeys) {
-    if (doneKeys.length === 0 || activeChallenges.length === 0) return
+    if (doneKeys.length === 0) return
+    // A leitura dos grupos da pessoa (0121): o capítulo lido agora conta
+    // nela, mesmo que já estivesse marcado na conta.
+    for (const goal of myGroupGoalsRef.current) {
+      const matching = keysForGroupGoal(doneKeys, goal)
+      if (matching.length > 0) addToGroupReading(goal.groupId, matching).catch(() => {})
+    }
+    if (activeChallenges.length === 0) return
     for (const challenge of activeChallenges) {
       const matching = keysForChallenge(doneKeys, challenge.books)
       if (matching.length > 0) {
@@ -3973,8 +4017,9 @@ export default function App() {
   // leitura; os dias são os de leitura da pessoa.
   const groupReadingOn = hasPremium && planId !== 'none' ? groupReading : null
   session.groupReading = groupReadingOn
+  session.groupGoalProgress = groupGoalProgress
   session.groupSchedule = groupReadingOn && groupReadingGoal && groupReadingGoal.groupId === groupReadingOn.groupId
-    ? groupSchedule({ goal: groupReadingGoal, completedSet: planCompletedSet, chapterCounts: bookChapterCounts, weeklyDays: stepDays?.reading ?? weeklyDays })
+    ? groupSchedule({ goal: groupReadingGoal, completedSet: groupGoalProgress[groupReadingOn.groupId] ?? NO_KEYS, chapterCounts: bookChapterCounts, weeklyDays: stepDays?.reading ?? weeklyDays })
     : null
   // "Mudar só hoje" (trechos da Bíblia) não se aplica a plano por tema ou
   // de grupo; no cronológico vale.
@@ -4376,7 +4421,7 @@ export default function App() {
     verseNote: <NotaDeVersiculoScreen lang={session.lang} groups={myGroups} highlightId={verseNoteTarget.highlightId ?? null} onClose={goBack} />,
     groups:  !meetsMinAge ? <MinAgeRestricted lang={session.lang} />
       : !hasPremium ? <PremiumRequired feature="groups" lang={session.lang} onNavigate={navigateTo} />
-      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} onOpenAdjustPlan={() => navigateTo('adjustPlan')} onGroupGoalChanged={() => setGroupGoalVersion(n => n + 1)} onCreateAiChallenge={groupId => { setAdminGroupId(groupId); navigateTo('createChallenge') }} onChooseGroupReading={chooseGroupReading} completedSet={planCompletedSet} readingDays={stepDays?.reading ?? weeklyDays} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
+      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} onOpenAdjustPlan={() => navigateTo('adjustPlan')} onGroupGoalChanged={() => setGroupGoalVersion(n => n + 1)} onCreateAiChallenge={groupId => { setAdminGroupId(groupId); navigateTo('createChallenge') }} onChooseGroupReading={chooseGroupReading} groupGoalProgress={groupGoalProgress} onMarkGroupReading={addToGroupReading} readingDays={stepDays?.reading ?? weeklyDays} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
     // Caixa de mensagens (33b) — página própria, aberta pelo sino de 33a;
     // "Ver" num grupo/pedido de amizade volta pra Comunidade (groups) já
     // no lugar certo, via groupsEntryTarget acima.

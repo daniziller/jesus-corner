@@ -160,7 +160,7 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
             leitura dela. Só aparece para quem está num grupo com meta. */}
         {onChooseGroupReading && (
           <LeituraEmGrupo
-            lang={lang} label={L('groupReadingLabel')} groupReading={session.groupReading} schedule={session.groupSchedule}
+            lang={lang} label={L('groupReadingLabel')} groupReading={session.groupReading} schedule={session.groupSchedule} groupProgress={session.groupGoalProgress}
             completedSet={completedSet} weeklyDays={readingDays} readingMinutes={readingMinutes}
             onChoose={onChooseGroupReading}
           />
