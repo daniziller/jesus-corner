@@ -250,6 +250,9 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
               days={readingDays}
               lang={lang}
               onChange={days => {
+                // Pelo menos um dia: sem nenhum, o plano não tinha quando
+                // acontecer (o Ajustar já não deixava).
+                if (!days.some(Boolean)) return
                 // Vinda do Ajustar: muda o rascunho de lá (salvo com o plano).
                 if (draftReading) { onDraftReadingDays?.(days); return }
                 // Manda o objeto stepDays local inteiro, não só

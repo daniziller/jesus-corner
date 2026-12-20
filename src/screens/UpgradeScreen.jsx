@@ -41,6 +41,7 @@ const CHECKOUT_ERRORS = {
   play_verify_pending: 'billing.playVerifyPending',
   apple_verify_pending: 'billing.appleVerifyPending',
   account_mismatch: 'billing.playAccountMismatch',
+  sandbox_not_allowed: 'billing.sandboxNotAllowed',
 }
 
 export default function UpgradeScreen({ session, subscription, onSubscriptionRefreshed, onBack }) {
@@ -230,7 +231,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
         setRestoreMsg({ key: 'billing.restoreNone', ok: false })
       }
     } catch (err) {
-      setRestoreMsg({ key: err?.message === 'account_mismatch' ? 'billing.restoreMismatch' : 'billing.restoreError', ok: false })
+      setRestoreMsg({ key: err?.message === 'account_mismatch' ? 'billing.restoreMismatch' : err?.message === 'sandbox_not_allowed' ? 'billing.sandboxNotAllowed' : 'billing.restoreError', ok: false })
     } finally {
       setRestoring(false)
     }

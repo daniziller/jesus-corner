@@ -36,7 +36,7 @@ check('rodapé do cartão', [weekFooter(saved, true, 'março de 2029'), weekFoot
 const comMeta = buildPlan({ routineModules: ['prayer', 'reading'], stepMinutes: { reading: 24, prayer: 12 }, plan: {}, stepDays: {}, clockPrefs: {}, readingByGoal: true })
 check('meta de leitura: minutos da leitura sem arredondar', [comMeta.minutes.reading, comMeta.minutes.prayer], [24, 10])
 check('meta de leitura: passa de 60', buildPlan({ routineModules: ['reading'], stepMinutes: { reading: 164 }, plan: {}, stepDays: {}, clockPrefs: {}, readingByGoal: true }).minutes.reading, 164)
-check('sem meta: a leitura arredonda e para em 60', buildPlan({ routineModules: ['reading'], stepMinutes: { reading: 164 }, plan: {}, stepDays: {}, clockPrefs: {} }).minutes.reading, 60)
+check('sem meta: a leitura arredonda e para em 120 (o teto de "Tempo de leitura")', buildPlan({ routineModules: ['reading'], stepMinutes: { reading: 164 }, plan: {}, stepDays: {}, clockPrefs: {} }).minutes.reading, 120)
 const nenhum = buildPlan({ routineModules: ['reading'], stepMinutes: {}, plan: {}, stepDays: { reading: [false, false, false, false, false, false, false] }, clockPrefs: {} })
 check('"Minha ordem": o rodapé fala do plano, não da Bíblia', [weekFooter(saved, true, 'março de 2029', 'pt', { customPlan: true }), weekFooter(saved, true, 'March 2029', 'en', { customPlan: true }), weekFooter(saved, true, 'March 2029', 'en')], ['2 h 45 por semana · seu plano termina em março de 2029', '2 h 45 a week · your plan ends in March 2029', '2 h 45 a week · the Bible ends in March 2029'])
 check('Ajustar passa se o plano é "Minha ordem"', /weekFooter\(draft, hasActiveStudy, finishLabel, lang, \{ customPlan: Array\.isArray\(session\.planBooks\) \}\)/.test(readFileSync(new URL('../src/screens/AjustarPlanoScreen.jsx', import.meta.url), 'utf8')), true)
@@ -53,7 +53,7 @@ check('cronômetro', [clockSummary(saved.clock), clockSummary({ showOnReading: f
 
 // ── regras ─────────────────────────────────────────────────────────────
 check('último entre leitura e estudo não desliga', [canDisable(saved, 'reading'), canDisable(withEnabled(saved, 'study', false), 'reading'), canDisable(saved, 'prayer')], [true, false, true])
-check('minutos de 5 a 60, de 5 em 5', [clampMinutes(0), clampMinutes(62), clampMinutes(23), withMinutes(saved, 'reading', 65).minutes.reading], [5, 60, 25, 60])
+check('minutos de 5 a 120, de 5 em 5', [clampMinutes(0), clampMinutes(62), clampMinutes(23), clampMinutes(130), withMinutes(saved, 'reading', 65).minutes.reading], [5, 60, 25, 120, 65])
 const lastDay = withDayToggled(withDayToggled(withDayToggled(saved, 'reading', 1).plan, 'reading', 3).plan, 'reading', 5)
 check('desmarcar o último dia desliga o passo', [lastDay.disabled, lastDay.plan.enabled.reading], [true, false])
 check('o último dia fica guardado: religar volta com ele (igual ao switch)', [lastDay.plan.stepDays.reading.filter(Boolean).length, withEnabled(lastDay.plan, 'reading', true).stepDays.reading.some(Boolean)], [1, true])

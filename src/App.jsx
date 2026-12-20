@@ -182,11 +182,11 @@ import { t, currentLanguage } from './i18n'
 import { getMyActiveChallenges, recordChallengeProgress } from './groups/challengesStore'
 import { getPendingGroupInvitesCount, getMyGroups } from './groups/groupsStore'
 import { getMyGroupReading, setMyGroupReading, checkGroupReadingGoal, saveGroupReadingChoice, getMyGroupsReadingGoals, getMyGroupGoalProgress, addGroupGoalProgress, removeGroupGoalProgress } from './groups/groupGoalStore'
-import { syncGroupReadingPrefs, groupDayStartDone } from './groups/groupReadingAskStore'
+import { syncGroupReadingPrefs, groupDayStartDone, setGroupReadingOwner } from './groups/groupReadingAskStore'
 import { planSetOf, alreadyReadInBooks, alreadyReadOptions, applyAlreadyReadChoice, rereadWithout } from './plan/planRereadMath'
 import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
 import FolhaDeAviso from './components/FolhaDeAviso'
-import { joinGroupReading, leaveGroupReading, groupSchedule, groupQueueOutdated, groupGoalBooks, keysForGroupGoal, joinedDateKey, groupDailyPlan, chaptersReadIn } from './groups/groupGoalMath'
+import { joinGroupReading, leaveGroupReading, groupRereadOnJoin, groupRereadOnLeave, groupSchedule, groupQueueOutdated, groupGoalBooks, keysForGroupGoal, joinedDateKey, groupDailyPlan, chaptersReadIn } from './groups/groupGoalMath'
 import {
   getMyPendingGroupPlanInvites, getMyAcceptedGroupPlans,
   respondToGroupReadingPlan,
@@ -353,7 +353,10 @@ function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, c
     icon: activeBlock.icon,
     percent: activeBlock.percent ?? 0,
     // Peças soltas pro painel 12a ("Gênesis 40 de 50").
-    book: currentBookDisplay,
+    // O nome em português, que é o id do livro: quem mostra traduz
+    // (bookNameFor). Em inglês ele ia traduzido e as comparações com o id
+    // (próximo livro do resumo do mês, testamento da Bíblia) falhavam.
+    book: currentSession.book,
     // O primeiro capítulo AINDA POR LER do trecho (num trecho 10–18 com 10
     // e 11 lidos, a pessoa está no 12 — o mesmo começo que o cartão mostra).
     chapter: (currentSession.type === 'reflection' || currentSession.chStart == null) ? null : firstUnreadChapter,
@@ -1250,22 +1253,64 @@ export default function App() {
   const [groupGoalProgress, setGroupGoalProgress] = useState(null)
   const myGroupGoalsRef = useRef([])
   myGroupGoalsRef.current = myGroupGoals
+  const groupGoalProgressRef = useRef(null)
+  groupGoalProgressRef.current = groupGoalProgress
+  // Enquanto as leituras dos grupos não carregaram, o que a pessoa lê fica
+  // guardado aqui e entra assim que carregarem (antes, se perdia).
+  const groupGoalsLoadedRef = useRef(false)
+  const pendingGroupKeysRef = useRef([])
+  // Cada marcação/desfazer feito aqui sobe este número: uma busca que saiu
+  // antes dele não sobrescreve o que a pessoa acabou de fazer.
+  const groupProgressWritesRef = useRef(0)
+  const [groupGoalRetry, setGroupGoalRetry] = useState(0)
+  // Só muda quando a lista de grupos muda de verdade (a busca dos grupos
+  // cria uma lista nova a cada abertura de grupo).
+  const myGroupIdsKey = myGroups.map(g => g.groupId).sort().join(',')
   useEffect(() => {
-    if (!authUser?.id) { setMyGroupGoals([]); setGroupGoalProgress(null); return }
+    if (!authUser?.id) {
+      setMyGroupGoals([]); setGroupGoalProgress(null)
+      groupGoalsLoadedRef.current = false; pendingGroupKeysRef.current = []
+      return
+    }
     let alive = true
+    let retry = null
+    const writesAtStart = groupProgressWritesRef.current
     Promise.all([getMyGroupsReadingGoals(), getMyGroupGoalProgress()])
       .then(([goals, progress]) => {
         if (!alive) return
         setMyGroupGoals(goals)
-        setGroupGoalProgress(Object.fromEntries(Object.entries(progress).map(([id, keys]) => [id, new Set(keys)])))
+        myGroupGoalsRef.current = goals
+        const loaded = Object.fromEntries(Object.entries(progress).map(([id, keys]) => [id, new Set(keys)]))
+        const fresh = groupProgressWritesRef.current === writesAtStart
+        const current = fresh ? loaded : (groupGoalProgressRef.current ?? loaded)
+        if (fresh) setGroupGoalProgress(loaded)
+        // O "lidos no começo do dia" de cada grupo, antes de qualquer
+        // leitura desta sessão: a parte de hoje não muda conforme ela lê.
+        for (const goal of goals) {
+          groupDayStartDone(goal.groupId, todayKey, chaptersReadIn(groupGoalBooks(goal), current[goal.groupId] ?? NO_KEYS, bookChapterCounts))
+        }
+        groupGoalsLoadedRef.current = true
+        const pending = pendingGroupKeysRef.current
+        pendingGroupKeysRef.current = []
+        if (pending.length) feedGroupReadings(pending)
       })
-      .catch(err => { console.error('Failed to load group reading progress', err); if (alive) setGroupGoalProgress(prev => prev ?? {}) })
-    return () => { alive = false }
-  }, [authUser?.id, todayKey, myGroups, groupGoalVersion])
+      .catch(err => {
+        console.error('Failed to load group reading progress', err)
+        // Fica como estava (null = "ainda não sei") e tenta de novo.
+        if (alive) retry = setTimeout(() => setGroupGoalRetry(n => n + 1), 20000)
+      })
+    return () => { alive = false; if (retry) clearTimeout(retry) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser?.id, todayKey, myGroupIdsKey, groupGoalVersion, groupGoalRetry])
   // Soma capítulos lidos à leitura de um grupo: aparece na hora e o banco
   // devolve a lista conferida. Se o banco recusar, volta atrás.
   function addToGroupReading(groupId, keys) {
     if (!groupId || keys.length === 0) return Promise.resolve()
+    groupProgressWritesRef.current++
+    // Garante o "começo do dia" antes de somar: o que entra agora é leitura
+    // de hoje.
+    const goal = myGroupGoalsRef.current.find(g => g.groupId === groupId)
+    if (goal && groupGoalProgressRef.current) groupDayStartDone(groupId, dateKey(), chaptersReadIn(groupGoalBooks(goal), groupGoalProgressRef.current[groupId] ?? NO_KEYS, bookChapterCounts))
     let before
     setGroupGoalProgress(prev => { before = prev?.[groupId]; return { ...prev, [groupId]: new Set([...(prev?.[groupId] ?? []), ...keys]) } })
     return addGroupGoalProgress(groupId, keys)
@@ -1280,6 +1325,7 @@ export default function App() {
   // recusar (ou ainda não tiver a função), volta como estava e avisa.
   function removeFromGroupReading(groupId, keys) {
     if (!groupId || keys.length === 0) return Promise.resolve()
+    groupProgressWritesRef.current++
     const back = () => setGroupGoalProgress(prev => ({ ...prev, [groupId]: new Set([...(prev?.[groupId] ?? []), ...keys]) }))
     setGroupGoalProgress(prev => ({ ...prev, [groupId]: new Set([...(prev?.[groupId] ?? [])].filter(k => !keys.includes(k))) }))
     return removeGroupGoalProgress(groupId, keys)
@@ -1290,9 +1336,16 @@ export default function App() {
   }
   // As escolhas da leitura de cada grupo (manter separado, dias) valem em
   // todos os aparelhos: ao entrar, a conta e o aparelho se acertam.
+  // As chaves do aparelho são da conta logada (num celular de duas pessoas,
+  // uma não herda as escolhas da outra).
+  setGroupReadingOwner(authUser?.id ?? null)
+  const [groupPrefsVersion, setGroupPrefsVersion] = useState(0)
   useEffect(() => {
     if (!authUser?.id) return
-    syncGroupReadingPrefs().catch(err => console.error('Failed to sync group reading preferences', err))
+    // Se a conta trouxe escolhas novas, as telas do grupo releem.
+    syncGroupReadingPrefs()
+      .then(changed => { if (changed) setGroupPrefsVersion(n => n + 1) })
+      .catch(err => console.error('Failed to sync group reading preferences', err))
   }, [authUser?.id])
   // Lendo com o grupo, a fila é sempre a da meta: se o moderador trocou os
   // livros, a fila acompanha (sem mexer no que já foi lido). E se o plano
@@ -2215,8 +2268,17 @@ export default function App() {
     }
   }
   // Os dias de leitura mudaram (Organizar leitura): valem para o app todo.
+  // A meta semanal acompanha, como em "Tempo de leitura" e no Ajustar.
   async function recalcGoalForReadingDays(readingDays) {
-    if (authUser && Array.isArray(readingDays)) setStepDaysState(prev => (prev ? { ...prev, reading: readingDays } : prev))
+    if (!authUser || !Array.isArray(readingDays) || !readingDays.some(Boolean)) return
+    const nextStepDays = { ...(stepDays ?? {}), reading: readingDays }
+    setStepDaysState(prev => (prev ? { ...prev, reading: readingDays } : prev))
+    const goalDays = goalWeekDays(nextStepDays, routineModules, weeklyDays)
+    if (!sameWeekDays(goalDays, weeklyDays)) {
+      setWeeklyDaysState(goalDays)
+      setWeeklyGoalDaysState(countTrue(goalDays))
+      await persistWeeklyDays(goalDays)
+    }
   }
   // Plano por tema ou de grupo em destaque: o trecho de hoje é dele, não da
   // leitura contínua da Bíblia (o cronológico É a leitura contínua).
@@ -3418,23 +3480,41 @@ export default function App() {
     if (!groupId) {
       if (!groupReading) return
       const back = leaveGroupReading(groupReading)
-      await saveGroupReadingChoice({ mode: back.mode, customOrder: back.customOrder, groupReading: null })
+      // Volta o ponto de partida de antes e tira de "o que reler" o que
+      // entrou só por causa do grupo.
+      const reread = groupRereadOnLeave(groupReading, planRereadRef.current)
+      const position = { start: back.start, free: planPositionRef.current?.free ?? null }
+      await saveGroupReadingChoice({ mode: back.mode, customOrder: back.customOrder, groupReading: null, planPosition: { ...position, reread } })
+      planPositionRef.current = position
+      setPlanPositionState(position)
+      setPlanRereadLocal(reread)
       setGroupReadingOf(null)
       setGroupReadingGoal(null)
       setCustomBookOrderState(back.customOrder)
       saveBibleOrderMode(back.mode)
       return
     }
-    const next = joinGroupReading({ goal, groupId, current: { mode: bibleOrderMode, customOrder: customBookOrder }, previous: groupReading })
+    const next = joinGroupReading({ goal, groupId, current: { mode: bibleOrderMode, customOrder: customBookOrder, start: planPositionRef.current?.start }, previous: groupReading })
     if (!next) return
+    // Sem plano de leitura, "ler com o grupo" liga o plano: é ele que leva a
+    // leitura do grupo para o Hoje (sem isso a escolha era gravada e a tela
+    // continuava perguntando).
+    if (planId === 'none') selectPlan('standard')
     // A leitura do grupo é para todos passarem pelo texto juntos: o plano
     // percorre também os capítulos que a pessoa já leu antes, sem
     // perguntar e sem desmarcar nada ("ler mesmo assim").
-    const answer = applyAlreadyReadChoice('reread', alreadyReadInBooks(next.customOrder, completedSetRef.current, bookChapterCounts), planRereadRef.current)
-    await saveGroupReadingChoice({ mode: 'custom', customOrder: next.customOrder, groupReading: next.groupReading, planPosition: { ...planPositionRef.current, reread: answer.reread } })
+    // O que entra em "o que reler" por causa do grupo fica anotado na
+    // escolha, para sair de novo quando a pessoa deixar o grupo. E a
+    // leitura do grupo começa do início dos livros dele: o ponto de partida
+    // pessoal fica guardado para a volta.
+    const answer = groupRereadOnJoin({ alreadyRead: alreadyReadInBooks(next.customOrder, completedSetRef.current, bookChapterCounts), reread: planRereadRef.current, previous: groupReading })
+    const value = { ...next.groupReading, rereadAdded: answer.added }
+    const position = { start: null, free: planPositionRef.current?.free ?? null }
+    await saveGroupReadingChoice({ mode: 'custom', customOrder: next.customOrder, groupReading: value, planPosition: { ...position, reread: answer.reread } })
+    planPositionRef.current = position
+    setPlanPositionState(position)
     setPlanRereadLocal(answer.reread)
-    unmarkAlreadyRead(answer.unmark)
-    setGroupReadingOf({ userId, value: next.groupReading })
+    setGroupReadingOf({ userId, value })
     setGroupReadingGoal(goal)
     setCustomBookOrderState(next.customOrder)
     saveBibleOrderMode('custom')
@@ -3452,6 +3532,9 @@ export default function App() {
   // pergunta sobre os capítulos dele que já estão lidos. Desistir na
   // pergunta deixa tudo como estava.
   async function saveBibleOrderModeByHand(mode) {
+    // Saindo do grupo por escolher outro plano: o que entrou em "o que
+    // reler" só por causa do grupo sai antes da pergunta do plano novo.
+    if (groupReading) savePlanReread(groupRereadOnLeave(groupReading, planRereadRef.current))
     if (mode !== 'free' && mode !== bibleOrderMode && planId !== 'none') {
       const customOrder = mode === 'custom' && groupReading ? leaveGroupReading(groupReading).customOrder : customBookOrder
       const answer = await askAlreadyRead(booksOfOrder(mode, customOrder))
@@ -3466,7 +3549,10 @@ export default function App() {
     saveBibleOrderMode(mode)
   }
   function saveCustomBookOrderByHand(order) {
-    if (groupReading) endGroupReadingKeepingPlan()
+    if (groupReading) {
+      savePlanReread(groupRereadOnLeave(groupReading, planRereadRef.current))
+      endGroupReadingKeepingPlan()
+    }
     saveCustomBookOrder(order)
   }
 
@@ -3533,13 +3619,20 @@ export default function App() {
   // `readNow: false` — marcação à mão de quem já tinha lido antes do app
   // ("Marcar lidos"): não é leitura feita agora, então não entra na leitura
   // do grupo, em que todos começam do zero e leem juntos.
+  // O capítulo lido agora conta na leitura de cada grupo que o tem.
+  function feedGroupReadings(doneKeys) {
+    for (const goal of myGroupGoalsRef.current) {
+      const matching = keysForGroupGoal(doneKeys, goal)
+      if (matching.length > 0) addToGroupReading(goal.groupId, matching).catch(() => {})
+    }
+  }
   function recordChallengeProgressForKeys(doneKeys, { readNow = true } = {}) {
     if (doneKeys.length === 0) return
     // A leitura dos grupos da pessoa (0121): o capítulo lido agora conta
     // nela, mesmo que já estivesse marcado na conta.
-    for (const goal of readNow ? myGroupGoalsRef.current : []) {
-      const matching = keysForGroupGoal(doneKeys, goal)
-      if (matching.length > 0) addToGroupReading(goal.groupId, matching).catch(() => {})
+    if (readNow) {
+      if (groupGoalsLoadedRef.current) feedGroupReadings(doneKeys)
+      else pendingGroupKeysRef.current = [...pendingGroupKeysRef.current, ...doneKeys].slice(-1500)
     }
     if (activeChallenges.length === 0) return
     for (const challenge of activeChallenges) {
@@ -4048,6 +4141,7 @@ export default function App() {
   const groupReadingOn = hasPremium && planId !== 'none' ? groupReading : null
   session.groupReading = groupReadingOn
   session.groupGoalProgress = groupGoalProgress
+  session.groupPrefsVersion = groupPrefsVersion
   session.groupSchedule = groupGoalProgress && groupReadingOn && groupReadingGoal && groupReadingGoal.groupId === groupReadingOn.groupId
     ? groupSchedule({ goal: groupReadingGoal, completedSet: groupGoalProgress?.[groupReadingOn.groupId] ?? NO_KEYS, chapterCounts: bookChapterCounts, weeklyDays: stepDays?.reading ?? weeklyDays, joinedKey: joinedDateKey(myGroups.find(g => g.groupId === groupReadingOn.groupId)?.joinedAt) })
     : null
@@ -4080,7 +4174,7 @@ export default function App() {
     // O título do trecho de hoje, só com o que falta ler.
     session.todayReadingTitle = session.todaySession && !session.todaySession.needsThemePick && session.todaySession.type !== 'reflection'
       ? unreadPassageTitle(session.todaySession, planCompletedSet, session.lang) : ''
-    session.nextReadingMinutes = nextReadingMinutes({ upcoming: goalIgnoresPlan || planId === 'none' ? null : upcomingReadingSessions, readingDoneToday: !!entry?.reading, fallback: session.plan?.readingMinutes ?? null, completedSet: planCompletedSet })
+    session.nextReadingMinutes = nextReadingMinutes({ upcoming: goalIgnoresPlan || planId === 'none' ? null : upcomingReadingSessions, readingDoneToday: !!entry?.reading, readingDayToday: stepDays?.reading?.[(new Date().getDay() + 6) % 7] !== false, fallback: session.plan?.readingMinutes ?? null, completedSet: planCompletedSet })
   }
   session.guided = guidedFlow
     ? { steps: guidedFlow.steps, idx: guidedFlow.idx, total: guidedFlow.steps.length, step: guidedFlow.steps[guidedFlow.idx] }

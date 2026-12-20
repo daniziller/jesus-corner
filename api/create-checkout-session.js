@@ -96,15 +96,23 @@ export default async function handler(req, res) {
   // api/admin/create-invite.js) — aplica o Coupon direto na sessão, sem
   // precisar digitar código. `discounts` e `allow_promotion_codes` são
   // mutuamente exclusivos na API do Stripe, por isso só um dos dois é usado.
-  const { data: pendingDiscount } = await supabaseAdmin
+  // Pode haver mais de um convite pendente para o mesmo e-mail (dois
+  // convites do painel, ou um código resgatado em cima de outro): vale o de
+  // maior desconto. Antes, maybeSingle() dava erro com duas linhas e o
+  // pagamento saía sem desconto nenhum.
+  const { data: discountRows } = await supabaseAdmin
     .from('admin_invites')
-    .select('id, stripe_coupon_id')
+    .select('id, stripe_coupon_id, discount_percent, created_at')
     .eq('kind', 'discount')
     .eq('status', 'pending')
     // eq em minúsculas, não ilike — `_`/`%` no próprio e-mail casavam o
     // desconto pendente de outra pessoa (varredura 2026-10-25).
     .eq('email', caller.email.toLowerCase())
-    .maybeSingle()
+    .not('stripe_coupon_id', 'is', null)
+    .order('discount_percent', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false })
+    .limit(1)
+  const pendingDiscount = discountRows?.[0] ?? null
 
   const { data: existing } = await supabase
     .from('subscriptions')

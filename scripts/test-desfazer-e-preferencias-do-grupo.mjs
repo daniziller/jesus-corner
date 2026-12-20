@@ -32,7 +32,7 @@ check('a escolha vai para a conta ao mudar', (ask.match(/pushToAccount\(groupId,
 check('banco sem a coluna: fica só no aparelho', (ask.match(/!\('group_reading_prefs' in row\)/g) ?? []).length, 2)
 check('gravação na conta usa a fila da linha', /withRowLock\(async \(\) => \{\n\s*const row = await fetchRow\(\)/.test(ask), true)
 const app = ler('src/App.jsx')
-check('ao entrar, conta e aparelho se acertam', /syncGroupReadingPrefs\(\)\.catch/.test(app), true)
+check('ao entrar, conta e aparelho se acertam', /syncGroupReadingPrefs\(\)\s*\.then\([\s\S]{0,120}\.catch/.test(app), true)
 
 // ── Migration 0122 ──────────────────────────────────────────────────────
 const m = ler('supabase/migrations/0122_desfazer_e_preferencias_da_leitura_do_grupo.sql')
@@ -60,7 +60,7 @@ check('Hoje: parte feita', groupTodayLine(plano(['Rute:1', 'Rute:2'], 1), 'pt'),
 check('Hoje: dia sem leitura não mostra nada', groupTodayLine(plano([], 2, { weeklyDays: [true, false, false, true, false, false, false] }), 'pt'), '')
 check('Hoje: antes de começar e depois do fim, nada', [groupTodayLine(plano([], -3), 'pt'), groupTodayLine(plano([], 20), 'pt'), groupTodayLine(null, 'pt')], ['', '', ''])
 const home = ler('src/screens/HomeScreen.jsx')
-check('Hoje mostra a parte do grupo e leva ao grupo', home.includes('data-aviso-grupo="hoje"') && home.includes('groupTodayLine(session.groupToday, lang)') && home.includes('onOpenGroupReading'), true)
+check('Hoje mostra a parte do grupo e leva ao grupo', home.includes('data-aviso-grupo="hoje"') && home.includes('groupTodayLine(session.groupToday, lang, { behind: !!groupBehind })') && home.includes('onOpenGroupReading'), true)
 check('App monta a parte de hoje com a mesma conta do card', /session\.groupToday = session\.groupSchedule/.test(app) && app.includes('groupDayStartDone(goal.groupId, day, done)'), true)
 for (const lang of ['pt', 'en']) check(`textos novos em ${lang}`, ['dailyMarkedOne', 'dailyMarkedMany', 'dailyUndo', 'homeTodayPart', 'homeTodayDone', 'homeTodayAction'].every(k => typeof STRINGS[lang].groupGoal[k] === 'string'), true)
 

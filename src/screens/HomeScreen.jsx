@@ -511,7 +511,7 @@ export default function HomeScreen({
   const groupBehind = session.groupSchedule?.status === 'behind' ? session.groupSchedule : null
   // A parte de hoje no grupo, em capítulos (a mesma do Desafio): o plano
   // abaixo fala em minutos, e sem isto as duas medidas não se encontravam.
-  const groupTodayText = groupTodayLine(session.groupToday, lang)
+  const groupTodayText = groupTodayLine(session.groupToday, lang, { behind: !!groupBehind })
   const blocoPlano = (
     <>
       {groupBehind && (

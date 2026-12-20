@@ -152,21 +152,47 @@ export function groupPace({ goal, weeklyDays, completedSet, today = new Date() }
 }
 
 // "Ler com o grupo": o plano da pessoa vira "Minha ordem" com os livros da
-// meta, guardando como estava para voltar a "Ler sozinho".
+// meta, guardando como estava para voltar a "Ler sozinho" — inclusive o
+// ponto de partida que ela tinha escolhido (`current.start`), que não vale
+// para a leitura do grupo: ela começa do início dos livros do grupo.
 export function joinGroupReading({ goal, groupId, current, previous = null }) {
   const books = groupGoalBooks(goal)
   if (books.length === 0) return null
   // Trocando de um grupo para outro, o que vale guardar é o plano de antes
   // do primeiro grupo — não a fila do grupo anterior.
-  const saved = previous?.saved ?? { mode: current?.mode ?? 'canonical', customOrder: current?.customOrder ?? null }
+  const saved = previous?.saved ?? { mode: current?.mode ?? 'canonical', customOrder: current?.customOrder ?? null, start: cleanStart(current?.start) }
   return { mode: 'custom', customOrder: books, groupReading: { groupId, saved } }
 }
 
-// "Ler sozinho": o plano volta a ser o de antes.
+function cleanStart(point) {
+  return point && typeof point.book === 'string' && point.chapter >= 1 ? { book: point.book, chapter: point.chapter } : null
+}
+
+// "Ler sozinho": o plano volta a ser o de antes, com o ponto de partida de antes.
 export function leaveGroupReading(groupReading) {
   const saved = groupReading?.saved
   const mode = ['canonical', 'chronological', 'custom', 'free'].includes(saved?.mode) ? saved.mode : 'canonical'
-  return { mode, customOrder: Array.isArray(saved?.customOrder) ? saved.customOrder : null, groupReading: null }
+  return { mode, customOrder: Array.isArray(saved?.customOrder) ? saved.customOrder : null, start: cleanStart(saved?.start), groupReading: null }
+}
+
+// Entrando na leitura do grupo, os capítulos dos livros do grupo que a
+// pessoa já leu vão para "o que reler" (todos passam pelo texto juntos).
+// Guarda QUAIS entraram por causa do grupo (`added`), para saírem de novo
+// quando ela deixar o grupo; os que já estavam lá antes não são do grupo.
+// Trocando de grupo, os do grupo anterior saem antes.
+export function groupRereadOnJoin({ alreadyRead, reread, previous = null }) {
+  const base = groupRereadOnLeave(previous, reread)
+  const had = new Set(base)
+  const added = (alreadyRead ?? []).filter(k => !had.has(k))
+  return { reread: [...base, ...added], added }
+}
+
+// Deixando o grupo: sai de "o que reler" o que entrou por causa dele.
+export function groupRereadOnLeave(groupReading, reread) {
+  const added = new Set(Array.isArray(groupReading?.rereadAdded) ? groupReading.rereadAdded : [])
+  const list = reread ?? []
+  if (added.size === 0) return list
+  return list.filter(k => !added.has(k))
 }
 
 // Se a meta do grupo mudou (livros diferentes) desde que a pessoa entrou,
@@ -264,10 +290,14 @@ export function groupBehindLine(schedule, lang = 'pt') {
 // A parte de hoje da leitura do grupo, em capítulos, para o Hoje de quem lê
 // com o grupo ("Hoje no grupo: Marcos 3–5 (3 capítulos)."). '' quando hoje
 // não é dia de leitura ou a leitura não está em andamento.
-export function groupTodayLine(plan, lang = 'pt') {
+//
+// `behind`: a pessoa está atrás do cronograma do grupo. Aí "parte de hoje
+// feita" não aparece (o aviso de atraso já está na tela e as duas frases
+// juntas se contradiziam); só a parte de hoje, se ainda falta.
+export function groupTodayLine(plan, lang = 'pt', { behind = false } = {}) {
   if (plan?.status !== 'running' || !plan.today?.isReadingDay) return ''
   const today = plan.days.find(d => d.isToday)
-  if (plan.today.finished || !today || today.count === 0) return tr(lang, 'groupGoal.homeTodayDone')
+  if (plan.today.finished || !today || today.count === 0) return behind ? '' : tr(lang, 'groupGoal.homeTodayDone')
   return tr(lang, 'groupGoal.homeTodayPart', { ref: groupDayRangesText(today.ranges, lang), chapters: trN(lang, 'groupGoal.chapters', today.count) })
 }
 

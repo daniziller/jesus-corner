@@ -81,6 +81,11 @@ export default function FolhaMetaDoGrupo({ lang, blocks, chapterCounts, initial 
           </label>
         </div>
         {perDay !== null && <p style={s.hint} aria-live="polite">{G('formPerDay', { n: perDay.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}</p>}
+        {/* Data de início nova = rodada nova (migration 0124): o progresso
+            de todos no desafio recomeça do zero. Avisa antes de salvar. */}
+        {initial?.startKey && form.startKey && form.startKey !== initial.startKey && (
+          <p style={{ ...s.hint, color: 'var(--bento-ink)', fontWeight: 700 }} role="status" data-aviso="rodada-nova">{G('formNewRound')}</p>
+        )}
 
         {error && <p style={s.error} role="alert">{error}</p>}
         <button type="submit" style={{ ...s.primary, ...(busy ? { opacity: 0.5 } : null) }} disabled={busy}>{busy ? G('formSaving') : G('formSave')}</button>
