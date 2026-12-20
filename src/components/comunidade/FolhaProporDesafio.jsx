@@ -5,6 +5,7 @@ import { useState } from 'react'
 import FolhaInferior from '../FolhaInferior'
 import { t } from '../../i18n'
 import { CHALLENGE_DURATIONS, challengeFormError, challengeEnd } from '../../comunidade/comunidadeMath'
+import { dateKey } from '../../utils/dateKey'
 
 const FONT = 'var(--font-bento)'
 const DURATION_LABEL = { '7d': 'duration7', '14d': 'duration14', '30d': 'duration30', custom: 'durationCustom' }
@@ -23,7 +24,7 @@ export default function FolhaProporDesafio({ lang, blocks, onClose, onCreate }) 
 
   async function submit(ev) {
     ev.preventDefault()
-    const missing = challengeFormError({ name, books, duration, customDate })
+    const missing = challengeFormError({ name, books, duration, customDate, todayKey: dateKey() })
     if (missing) { setError(t(missing, undefined, lang)); return }
     setBusy(true)
     setError(null)
@@ -32,7 +33,7 @@ export default function FolhaProporDesafio({ lang, blocks, onClose, onCreate }) 
     } catch (err) {
       console.error('[grupo] propor desafio', err)
       // O banco recusa um segundo desafio no grupo (um por vez).
-      setError(/group_already_has_challenge/.test(String(err?.message ?? '')) ? L('challengeOneAtATime', { title: '…' }) : L('challengeFailed'))
+      setError(/group_already_has_challenge/.test(String(err?.message ?? '')) ? L('challengeAlreadyOne') : L('challengeFailed'))
       setBusy(false)
     }
   }
@@ -79,7 +80,7 @@ export default function FolhaProporDesafio({ lang, blocks, onClose, onCreate }) 
           {duration === 'custom' && (
             <label style={{ display: 'block', marginTop: 12 }}>
               <span style={s.fieldLabel}>{L('challengeUntil')}</span>
-              <input type="date" style={{ ...s.input, height: 44 }} value={customDate} onChange={ev => setCustomDate(ev.target.value)} />
+              <input type="date" style={{ ...s.input, height: 44 }} value={customDate} min={dateKey()} onChange={ev => setCustomDate(ev.target.value)} />
             </label>
           )}
         </div>

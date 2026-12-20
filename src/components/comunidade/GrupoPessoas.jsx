@@ -12,10 +12,10 @@ import FolhaRemoverDoGrupo from '../FolhaRemoverDoGrupo'
 import { e, Esqueleto } from './estilos'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { getFriends } from '../../friends/friendsStore'
-import { setMemberRole, inviteFriendToGroup } from '../../groups/groupsStore'
+import { setMemberRole, inviteFriendToGroup, getPendingJoinRequests, respondToJoinRequest } from '../../groups/groupsStore'
 import { plural, invitableFriends, removableMemberIds, canChangeRole, roleErrorKey, visibleMembers, MEMBERS_PAGE, MEMBERS_SEARCH_FROM } from '../../comunidade/comunidadeMath'
 
-const realApi = { friends: getFriends, setRole: setMemberRole, invite: inviteFriendToGroup }
+const realApi = { friends: getFriends, setRole: setMemberRole, invite: inviteFriendToGroup, requests: getPendingJoinRequests, answerRequest: respondToJoinRequest }
 
 export default function GrupoPessoas({ lang, groupId, groupName, members, isModerator, myUserId, createdBy, focusInvite = false, onBack, onChange, api = realApi, blockApi, removeApi }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
@@ -39,6 +39,20 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
     api.friends().then(setFriends).catch(err => { console.error('[grupo] amigos', err); setFriends([]) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // Quem pediu para entrar pelo código do grupo: só o moderador vê e
+  // responde. Antes isso só aparecia no painel do grupo (Perfil), e o
+  // pedido ficava esperando sem ninguém ver.
+  const [requests, setRequests] = useState([])
+  useEffect(() => {
+    if (!isModerator || !api.requests) return
+    api.requests(groupId).then(setRequests).catch(err => console.error('[grupo] pedidos de entrada', err))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupId, isModerator])
+  const answerRequest = (r, accept) => act(r.userId, async () => {
+    await api.answerRequest(groupId, r.userId, accept)
+    setRequests(list => list.filter(x => x.userId !== r.userId))
+    if (accept) onChange?.()
+  })
   // Vindo do "Convidar" do grupo, a tela já abre na parte de convidar.
   useEffect(() => {
     if (focusInvite && friends) inviteRef.current?.scrollIntoView({ block: 'start' })
@@ -68,6 +82,21 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
     <div style={e.screen} data-comunidade="pessoas">
       <Cabecalho lang={lang} title={L('peopleTitle')} sub={`${groupName} · ${t(plural('community.people', members.length).key, { n: members.length }, lang)}`} onBack={onBack} />
       <div style={e.body}>
+        {requests.length > 0 && (
+          <>
+            <h2 style={e.label}>{L('joinRequestsLabel')}</h2>
+            <section style={e.listCard} aria-label={L('joinRequestsLabel')} data-pedidos-de-entrada>
+              {requests.map((r, i) => (
+                <div key={r.userId} style={{ ...e.row, ...(i === requests.length - 1 ? e.rowLast : null) }}>
+                  <span aria-hidden="true" style={e.avatar}>{avatarInitialsOf(r.name).slice(0, 1)}</span>
+                  <span style={e.rowText}><span style={e.rowTitle}>{r.name}</span></span>
+                  <button type="button" style={e.textBtn} disabled={busy === r.userId} onClick={() => answerRequest(r, false)}>{L('joinRequestDecline')}</button>
+                  <button type="button" style={e.small} disabled={busy === r.userId} onClick={() => answerRequest(r, true)}>{L('joinRequestAccept')}</button>
+                </div>
+              ))}
+            </section>
+          </>
+        )}
         {members.length > MEMBERS_SEARCH_FROM && (
           <input
             type="search" value={query} onChange={ev => { setQuery(ev.target.value); setLimit(MEMBERS_PAGE) }}

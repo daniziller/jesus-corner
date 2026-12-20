@@ -156,7 +156,7 @@ export function challengeBoard(challenge, leaderboard, chapterCounts, myUserId) 
 // Os quatro quadros da tela do grupo: Oração, Conversa, Desafio e Pessoas
 // — o número grande e a linha de apoio de cada um. `value` nulo = sem
 // número (nenhum desafio em andamento).
-export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent, members }) {
+export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent, members, otherChallengeTitle = null, joinRequests = 0 }) {
   const open = (prayers ?? []).filter(p => p.status !== 'closed').length
   const talk = (comments ?? []).length
   const moderators = (members ?? []).filter(m => m.role === 'moderator').length
@@ -165,8 +165,13 @@ export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPerce
     { id: 'talk', value: talk, sub: (pinnedNotice ?? '').trim() ? { key: `community.tileTalkPinned${talk === 1 ? 'One' : 'Many'}`, vars: { n: talk } } : plural('community.tileTalk', talk) },
     challenge
       ? { id: 'challenge', value: myPercent ?? 0, percent: true, sub: { key: 'community.tileChallengeName', vars: { name: challenge.name || challenge.books.join(', ') } } }
-      : { id: 'challenge', value: null, sub: { key: 'community.tileChallengeNone', vars: {} } },
-    { id: 'people', value: (members ?? []).length, sub: plural('community.tilePeople', moderators) },
+      // Desafio criado com IA em andamento: sem percentual aqui (as
+      // leituras ficam no Hoje), mas o quadro diz qual é.
+      : otherChallengeTitle
+        ? { id: 'challenge', value: null, sub: { key: 'community.tileChallengeName', vars: { name: otherChallengeTitle } } }
+        : { id: 'challenge', value: null, sub: { key: 'community.tileChallengeNone', vars: {} } },
+    // Para quem modera, pedido de entrada esperando resposta vem antes.
+    { id: 'people', value: (members ?? []).length, sub: joinRequests > 0 ? plural('community.tileRequests', joinRequests) : plural('community.tilePeople', moderators) },
   ]
 }
 
@@ -209,10 +214,13 @@ export const CHALLENGE_DURATIONS = [{ id: '7d', days: 7 }, { id: '14d', days: 14
 
 // O que falta pra propor um desafio (a chave da frase), ou null se está
 // tudo preenchido.
-export function challengeFormError({ name, books, duration, customDate }) {
+// `todayKey` (AAAA-MM-DD do aparelho): a data escolhida não pode já ter
+// passado — o desafio vai até o fim desse dia, então hoje ainda vale.
+export function challengeFormError({ name, books, duration, customDate, todayKey = null }) {
   if (!(name ?? '').trim()) return 'community.challengeNeedsName'
   if (!books || books.length === 0) return 'community.challengeNeedsBook'
   if (duration === 'custom' && !customDate) return 'community.challengeNeedsDate'
+  if (duration === 'custom' && todayKey && customDate < todayKey) return 'community.challengePastDate'
   return null
 }
 

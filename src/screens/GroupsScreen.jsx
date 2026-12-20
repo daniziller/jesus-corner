@@ -6,7 +6,7 @@ import { computeBookChapterCounts } from '../utils/progress'
 import { getFriends, getPendingRequests, respondToFriendRequest } from '../friends/friendsStore'
 import {
   getMyGroups, getPendingGroupInvites, getGroupDetail, createGroup, respondToGroupInvite, leaveGroup,
-  redeemGroupInviteCode, getGroupMemberCounts, leaveGroupWithNewModerator, deleteGroup,
+  redeemGroupInviteCode, getGroupMemberCounts, leaveGroupWithNewModerator, deleteGroup, getPendingJoinRequests,
 } from '../groups/groupsStore'
 import AddFriendsScreen from './AddFriendsScreen'
 import CreateGroupSheet from '../components/CreateGroupSheet'
@@ -244,6 +244,13 @@ function GroupDetailView({ groupId, groupName, readingMode, lang, authUser, hasA
   const myMembership = detail?.members.find(m => m.userId === authUser?.id)
   const isModerator = myMembership?.role === 'moderator'
   const otherMembers = (detail?.members ?? []).filter(m => m.userId !== authUser?.id)
+  // Para quem modera: quantos pediram para entrar pelo código e esperam
+  // resposta (o quadro Pessoas avisa; a resposta é na tela Pessoas).
+  const [joinRequests, setJoinRequests] = useState(0)
+  useEffect(() => {
+    if (!isModerator) { setJoinRequests(0); return }
+    getPendingJoinRequests(groupId).then(list => setJoinRequests(list.length)).catch(() => {})
+  }, [groupId, isModerator, reloadKey, view])
 
   // Quem sai sendo a única moderadora escolhe outra pessoa pra assumir, ou
   // apaga o grupo — nunca deixa o grupo sem moderador. Sem mais ninguém no
@@ -323,7 +330,7 @@ function GroupDetailView({ groupId, groupName, readingMode, lang, authUser, hasA
         <GrupoInicio
           lang={lang} groupId={groupId} groupName={groupName} readingMode={readingMode}
           members={detail.members} pinnedNotice={detail.pinnedNotice} todaySession={todaySession}
-          myUserId={authUser?.id} chapterCounts={BOOK_CHAPTER_COUNTS}
+          myUserId={authUser?.id} chapterCounts={BOOK_CHAPTER_COUNTS} joinRequests={joinRequests}
           onBack={onBack}
           onInvite={() => setView('invite')}
           onOpen={setView}

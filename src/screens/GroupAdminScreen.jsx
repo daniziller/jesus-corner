@@ -23,6 +23,7 @@ import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
+import FolhaDeConfirmacao from '../components/FolhaDeConfirmacao'
 import {
   getGroupDetail, getPendingJoinRequests, updateGroupInfo, setGroupPinnedNotice,
 } from '../groups/groupsStore'
@@ -90,20 +91,13 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
 
   // Encerra o desafio com IA em andamento (o de livros se encerra na aba
   // Desafio do grupo) — libera o grupo para um novo.
+  // A confirmação é a folha do app (FolhaDeConfirmacao), que espera a
+  // gravação e avisa se ela falhar — antes eram as caixas do navegador.
   async function handleEndChallenge() {
-    if (!anyChallenge || endingChallenge) return
-    if (!window.confirm(L('endChallengeConfirm', { title: anyChallenge.title }))) return
-    setEndingChallenge(true)
-    try {
-      await endGroupChallenge(anyChallenge.id)
-      setChallenge(null)
-      setAnyChallenge(null)
-    } catch (err) {
-      console.error('Failed to end group challenge', err)
-      window.alert(L('endChallengeError'))
-    } finally {
-      setEndingChallenge(false)
-    }
+    await endGroupChallenge(anyChallenge.id)
+    setChallenge(null)
+    setAnyChallenge(null)
+    setEndingChallenge(false)
   }
 
   useEffect(() => {
@@ -404,7 +398,7 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
             {anyChallenge.kind === 'ai' && (
               <>
                 {' '}
-                <button type="button" disabled={endingChallenge} onClick={handleEndChallenge} style={{ border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', textDecoration: 'underline', cursor: 'pointer' }}>
+                <button type="button" onClick={() => setEndingChallenge(true)} style={{ border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', textDecoration: 'underline', cursor: 'pointer' }}>
                   {L('endChallengeBtn')}
                 </button>
               </>
@@ -417,6 +411,12 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
         <button type="button" disabled={!!anyChallenge} style={{ ...styles.footerPrimaryBtn, ...(anyChallenge ? { opacity: 0.45, cursor: 'default' } : null) }} onClick={() => onNavigate?.('createChallenge')}>{L('createChallengeBtn')}</button>
       </div>
 
+      {endingChallenge && anyChallenge && (
+        <FolhaDeConfirmacao
+          lang={lang} title={L('endChallengeConfirm', { title: anyChallenge.title })} confirmLabel={L('endChallengeBtn')}
+          onClose={() => setEndingChallenge(false)} onConfirm={handleEndChallenge}
+        />
+      )}
       {editOpen && (
         <EditGroupSheet
           L={L} name={editName} description={editDescription} saving={savingInfo} error={saveError}

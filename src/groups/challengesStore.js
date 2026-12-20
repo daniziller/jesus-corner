@@ -125,6 +125,12 @@ export async function recordChallengeProgress(challengeId, newKeys) {
   const userId = await getUserId()
   if (!userId) return
 
+  // add_challenge_progress (migration 0118) soma no banco, numa instrução
+  // só: ler, juntar e gravar daqui perdia capítulo quando dois eram
+  // marcados em seguida. Sem a função (banco antes da 0118), o jeito antigo.
+  const { error: rpcError } = await supabase.rpc('add_challenge_progress', { p_challenge_id: challengeId, p_keys: newKeys })
+  if (!rpcError) return
+
   const { data: row, error: fetchError } = await supabase
     .from('reading_challenge_progress')
     .select('completed_keys')

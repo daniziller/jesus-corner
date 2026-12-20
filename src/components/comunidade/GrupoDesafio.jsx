@@ -1,7 +1,8 @@
 // GrupoDesafio.jsx — os desafios de leitura de um grupo: cada desafio em
 // andamento com o progresso da pessoa e o placar ("quem está onde"),
 // propor um desafio e os desafios anteriores. Moderador pode concluir um
-// desafio antes do prazo. Um grupo pode ter mais de um em andamento.
+// desafio antes do prazo. O grupo tem um desafio por vez (0112): com um
+// desafio criado com IA em andamento, a tela diz qual é e onde ele aparece.
 import { useEffect, useState } from 'react'
 import { t } from '../../i18n'
 import AppIcon from '../../icons/AppIcon'
@@ -60,7 +61,15 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
           schedule={groupSchedule} readingWithThisGroup={readingWithThisGroup} onReadTogether={onReadTogether} onChanged={onGoalChanged} {...(goalApi ? { api: goalApi } : {})}
         />
         {items === null && <Esqueleto heights={[230, 250]} />}
-        {items && active.length === 0 && <section style={e.card} data-desafio="nenhum"><p style={e.empty}>{L('challengeNone')}</p></section>}
+        {items && active.length === 0 && !current && <section style={e.card} data-desafio="nenhum"><p style={e.empty}>{L('challengeNone')}</p></section>}
+        {/* Desafio criado com IA (painel do moderador): as leituras de cada dia ficam no Hoje. */}
+        {items && active.length === 0 && current && (
+          <section style={e.inkCard} data-desafio="no-hoje">
+            <p style={e.inkLabel}>{L('challengeRunning')}</p>
+            <p style={s.title}>{current.title}</p>
+            <p style={s.meta}>{L('challengeInToday')}</p>
+          </section>
+        )}
 
         {active.map(({ challenge, leaderboard }) => {
           const board = challengeBoard(challenge, leaderboard, chapterCounts, myUserId)

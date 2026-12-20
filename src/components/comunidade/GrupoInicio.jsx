@@ -18,6 +18,7 @@ import { prayedTodayIds } from '../../pedidos/pedidosMath'
 import { dateKey } from '../../utils/dateKey'
 import { getComments } from '../../groups/commentsStore'
 import { getChallengesForGroup, getChallengeLeaderboard } from '../../groups/challengesStore'
+import { getGroupActiveChallenge } from '../../groups/groupChallengesStore'
 import { orarPor } from '../../pedidos/orei'
 import { plural, todayReading, readingProgress, challengeBoard, groupTiles, markPrayed } from '../../comunidade/comunidadeMath'
 
@@ -41,11 +42,12 @@ const realApi = {
   comments: getComments,
   challenges: getChallengesForGroup,
   leaderboard: getChallengeLeaderboard,
+  current: getGroupActiveChallenge,
   pray: orarPor,
 }
 
 export default function GrupoInicio({
-  lang, groupId, groupName, readingMode, members, pinnedNotice, todaySession, myUserId, chapterCounts,
+  lang, groupId, groupName, readingMode, members, pinnedNotice, todaySession, myUserId, chapterCounts, joinRequests = 0,
   onBack, onInvite, onOpen, onWrite, onOpenRoom, onLeave, api = realApi,
 }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
@@ -55,6 +57,7 @@ export default function GrupoInicio({
   const [prayers, setPrayers] = useState(null)
   const [comments, setComments] = useState(null)
   const [challenge, setChallenge] = useState(undefined) // undefined = buscando; null = nenhum em andamento
+  const [otherChallenge, setOtherChallenge] = useState(null)
   const [writeOpen, setWriteOpen] = useState(false)
 
   const reading = todayReading(todaySession)
@@ -72,6 +75,9 @@ export default function GrupoInicio({
     api.challenges(groupId).then(async list => {
       const active = list.find(c => c.active) ?? null
       const board = active ? challengeBoard(active, await api.leaderboard(active.id), chapterCounts, myUserId) : null
+      // Sem desafio de livros, pode haver um criado com IA em andamento.
+      const other = active ? null : await Promise.resolve(api.current?.(groupId) ?? null).catch(() => null)
+      if (alive) setOtherChallenge(other?.title ?? null)
       if (alive) setChallenge(active ? { ...active, myPercent: board.mine?.percent ?? 0 } : null)
     }).catch(err => { console.error('[grupo] desafio', err); if (alive) setChallenge(null) })
     return () => { alive = false }
@@ -79,7 +85,7 @@ export default function GrupoInicio({
   }, [groupId])
 
   const ready = prayers !== null && comments !== null && challenge !== undefined
-  const tiles = groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent: challenge?.myPercent, members })
+  const tiles = groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent: challenge?.myPercent, members, otherChallengeTitle: otherChallenge, joinRequests })
   const progress = readingProgress(roomStats)
   // O pedido mais recente ainda aberto e o recado mais recente (os recados
   // chegam do mais antigo pro mais novo).

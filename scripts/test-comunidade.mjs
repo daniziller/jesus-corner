@@ -80,6 +80,12 @@ check('sem amigos: fileira vazia', friendTiles(null), { tiles: [], total: 0 })
 // ── O grupo ──
 check('leitura de hoje: o trecho com capítulo', todayReading({ book: 'João', bookEn: 'John', chStart: 3, chEnd: 4, type: 'reading' }), { book: 'João', bookEn: 'John', chStart: 3, chEnd: 4 })
 check('…reflexão de fim de livro, "escolha os textos" e dia sem leitura não abrem sala', [todayReading({ book: 'João', type: 'reflection' }), todayReading({ needsThemePick: true }), todayReading(null), todayReading({ book: 'João', chStart: null })], [null, null, null, null])
+// Revisão de 2026-12-20: desafio criado com IA em andamento, pedidos de
+// entrada e data do desafio.
+check('quadro Desafio: sem desafio de livros mas com um de IA, diz qual é', groupTiles({ prayers: [], comments: [], members: [], challenge: null, otherChallengeTitle: '7 dias em Salmos' })[2], { id: 'challenge', value: null, sub: { key: 'community.tileChallengeName', vars: { name: '7 dias em Salmos' } } })
+check('quadro Pessoas: pedido de entrada esperando vem antes dos moderadores', groupTiles({ prayers: [], comments: [], members: [{ role: 'moderator' }], challenge: null, joinRequests: 2 })[3].sub, { key: 'community.tileRequestsMany', vars: { n: 2 } })
+check('desafio com data que já passou é recusado', challengeFormError({ name: 'x', books: ['Rute'], duration: 'custom', customDate: '2026-12-19', todayKey: '2026-12-20' }), 'community.challengePastDate')
+check('desafio até hoje ainda vale (vai até o fim do dia)', challengeFormError({ name: 'x', books: ['Rute'], duration: 'custom', customDate: '2026-12-20', todayKey: '2026-12-20' }), null)
 check('quantos já leram hoje, e a barra', readingProgress({ members: 12, completed: 5 }), { done: 5, total: 12, percent: 42 })
 check('…sem números (ou grupo vazio), nada', [readingProgress(null), readingProgress({ members: 0, completed: 0 })], [null, null])
 check('…nunca passa do total', readingProgress({ members: 3, completed: 9 }).done, 3)
