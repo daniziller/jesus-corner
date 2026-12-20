@@ -1,14 +1,11 @@
-// groupPlansStore.js — Plano do grupo (quadro 22d): o moderador monta um
-// plano (ver src/groups/groupBookPlan.js) e envia pro grupo; membros
-// recebem como convite e podem aceitar/recusar (nunca trocam a leitura sem
-// saber — ver README, "Duas regras de produto"). Aceitar seta
-// activeAltPlan tipo 'group' (ver src/plan/activePlanStore.js/App.jsx) —
-// daí pra frente funciona como qualquer outro plano alternativo (mesmo
-// mecanismo de src/plan/resolveActivePlan.js).
+// groupPlansStore.js — Plano do grupo (quadro 22d): um livro enviado pelo
+// moderador como convite, que cada membro aceitava ou recusava. Plano novo
+// não se envia mais — ler junto é a meta de leitura do grupo
+// (groupGoalStore.js). Fica aqui o que mantém funcionando os planos já
+// enviados: convites pendentes, aceitos (activeAltPlan tipo 'group', ver
+// src/plan/resolveActivePlan.js) e o último plano, para o painel.
 import { supabase } from '../lib/supabaseClient'
 import { getSessionUserId } from '../lib/sessionUser'
-import { authHeaders } from '../lib/authHeaders'
-import { apiUrl } from '../lib/apiUrl'
 
 function getUserId() {
   return getSessionUserId()
@@ -106,37 +103,10 @@ export async function getLatestGroupPlan(groupId) {
   return { ...plan, memberCounts: counts, totalMembers: (members ?? []).length }
 }
 
-// Envia o plano montado (ver buildGroupPlan) pro grupo — cria a linha e já
-// convida todo mundo (o próprio moderador entra aceito, ver
-// send_group_reading_plan na migração). Devolve o plano criado (com id).
-export async function sendGroupReadingPlan({ groupId, book, bookEn, title, overview, weeks, passages, startsAt }) {
-  const { data, error } = await supabase.rpc('send_group_reading_plan', {
-    target_group_id: groupId, book, book_en: bookEn, title, overview,
-    weeks, passages, starts_at: startsAt,
-  })
-  if (error) throw new Error(error.message)
-  return data
-}
-
 // Aceita ou recusa um convite de plano do grupo pendente. Não mexe em
 // activeAltPlan (isso é decisão de quem chama, ver App.jsx) — só grava a
 // resposta.
 export async function respondToGroupReadingPlan(planId, accept) {
   const { error } = await supabase.rpc('respond_to_group_reading_plan', { target_plan_id: planId, accept })
   if (error) throw new Error(error.message)
-}
-
-// Sugestão de "pergunta da semana" (22d) — GET com o token, cacheado no
-// servidor (mesmo espírito de fetchReflectionQuestions em
-// src/aiChat/reflectionQuestionsStore.js): a pergunta sugerida é igual pra
-// quem abrir o mesmo capítulo, o líder sempre revisa/edita antes de
-// publicar (ver README, "a voz na Comunidade continua humana") — falha
-// aqui não trava o fluxo, GroupPlanProposalScreen só deixa o campo vazio
-// pra escrever na mão.
-export async function fetchWeeklyQuestionSuggestion({ book, chStart, chEnd, lang }) {
-  const params = new URLSearchParams({ book, chStart: String(chStart), chEnd: String(chEnd ?? chStart), lang: lang === 'en' ? 'en' : 'pt' })
-  const res = await fetch(apiUrl(`/api/suggest-weekly-question?${params}`), { headers: await authHeaders() })
-  if (!res.ok) throw new Error(`request_failed_${res.status}`)
-  const body = await res.json()
-  return body.question
 }

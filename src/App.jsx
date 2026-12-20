@@ -54,7 +54,6 @@ import CreateStudyScreen from './screens/CreateStudyScreen'
 import StudyProposalScreen from './screens/StudyProposalScreen'
 import CreateAiStudyScreen from './screens/CreateAiStudyScreen'
 import StudyProposalNewScreen from './screens/StudyProposalNewScreen'
-import GroupPlanProposalScreen from './screens/GroupPlanProposalScreen'
 import GroupPlanReaderScreen from './screens/GroupPlanReaderScreen'
 import ChronologicalPlanScreen from './screens/ChronologicalPlanScreen'
 import JourneyScreen from './screens/JourneyScreen'
@@ -188,9 +187,8 @@ import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
 import { joinGroupReading, leaveGroupReading, groupSchedule, groupQueueOutdated, groupGoalBooks } from './groups/groupGoalMath'
 import {
   getMyPendingGroupPlanInvites, getMyAcceptedGroupPlans,
-  sendGroupReadingPlan, respondToGroupReadingPlan,
+  respondToGroupReadingPlan,
 } from './groups/groupPlansStore'
-import { setRoomQuestion } from './groups/chapterRoomStore'
 import { getPendingFriendRequestsCount, sendFriendRequestByUserId } from './friends/friendsStore'
 import { getMyProfile } from './profile/profileStore'
 import { getMySubscription, isPremiumActive } from './billing/subscriptionStore'
@@ -978,11 +976,6 @@ export default function App() {
   // ficam à parte, só pro banner de GroupsScreen (ver refreshGroupPlans).
   const [groupPlans, setGroupPlans] = useState([])
   const [pendingGroupPlanInvites, setPendingGroupPlanInvites] = useState([])
-  // Plano de grupo recém-montado em CreateStudyScreen.jsx (formato "Para o
-  // grupo"), ainda não enviado — vive só entre montar e decidir em
-  // GroupPlanProposalScreen.jsx (22d: "Enviar para o grupo"). Null fora
-  // dessa janela — mesmo padrão de generatedStudyPlan acima.
-  const [generatedGroupPlan, setGeneratedGroupPlan] = useState(null)
   // Plano de grupo aberto pelo painel do moderador (o último enviado ao
   // grupo dele) — que pode não ser o plano ativo da pessoa, nem um que ela
   // aceitou. null = o leitor mostra o plano de grupo ativo dela.
@@ -2428,16 +2421,6 @@ export default function App() {
   // Livro, 100% local) mas ainda não salva nada; StudyProposalScreen
   // mostra a proposta e só aqui, na decisão final, o plano vira real.
   function reviewGeneratedStudy(plan) {
-    // Formato "Para o grupo" segue pra 22d (GroupPlanProposalScreen), não
-    // pra 22b — proposta/envio de plano de grupo é um fluxo bem diferente
-    // (pergunta da semana, convite pra cada membro), mas nasce do MESMO
-    // botão "Criar"/CreateStudyScreen.jsx, então reaproveita o mesmo
-    // callback onGenerated em vez de duplicar a tela inteira.
-    if (plan.format === 'group') {
-      setGeneratedGroupPlan(plan)
-      goToTab('groupPlanProposal')
-      return
-    }
     setGeneratedStudyPlan(plan)
     goToTab('studyProposal')
   }
@@ -2812,34 +2795,6 @@ export default function App() {
     await selectActiveStudy(saved.id)
     setAiStudyDraft(null)
     goToStudyOrFallback(saved) // mesmo motivo de handleStartAiStudy acima
-  }
-
-  // "Enviar para o grupo" (22d) — grava o plano de verdade (RPC
-  // send_group_reading_plan já convida todo mundo e já entra o próprio
-  // moderador 'accepted', ver migração) e publica a pergunta da 1ª semana
-  // (se a pessoa deixou uma) na sala do capítulo dessa semana — mesmo
-  // mecanismo de sempre (setRoomQuestion, ver ChapterRoomScreen.jsx),
-  // então a pergunta já aparece em 17a sem nenhum código novo lá.
-  async function sendGeneratedGroupPlan(plan, question) {
-    if (!authUser) return
-    // dateKey() (data local), não toISOString() (UTC) — depois das 21h no
-    // Brasil o plano começava "amanhã" (varredura 2026-10-25).
-    const startsAt = dateKey()
-    const created = await sendGroupReadingPlan({
-      groupId: plan.groupId, book: plan.book, bookEn: plan.bookEn, title: plan.title,
-      overview: plan.overview ?? null, weeks: plan.weeks, passages: plan.passages, startsAt,
-    })
-    const firstWeek = plan.weeks[0]
-    if (question?.trim() && firstWeek) {
-      await setRoomQuestion(plan.groupId, plan.book, firstWeek.chStart, question.trim())
-        .catch(err => console.error('Failed to publish weekly question', err))
-    }
-    setGeneratedGroupPlan(null)
-    // O próprio moderador já nasce 'accepted' no envio — reflete isso na
-    // hora (troca a leitura de hoje), sem esperar um refetch pra saber.
-    selectActivePlan({ type: 'group', planId: created.id })
-    refreshSocialState()
-    goToTab('routine')
   }
 
   // "Aceitar"/"Recusar" um convite de plano do grupo (banner em
@@ -4327,7 +4282,7 @@ export default function App() {
     // por mecanismo). Conta admin nunca esgota (mesma isenção do servidor).
     createAiStudy: !session.hasAI
       ? <PremiumRequired feature="ai" lang={session.lang} onNavigate={navigateTo} />
-      : <CreateAiStudyScreen session={session} quota={isAdmin ? { ...studyQuota([]), exhausted: false } : studyQuota([...aiStudies, ...themePlans], studyGenerations)} onBack={goBack} onGeneratePersonal={handleGeneratePersonalStudy} onGeneratedGroup={plan => { setGeneratedGroupPlan(plan); goToTab('groupPlanProposal') }} />,
+      : <CreateAiStudyScreen session={session} quota={isAdmin ? { ...studyQuota([]), exhausted: false } : studyQuota([...aiStudies, ...themePlans], studyGenerations)} onBack={goBack} onGeneratePersonal={handleGeneratePersonalStudy} />,
     studyProposalNew: !aiStudyDraft
       ? null
       : <StudyProposalNewScreen
@@ -4394,12 +4349,9 @@ export default function App() {
           onPause={() => { selectActiveStudy(null); goBack() }}
           onSwitchStudy={() => goToTab('addStudy')}
         />,
-    // Etapa 10 (22d) — proposta e envio de um plano de grupo (só quem
-    // modera chega aqui, ver CreateStudyScreen.jsx), e o leitor dele depois
-    // de aceito (aberto por "Continuar sessão", ver continueToday).
-    groupPlanProposal: generatedGroupPlan
-      ? <GroupPlanProposalScreen session={session} authUser={authUser} plan={generatedGroupPlan} onBack={goBack} onSend={sendGeneratedGroupPlan} />
-      : null,
+    // Leitor do plano de grupo já aceito (aberto por "Continuar sessão",
+    // ver continueToday). Plano de grupo novo não se envia mais: ler junto
+    // é a meta de leitura do grupo (groupGoalMath.js).
     // null quando não há plano (ex: o moderador trocou o próprio plano):
     // o goBack pula a entrada em vez de voltar pra uma tela vazia.
     groupPlanReader: (() => {
@@ -4551,7 +4503,7 @@ export default function App() {
     // 42i "Painel do grupo" (handoff-admin-42, Bloco 2) — substitui a 19c
     // antiga por inteiro (README do pacote). Alcançada pela folha do
     // Perfil ou pelo cabeçalho do grupo em Comunidade.
-    groupAdmin: <GroupAdminScreen session={session} authUser={authUser} myGroup={myModeratorGroup} moderatedGroups={moderatedGroups} onSwitchGroup={setAdminGroupId} onBack={goBack} onNavigate={navigateTo} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenReportedMessages={groupId => { setReportedMessageGroupId(groupId); goToTab('reportedMessage') }} onOpenMembers={groupId => { setGroupMembersGroupId(groupId); goToTab('groupMembers') }} onOpenReadingActivity={groupId => { setGroupReadingActivityGroupId(groupId); goToTab('groupReadingActivity') }} onOpenGroupPlan={plan => { setReaderGroupPlan(plan); goToTab('groupPlanReader') }} />,
+    groupAdmin: <GroupAdminScreen session={session} authUser={authUser} myGroup={myModeratorGroup} moderatedGroups={moderatedGroups} onSwitchGroup={setAdminGroupId} onBack={goBack} onNavigate={navigateTo} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenReportedMessages={groupId => { setReportedMessageGroupId(groupId); goToTab('reportedMessage') }} onOpenMembers={groupId => { setGroupMembersGroupId(groupId); goToTab('groupMembers') }} onOpenReadingActivity={groupId => { setGroupReadingActivityGroupId(groupId); goToTab('groupReadingActivity') }} onOpenGroupPlan={plan => { setReaderGroupPlan(plan); goToTab('groupPlanReader') }} onGoalChanged={() => setGroupGoalVersion(n => n + 1)} />,
     // Mensagem denunciada (handoff-admin-42, 42l) — fila do admin do grupo.
     reportedMessage: reportedMessageGroupId
       ? <ReportedMessageScreen session={session} groupId={reportedMessageGroupId} onBack={goBack} />
@@ -4648,7 +4600,7 @@ export default function App() {
     { target: '[data-tour="reader-tools"]', title: T('readerToolsTitle'), body: T('readerToolsBody') },
     { target: '[data-tour="reader-conclude"]', title: T('readerConcludeTitle'), body: T('readerConcludeBody') },
   ] : [])
-  const navHidden = immersiveReading || (activeTab === 'notes' && libraryPastRoot) || ['adjustPlan', 'readingOrganize', 'studyOrganize', 'metrics', 'metricsBlocks', 'aiSettings', 'contact', 'blockedPeople', 'applicationPhrases', 'suaBiblia', 'conquistas', 'familia', 'novaConquista', 'livroCompleto', 'trilha', 'mapaTrilha', 'novaParada', 'estante', 'selo', 'seuPlano', 'readingGoal', 'chapterRoom', 'sermonNote', 'verseNote', 'monthRecap', 'prayer', 'prayerRequestDetail', 'blessing', 'readingChoice', 'physicalReading', 'readingSummary', 'reflection', 'routineComplete', 'language', 'appearance', 'groupAdmin', 'createStudy', 'studyProposal', 'createAiStudy', 'studyProposalNew', 'groupPlanProposal', 'weeklySummaryNumbers', 'weeklySummaryText', 'weeklySummaryPrayerGroup', 'admin', 'groupMessages', 'publicStudies', 'studyDay', 'studyDayComplete', 'studyDetail', 'studyComplete', 'handsFree'].includes(activeTab)
+  const navHidden = immersiveReading || (activeTab === 'notes' && libraryPastRoot) || ['adjustPlan', 'readingOrganize', 'studyOrganize', 'metrics', 'metricsBlocks', 'aiSettings', 'contact', 'blockedPeople', 'applicationPhrases', 'suaBiblia', 'conquistas', 'familia', 'novaConquista', 'livroCompleto', 'trilha', 'mapaTrilha', 'novaParada', 'estante', 'selo', 'seuPlano', 'readingGoal', 'chapterRoom', 'sermonNote', 'verseNote', 'monthRecap', 'prayer', 'prayerRequestDetail', 'blessing', 'readingChoice', 'physicalReading', 'readingSummary', 'reflection', 'routineComplete', 'language', 'appearance', 'groupAdmin', 'createStudy', 'studyProposal', 'createAiStudy', 'studyProposalNew', 'weeklySummaryNumbers', 'weeklySummaryText', 'weeklySummaryPrayerGroup', 'admin', 'groupMessages', 'publicStudies', 'studyDay', 'studyDayComplete', 'studyDetail', 'studyComplete', 'handsFree'].includes(activeTab)
   const isAdminScreen = activeTab === 'admin'
 
   // Pill flutuante global (pedido dela, 2026-10-22) — qual relógio (se
