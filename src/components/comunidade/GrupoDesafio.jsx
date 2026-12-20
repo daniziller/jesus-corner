@@ -12,16 +12,20 @@ import { e, Esqueleto } from './estilos'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { bookNameFor } from '../../utils/progress'
 import { createChallenge, getChallengesForGroup, getChallengeLeaderboard, completeChallenge } from '../../groups/challengesStore'
+import { getGroupActiveChallenge } from '../../groups/groupChallengesStore'
 import { plural, challengeBoard, daysLeft, nextChallengeChapter, pastChallengeSummary } from '../../comunidade/comunidadeMath'
 
 const ROWS_SHOWN = 4
-const realApi = { list: getChallengesForGroup, board: getChallengeLeaderboard, complete: completeChallenge, create: createChallenge }
+const realApi = { list: getChallengesForGroup, board: getChallengeLeaderboard, complete: completeChallenge, create: createChallenge, current: getGroupActiveChallenge }
 
 export default function GrupoDesafio({ lang, groupId, groupName, isModerator, myUserId, chapterCounts, blocks, onBack, onOpenBible, api = realApi }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const say = piece => t(piece.key, piece.vars, lang)
   // null enquanto carrega; depois, [{ challenge, leaderboard }].
   const [items, setItems] = useState(null)
+  // O desafio em andamento do grupo, de qualquer tipo (o de livros desta
+  // tela ou o criado com IA): o grupo tem um por vez.
+  const [current, setCurrent] = useState(null)
   const [proposing, setProposing] = useState(false)
   const [completing, setCompleting] = useState(null)
   const [expanded, setExpanded] = useState([])
@@ -29,6 +33,7 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
   async function reload() {
     try {
       const list = await api.list(groupId)
+      setCurrent(await Promise.resolve(api.current?.(groupId) ?? null).catch(() => null))
       setItems(await Promise.all(list.map(async challenge => ({ challenge, leaderboard: await api.board(challenge.id) }))))
     } catch (err) {
       console.error('[grupo] desafios', err)
@@ -113,12 +118,16 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
           )
         })}
 
-        {items && (
+        {items && (active.length > 0 || current ? (
+          <p style={{ ...e.empty, margin: '4px 2px 0' }} data-desafio="um-por-vez">
+            {L('challengeOneAtATime', { title: current?.title || active[0]?.challenge.name || (active[0] ? books(active[0].challenge) : '') })}
+          </p>
+        ) : (
           <button type="button" style={{ ...e.secondary, marginTop: 4 }} onClick={() => setProposing(true)}>
             <AppIcon name="Plus" size={16} strokeWidth={2.4} color="var(--bento-ink)" />
-            {L(active.length === 0 ? 'proposeFirst' : 'proposeAnother')}
+            {L('proposeFirst')}
           </button>
-        )}
+        ))}
 
         {past.length > 0 && (
           <>

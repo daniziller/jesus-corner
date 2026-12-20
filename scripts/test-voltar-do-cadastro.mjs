@@ -1,5 +1,5 @@
 // Voltar do cadastro não refaz o questionário inicial (A-x4 da varredura):
-// as respostas voltam para o OnboardingFlow, que reabre no resultado; e uma
+// as respostas voltam para o OnboardingFlow, que reabre na última parada (planos); e uma
 // escolha anterior (plano cronológico, livro de início) não sobra quando a
 // pessoa muda de ideia.
 // node scripts/test-voltar-do-cadastro.mjs
@@ -44,10 +44,11 @@ const app = ler('src/App.jsx')
 check('Voltar no cadastro guarda as respostas', /onBack=\{\(\) => \{ setOnboardingDraft\(pendingSignupAnswers\); setPendingSignupAnswers\(null\) \}\}/.test(app), true)
 check('o questionário recebe as respostas; voltar às boas-vindas descarta', [/initialAnswers=\{onboardingDraft\}/.test(app), /onBack=\{\(\) => \{ setOnboardingDraft\(null\); setWelcomeDone\(false\) \}\}/.test(app)], [true, true])
 const flow = ler('src/screens/OnboardingFlow.jsx')
-check('com respostas, abre direto no resultado', /useState\(initial\.restored \? STEPS\.indexOf\('result'\) : 0\)/.test(flow), true)
-check('cada pergunta começa com a resposta guardada', ['history', 'pains', 'prayerMinutes', 'readingMinutes', 'reflectionMinutes', 'reminderKey', 'weeklyDays', 'startChoice'].filter(k => !flow.includes(`useState(initial.${k})`)), [])
-check('o resultado tem Voltar para rever as respostas', /<ResultScreen [^>]*onBack=\{back\}/.test(flow) && /style=\{s\.resultBack\} onClick=\{onBack\}[^>]*data-voltar=""/.test(flow), true)
-check('voltando do cadastro, o resultado não é contado de novo no funil', /const skipFirstTrack = useRef\(initial\.restored\)/.test(flow), true)
+check('com respostas, abre direto na última parada (planos)', /useState\(initial\.restored \? STEPS\.indexOf\('plans'\) : 0\)/.test(flow), true)
+check('cada pergunta começa com a resposta guardada', ['pains', 'readingMinutes', 'weeklyDays', 'startChoice'].filter(k => !flow.includes(`useState(initial.${k})`)), [])
+check('oração e reflexão guardadas não se perdem', [flow.includes('const prayerMinutes = initial.prayerMinutes'), flow.includes('const reflectionMinutes = initial.reflectionMinutes')], [true, true])
+check('a tela de planos tem Voltar para rever as respostas', /<OnboardingPlans .*onBack=\{back\} \/>/.test(flow), true)
+check('voltando do cadastro, a parada não é contada de novo no funil', /const skipFirstTrack = useRef\(initial\.restored\)/.test(flow), true)
 
 // ── Escolha anterior não sobra ──────────────────────────────────────────
 const finish = app.slice(app.indexOf('async function finishOnboarding'), app.indexOf('async function applyPendingReminder'))

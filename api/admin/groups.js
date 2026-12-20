@@ -11,6 +11,7 @@
 // lendo). Qualquer um dos dois sinaliza; o texto explica qual foi.
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../_lib/adminAuth.js'
+import { userLanguage } from '../_lib/userLang.js'
 import { fetchAllPaged } from '../_lib/paged.js'
 
 export const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
@@ -167,8 +168,9 @@ async function performAction(req, res, callerId) {
     if (!(message ?? '').trim()) return res.status(400).json({ error: 'missing_message' })
     const { data: mod } = await supabaseAdmin.from('reading_group_members').select('user_id').eq('group_id', groupId).eq('role', 'moderator').eq('status', 'joined').limit(1).maybeSingle()
     if (!mod) return res.status(404).json({ error: 'admin_not_found' })
+    const en = await userLanguage(supabaseAdmin, mod.user_id) === 'en'
     const { error } = await supabaseAdmin.from('notifications').insert({
-      user_id: mod.user_id, type: 'master_message', title: 'Mensagem da equipe do Jesus Corner', body: message.trim(),
+      user_id: mod.user_id, type: 'master_message', title: en ? "Message from the Jesus' Corner team" : 'Mensagem da equipe do Jesus Corner', body: message.trim(),
     })
     if (error) return res.status(500).json({ error: 'send_failed' })
     return res.status(200).json({ ok: true })

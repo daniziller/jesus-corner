@@ -20,9 +20,10 @@ import { getPrayerMethod } from '../prayer/prayerMethodStore'
 import { getReflectionMethod } from '../reflection/reflectionMethodStore'
 import { getReadingClockPrefs } from '../reading/readingClockPrefsStore'
 import { getMyReminderSchedule } from '../notifications/pushStore'
-import { computeProjection } from '../plan/readingProjection'
+import { computeProjection, formatYearsMonths } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
 import { activeGoal, computeGoal, goalMonthLabel, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
+import { planPace } from '../plan/readingTimes'
 import { WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
 import { loadActiveStudy } from '../meuPlano/activeStudy'
 import WeekdayChipRow from '../components/WeekdayChipRow'
@@ -108,7 +109,17 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   const draft = draftState?.draft ?? null
   const hasActiveStudy = !!activeStudy
   const changes = useMemo(() => (saved && draft ? diffPlans(saved, draft, lang) : []), [saved, draft, lang])
-  const mins = useMemo(() => (draft ? weekMinutes(draft, hasActiveStudy) : null), [draft, hasActiveStudy])
+  // O ritmo da leitura (média de um dia comum) aparece só no texto do passo.
+  // As colunas da semana somam os minutos ESCOLHIDOS em cada passo — os
+  // mesmos números dos cartões abaixo e do total "por semana" do rodapé.
+  const readingPace = useMemo(
+    () => (draft?.enabled.reading && !hasNoPlan ? planPace({ cap: draft.minutes.reading, goal, completedSet, books: session.planBooks ?? null }) : null),
+    [draft?.enabled.reading, draft?.minutes.reading, hasNoPlan, goal, completedSet, session.planBooks],
+  )
+  const mins = useMemo(
+    () => (draft ? weekMinutes(draft, hasActiveStudy) : null),
+    [draft, hasActiveStudy],
+  )
   const proj = draft && draft.enabled.reading && !hasNoPlan
     ? computeProjection({ completedSet, readingMinutesPerDay: draft.minutes.reading, weeklyDays: draft.stepDays.reading, lang, books: session.planBooks })
     : null
@@ -174,7 +185,12 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   // Texto de apoio de QUANTO TEMPO (HANDOFF §12.3).
   function timeHint(key) {
     if (key === 'prayer') return draft.prayerMethod === 'acts' ? stageMinutes(draft.minutes.prayer, lang) : null
-    if (key === 'reading') return pace ? chaptersApprox(chaptersPerSession(pace.wordsPerMinute, draft.minutes.reading, AVG_WORDS_PER_CHAPTER), lang) : null
+    if (key === 'reading') {
+      if (pace) return chaptersApprox(chaptersPerSession(pace.wordsPerMinute, draft.minutes.reading, AVG_WORDS_PER_CHAPTER), lang)
+      // O número ao lado é o TETO: a leitura fecha no fim do capítulo, então
+      // um dia comum dá um pouco menos — e é a média que as outras telas mostram.
+      return readingPace && readingPace.average < draft.minutes.reading ? P('ajReadingAvg', { avg: readingPace.average }) : null
+    }
     if (key === 'reflection') return draft.reflectionMethod === 'questions' ? P('ajQuestionsHint') : null
     return null
   }
@@ -303,8 +319,11 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                       <p style={s.sectionTitle}>{P('ajHowLong')}</p>
                       {key === 'reading' && goal ? (
                         <div style={s.timeRow}>
-                          <span style={s.timeHint}>{P('ajGoalHint')}</span>
-                          <span style={s.stepValue}><span style={s.stepNum}>{draft.minutes.reading}</span><span style={s.stepUnit}> min</span></span>
+                          <span style={s.timeHint}>
+                            {P('ajGoalHint')}
+                            {readingPace && readingPace.longest > readingPace.average ? ` ${P('ajGoalLongest', { max: readingPace.longest })}` : ''}
+                          </span>
+                          <span style={s.stepValue}><span style={s.stepNum}>{readingPace?.average ?? draft.minutes.reading}</span><span style={s.stepUnit}> {P('ajMinAvg')}</span></span>
                         </div>
                       ) : (
                       <div style={s.timeRow}>
@@ -320,6 +339,15 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                         </div>
                       </div>
                       )}
+                      {/* A previsão de término, refeita a cada toque no tempo
+                          ou nos dias (pedido dela, 2026-12-20). */}
+                      {key === 'reading' && proj?.finishDateLabel && proj.chaptersRemaining > 0 && (
+                        <div style={s.forecast} aria-live="polite">
+                          <span style={s.forecastLabel}>{P(session.planBooks ? 'ajForecastLabelBooks' : 'ajForecastLabel')}</span>
+                          <span style={s.forecastValue}>{formatYearsMonths(proj.monthsRemaining, lang)}</span>
+                          <span style={s.forecastSub}>{P('ajForecastDate', { date: proj.finishDateLabel })}</span>
+                        </div>
+                      )}
                     </div>
                   )}
                   {open && !(key === 'study' && !activeStudy) && (
@@ -332,17 +360,8 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                       {key === 'reading' && <p style={s.daysNote}>{P('ajOtherDaysStudy')}</p>}
                     </div>
                   )}
-                  {open && key === 'reading' && !hasNoPlan && (
-                    <button type="button" style={s.shortcut} onClick={() => onNavigate?.('readingGoal')}>
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={s.shortcutTitle}>{P('goalRow')}</span>
-                        <span style={s.shortcutSub}>{goal ? P('goalRowSet', { date: formatGoalDate(parseGoalDateKey(goal.endKey), lang) }) : P('goalRowUnset')}</span>
-                      </span>
-                      <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
-                    </button>
-                  )}
                   {open && (key === 'reading' || key === 'study') && (
-                    <button type="button" style={{ ...s.shortcut, ...(key === 'study' && !activeStudy ? { marginTop: 14 } : {}), ...(key === 'reading' && !hasNoPlan ? { marginTop: 0 } : {}) }} onClick={() => onNavigate?.(key === 'reading' ? 'readingOrganize' : 'studyOrganize')}>
+                    <button type="button" style={{ ...s.shortcut, ...(key === 'study' && !activeStudy ? { marginTop: 14 } : {}), }} onClick={() => onNavigate?.(key === 'reading' ? 'readingOrganize' : 'studyOrganize')}>
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={s.shortcutTitle}>{P(key === 'reading' ? 'organizeReading' : 'ajOrganizeStudy')}</span>
                         <span style={s.shortcutSub}>{P(key === 'reading' ? 'organizeReadingSub' : 'ajOrganizeStudySub')}</span>
@@ -498,6 +517,10 @@ const s = {
   stepValue: { minWidth: 54, textAlign: 'center', whiteSpace: 'nowrap' },
   stepNum: { fontFamily: FONT, fontSize: 22, fontWeight: 800, letterSpacing: '-0.8px', color: 'var(--bento-ink)' },
   stepUnit: { fontFamily: FONT, fontSize: 12, fontWeight: 600, color: 'var(--bento-t3)' },
+  forecast: { display: 'flex', flexDirection: 'column', gap: 2, marginTop: 12, padding: '12px 14px', borderRadius: 16, background: 'var(--bento-ink)' },
+  forecastLabel: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'rgba(255,255,255,.5)' },
+  forecastValue: { fontFamily: FONT, fontSize: 20, fontWeight: 800, letterSpacing: '-.5px', color: '#fff' },
+  forecastSub: { fontFamily: FONT, fontSize: 12, fontWeight: 500, color: 'rgba(255,255,255,.65)' },
   daysNote: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, color: 'var(--bento-t3)', margin: '9px 0 0' },
   shortcut: { width: '100%', display: 'flex', alignItems: 'center', gap: 10, height: 52, border: 'none', borderTop: '1px solid var(--bento-line)', background: 'none', padding: '4px 0 0', marginTop: 14, textAlign: 'left', cursor: 'pointer' },
   shortcutTitle: { display: 'block', fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: 'var(--bento-ink)' },

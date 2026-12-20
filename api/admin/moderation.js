@@ -9,6 +9,7 @@
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../_lib/adminAuth.js'
+import { userLanguage } from '../_lib/userLang.js'
 import { stopBillingOnBlock } from '../_lib/blockBilling.js'
 import { fetchAllPaged } from '../_lib/paged.js'
 
@@ -269,10 +270,11 @@ async function decideCase(req, res, callerId) {
       action: decision, reason: reason || null, source: kind === 'message_report' ? 'message_report' : 'admin_report', source_id: id,
     })
     if (decision !== 'archived') {
-      const title = decision === 'deleted_message' ? 'Uma mensagem sua foi removida'
-        : decision === 'muted_user' ? 'Você foi silenciado no grupo por 7 dias'
-        : 'Sua conta foi bloqueada'
-      await supabaseAdmin.from('notifications').insert({ user_id: targetUserId, type: 'moderation_decision', title, body: 'Motivo: ' + reason })
+      const en = await userLanguage(supabaseAdmin, targetUserId) === 'en'
+      const title = decision === 'deleted_message' ? (en ? 'One of your messages was removed' : 'Uma mensagem sua foi removida')
+        : decision === 'muted_user' ? (en ? 'You were muted in the group for 7 days' : 'Você foi silenciado no grupo por 7 dias')
+        : (en ? 'Your account was blocked' : 'Sua conta foi bloqueada')
+      await supabaseAdmin.from('notifications').insert({ user_id: targetUserId, type: 'moderation_decision', title, body: (en ? 'Reason: ' : 'Motivo: ') + reason })
     }
   }
 

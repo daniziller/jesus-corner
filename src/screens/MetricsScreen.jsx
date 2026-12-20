@@ -18,6 +18,7 @@
 // períodos mais baixos que o real nos primeiros dias após o lançamento.
 // "Desde o começo" nunca tem esse problema (usa completed_keys via
 // countChaptersRead, não chapters_read).
+import { computeBibleProgress } from '../gamification/bibleProgressMath'
 import { useState, useEffect, useMemo } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
@@ -28,7 +29,9 @@ import { getAllChapterReadRows } from '../bible/chapterReadLog'
 import { getDailyRoutine } from '../routine/dailyRoutineStore'
 import { getStepDays } from '../routine/stepDaysStore'
 import { periodRange, mostCommonHour, hourRangeLabel, chaptersReadInPeriod, reflectionDaysInPeriod, splitHoursMinutes } from '../metrics/metricsSummary'
-import { countChaptersRead, totalBibleChapters, computeProjection, formatYearsMonths } from '../plan/readingProjection'
+import { countChaptersRead, totalBibleChapters, formatYearsMonths } from '../plan/readingProjection'
+import { planFinish } from '../plan/readingTimes'
+import { getReadingGoal } from '../plan/readingGoalStore'
 import { computeCompletedBooks } from '../utils/progress'
 import { formatInt, formatPct } from '../gamification/format'
 
@@ -98,13 +101,22 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
   // cima continua falando da Bíblia inteira, então a frase da previsão diz
   // "no seu plano" pra não parecer o mesmo número.
   const planBooks = Array.isArray(session.planBooks) ? session.planBooks : null
+  // Com meta de leitura, o tempo que falta é o da meta — a mesma data do
+  // Meu Plano e de Minha meta de leitura (planFinish, readingTimes.js).
+  const [readingGoal, setReadingGoal] = useState(null)
+  useEffect(() => {
+    let alive = true
+    getReadingGoal().then(g => { if (alive) setReadingGoal(g ?? null) }).catch(() => {})
+    return () => { alive = false }
+  }, [session.readingGoalVersion])
   const projection = weeklyDays
-    ? computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang, books: planBooks })
+    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet, readingMinutesPerDay, weeklyDays, lang, books: planBooks })
     : null
 
   const avgSeconds = useMemo(() => averageSessionSeconds(sessionRows, sinceDate, untilDate), [sessionRows, sinceDate, untilDate])
   const commonHour = useMemo(() => mostCommonHour(sessionRows, 'reading', sinceDate, untilDate), [sessionRows, sinceDate, untilDate])
-  const completedBooks = useMemo(() => computeCompletedBooks(completedSet, sessionsByBlock ?? {}).size, [completedSet, sessionsByBlock])
+  // Todos os capítulos lidos = livro concluído, a mesma conta dos selos.
+  const completedBooks = useMemo(() => computeBibleProgress(completedSet).livrosCompletos, [completedSet])
 
   const prayingHM = splitHoursMinutes(totals.prayer)
   const readingHM = splitHoursMinutes(totals.reading)

@@ -7,6 +7,7 @@
 //
 // As contas estão em src/meuPlano/planoGratisMath.js e
 // src/plan/readingGoalMath.js (puras, testadas).
+import { computeProjection } from '../plan/readingProjection'
 import { useEffect, useMemo, useState } from 'react'
 import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
@@ -18,8 +19,11 @@ import { dateKey } from '../utils/dateKey'
 import { useIsWide } from '../utils/useIsDesktop'
 import { computeMeuPlano, resolveMinutes, tomorrowCard } from '../meuPlano/meuPlanoMath'
 import { buildPlanCard } from '../hoje/hojeMath'
-import { goalProgress, pauseOn, normalizePauses, formatGoalDate, parseGoalDateKey, formatDailyMinutes, daysPerWeekText } from '../plan/readingGoalMath'
+import { goalProgress, pauseOn, todayOnlyPause, normalizePauses, formatGoalDate, parseGoalDateKey, formatDailyMinutes, daysPerWeekText, todayOverride } from '../plan/readingGoalMath'
 import { upcomingReadings, upcomingRowsText, goalStatusText, sessionMinutes } from '../meuPlano/planoGratisMath'
+import { minutesForToday, planPace } from '../plan/readingTimes'
+import { minhaLeituraRows, todayReadingState } from '../plan/minhaLeituraMath'
+import CartaoMinhaLeitura from '../components/plano/CartaoMinhaLeitura'
 
 const FONT = 'var(--font-bento)'
 const READING_ONLY = ['reading']
@@ -41,15 +45,20 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
     getStepDays().then(setStepDays).catch(err => { console.error('[meu plano grátis] dias', err); setLoadError(true) })
     getReadingGoal().then(g => setGoal(g ?? null)).catch(err => { console.error('[meu plano grátis] meta', err); setGoal(null) })
   }
-  useEffect(load, [])
+  // (Relê a meta quando a troca de "tempo de hoje" é gravada.)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [session.readingGoalVersion])
 
   const today = new Date()
   const todayIdx = (today.getDay() + 6) % 7
+  // `minutes`: o tamanho das sessões (a conta da meta). O cartão mostra o
+  // trecho de hoje de verdade (src/plan/readingTimes.js).
   const minutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
+  const todayMinutes = useMemo(() => minutesForToday(minutes, session), [minutes, session.todayReadingMinutes])
   const state = useMemo(
-    () => (stepDays ? computeMeuPlano({ routineModules: READING_ONLY, stepDays, minutes, dayEntry: dailyRoutine?.[dateKey(today)], todayIdx }) : null),
+    () => (stepDays ? computeMeuPlano({ routineModules: READING_ONLY, stepDays, minutes: todayMinutes, dayEntry: dailyRoutine?.[dateKey(today)], todayIdx }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stepDays, minutes, dailyRoutine, todayIdx],
+    [stepDays, todayMinutes, dailyRoutine, todayIdx],
   )
   const books = session.planBooks ?? null
   const progress = useMemo(
@@ -57,16 +66,17 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
     [goal, stepDays, minutes.reading, completedSet, books],
   )
   const pauseToday = goal ? pauseOn(goal.pauses) : null
+  const skippedToday = !!pauseToday && !!todayOnlyPause(goal)
   const pausedUntil = pauseToday ? formatGoalDate(parseGoalDateKey(pauseToday.endKey), lang) : ''
   const pauses = goal ? normalizePauses(goal.pauses) : []
 
   // O cartão de hoje: o mesmo do Hoje, sem a linha e o botão da meta (a
   // meta tem o cartão dela logo acima).
-  const todayTitle = todaySession && !todaySession.needsThemePick && todaySession.type !== 'reflection'
-    ? (lang === 'en' ? (todaySession.titleEn || todaySession.title) : todaySession.title) : ''
+  // (Só o que falta ler do trecho — readingTimes.js.)
+  const todayTitle = session.todayReadingTitle ?? ''
   const fullCard = buildPlanCard({
     loadError, stepDays, routineModules: READING_ONLY, state, free: true,
-    ctx: { readingPassage: hasNoPlan ? '' : todayTitle, readingDonePassage: '', goalLine: '', pausedUntil, readingMinutes: sessionMinutes(todaySession) },
+    ctx: { readingPassage: hasNoPlan ? '' : todayTitle, readingDonePassage: '', goalLine: '', pausedUntil, skippedToday, readingMinutes: session.todayReadingMinutes ?? sessionMinutes(todaySession) },
     nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: READING_ONLY, stepDays, minutes, todayIdx })?.weekdayIdx ?? null) : null,
     lang,
   })
@@ -88,7 +98,7 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
     const rows = upcomingReadings({ sessions: upcomingSessions, weeklyDays: stepDays.reading, pauses: goal?.pauses, skipToday: fullCard.kind === 'done' })
     const list = todayPending ? rows.filter(r => !(r.kind === 'reading' && r.isToday)) : rows
     // Uma pausa no fim da lista, sem leitura depois, não diz nada.
-    const text = upcomingRowsText(list, lang)
+    const text = upcomingRowsText(list, lang, new Date(), completedSet)
     let readings = 0
     const cut = []
     for (const row of text) {
@@ -104,33 +114,49 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   // Pelos capítulos (o mesmo número da linha), não pelas sessões.
   const percent = session.totalChapters ? Math.round((session.chaptersRead / session.totalChapters) * 1000) / 10 : 0
   const fmt = n => Number(n ?? 0).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR')
+  const pace = useMemo(
+    () => (goal && !hasNoPlan ? planPace({ cap: minutes.reading, goal, completedSet, books }) : null),
+    [goal, hasNoPlan, minutes.reading, completedSet, books],
+  )
   const facts = goal && stepDays ? [
-    P('freeGoalUpTo', { min: formatDailyMinutes(minutes.reading) }),
+    // A MÉDIA por dia — o mesmo número de Minha meta de leitura. (Com o
+    // tempo de hoje trocado, a dos outros dias.)
+    pace ? P('freeGoalAbout', { min: formatDailyMinutes(pace.average) }) : null,
     daysPerWeekText(stepDays.reading.filter(Boolean).length, lang),
     pauses.length ? P(pauses.length === 1 ? 'freePausesOne' : 'freePausesMany', { n: pauses.length }) : null,
   ].filter(Boolean) : []
-  const status = goalStatusText({ progress, pausedUntil, lang })
+  const status = goalStatusText({ progress, pausedUntil: skippedToday ? '' : pausedUntil, lang })
+  // Hoje com o tempo trocado: as próximas leituras mudam de tamanho
+  // amanhã, então a lista de hoje não valeria.
+  const changedTodayActive = !!(goal && todayOverride(goal))
 
+  // "Minha leitura": a meta, o ritmo e a leitura de hoje num cartão só, cada
+  // linha com a sua ação (src/plan/minhaLeituraMath.js).
+  const dayEntry = dailyRoutine?.[dateKey(today)]
+  const finishLabel = useMemo(
+    () => (stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books }).finishDateLabel : null),
+    [stepDays, hasNoPlan, completedSet, minutes.reading, lang, books],
+  )
+  const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({
+    minutes: minutes.reading, finishLabel, lang,
+    todayTitle, todayMinutes: session.todayReadingMinutes ?? null,
+    state: todayReadingState({ weeklyDays: stepDays.reading, dayEntry }),
+  }) : []
+  function handleLeitura() {
+    onNavigate?.('readingGoal')
+  }
   const blocoMeta = (
-    goal && progress ? (
-      <div style={s.card}>
-        <p style={s.label}>{P('freeGoalLabel')}</p>
-        <p style={s.goalTitle}>{P(books ? 'freeGoalTitleBooks' : 'freeGoalTitle', { date: formatGoalDate(progress.end, lang) })}</p>
+    stepDays && !hasNoPlan ? (
+      <CartaoMinhaLeitura label={P('mlLabel')} rows={leituraRows} onAction={handleLeitura}>
         {!books && (
-          <>
+          <div style={{ margin: '0 2px 12px' }}>
             <div style={s.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={P('freeGoalProgressAria', { percent: fmt(percent) })}>
               <div style={{ ...s.barFill, width: `${Math.max(percent, percent > 0 ? 2 : 0)}%` }} />
             </div>
-            <p style={s.goalProgress}>{P('freeGoalProgress', { percent: fmt(percent), read: fmt(session.chaptersRead), total: fmt(session.totalChapters) })}</p>
-          </>
+            <p style={{ ...s.goalProgress, marginBottom: 0 }}>{P('freeGoalProgress', { percent: fmt(percent), read: fmt(session.chaptersRead), total: fmt(session.totalChapters) })}</p>
+          </div>
         )}
-        {status && <p style={s.goalStatus}>{status}</p>}
-        {facts.length > 0 && <p style={s.goalFacts}>{facts.join(' · ')}</p>}
-        <button type="button" style={s.secondary} onClick={() => onNavigate?.('readingGoal')}>
-          <AppIcon name="Calendar" size={15} strokeWidth={2} color="var(--bento-ink)" />
-          {P('freeGoalAdjust')}
-        </button>
-      </div>
+      </CartaoMinhaLeitura>
     ) : (
       <div style={s.card}>
         <p style={s.label}>{P('freeGoalLabel')}</p>
@@ -143,7 +169,12 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   const blocoHoje = (
     <CartaoPlano card={card} wide={wide} onOpenPlan={() => handleAction(card.button?.action ?? 'read')} onAction={handleAction} />
   )
-  const blocoProximas = (
+  const blocoProximas = changedTodayActive ? (
+    <div style={s.card}>
+      <p style={s.label}>{P('freeNextLabel')}</p>
+      <p style={s.goalText}>{P('freeNextAfterToday')}</p>
+    </div>
+  ) : (
     nextRows.length > 0 && (
       <div style={s.card}>
         <p style={s.label}>{P('freeNextLabel')}</p>

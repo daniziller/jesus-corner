@@ -75,7 +75,7 @@ const fmt = s => {
   return `${m}:${sec}`
 }
 
-export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, onFinishReading, onNavigate }) {
+export default function HandsFreeScreen({ session, stepMinutes = null, onExit, onMarkRoutineStep, onFinishReading, onNavigate }) {
   const { lang, routineModules, todaySession, plan } = session
   const L = k => t(`handsFree.${k}`, undefined, lang)
   // A Bíblia em áudio usa o mesmo <audio>: para ao começar o mãos-livres.
@@ -89,8 +89,10 @@ export default function HandsFreeScreen({ session, onExit, onMarkRoutineStep, on
     return handsFreeChoices(saved, {
       enabled: Object.fromEntries(HANDS_FREE_STEPS.map(s => [s, (routineModules ?? []).includes(s)])),
       minutes: {
-        prayer: getSavedPrayerMinutes() ?? plan.prayerMinutes ?? 10,
-        reflection: getSavedReflectionMinutes() ?? plan.reflectionMinutes ?? 8,
+        // Os minutos do Meu Plano (os mesmos da Oração e da Reflexão); os
+        // valores guardados no aparelho são de antes e só valem sem eles.
+        prayer: stepMinutes?.prayer ?? getSavedPrayerMinutes() ?? plan.prayerMinutes ?? 10,
+        reflection: stepMinutes?.reflection ?? getSavedReflectionMinutes() ?? plan.reflectionMinutes ?? 8,
       },
     })
   })

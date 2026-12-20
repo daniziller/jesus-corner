@@ -258,5 +258,19 @@ export async function meterAi(userId, feature, fn, { db = supabaseAdmin(), nowMs
       })
       if (error) console.error(`[aiBudget] não gravou o uso (${feature}) de ${userId}:`, error.message)
     }
+    // O mesmo gasto, aberto por recurso (migração 0114) — só para o painel
+    // do admin saber em quê a IA foi usada. O limite não depende disto: se
+    // falhar, o gasto do mês já ficou gravado acima.
+    if (used) {
+      const { error } = await rpcSafe(db, 'add_ai_feature_usage', {
+        p_user_id: userId,
+        p_month: month,
+        p_feature: feature,
+        p_cost_micros: meter.micros,
+        p_input_tokens: meter.input,
+        p_output_tokens: meter.output,
+      })
+      if (error) console.error(`[aiBudget] não gravou o uso por recurso (${feature}) de ${userId}:`, error.message)
+    }
   }
 }

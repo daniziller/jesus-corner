@@ -114,6 +114,14 @@ const POLICIES = [
     reason: 'uso mensal da escrita assistida — 13 meses',
   },
   {
+    table: 'ai_usage_by_feature',
+    days: 400,
+    column: 'month',
+    monthOnly: true,
+    // O mesmo gasto aberto por recurso (0114) — mesmo prazo do total.
+    reason: 'uso mensal da escrita assistida por recurso — 13 meses',
+  },
+  {
     table: 'friend_email_requests',
     days: 2,
     // Só conta as tentativas de pedido de amizade por e-mail do último dia

@@ -33,6 +33,9 @@ export default async function handler(req, res) {
     .from('admin_invites')
     .update({ status: 'revoked' })
     .eq('id', id)
+    // Só o que ainda está pendente: se a pessoa resgatou neste instante, o
+    // convite não vira "revogado" com o acesso já liberado.
+    .eq('status', 'pending')
 
   if (updateErr) {
     console.error('Failed to revoke invite:', updateErr.message)

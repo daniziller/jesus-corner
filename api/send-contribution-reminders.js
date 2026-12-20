@@ -45,7 +45,7 @@ export default async function handler(req, res) {
 
   // Paginado: passando de 1.000 assinantes recorrentes, o resto ficava sem
   // lembrete em silêncio.
-  const { data: subs, error: subsErr } = await fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id, plan, amount_cents', {
+  const { data: subs, error: subsErr } = await fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id, plan, amount_cents, currency', {
     apply: q => q
       .eq('access_type', 'recurring')
       .in('status', ['active', 'trialing'])
@@ -59,6 +59,10 @@ export default async function handler(req, res) {
   }
 
   const eligible = (subs ?? []).filter(s => {
+    // O limite é em reais. Os preços em dólar (US$ 7,99) ficam abaixo de
+    // "2000 centavos" e todo assinante em dólar recebia o lembrete a cada
+    // 15 dias, sem ter valor nenhum para mudar.
+    if (s.currency !== 'brl') return false
     const monthly = monthlyEquivalentCents(s)
     return monthly != null && monthly < MONTHLY_THRESHOLD_CENTS
   })

@@ -109,6 +109,7 @@ const PLAN_EXTRAS = [
   { labelKey: 'btnAdjust', icon: 'SlidersHorizontal', action: 'adjust' },
   { labelKey: 'btnListen', icon: 'AudioLines', action: 'listen' },
 ]
+const PLAN_TODAY_EXTRA = { labelKey: 'freeBtnToday', icon: 'Clock', action: 'todayTime' }
 const PLAN_BUTTONS = {
   before: { labelKey: 'btnOpen', primary: true, arrow: true, action: 'plan', extras: true },
   during: { labelKey: 'btnContinue', primary: true, arrow: true, action: 'plan', extras: true },
@@ -117,12 +118,15 @@ const PLAN_BUTTONS = {
   noPlan: { labelKey: 'btnCreate', primary: true, arrow: true, action: 'adjust' },
   error: { labelKey: 'btnRetry', primary: false, arrow: false, action: 'retry' },
 }
-export function planButton(kind, lang = 'pt') {
+// `todayTime`: acrescenta "Tempo de hoje" (TempoDeHojeSheet.jsx) aos dois
+// menores — pedido dela, 2026-12-19: o Premium também muda o tempo de hoje
+// direto do cartão.
+export function planButton(kind, lang = 'pt', todayTime = false) {
   const b = PLAN_BUTTONS[kind]
   if (!b) return null
   const { labelKey, extras, ...rest } = b
   const out = { label: tx(lang, labelKey), ...rest }
-  if (extras) out.extras = PLAN_EXTRAS.map(({ labelKey: k, ...e }) => ({ label: tx(lang, k), ...e }))
+  if (extras) out.extras = [...PLAN_EXTRAS, ...(todayTime ? [PLAN_TODAY_EXTRA] : [])].map(({ labelKey: k, ...e }) => ({ label: tx(lang, k), ...e }))
   return out
 }
 
@@ -173,6 +177,9 @@ export function planSteps(state, ctx, lang = 'pt') {
 // (`ctx.goalLine`, "Bíblia inteira até abril de 2028") e os botões pelos
 // dois que o grátis tem: ler e mexer na meta.
 const FREE_GOAL_EXTRA = { labelKey: 'freeBtnGoal', icon: 'Calendar', action: 'goal' }
+// "Tempo de hoje" (2026-12-17): com meta escolhida e leitura por fazer, a
+// pessoa muda quanto lê só hoje (TempoDeHojeSheet.jsx).
+const FREE_TODAY_EXTRA = { labelKey: 'freeBtnToday', icon: 'Clock', action: 'todayTime' }
 const FREE_BUTTONS = {
   before: { labelKey: 'freeBtnRead', primary: true, arrow: true, action: 'read', extras: true },
   during: { labelKey: 'freeBtnContinue', primary: true, arrow: true, action: 'read', extras: true },
@@ -184,23 +191,29 @@ const FREE_BUTTONS = {
 function buildFreePlanCard({ kind: planKind, state, ctx, nextWeekdayIdx, lang }) {
   // Hoje cai numa pausa da meta (férias): sem leitura marcada, mas quem
   // quiser ler lê. Se a pessoa já leu hoje, o cartão mostra a leitura feita.
-  const paused = !!ctx.pausedUntil && (planKind === 'before' || planKind === 'during')
+  // "Hoje não vou ler" (skippedToday) é uma pausa só de hoje: o cartão diz
+  // isso com as palavras da folha e deixa "Mudar só hoje" para voltar atrás.
+  const skipped = !!ctx.skippedToday
+  const paused = (!!ctx.pausedUntil || skipped) && (planKind === 'before' || planKind === 'during')
   const kind = paused ? 'rest' : planKind
   const withReading = kind === 'before' || kind === 'during' || kind === 'done'
   const reading = withReading ? state.steps.find(s => s.key === 'reading') : null
   const { labelKey, extras, ...rest } = FREE_BUTTONS[kind]
   const button = { label: tx(lang, labelKey), ...rest }
-  if (extras) button.extras = [{ label: tx(lang, FREE_GOAL_EXTRA.labelKey), icon: FREE_GOAL_EXTRA.icon, action: FREE_GOAL_EXTRA.action }]
+  if (extras) {
+    const list = ctx.canSetToday && (kind === 'before' || kind === 'during' || (paused && skipped)) ? [FREE_TODAY_EXTRA, FREE_GOAL_EXTRA] : [FREE_GOAL_EXTRA]
+    button.extras = list.map(x => ({ label: tx(lang, x.labelKey), icon: x.icon, action: x.action }))
+  }
   const right = kind === 'done' ? [tx(lang, 'freeDone'), `${state.totalMinutes} min`]
     : reading ? [`${ctx.readingMinutes ?? reading.minutes} min`, tx(lang, 'freeOfReading')]
     : null
   return {
     kind, free: true,
     label: tx(lang, 'freeTodayReading'),
-    title: paused ? tx(lang, 'freePausedTitle') : kind === 'noPlan' ? tx(lang, 'freeNoPlanTitle') : planTitle(kind, state, ctx, lang),
+    title: paused ? tx(lang, skipped ? 'freeSkippedTitle' : 'freePausedTitle') : kind === 'noPlan' ? tx(lang, 'freeNoPlanTitle') : planTitle(kind, state, ctx, lang),
     right,
     // No descanso a linha é "Volta quinta."; no resto, a meta.
-    line: paused ? tx(lang, 'freePausedLine', { date: ctx.pausedUntil })
+    line: paused ? (skipped ? tx(lang, 'freeSkippedLine') : tx(lang, 'freePausedLine', { date: ctx.pausedUntil }))
       : planLine(kind, nextWeekdayIdx, lang) ?? (kind === 'noPlan' ? tx(lang, 'freeNoPlanLine') : ctx.goalLine || null),
     steps: [],
     button,
@@ -220,7 +233,7 @@ export function buildPlanCard({ loadError, stepDays, routineModules, state, ctx,
     right: planHeaderRight(kind, state, lang),
     line: planLine(kind, nextWeekdayIdx, lang),
     steps: withSteps ? planSteps(state, ctx, lang) : [],
-    button: planButton(kind, lang),
+    button: planButton(kind, lang, !!ctx.canSetToday),
   }
 }
 

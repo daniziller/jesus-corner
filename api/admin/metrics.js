@@ -132,10 +132,13 @@ export default async function handler(req, res) {
   const [
     totalUsersRes, newByDayRes, subsRes, contactTotalRes, contactUnansweredRes, funnelEventsRes,
     sessionTodayRes, chaptersTodayRes, aiChatsTodayRes, pendingReportsRes,
-    groupsCountRes, groupMembersRes, originRes,
+    groupsCountRes, groupMembersRes, originRes, trialsRes,
   ] = await Promise.all([
     supabaseAdmin.rpc('admin_total_users'),
-    supabaseAdmin.rpc('admin_new_users_by_day', { days_back: 30 }),
+    // Por dia do BRASIL (0104), o mesmo dia de todayKey: a RPC antiga
+    // agrupava em UTC e, das 21h à meia-noite, os cadastros sumiam de
+    // "hoje / 7 d / 30 d".
+    supabaseAdmin.rpc('admin_signups_by_day', { p_since: new Date(new Date(`${todayKey}T00:00:00Z`).getTime() - 29 * 86400000).toISOString().slice(0, 10) }),
     // Paginado: uma linha por assinante — passando de 1.000, MRR/churn/
     // inadimplentes saíam calculados sobre uma fatia arbitrária.
     fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id, access_type, status, plan, currency, amount_cents, current_period_end, created_at, updated_at, billing_provider', { order: ['user_id'] }),
@@ -157,6 +160,9 @@ export default async function handler(req, res) {
     // Origem das contas (0100_origem_da_conta.sql). Antes da migração a
     // tabela não existe: o cartão fica sem origem, o resto do painel segue.
     fetchAllPaged(supabaseAdmin, 'account_origin', 'signup_platform, last_platform', { order: ['user_id'] }),
+    // O teste grátis de 3 dias mora em premium_trials (0098), não em
+    // subscriptions.status = 'trialing'.
+    fetchAllPaged(supabaseAdmin, 'premium_trials', 'user_id, ends_at', { apply: q => q.gt('ends_at', now.toISOString()), order: ['user_id'] }),
   ])
 
   const firstError = [totalUsersRes, newByDayRes, subsRes, contactTotalRes, contactUnansweredRes, funnelEventsRes, sessionTodayRes, chaptersTodayRes, aiChatsTodayRes, pendingReportsRes, groupsCountRes, groupMembersRes].find(r => r.error)
@@ -259,8 +265,13 @@ export default async function handler(req, res) {
   const free = subs.filter(s => s.access_type === 'free' && s.status === 'active').length
   const lifetime = subs.filter(s => s.access_type === 'lifetime' && s.status === 'active').length
 
-  const trialCount = subs.filter(s => s.status === 'trialing').length
-  const trialsExpiringSoon = subs.filter(s => s.status === 'trialing' && s.current_period_end && s.current_period_end <= in48hIso).length
+  // Em teste agora: os testes grátis do app que ainda valem, mais quem
+  // estiver 'trialing' no Stripe (sem contar a mesma pessoa duas vezes).
+  const nowIso = now.toISOString()
+  const trialEnds = new Map((trialsRes.error ? [] : trialsRes.data ?? []).map(r => [r.user_id, r.ends_at]))
+  for (const s of subs) if (s.status === 'trialing' && !trialEnds.has(s.user_id) && (!s.current_period_end || s.current_period_end > nowIso)) trialEnds.set(s.user_id, s.current_period_end)
+  const trialCount = trialEnds.size
+  const trialsExpiringSoon = [...trialEnds.values()].filter(end => end && end <= in48hIso).length
 
   // "31% convertem" (42a, mobile) — não existe histórico de "entrou em
   // trial" guardado à parte (subscriptions só tem o status ATUAL), e o

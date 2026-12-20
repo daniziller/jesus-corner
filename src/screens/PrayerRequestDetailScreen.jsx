@@ -67,7 +67,9 @@ export default function PrayerRequestDetailScreen({ session, request, onBack }) 
     // prayedEver (vindo de request.prayedEver, carregado antes do clique)
     // guarda isso; orar de novo num dia seguinte não é gente nova, só
     // atualiza prayedToday (pro botão) sem repetir o +1.
-    const first = !prayedEver
+    // O autor orar pelo próprio pedido não entra em "N pessoas oraram"
+    // (decisão de 2026-12-19; o banco conta igual, migração 0112).
+    const first = !prayedEver && !request.isMine
     if (first) { setPrayCount(n => n + 1); setPrayedEver(true) }
     // Falhou (sem rede): desfaz o que foi mostrado antes da hora, como a
     // lista faz (usePedidos.orar) — senão o botão dizia "orei" sem nada

@@ -17,7 +17,11 @@ export async function getDailyRoutine() {
 // isDayComplete em src/routine/routineStreak.js). Devolve o mapa inteiro já
 // atualizado, pra quem chamou poder atualizar o estado local sem precisar
 // de um novo fetch.
-export function setStepDone(step, done = true, planId) {
+// `extra.readingMinutes`: os minutos do trecho lido hoje (só na leitura) —
+// depois de feita, a "sessão de hoje" já é a de amanhã, e é este número
+// que as telas mostram como a leitura de hoje (src/plan/readingTimes.js).
+// Fica o do primeiro registro do dia.
+export function setStepDone(step, done = true, planId, extra = null) {
   return withRowLock(async () => {
     const row = await fetchRow()
     const current = row?.daily_routine ?? {}
@@ -28,6 +32,10 @@ export function setStepDone(step, done = true, planId) {
     // conta de constância/streak lê essa chave (todas olham só `day[step]`).
     if (done) { today[step] = true; today[`${step}At`] = new Date().toISOString() }
     else { delete today[step]; delete today[`${step}At`] }
+    if (step === 'reading') {
+      if (!done) delete today.readingMinutes
+      else if (extra?.readingMinutes > 0 && !(today.readingMinutes > 0)) today.readingMinutes = extra.readingMinutes
+    }
     const next = { ...current, [key]: today }
     const updated = await updateRow({ daily_routine: next })
     return updated?.daily_routine ?? next

@@ -104,6 +104,8 @@ check('nada feito: botão laranja "Abrir meu plano" → Meu Plano, com "Ajustar 
   label: 'Abrir meu plano', primary: true, arrow: true, action: 'plan',
   extras: [{ label: 'Ajustar plano', icon: 'SlidersHorizontal', action: 'adjust' }, { label: 'Modo mãos-livres', icon: 'AudioLines', action: 'listen' }],
 })
+check('com "tempo de hoje": um terceiro botão menor', planButton('before', 'pt', true).extras.map(x => [x.label, x.action]), [['Ajustar plano', 'adjust'], ['Modo mãos-livres', 'listen'], ['Mudar só hoje', 'todayTime']])
+check('depois de feito, sem botões menores (nem o de hoje)', planButton('done', 'pt', true).extras, undefined)
 check('em inglês: "Open my plan" / "Adjust plan" / "Hands-free mode"', [planButton('before', 'en').label, ...planButton('before', 'en').extras.map(x => x.label)], ['Open my plan', 'Adjust plan', 'Hands-free mode'])
 check('nada feito: três linhas abertas, minutos à direita', nada.steps.map(s => [s.name, s.detail, s.done, s.right]), [['Oração', 'ACTS', false, '10 min'], ['Leitura', 'Gênesis 42', false, '15 min'], ['Reflexão', 'com perguntas', false, '8 min']])
 
@@ -236,18 +238,18 @@ function freeCard(dayEntry, opts = {}) {
 }
 const fAntes = freeCard({})
 check('grátis, antes de ler: rótulo, trecho, minutos, meta e nenhum passo listado', [fAntes.kind, fAntes.free, fAntes.label, fAntes.title, fAntes.right, fAntes.line, fAntes.steps], ['before', true, 'SUA LEITURA DE HOJE', 'Gênesis 1–3', ['15 min', 'de leitura'], 'Meta: Bíblia inteira até abril de 2028', []])
-check('grátis, antes de ler: "Ler agora" abre a leitura; embaixo só a meta', [fAntes.button.label, fAntes.button.primary, fAntes.button.action, fAntes.button.extras.map(x => [x.label, x.action])], ['Ler agora', true, 'read', [['Minha meta de leitura', 'goal']]])
+check('grátis, antes de ler: "Ler agora" abre a leitura; embaixo só a meta', [fAntes.button.label, fAntes.button.primary, fAntes.button.action, fAntes.button.extras.map(x => [x.label, x.action])], ['Ler agora', true, 'read', [['Meu tempo de leitura', 'goal']]])
 check('grátis: nenhum botão leva ao plano guiado, ao Ajustar nem ao mãos-livres', [fAntes, freeCard({ reading: true })].flatMap(c => [c.button.action, ...(c.button.extras ?? []).map(x => x.action)]).filter(a => ['plan', 'adjust', 'listen'].includes(a)), [])
 const fFeita = freeCard({ reading: true })
 check('grátis, leitura feita: mostra o que foi lido e oferece ler mais', [fFeita.kind, fFeita.title, fFeita.right, fFeita.button.label, fFeita.button.primary, fFeita.button.action], ['done', 'Gênesis 3', ['Leitura feita', '15 min'], 'Ler mais um trecho', false, 'read'])
 const fDescanso = freeCard({}, { stepDays: { ...stepDays, reading: [true, false, true, true, true, true, true] } })
 check('grátis, dia sem leitura marcada: descanso, com a volta e a meta à mão', [fDescanso.kind, fDescanso.title, fDescanso.line, fDescanso.button.label, fDescanso.button.extras[0].action], ['rest', 'Hoje é descanso', 'Volta quarta.', 'Quero ler hoje mesmo assim', 'goal'])
 const fSemDias = freeCard({}, { stepDays: { ...stepDays, reading: nenhum } })
-check('grátis, sem nenhum dia de leitura: convida a escolher a meta (e não o Ajustar, que é Premium)', [fSemDias.kind, fSemDias.title, fSemDias.button.label, fSemDias.button.action], ['noPlan', 'Escolha sua meta de leitura', 'Escolher minha meta', 'goal'])
+check('grátis, sem nenhum dia de leitura: convida a escolher a meta (e não o Ajustar, que é Premium)', [fSemDias.kind, fSemDias.title, fSemDias.button.label, fSemDias.button.action], ['noPlan', 'Escolha seu tempo de leitura', 'Escolher meu tempo', 'goal'])
 const fPausa = freeCard({}, { ctx: { ...ctxFree, pausedUntil: '3 de janeiro de 2027' } })
 check('grátis, hoje numa pausa da meta: cartão de pausa, com a data e a leitura à mão', [fPausa.kind, fPausa.title, fPausa.line, fPausa.right, fPausa.button.label, fPausa.button.action, fPausa.button.extras[0].action], ['rest', 'Leitura em pausa', 'Sua pausa vai até 3 de janeiro de 2027.', null, 'Quero ler hoje mesmo assim', 'read', 'goal'])
 check('grátis, pausa mas a pessoa leu hoje: mostra a leitura feita', (c => [c.kind, c.title])(freeCard({ reading: true }, { ctx: { ...ctxFree, pausedUntil: '3 de janeiro de 2027' } })), ['done', 'Gênesis 3'])
-check('grátis em inglês: rótulo e botões', (c => [c.label, c.right[1], c.button.label, c.button.extras[0].label])(freeCard({}, { lang: 'en' })), ["TODAY'S READING", 'of reading', 'Read now', 'My reading goal'])
+check('grátis em inglês: rótulo e botões', (c => [c.label, c.right[1], c.button.label, c.button.extras[0].label])(freeCard({}, { lang: 'en' })), ["TODAY'S READING", 'of reading', 'Read now', 'My reading time'])
 
 if (failures > 0) { console.error(`\n${failures} teste(s) falharam.`); process.exit(1) }
 console.log('\nTodos os testes do Hoje (parte pura) passaram.')

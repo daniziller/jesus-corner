@@ -52,8 +52,8 @@ import { pedidosApi as realPedidosApi } from '../pedidos/pedidosApi'
 import { bookNameFor } from '../utils/progress'
 import { computeProjection } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
-import { goalProgress, goalHomeLine, pauseOn, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
-import { WORDS_PER_MINUTE } from '../data/bibleBlocks'
+import { goalProgress, goalHomeLine, pauseOn, todayOnlyPause, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
+import { minutesForToday } from '../plan/readingTimes'
 import TrialBanner from '../components/TrialBanner'
 
 
@@ -85,7 +85,7 @@ export default function HomeScreen({
   onNavigate, onOpenProfile,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
   applicationRefreshKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
-  bell = null,
+  bell = null, primeirosPassos = null,
   active = true, pedidosApi = realPedidosApi,
 }) {
   const {
@@ -281,16 +281,27 @@ export default function HomeScreen({
   // hoje) — o Hoje nunca discorda da aba Meu Plano sobre o que é hoje.
   // buildPlanCard só escolhe as palavras do cartão.
   const todayWeekdayIdx = weekdayIndexMonday(new Date())
+  // `planMinutes`: o tamanho das sessões (a conta da meta e da projeção).
+  // `todayMinutes`: o que o cartão MOSTRA — a leitura é o trecho de hoje de
+  // verdade, o mesmo número do Meu Plano e do relógio (readingTimes.js).
   const planMinutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
+  const todayMinutes = useMemo(() => minutesForToday(planMinutes, session), [planMinutes, session.todayReadingMinutes])
   const planDayEntry = dailyRoutine?.[todayKeyStr]
   // No grátis o cartão é "Sua leitura de hoje": só o passo de leitura entra
   // na conta (os outros são do plano guiado, Premium) e nada do Premium
   // aparece — pedido dela, 2026-12-15. Ver buildFreePlanCard em hojeMath.js.
   const freePlan = !session.hasPremium
   const cardModules = useMemo(() => (freePlan ? ['reading'] : routineModules), [freePlan, routineModules])
+  // No plano guiado, numa pausa da meta de leitura (férias ou "Hoje não vou
+  // ler") a leitura sai dos passos de hoje — a não ser que já tenha sido
+  // feita. (No grátis o cartão vira o de descanso: buildFreePlanCard.)
+  const todayModules = useMemo(
+    () => (!freePlan && session.readingPausedToday && !planDayEntry?.reading ? cardModules.filter(k => k !== 'reading') : cardModules),
+    [freePlan, session.readingPausedToday, planDayEntry?.reading, cardModules],
+  )
   const planState = useMemo(
-    () => (stepDays ? computeMeuPlano({ routineModules: cardModules, stepDays, minutes: planMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx }) : null),
-    [cardModules, stepDays, planMinutes, planDayEntry, todayWeekdayIdx],
+    () => (stepDays ? computeMeuPlano({ routineModules: todayModules, stepDays, minutes: todayMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx }) : null),
+    [todayModules, stepDays, todayMinutes, planDayEntry, todayWeekdayIdx],
   )
   // A meta na linha do cartão grátis: quando a leitura termina, no ritmo de
   // hoje (minutos por dia × dias marcados) — a mesma conta do Meu Plano.
@@ -303,30 +314,38 @@ export default function HomeScreen({
     let alive = true
     getReadingGoal().then(g => { if (alive) setReadingGoalState(g) }).catch(err => console.error('[hoje] meta de leitura', err))
     return () => { alive = false }
-  }, [freePlan])
+  }, [freePlan, session.readingGoalVersion])
   const freeGoalLine = useMemo(() => {
     if (!freePlan || hasNoPlan || !stepDays) return ''
     if (readingGoal) return goalHomeLine(goalProgress({ goal: readingGoal, minutes: planMinutes.reading, weeklyDays: stepDays.reading, completedSet, books: session.planBooks ?? null }), lang)
-    const { finishDateLabel } = computeProjection({ completedSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang })
+    const { finishDateLabel } = computeProjection({ completedSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks ?? null })
     return finishDateLabel ? translate('hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
   }, [freePlan, hasNoPlan, stepDays, readingGoal, completedSet, planMinutes.reading, session.planBooks, lang])
   const pauseToday = freePlan && readingGoal ? pauseOn(readingGoal.pauses) : null
-  const todayReadingTitle = todaySession && !todaySession.needsThemePick && todaySession.type !== 'reflection'
-    ? (lang === 'en' ? (todaySession.titleEn || todaySession.title) : todaySession.title) : ''
+  // Só o que falta ler do trecho (readingTimes.js) — o par dos minutos.
+  const todayReadingTitle = session.todayReadingTitle ?? ''
   const planCard = buildPlanCard({
-    loadError: stepDaysLoadError, stepDays, routineModules: cardModules, state: planState, free: freePlan,
+    loadError: stepDaysLoadError, stepDays, routineModules: todayModules, state: planState, free: freePlan,
     ctx: {
       prayerMethod, reflectionMethod, study: activeStudy,
       // No grátis o título é o trecho inteiro de hoje ("Gênesis 1–2"), que é
       // o que a meta pede; no plano guiado, o capítulo onde a pessoa está.
-      readingPassage: hasNoPlan ? '' : (freePlan && todayReadingTitle) || (currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''),
+      readingPassage: hasNoPlan ? '' : todayReadingTitle || (currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''),
       readingDonePassage: lastReadPosition?.book && lastReadPosition?.chapter ? `${bookNameFor(lastReadPosition.book, lang)} ${lastReadPosition.chapter}` : '',
       goalLine: freeGoalLine,
+      // O cartão oferece "Tempo de hoje" (sem meta ainda, a folha leva
+      // para escolher uma). Com a leitura de hoje já feita, ou num plano
+      // que não segue a meta (cronológico, por tema, do grupo), não aparece.
+      // ("Mudar só hoje" saiu com a meta por data, 2026-12-20.)
+      canSetToday: false,
       // Hoje dentro de uma pausa da meta (férias): o cartão diz até quando.
       pausedUntil: pauseToday ? formatGoalDate(parseGoalDateKey(pauseToday.endKey), lang) : '',
+      // "Hoje não vou ler" (uma pausa só de hoje): o cartão diz isso, e dá
+      // para voltar atrás em "Mudar só hoje".
+      skippedToday: !!pauseToday && !!todayOnlyPause(readingGoal),
       // Os minutos do trecho de hoje de verdade (livro curto e fim de livro
       // dão dias menores que o tamanho da sessão).
-      readingMinutes: todaySession?.words ? Math.max(1, Math.round(todaySession.words / WORDS_PER_MINUTE)) : null,
+      readingMinutes: session.todayReadingMinutes ?? null,
     },
     nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: cardModules, stepDays, minutes: planMinutes, todayIdx: todayWeekdayIdx })?.weekdayIdx ?? null) : null,
     lang,
@@ -339,6 +358,7 @@ export default function HomeScreen({
     else if (action === 'read') onNavigate?.(hasNoPlan ? 'adjustPlan' : 'journey')
     else if (action === 'adjust') onNavigate?.('adjustPlan')
     else if (action === 'goal') onNavigate?.('readingGoal')
+    else if (action === 'todayTime') onNavigate?.('todayTime')
     else if (action === 'retry') loadStepDays()
   }
 
@@ -552,7 +572,8 @@ export default function HomeScreen({
           </div>
           <div style={styles.columns}>
             <div style={styles.colMain}>
-              {blocoPlano}
+              {primeirosPassos}
+              <div data-tour="today" style={styles.tourWrap}>{blocoPlano}</div>
             </div>
             <div style={styles.colAside}>
               {blocoPedidos}
@@ -564,9 +585,10 @@ export default function HomeScreen({
       ) : (
         <div style={styles.body}>
           {faixaTeste}
-          {blocoBiblia}
+          {primeirosPassos}
+          <div data-tour="progress" style={styles.tourWrap}>{blocoBiblia}</div>
           {blocoQuadrados}
-          {blocoPlano}
+          <div data-tour="today" style={styles.tourWrap}>{blocoPlano}</div>
           {blocoPedidos}
           {blocoTrilha}
           {blocoParaHoje}
@@ -606,6 +628,8 @@ function recapPeriodLabel(summary, lang) {
 
 const FONT = 'var(--font-bento)'
 const styles = {
+  // Embrulho só para o passeio guiado achar o cartão; não muda o layout.
+  tourWrap: { display: 'contents' },
   screen: { background: 'var(--bento-bg)', height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch', display: 'flex', flexDirection: 'column' },
   header: { flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '22px 20px 0' },
   body: { padding: '14px 20px calc(var(--nav-height) + 24px)', display: 'flex', flexDirection: 'column', gap: 10 },

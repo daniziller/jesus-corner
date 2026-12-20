@@ -7,7 +7,7 @@
 // não aparece aqui: ver MeuPlanoScreen.jsx.
 import { goalDateKey, parseGoalDateKey, normalizePauses, pauseOn, pauseRangeText } from '../plan/readingGoalMath.js'
 import { tr } from '../i18n/tr.js'
-import { WORDS_PER_MINUTE } from '../data/bibleBlocks.js'
+import { passageMinutes, unreadPassageMinutes, unreadPassageTitle } from '../plan/readingTimes.js'
 
 const tx = (lang, key, vars) => tr(lang, `planoTx.${key}`, vars)
 // Segunda=0 … domingo=6, a convenção de step_days.
@@ -53,21 +53,21 @@ export function planDayLabel(date, lang = 'pt', from = new Date()) {
   return raw.charAt(0).toUpperCase() + raw.slice(1)
 }
 
-export function sessionMinutes(session) {
-  return session?.words ? Math.max(1, Math.round(session.words / WORDS_PER_MINUTE)) : null
-}
+// Os minutos de um trecho — a conta única de src/plan/readingTimes.js.
+export const sessionMinutes = passageMinutes
 
 // As linhas prontas para desenhar: { key, kind, day, title, right }.
-export function upcomingRowsText(rows, lang = 'pt', from = new Date()) {
+// `completedSet`: desconta do tempo os capítulos do trecho já lidos.
+export function upcomingRowsText(rows, lang = 'pt', from = new Date(), completedSet = null) {
   return rows.map(r => {
     if (r.kind === 'pause') {
       return { key: `pausa:${r.startKey}`, kind: 'pause', day: tx(lang, 'freePauseRow'), title: pauseRangeText(r, lang), right: '' }
     }
-    const minutes = sessionMinutes(r.session)
+    const minutes = unreadPassageMinutes(r.session, completedSet)
     return {
       key: r.dateKey, kind: 'reading', isToday: r.isToday,
       day: planDayLabel(r.date, lang, from),
-      title: (lang === 'en' ? r.session.titleEn : null) || r.session.title,
+      title: unreadPassageTitle(r.session, completedSet, lang),
       right: minutes ? `${minutes} min` : '',
     }
   })

@@ -47,3 +47,12 @@ export async function markGroupMessagesRead() {
   const { error } = await supabase.rpc('mark_group_messages_read')
   if (error) { console.error('[messagesStore] mark read failed:', error.message); throw error }
 }
+
+// Abrir um grupo marca as mensagens DELE como lidas (migração 0111) — o
+// selo não fica aceso para sempre para quem lê no próprio grupo. Falha não
+// atrapalha a tela: o selo só continua como estava.
+export async function markGroupRead(groupId) {
+  if (!groupId) return
+  const { error } = await supabase.rpc('mark_group_read', { target_group_id: groupId })
+  if (error) console.error('[messagesStore] mark group read failed:', error.message)
+}

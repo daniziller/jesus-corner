@@ -21,7 +21,7 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import {
   startCheckout, isPremiumActive, isCancelScheduled, getManageSubscriptionUrl,
-  getDigitalGoodsService, getPlaySkuDetails, startPlayBillingPurchase, restorePlayPurchases, restoreIOSPurchases,
+  getDigitalGoodsService, getPlaySkuDetails, startPlayBillingPurchase, restorePlayPurchases, restoreIOSPurchases, recoverIOSPurchases,
   isIOSApp, getIOSProducts, startIOSPurchase,
 } from '../billing/subscriptionStore'
 import { PAID_PLANS, GOOGLE_PLAY_PRODUCT_IDS, paidPlanCents, annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
@@ -39,6 +39,7 @@ const CHECKOUT_ERRORS = {
   other_provider_active: 'billing.otherProviderActiveError',
   play_payment_failed: 'billing.playPaymentError',
   play_verify_pending: 'billing.playVerifyPending',
+  apple_verify_pending: 'billing.appleVerifyPending',
   account_mismatch: 'billing.playAccountMismatch',
 }
 
@@ -135,9 +136,10 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   // caiu a rede): ao abrir esta tela sem Premium, o Play lista o que esta
   // conta Google já assina e o servidor confere e libera.
   useEffect(() => {
-    if (storeContext !== 'google_play' || premiumNow) return
+    if ((storeContext !== 'google_play' && storeContext !== 'apple') || premiumNow) return
     let cancelled = false
-    restorePlayPurchases().then(restored => {
+    const recover = storeContext === 'apple' ? recoverIOSPurchases : restorePlayPurchases
+    recover().then(restored => {
       if (!cancelled && restored) Promise.resolve(refreshFnRef.current?.()).catch(() => {})
     })
     return () => { cancelled = true }

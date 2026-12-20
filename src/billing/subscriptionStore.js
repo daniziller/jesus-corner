@@ -8,12 +8,15 @@ import { findTierByGooglePlayProductId } from './storeTiers'
 // então um select sem filtro nenhum já devolve exatamente isso. null se a
 // pessoa nunca assinou (nenhuma linha ainda).
 export async function getMySubscription() {
-  const { data, error } = await supabase.from('subscriptions').select('*').maybeSingle()
-  if (error) {
+  // Uma falha de rede aqui virava "nunca assinou" e quem paga ficava no
+  // grátis até recarregar: tenta de novo antes de desistir.
+  for (let attempt = 0; ; attempt++) {
+    const { data, error } = await supabase.from('subscriptions').select('*').maybeSingle()
+    if (!error) return data
     console.error('Failed to fetch subscription', error)
-    return null
+    if (attempt >= 2) return null
+    await new Promise(r => setTimeout(r, 600 * (attempt + 1)))
   }
-  return data
 }
 
 export function isPremiumActive(subscription, nowMs = Date.now()) {
@@ -219,11 +222,54 @@ export async function startIOSPurchase({ productId }) {
   if (!user) throw new Error('not_authenticated')
 
   const { transactionId, jws } = await StoreKitPlugin.purchase({ productId, appAccountToken: user.id })
-  const result = await authorizedPost('/api/verify-apple-purchase', { jws, productId })
+  // A cobrança já aconteceu: se a confirmação falhar (rede, servidor),
+  // tenta mais uma vez; se falhar de novo, a transação fica sem finalizar
+  // e é recuperada ao abrir a tela de novo (recoverIOSPurchases) ou pelo
+  // "Restaurar compras" — a pessoa não paga de novo.
+  let result
+  try {
+    result = await authorizedPost('/api/verify-apple-purchase', { jws, productId })
+  } catch (err) {
+    if (err?.message === 'account_mismatch') throw err
+    try {
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      result = await authorizedPost('/api/verify-apple-purchase', { jws, productId })
+    } catch (err2) {
+      if (err2?.message === 'account_mismatch') throw err2
+      throw new Error('apple_verify_pending')
+    }
+  }
   await StoreKitPlugin.finishTransaction({ transactionId }).catch(err => {
     console.error('Failed to finish StoreKit transaction after verification', err)
   })
   return result
+}
+
+// Recupera compra da Apple que o app não chegou a confirmar (caiu a rede
+// depois da cobrança, o app fechou no meio): lista o que esta conta Apple
+// assina agora, SEM sincronizar com a App Store (não pede senha), e
+// confere cada uma no servidor. Devolve true se alguma ficou ativa. Nunca
+// lança — é um "tentar de novo" silencioso; num app antigo, sem o método
+// nativo, só não faz nada.
+export async function recoverIOSPurchases() {
+  if (!isIOSApp()) return false
+  let transactions = []
+  try {
+    ;({ transactions = [] } = await StoreKitPlugin.pendingPurchases())
+  } catch {
+    return false
+  }
+  let recovered = false
+  for (const tx of transactions) {
+    try {
+      const result = await authorizedPost('/api/verify-apple-purchase', { jws: tx.jws, productId: tx.productId })
+      if (result?.active) recovered = true
+      await StoreKitPlugin.finishTransaction({ transactionId: tx.transactionId }).catch(() => {})
+    } catch {
+      // De outra conta do app ou servidor fora do ar: fica pra próxima.
+    }
+  }
+  return recovered
 }
 
 // "Restaurar compras" (exigido pela Apple, diretriz 3.1.1): a App Store

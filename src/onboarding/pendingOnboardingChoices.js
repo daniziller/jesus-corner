@@ -2,6 +2,7 @@ import { setSelectedPlanId } from '../plan/planStore'
 import { setReadingOrder } from '../reading/readingOrderStore'
 import { setStepMinutes } from '../plan/stepMinutesStore'
 import { updateRow } from '../backend/userDataStore'
+import { ONBOARDING_FIELDS } from '../backend/guestMergeMath.js'
 import { normEmail, pendingBelongsTo } from '../auth/pendingForAccount.js'
 
 // Guarda plano de leitura, ordem (AT/NT primeiro) e minutos de cada passo
@@ -35,11 +36,7 @@ const PENDING_SETUP_KEY = 'jc_pending_account_setup'
 // cadastro inicial passam para a conta. Guardadas presas ao e-mail do
 // cadastro que acabou de ser feito: só valem para ESSA conta, nunca para
 // outra que entre depois no mesmo aparelho.
-export const ONBOARDING_FIELDS = [
-  'plan_id', 'reading_order', 'routine_modules', 'weekly_days', 'weekly_goal_days', 'weekly_goal_history',
-  'step_days', 'prayer_minutes', 'reading_minutes', 'study_minutes', 'reflection_minutes',
-  'active_alt_plan', 'reading_plan_position',
-]
+export { ONBOARDING_FIELDS }
 
 export function pickOnboardingFields(row) {
   const fields = {}

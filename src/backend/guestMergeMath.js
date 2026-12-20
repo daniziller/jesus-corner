@@ -30,3 +30,12 @@ export function computeGuestMergePatch(guestPatch, serverRow) {
   }
   return patch
 }
+
+// As colunas que o onboarding preenche (as escolhas de plano, dias e
+// minutos). Ficam aqui para a fusão do convidado e o cadastro usarem a
+// mesma lista.
+export const ONBOARDING_FIELDS = [
+  'plan_id', 'reading_order', 'routine_modules', 'weekly_days', 'weekly_goal_days', 'weekly_goal_history',
+  'step_days', 'prayer_minutes', 'reading_minutes', 'study_minutes', 'reflection_minutes',
+  'active_alt_plan', 'reading_plan_position',
+]

@@ -12,6 +12,7 @@
 // duração, então essa é a decisão embutida.
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../_lib/adminAuth.js'
+import { userLanguage } from '../_lib/userLang.js'
 import { pickPersonByName, grantBlockedBy, likeContains } from '../_lib/accessRules.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
@@ -77,11 +78,13 @@ async function grantAccess(req, res, callerId) {
   let userId = null
   if (query.includes('@')) {
     let page = 1
-    while (!userId && page <= 20) {
-      const { data } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 })
+    // Sem teto baixo de páginas: com 20 × 200 a busca parava em 4.000
+    // contas e dizia "pessoa não encontrada" para quem existe.
+    while (!userId && page <= 500) {
+      const { data } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 })
       const found = data?.users?.find(u => u.email?.toLowerCase() === query.toLowerCase())
       if (found) userId = found.id
-      if (!data?.users?.length || data.users.length < 200) break
+      if (!data?.users?.length || data.users.length < 1000) break
       page += 1
     }
   } else {
@@ -110,11 +113,17 @@ async function grantAccess(req, res, callerId) {
   })
   if (grantError) console.error('[admin/access] access_grants insert failed', grantError.message)
 
-  const durationLabel = kind === 'lifetime' ? 'vitalício' : `${months} meses`
+  const en = await userLanguage(supabaseAdmin, userId) === 'en'
+  const durationLabel = kind === 'lifetime'
+    ? (en ? 'lifetime' : 'vitalício')
+    : (en ? `${months} ${months === 1 ? 'month' : 'months'}` : `${months} ${months === 1 ? 'mês' : 'meses'}`)
+  const until = expiresAt ? new Date(expiresAt).toLocaleDateString(en ? 'en-US' : 'pt-BR', { timeZone: 'America/Sao_Paulo' }) : ''
   await supabaseAdmin.from('notifications').insert({
     user_id: userId, type: 'access_granted',
-    title: 'Você ganhou acesso Premium + IA de cortesia',
-    body: `Cortesia por ${durationLabel}${expiresAt ? `, até ${new Date(expiresAt).toLocaleDateString('pt-BR')}` : ''}. Motivo: ${reason.trim()}.${expiresAt ? ' Depois desse prazo, o acesso volta ao normal.' : ''}`,
+    title: en ? 'You received complimentary Premium + AI access' : 'Você ganhou acesso Premium + IA de cortesia',
+    body: en
+      ? `Complimentary ${kind === 'lifetime' ? 'lifetime access' : `for ${durationLabel}`}${expiresAt ? `, until ${until}` : ''}. Reason: ${reason.trim()}.${expiresAt ? ' After that, access goes back to normal.' : ''}`
+      : `Cortesia ${kind === 'lifetime' ? 'vitalícia' : `por ${durationLabel}`}${expiresAt ? `, até ${until}` : ''}. Motivo: ${reason.trim()}.${expiresAt ? ' Depois desse prazo, o acesso volta ao normal.' : ''}`,
   })
 
   return res.status(200).json({ ok: true })

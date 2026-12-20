@@ -12,6 +12,7 @@ import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { getSubscriptionStatuses, decodeSignedTransaction, mapAppleSubscriptionState, appleCancelAtPeriodEnd, findSubscriptionStatus, Environment } from './_lib/apple.js'
 import { findTierByAppleProductId } from '../src/billing/storeTiers.js'
+import { purchaseOwnerWasDeleted } from './_lib/accountOwner.js'
 import { applePurchaseEvent, recordBillingEvents } from './_lib/billingLedger.js'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2026-06-24.dahlia' })
@@ -61,8 +62,12 @@ export default async function handler(req, res) {
   // quem está chamando.
   // Comparação sem diferenciar maiúsculas — é um UUID, e a Apple pode
   // devolvê-lo em caixa diferente da que o Supabase usa.
+  // Exceção: a conta que comprou foi excluída e a assinatura segue viva na
+  // Apple — a compra passa pra conta nova (ver purchaseOwnerWasDeleted).
   if (decoded.appAccountToken && String(decoded.appAccountToken).toLowerCase() !== String(caller.id).toLowerCase()) {
-    return res.status(403).json({ error: 'account_mismatch' })
+    if (!await purchaseOwnerWasDeleted(supabaseAdmin, decoded.appAccountToken)) {
+      return res.status(403).json({ error: 'account_mismatch' })
+    }
   }
 
   const originalTransactionId = decoded.originalTransactionId

@@ -22,7 +22,6 @@ import { readStudyQuota, recordStudyGeneration } from './_lib/studyQuota.js'
 import { BIBLE_BLOCKS, WORDS_PER_MINUTE, PLANS } from '../src/data/bibleBlocks.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
 import { fetchBookChapters } from './_lib/bibleText.js'
-import { mergeAdjacentPassages } from '../src/utils/wordChunking.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
@@ -30,6 +29,8 @@ const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
 const ALLOWED_PACE_IDS = PLANS.map(p => p.id)
 const MAX_TITLE_LENGTH = 60
 const MAX_SCOPE_LENGTH = 200
+// Igual ao MAX_CHAPTER_SPAN de api/generate-study-day.js: um dia maior que isso nunca é gerado.
+const MAX_DAY_CHAPTERS = 10
 
 // Nome canônico (pt, o mesmo usado em session.book em todo o app) -> nome
 // em inglês — monta bookEn nas sessões geradas sem precisar pedir os dois
@@ -180,7 +181,11 @@ export default async function handler(req, res) {
     const maxChapter = availableChapters[availableChapters.length - 1]
     if (!maxChapter) return
     const chStart = Math.max(1, Math.min(Math.round(p.chStart) || 1, maxChapter))
-    const chEnd = Math.max(chStart, Math.min(Math.round(p.chEnd) || chStart, maxChapter))
+    // No máximo MAX_DAY_CHAPTERS capítulos por dia: acima disso o dia nunca
+    // conseguia ser gerado depois (api/generate-study-day.js recusa a faixa).
+    const chEnd = Math.min(chStart + MAX_DAY_CHAPTERS - 1, Math.max(chStart, Math.min(Math.round(p.chEnd) || chStart, maxChapter)))
+    // Mesma passagem repetida pela IA não vira dois dias iguais.
+    if (validatedPassages.some(v => v.book === p.book && v.chStart === chStart && v.chEnd === chEnd)) return
     validatedPassages.push({ book: p.book, chStart, chEnd, reason: p.reason })
   })
 
@@ -188,11 +193,11 @@ export default async function handler(req, res) {
     return res.status(502).json({ error: 'no_valid_passages' })
   }
 
-  // Funde passagens adjacentes/sobrepostas do MESMO livro — sem isso, "Mateus
-  // 5" e "Mateus 6" viravam 2 textos separados em vez de 1 só. Cada passagem
-  // final vira 1 "texto" do plano, com o tempo de leitura já calculado —
-  // não existe mais divisão por ritmo (ver comentário no topo do arquivo).
-  const mergedPassages = mergeAdjacentPassages(validatedPassages)
+  // Cada passagem da IA é UM dia do estudo (a pessoa escolheu a duração).
+  // Antes as adjacentes do mesmo livro eram fundidas ("Mateus 5" + "Mateus
+  // 6" = 1 dia): o estudo saía com menos dias que o pedido e, fundindo
+  // muitos, com um dia grande demais pra ser gerado.
+  const mergedPassages = validatedPassages
 
   // Mesmos livros já buscados (e em cache) na validação acima — em paralelo
   // de novo, mas na prática já resolve na hora (mesma promise cacheada).

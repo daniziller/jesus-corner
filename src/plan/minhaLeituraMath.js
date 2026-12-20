@@ -1,0 +1,52 @@
+// minhaLeituraMath.js — o cartão "Minha leitura" do Meu Plano (pedido dela,
+// 2026-12-19): a meta, o ritmo e a leitura de hoje num lugar só, na ordem
+// em que a conta acontece (meta → ritmo → hoje), cada linha com UMA ação e
+// um nome só no app inteiro: "Mudar a meta", "Dias e pausas", "Mudar só
+// hoje". Puro, sem I/O — testado em scripts/test-minha-leitura.mjs.
+import { tr } from '../i18n/tr.js'
+import { formatDailyMinutes, todayOverride, todayOnlyPause, pauseOn } from './readingGoalMath.js'
+
+const tx = (lang, key, vars) => tr(lang, `planoTx.${key}`, vars)
+const weekdayIdx = date => (date.getDay() + 6) % 7
+
+// Como está a leitura de HOJE:
+//   'done'    — já foi feita;
+//   'skipped' — "Hoje não vou ler" (pausa só de hoje);
+//   'paused'  — hoje cai numa pausa da meta (férias);
+//   'rest'    — hoje não é dia de leitura;
+//   'changed' — a pessoa mudou o trecho só hoje;
+//   'goal'    — o que a meta pede;  'plan' — sem meta, a leitura do plano.
+export function todayReadingState({ goal = null, weeklyDays = null, dayEntry = null, from = new Date() }) {
+  if (dayEntry?.reading) return 'done'
+  if (goal && todayOnlyPause(goal, from)) return 'skipped'
+  if (goal && pauseOn(goal.pauses, from)) return 'paused'
+  if (weeklyDays && !weeklyDays[weekdayIdx(new Date(from))]) return 'rest'
+  if (goal && todayOverride(goal, from)) return 'changed'
+  return goal ? 'goal' : 'plan'
+}
+
+// As linhas do cartão: [{ key, label, value, sub, action: { id, label } | null }].
+// Desde 2026-12-20 (pedido dela) a pessoa escolhe só o TEMPO de leitura por
+// dia, e o app diz quando termina:
+//   minutes — o tempo de leitura por dia;  finishLabel — "março de 2029";
+//   todayTitle/todayMinutes — o trecho de hoje;  state — todayReadingState(...).
+// A única ação é 'goal' (Meu tempo de leitura — TempoLeituraScreen.jsx).
+export function minhaLeituraRows({ minutes = null, finishLabel = null, todayTitle = '', todayMinutes = null, state = 'plan', lang = 'pt' }) {
+  const rows = []
+  // ── Tempo ──
+  rows.push({
+    key: 'time', label: tx(lang, 'mlTempo'),
+    value: minutes > 0 ? tx(lang, 'mlTimeValue', { min: formatDailyMinutes(minutes) }) : tx(lang, 'mlNoPace'),
+    sub: finishLabel ? tx(lang, 'mlNoGoalEnds', { date: finishLabel }) : '',
+    action: { id: 'goal', label: tx(lang, 'mlChangeTime') },
+  })
+  // ── Hoje ──
+  const passage = [todayTitle, todayMinutes ? formatDailyMinutes(todayMinutes) : null].filter(Boolean).join(' · ')
+  const today = {
+    done: { value: [tx(lang, 'mlTodayDone'), todayMinutes ? formatDailyMinutes(todayMinutes) : null].filter(Boolean).join(' · '), sub: '' },
+    rest: { value: tx(lang, 'mlTodayRest'), sub: '' },
+    plan: { value: passage, sub: tx(lang, 'mlTodayPlan') },
+  }[state] ?? { value: passage, sub: '' }
+  rows.push({ key: 'today', label: tx(lang, 'mlHoje'), ...today, action: null })
+  return rows.filter(r => r.value)
+}

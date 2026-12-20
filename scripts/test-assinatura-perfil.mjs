@@ -14,12 +14,12 @@ function check(name, got, want) {
 const read = p => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8')
 
 const shared = read('screens/profileSubscription.js')
-check('a função mora em profileSubscription.js', /export function subscriptionSub\(subscription, hasPremium, lang\)/.test(shared), true)
+check('a função mora em profileSubscription.js', /export function subscriptionSub\(subscription, hasPremium, lang, trial = null\)/.test(shared), true)
 check('cancelada vem antes do valor mensal', shared.indexOf('subscriptionCanceledSub') < shared.indexOf('subscriptionRecurringSub'), true)
 for (const screen of ['screens/ProfileScreen.jsx', 'screens/ProfileSheet.jsx']) {
   const src = read(screen)
   check(`${screen}: sem cópia própria`, /function subscriptionSub\(/.test(src), false)
-  check(`${screen}: usa a compartilhada`, [/import \{[^}]*subscriptionSub[^}]*\} from '\.\/profileSubscription'/.test(src), src.includes('sub={subscriptionSub(subscription, session.hasPremium, lang)}')], [true, true])
+  check(`${screen}: usa a compartilhada`, [/import \{[^}]*subscriptionSub[^}]*\} from '\.\/profileSubscription'/.test(src), src.includes('sub={subscriptionSub(subscription, session.hasPremium, lang, session.trial)}')], [true, true])
 }
 
 console.log(failures === 0 ? '\nTudo certo.' : `\n${failures} falha(s).`)

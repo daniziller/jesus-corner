@@ -43,7 +43,7 @@ const LeituraTopo = forwardRef(function LeituraTopo({
         )}
         <div style={{ flex: 1 }} />
         {listen && (
-          <button type="button" className="biblia-alvo" style={{ ...s.square, ...(listen.on ? s.squareOn : null) }} onClick={listen.onPress} aria-label={listen.label} aria-pressed={listen.on}>
+          <button type="button" data-tour="reader-listen" className="biblia-alvo" style={{ ...s.square, ...(listen.on ? s.squareOn : null) }} onClick={listen.onPress} aria-label={listen.label} aria-pressed={listen.on}>
             <AppIcon name={listen.on ? 'AudioLines' : 'Headphones'} size={17} strokeWidth={2.2} color="var(--bento-ink)" />
           </button>
         )}

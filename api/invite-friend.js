@@ -151,7 +151,8 @@ export default async function handler(request) {
     body: JSON.stringify({
       from: FROM_EMAIL,
       to: email,
-      subject: COPY[lang].subject(inviterName),
+      // O assunto é texto puro: com o nome escapado saía "D&#39;Angelo".
+      subject: COPY[lang].subject(rawName.replace(/[\r\n]+/g, ' ')),
       html: buildEmailHtml(lang, inviterName),
     }),
   })

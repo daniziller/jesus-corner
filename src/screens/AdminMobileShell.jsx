@@ -18,6 +18,10 @@ import { formatAmount } from '../billing/formatAmount'
 import { downloadCsvRows } from '../admin/csv'
 import AccountsCard from '../admin/AccountsCard'
 import CampaignsSection from '../admin/CampaignsSection'
+import RecentSection from '../admin/RecentSection'
+import ActivitySection from '../admin/ActivitySection'
+import OnboardingSection from '../admin/OnboardingSection'
+import AiCostSection from '../admin/AiCostSection'
 import { getAdminMetrics, searchAdminUsers, listAnswerReports, sendBroadcast } from '../admin/adminStore'
 import {
   getModerationCase, decideModerationCase, exportModerationLog,
@@ -281,7 +285,7 @@ function OverviewMobile({ lang, session, onOpenAlerts }) {
         <div style={styles.threeColSubs}>
           <p style={styles.chipSubMuted}>{M('pctOfBase', { pct: dauPct }, lang)}</p>
           <p style={styles.chipSubMuted}>{M('trialsConvert', { pct: subscriptions.trialConversionPct ?? '—' }, lang)}</p>
-          <p style={styles.chipSubMuted}>{M('activeSuffix', undefined, lang)}</p>
+          <p style={styles.chipSubMuted}>{M('totalSuffix', undefined, lang)}</p>
         </div>
 
         <AccountsCard lang={lang} accounts={metrics.accounts} paid={metrics.paid} origin={metrics.origin} compact />
@@ -536,8 +540,9 @@ function PeopleMobile({ lang }) {
 
   useEffect(() => {
     if (!query.trim()) { setResults([]); return }
-    const id = setTimeout(() => { searchAdminUsers(query).then(setResults).catch(() => {}) }, 300)
-    return () => clearTimeout(id)
+    let cancelled = false
+    const id = setTimeout(() => { searchAdminUsers(query).then(r => { if (!cancelled) setResults(r) }).catch(() => {}) }, 300)
+    return () => { cancelled = true; clearTimeout(id) }
   }, [query])
 
   if (selected) return <PersonDetailMobile lang={lang} userId={selected} onBack={() => setSelected(null)} />
@@ -601,6 +606,8 @@ function PersonDetailMobile({ lang, userId, onBack }) {
   const planLabel = !sub || sub.status === 'none' ? M('planFree', undefined, lang)
     : sub.accessType === 'lifetime' ? M('planLifetime', undefined, lang)
     : isTrialing ? M('planTrial', undefined, lang)
+    : sub.accessType === 'free' ? M('planCourtesy', undefined, lang)
+    : sub.status !== 'active' ? (l => (l.startsWith('admin.users.status.') ? sub.status : l))(t('admin.users.status.' + sub.status, undefined, lang))
     : sub.plan === 'annual' ? M('planAnnual', undefined, lang) : M('planMonthly', undefined, lang)
   const adminCount = person.groups.filter(g => g.role === 'moderator').length
 
@@ -999,13 +1006,15 @@ function GroupDetailMobile({ lang, groupId, onBack }) {
 
 // ══════════════════════════ Mais ══════════════════════════
 const MORE_ITEMS = [
+  { id: 'activity', icon: 'Calendar', built: true },
+  { id: 'subscriptions', icon: 'Crown', built: true },
+  { id: 'onboarding', icon: 'Compass', built: true },
   { id: 'ai', icon: 'Sparkles', built: true },
+  { id: 'aiCost', icon: 'Gem', built: true },
   { id: 'access', icon: 'Ticket', built: true },
   { id: 'messages', icon: 'Megaphone', built: true },
   { id: 'campaigns', icon: 'TrendingUp', built: true },
   { id: 'export', icon: 'Download', built: true },
-  { id: 'subscriptions', icon: 'Crown', built: false },
-  { id: 'onboarding', icon: 'Compass', built: false },
   { id: 'health', icon: 'Wrench', built: false },
 ]
 
@@ -1015,6 +1024,38 @@ function MoreMobile({ lang, onOpenAlertCase, onExitAdmin }) {
   if (section === 'access') return <MoreAccessMobile lang={lang} onBack={() => setSection(null)} />
   if (section === 'messages') return <MoreMessagesMobile lang={lang} onBack={() => setSection(null)} />
   if (section === 'export') return <MoreExportMobile lang={lang} onBack={() => setSection(null)} />
+  if (section === 'activity') {
+    return (
+      <div style={styles.scrollBody}>
+        <BackHeader title={M('nav2.activity', undefined, lang)} onBack={() => setSection(null)} />
+        <ActivitySection lang={lang} compact />
+      </div>
+    )
+  }
+  if (section === 'aiCost') {
+    return (
+      <div style={styles.scrollBody}>
+        <BackHeader title={M('nav2.aiCost', undefined, lang)} onBack={() => setSection(null)} />
+        <AiCostSection lang={lang} compact />
+      </div>
+    )
+  }
+  if (section === 'onboarding') {
+    return (
+      <div style={styles.scrollBody}>
+        <BackHeader title={M('nav2.onboarding', undefined, lang)} onBack={() => setSection(null)} />
+        <OnboardingSection lang={lang} compact />
+      </div>
+    )
+  }
+  if (section === 'subscriptions') {
+    return (
+      <div style={styles.scrollBody}>
+        <BackHeader title={M('nav2.subscriptions', undefined, lang)} onBack={() => setSection(null)} />
+        <RecentSection lang={lang} compact />
+      </div>
+    )
+  }
   if (section === 'campaigns') {
     return (
       <div style={styles.scrollBody}>
@@ -1162,7 +1203,12 @@ function MoreMessagesMobile({ lang, onBack }) {
     setDone(false)
     setPushPartial(false)
     try {
-      const res = await sendBroadcast({ languages: ['pt'], titlePt, titleEn: titlePt, bodyPt, bodyEn: bodyPt, sendPush: true, recipientMode: 'all' })
+      // Envio sem volta para todo mundo: confirma com a contagem real,
+      // como no painel do computador.
+      const payload = { languages: ['pt'], titlePt, titleEn: titlePt, bodyPt, bodyEn: bodyPt, sendPush: true, recipientMode: 'all' }
+      const dry = await sendBroadcast({ ...payload, dryRun: true })
+      if (!window.confirm(t('admin.broadcast.sendConfirm', { count: dry.recipients }, lang))) return
+      const res = await sendBroadcast(payload)
       setTitlePt('')
       setBodyPt('')
       setDone(true)

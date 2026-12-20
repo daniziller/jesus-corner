@@ -31,7 +31,8 @@ export default function FolhaProporDesafio({ lang, blocks, onClose, onCreate }) 
       await onCreate({ name: name.trim(), description: description.trim(), books, endsAt: challengeEnd({ duration, customDate }) })
     } catch (err) {
       console.error('[grupo] propor desafio', err)
-      setError(L('challengeFailed'))
+      // O banco recusa um segundo desafio no grupo (um por vez).
+      setError(/group_already_has_challenge/.test(String(err?.message ?? '')) ? L('challengeOneAtATime', { title: '…' }) : L('challengeFailed'))
       setBusy(false)
     }
   }

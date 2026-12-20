@@ -46,10 +46,12 @@ function passageKeyFor(book, chStart, chEnd) {
   return `${book}:${chStart}-${chEnd}`
 }
 
-function startOfTodayIso() {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  return d.toISOString()
+// O "dia" do limite vira à meia-noite do Brasil (UTC−3), não à do
+// servidor (UTC): antes o limite zerava às 21h de quem usa o app.
+const BRAZIL_OFFSET_MS = 3 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+function startOfTodayIso(nowMs = Date.now()) {
+  return new Date(Math.floor((nowMs - BRAZIL_OFFSET_MS) / DAY_MS) * DAY_MS + BRAZIL_OFFSET_MS).toISOString()
 }
 
 async function countTodayMessages(supabase, userId) {

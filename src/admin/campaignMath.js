@@ -361,7 +361,9 @@ export function buildReport({ links = [], daily = [], accounts = [], events = []
     .sort((a, b) => b.day.localeCompare(a.day) || Number(a.code === UNKNOWN_CODE) - Number(b.code === UNKNOWN_CODE) || a.code.localeCompare(b.code))
 
   const currencies = [...new Set([...rows, unknown].flatMap(r => Object.keys(r.revenue)))].sort((a, b) => Number(b === 'brl') - Number(a === 'brl') || a.localeCompare(b))
-  return { rows, unknown, totals: sumRows(rows), days, currencies }
+  // totalsActive: o total só dos anúncios à vista (sem os arquivados), para
+  // a linha "Total" bater com as linhas da tabela quando eles estão ocultos.
+  return { rows, unknown, totals: sumRows(rows), totalsActive: sumRows(rows.filter(r => !r.archived)), days, currencies }
 }
 
 // ── Planilhas ───────────────────────────────────────────────────────────

@@ -23,7 +23,11 @@ import { getAllSessions } from '../metrics/sessionDurationStore'
 import { totalsForDay } from '../metrics/sessionDurationMath'
 import { computeProjection } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
-import { activeGoal, goalMonthLabel } from '../plan/readingGoalMath'
+import { activeGoal, goalMonthLabel, todayOverride, goalProgress, pauseOn, todayOnlyPause, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
+import { minhaLeituraRows, todayReadingState } from '../plan/minhaLeituraMath'
+import { goalStatusText } from '../meuPlano/planoGratisMath'
+import CartaoMinhaLeitura from '../components/plano/CartaoMinhaLeitura'
+import { minutesForToday, minutesForNext, planPace } from '../plan/readingTimes'
 import { loadActiveStudy, loadStudiesSummary } from '../meuPlano/activeStudy'
 import { dateKey } from '../utils/dateKey'
 import { dayMonthLong } from '../gamification/format'
@@ -58,7 +62,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
     loadStudiesSummary(activeStudyId).then(s => { if (alive) setStudies(s) }).catch(() => {})
     getReadingGoal().then(g => { if (alive) setGoal(activeGoal(g)) }).catch(() => {})
     return () => { alive = false }
-  }, [activeStudyId, tick])
+  }, [activeStudyId, tick, session.readingGoalVersion])
 
   useEffect(() => {
     let alive = true
@@ -75,20 +79,40 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
 
   const today = new Date()
   const todayIdx = (today.getDay() + 6) % 7
+  // `minutes`: o tamanho das sessões (a conta da projeção). O que a tela
+  // MOSTRA é `todayMinutes` — a leitura é o trecho de hoje de verdade, o
+  // mesmo número do cartão do Hoje e do relógio (src/plan/readingTimes.js).
   const minutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
+  const todayMinutes = useMemo(() => minutesForToday(minutes, session), [minutes, session.todayReadingMinutes])
   const dayEntry = dailyRoutine?.[dateKey(today)]
+  // Numa pausa da meta de leitura (férias ou "Hoje não vou ler") a leitura
+  // sai dos passos de hoje — a não ser que já tenha sido feita.
+  const todayModules = useMemo(
+    () => (session.readingPausedToday && !dayEntry?.reading ? (routineModules ?? []).filter(k => k !== 'reading') : routineModules),
+    [session.readingPausedToday, dayEntry?.reading, routineModules],
+  )
   const state = useMemo(
-    () => computeMeuPlano({ routineModules, stepDays, minutes, dayEntry, todayIdx, extraElapsed: { reading: readingSecondsToday } }),
-    [routineModules, stepDays, minutes, dayEntry, todayIdx, readingSecondsToday],
+    () => computeMeuPlano({ routineModules: todayModules, stepDays, minutes: todayMinutes, dayEntry, todayIdx, extraElapsed: { reading: readingSecondsToday } }),
+    [todayModules, stepDays, todayMinutes, dayEntry, todayIdx, readingSecondsToday],
   )
   const loading = stepDays === null
 
   const readingPassage = !hasNoPlan && currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''
   const ctx = {
     prayerMethod: methods.prayer, reflectionMethod: methods.reflection, readingPassage,
-    study: activeStudy, studyToday: isStudyOnlyDay(state),
+    study: activeStudy, studyToday: (isStudyOnlyDay(state) && !session.readingPausedToday),
   }
-  const tomorrow = tomorrowCard({ routineModules, stepDays, minutes, todayIdx, lang })
+  // "Amanhã": a leitura é o PRÓXIMO trecho. Com o tempo de hoje trocado, as
+  // sessões mudam de tamanho amanhã — aí vale a média dos outros dias.
+  const nextMinutes = useMemo(() => {
+    if (!hasNoPlan && goal && todayOverride(goal)) {
+      const pace = planPace({ cap: minutes.reading, goal, completedSet, books: session.planBooks ?? null })
+      if (pace) return { ...minutes, reading: pace.average }
+    }
+    return minutesForNext(minutes, session)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [minutes, goal, hasNoPlan, completedSet, session.planBooks, session.nextReadingMinutes])
+  const tomorrow = tomorrowCard({ routineModules, stepDays, minutes: nextMinutes, todayIdx, lang })
   // Sem plano de leitura não há Bíblia a terminar (igual a Seu plano).
   const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks }) : null
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
@@ -101,7 +125,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
 
   // P5 — cartão de pausa da leitura: só em dia de estudo (estudo no
   // caminho e leitura fora dele), com estudo ativo e plano de leitura.
-  const studyOnly = isStudyOnlyDay(state)
+  const studyOnly = (isStudyOnlyDay(state) && !session.readingPausedToday)
   const pause = studyOnly && activeStudy && !hasNoPlan && currentBlock?.book
     ? {
         title: P('pausedAt', { book: bookNameFor(currentBlock.book, lang), ch: currentBlock.chapter }),
@@ -225,6 +249,19 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
       )}
     </>
   )
+  const leituraPace = useMemo(
+    () => (hasNoPlan ? null : planPace({ cap: minutes.reading, goal, completedSet, books: session.planBooks ?? null })),
+    [hasNoPlan, minutes.reading, goal, completedSet, session.planBooks],
+  )
+  const goalPauseNow = goal ? pauseOn(goal.pauses) : null
+  const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({
+    minutes: minutes.reading, finishLabel: proj?.finishDateLabel ?? null, lang,
+    todayTitle: session.todayReadingTitle ?? '', todayMinutes: session.todayReadingMinutes ?? null,
+    state: todayReadingState({ weeklyDays: stepDays.reading, dayEntry }),
+  }) : []
+  function handleLeitura() {
+    onNavigate?.('readingGoal')
+  }
   const blocosDoLado = loading ? null : (
     <>
       {tomorrow && (
@@ -243,6 +280,12 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
           </span>
           <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
         </button>
+      )}
+
+      {/* "Minha leitura": a meta, o ritmo e a leitura de hoje, cada linha
+          com a sua ação (src/plan/minhaLeituraMath.js). */}
+      {!studyOnly && !hasNoPlan && stepDays && (
+        <CartaoMinhaLeitura label={P('mlLabel')} rows={leituraRows} onAction={handleLeitura} />
       )}
 
       <div style={s.studiesCard}>

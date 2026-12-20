@@ -3,7 +3,7 @@
 // sobre fetchRow/updateRow; a parte pura (fallback pro weekly_days de
 // sempre, união de dias marcados, meta semanal v2) vive em stepDaysMath.js,
 // pra dar pra testar sem sessão — ver scripts/test-step-days.mjs.
-import { fetchRow, updateRow } from '../backend/userDataStore'
+import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
 import { resolveStepDays, STEP_KEYS } from './stepDaysMath'
 
 export { STEP_KEYS, resolveStepDays, stepsScheduledForWeekday, markedWeekdayUnion, countMarkedWeekdays, isStepDayFulfilled, stepSatisfiedDays, computeStepWeekGoal, nextScheduledWeekday } from './stepDaysMath'
@@ -19,15 +19,19 @@ export async function getStepDays() {
 // Salva um ou mais passos de uma vez — ex: setStepDays({ reading: [...] }).
 // Sempre lê o valor salvo primeiro e faz merge raso (não sobrescreve os
 // outros passos que a pessoa não tocou agora).
-export async function setStepDays(patch) {
-  const row = await fetchRow()
-  const current = resolveStepDays(row?.step_days, row?.weekly_days)
-  const next = { ...current, ...patch }
-  for (const step of STEP_KEYS) {
-    if (!Array.isArray(next[step]) || next[step].length !== 7) {
-      throw new Error(`step_days.${step} precisa ter 7 posições`)
+// Na fila de gravações (withRowLock): duas gravações seguidas liam a mesma
+// linha e a segunda apagava o que a primeira tinha salvo.
+export function setStepDays(patch) {
+  return withRowLock(async () => {
+    const row = await fetchRow()
+    const current = resolveStepDays(row?.step_days, row?.weekly_days)
+    const next = { ...current, ...patch }
+    for (const step of STEP_KEYS) {
+      if (!Array.isArray(next[step]) || next[step].length !== 7) {
+        throw new Error(`step_days.${step} precisa ter 7 posições`)
+      }
     }
-  }
-  await updateRow({ step_days: next })
-  return next
+    await updateRow({ step_days: next })
+    return next
+  })
 }

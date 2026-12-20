@@ -35,7 +35,7 @@ import { AccountShell, AccountField, AccountPasswordField, AccountPrimaryButton,
 
 const RESEND_COOLDOWN = 60
 
-export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogin }) {
+export default function SignupScreen({ planId, readingMinutes = 0, days = 0, onAuthenticated, onBack, onGoLogin }) {
   const lang = getAppLanguage() ?? 'pt'
   const L = (k, vars) => t(`account.${k}`, vars, lang)
   const plan = PLANS.find(p => p.id === planId) ?? PLANS.find(p => p.id === 'standard')
@@ -180,7 +180,9 @@ export default function SignupScreen({ planId, onAuthenticated, onBack, onGoLogi
         <p style={styles.sandLabel}>{L('goesToAccount')}</p>
         <div style={styles.sandRow}>
           <span style={styles.sandDot} />
-          <p style={styles.sandText}>{plan.minutesPerDay ? L('planBuilt', { min: plan.minutesPerDay }) : L('planBuiltFree')}</p>
+          <p style={styles.sandText}>{readingMinutes > 0
+            ? L(days === 1 ? 'planChosenOne' : 'planChosen', { min: readingMinutes, days })
+            : plan.minutesPerDay ? L('planBuilt', { min: plan.minutesPerDay }) : L('planBuiltFree')}</p>
         </div>
         {withTrial && (
           <div style={styles.sandRow}>

@@ -30,6 +30,7 @@ public class StoreKitPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finishTransaction", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restorePurchases", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pendingPurchases", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showManageSubscriptions", returnType: CAPPluginReturnPromise),
     ]
 
@@ -160,6 +161,26 @@ public class StoreKitPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
             }
             call.resolve(["transactions": restored])
+        }
+    }
+
+    // Igual ao restorePurchases, mas SEM AppStore.sync() — não pede senha
+    // nem mostra nada. Serve pra recuperar em silêncio, ao abrir a tela de
+    // planos, uma compra cobrada que o servidor não chegou a confirmar (ver
+    // recoverIOSPurchases em subscriptionStore.js).
+    @objc func pendingPurchases(_ call: CAPPluginCall) {
+        Task {
+            var found: [[String: Any]] = []
+            for await verificationResult in Transaction.currentEntitlements {
+                if case .verified(let transaction) = verificationResult, transaction.productType == .autoRenewable {
+                    found.append([
+                        "transactionId": String(transaction.id),
+                        "productId": transaction.productID,
+                        "jws": verificationResult.jwsRepresentation,
+                    ])
+                }
+            }
+            call.resolve(["transactions": found])
         }
     }
 

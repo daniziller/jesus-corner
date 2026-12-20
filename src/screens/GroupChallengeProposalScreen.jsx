@@ -8,7 +8,7 @@
 import { useState, useEffect } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
-import { generateGroupChallenge, regenerateChallengeDay, publishGroupChallenge } from '../groups/groupChallengesStore'
+import { generateGroupChallenge, regenerateChallengeDay, publishGroupChallenge, isAlreadyHasChallengeError } from '../groups/groupChallengesStore'
 import { getGroupDetail } from '../groups/groupsStore'
 
 const FONT = 'var(--font-bento)'
@@ -70,7 +70,7 @@ export default function GroupChallengeProposalScreen({ session, groupId, proposa
       await publishGroupChallenge(groupId, challenge, proposal.startsAt, proposal.pauseGroupPlan)
       onPublished()
     } catch (err) {
-      setError(L('publishError'))
+      setError(L(isAlreadyHasChallengeError(err) ? 'alreadyHasChallenge' : 'publishError'))
     } finally {
       setPublishing(false)
     }

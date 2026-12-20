@@ -30,7 +30,9 @@ export function countDaysWithSomething(stepDays, routineModules) {
 // "feito" = todos os passos do dia satisfeitos (com reposição, como a
 // meta semanal já conta); dia passado não cumprido fica com os chips
 // feitos em marrom e o total de minutos — sem vermelho, sem "perdido".
-export function computeWeekRows({ stepDays, routineModules, minutes, dailyRoutine, today = new Date(), lang = 'pt' }) {
+// `todayMinutes`: os minutos de HOJE, quando diferem dos de um dia comum (a
+// leitura de hoje é o trecho de hoje de verdade — readingTimes.js).
+export function computeWeekRows({ stepDays, routineModules, minutes, todayMinutes = null, dailyRoutine, today = new Date(), lang = 'pt' }) {
   const enabled = new Set(routineModules ?? [])
   const active = STEP_KEYS.filter(k => enabled.has(k))
   const monday = mondayOf(today)
@@ -60,7 +62,7 @@ export function computeWeekRows({ stepDays, routineModules, minutes, dailyRoutin
     else if (key < todayKey) state = 'past'
     rows.push({
       idx: i, key, dayNumber: d.getDate(), abbr: (WEEKDAY_ABBR3[lang] ?? WEEKDAY_ABBR3.pt)[i].toUpperCase(), isToday, state, chips,
-      minutes: scheduled.reduce((s, k) => s + (minutes[k] ?? 0), 0), fulfilled,
+      minutes: scheduled.reduce((s, k) => s + ((isToday && todayMinutes ? todayMinutes[k] : minutes[k]) ?? 0), 0), fulfilled,
     })
   }
   return rows
