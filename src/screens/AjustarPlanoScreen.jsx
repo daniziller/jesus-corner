@@ -265,7 +265,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
             {/* Sozinho ou com o grupo (meta de leitura do grupo, 0117). */}
             {!hasNoPlan && (
               <LeituraEmGrupo
-                lang={lang} groupReading={session.groupReading} schedule={session.groupSchedule}
+                lang={lang} groupReading={session.groupReading} schedule={session.groupSchedule} groupProgress={session.groupGoalProgress}
                 completedSet={completedSet} weeklyDays={draft.stepDays.reading} readingMinutes={draft.minutes.reading}
                 minMinutes={MIN_MINUTES} maxMinutes={MAX_MINUTES}
                 onChoose={onChooseGroupReading}

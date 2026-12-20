@@ -273,11 +273,34 @@ export function groupReadingRelation({ goal, readingWithThisGroup = false, keptS
   return keptSeparate ? 'separate' : 'ask'
 }
 
+// ── O progresso próprio da leitura do grupo ─────────────────────────────
+// Dos capítulos lidos agora, os que contam para a leitura de um grupo: os
+// dos livros dela, enquanto ela não terminou. Capítulo que a pessoa já
+// tinha lido antes e leu de novo conta — a leitura do grupo começa do zero
+// para todos.
+export function keysForGroupGoal(doneKeys, goal, today = new Date()) {
+  const end = parseGoalDateKey(goal?.endKey)
+  if (!end || daysBetween(end, today) > 0) return []
+  const books = new Set(groupGoalBooks(goal))
+  return (doneKeys ?? []).filter(k => books.has(String(k).slice(0, String(k).lastIndexOf(':'))))
+}
+
+// "12 de 85 capítulos (14%)": o quanto da leitura do grupo a pessoa já leu.
+export function groupOwnProgress(goal, progressSet, chapterCounts) {
+  const books = groupGoalBooks(goal)
+  const total = chaptersIn(books, chapterCounts)
+  if (!(total > 0)) return null
+  const done = Math.min(total, chaptersReadIn(books, progressSet ?? new Set(), chapterCounts))
+  return { done, total, percent: Math.round((done / total) * 100) }
+}
+
 // ── O que ler em cada dia ───────────────────────────────────────────────
 // A meta do grupo repartida pelos dias de leitura DA PESSOA: o que ainda
 // falta para ela (capítulos da meta que não leu, na ordem da Bíblia)
 // dividido pelos dias da semana que ela escolheu, de hoje (ou do início da
-// meta) até a data final. `weeklyDays` (segunda=0) são os dias do plano
+// meta) até a data final. `completedSet` é o progresso PRÓPRIO da leitura
+// do grupo (0121), não a marcação pessoal: quem já leu a Bíblia antes
+// começa do zero como todo mundo. `weeklyDays` (segunda=0) são os dias do plano
 // dela, se lê com o grupo, ou os dias que escolheu só para a leitura do
 // grupo, se mantém separado. Quem atrasa não acumula tudo num dia: a conta
 // é refeita com o que falta e os dias que restam.
