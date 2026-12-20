@@ -3886,6 +3886,18 @@ export default function App() {
   const moderatedGroups = myGroups.filter(g => g.myRole === 'moderator')
   const myModeratorGroup = moderatedGroups.find(g => g.groupId === adminGroupId) ?? moderatedGroups[0] ?? myGroups[0]
 
+  // "Organizar a leitura" aberta de dentro do Ajustar plano: os dias e os
+  // minutos da leitura são os do RASCUNHO do Ajustar (ainda não salvo), e
+  // mudar os dias lá mexe no mesmo rascunho — as duas telas mostram sempre
+  // os mesmos dias, minutos e previsão de término (pedido dela, 2026-12-20).
+  const organizeFromAdjust = tabHistory[tabHistory.length - 1] === 'adjustPlan' && !!adjustDraft?.draft?.enabled?.reading
+  const organizeDraftReading = organizeFromAdjust
+    ? { days: adjustDraft.draft.stepDays.reading, minutes: adjustDraft.draft.minutes.reading }
+    : null
+  function setDraftReadingDays(days) {
+    setAdjustDraft(prev => (prev?.draft ? { ...prev, draft: { ...prev.draft, stepDays: { ...prev.draft.stepDays, reading: days } } } : prev))
+  }
+
   const screens = {
     // Rodada 34 (2026-09-07, handoff-hoje-34/HANDOFF-34a-hoje.md) — Hoje
     // reescrita de novo: plano de hoje → versículo → aplicação de ontem →
@@ -3956,7 +3968,7 @@ export default function App() {
       ? <AjustarPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={completedSet} stepMinutes={stepMinutes} draftState={adjustDraft} onDraftChange={setAdjustDraft} onClearDraft={() => setAdjustDraft(null)} onSave={saveAdjustedPlan} onNavigate={navigateTo} onBack={goBack} initialOpenStep={adjustOpenStep} scrollToDays={!!adjustOpenStep} key={adjustOpenStep ?? 'fechado'} />
       : <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />,
     readingOrganize: hasPremium
-      ? <ReadingOrganizeScreen session={session} completedSet={completedSet} blocks={blocks} bookChapterCounts={bookChapterCounts} stepMinutes={stepMinutes} bibleOrderMode={bibleOrderMode} customBookOrder={customBookOrder} planPosition={planPosition} readingOrder={readingOrder} onSaveBibleOrderMode={saveBibleOrderMode} onSaveCustomBookOrder={saveCustomBookOrder} onReadingDaysChanged={recalcGoalForReadingDays} onSetStartPosition={applyReadingStartPosition} onBack={goBack} />
+      ? <ReadingOrganizeScreen session={session} completedSet={completedSet} blocks={blocks} bookChapterCounts={bookChapterCounts} stepMinutes={stepMinutes} bibleOrderMode={bibleOrderMode} customBookOrder={customBookOrder} planPosition={planPosition} readingOrder={readingOrder} onSaveBibleOrderMode={saveBibleOrderMode} onSaveCustomBookOrder={saveCustomBookOrder} onReadingDaysChanged={recalcGoalForReadingDays} onSetStartPosition={applyReadingStartPosition} onBack={goBack} draftReading={organizeDraftReading} onDraftReadingDays={setDraftReadingDays} />
       : <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />,
     studyOrganize: hasPremium
       ? <StudyOrganizeScreen session={session} onEndStudy={() => selectActiveStudy(null)} onStepDaysChanged={next => setStepDaysState(prev => (prev ? { ...prev, study: next.study } : prev))} onNavigate={navigateTo} onBack={goBack} onOpenStudyDetail={() => goToTab('studyDetail')} />
