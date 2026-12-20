@@ -41,7 +41,7 @@ export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, b
             {readingWithThisGroup && schedule && <p style={{ ...s.status, ...(schedule.status === 'behind' || schedule.status === 'ended' ? s.statusLate : null) }} data-cronograma={schedule.status}>{groupScheduleLine(schedule, lang)}</p>}
             {readingWithThisGroup && <p style={s.meta} data-moderador-ve>{G('moderatorSees')}</p>}
             {!readingWithThisGroup && (onReadTogether
-              ? <button type="button" style={{ ...e.small, marginTop: 12, background: 'var(--bento-ink)', color: '#fff' }} onClick={onReadTogether} data-ler-com-o-grupo>{G('readTogether')}</button>
+              ? <button type="button" style={{ ...e.small, marginTop: 12, background: 'var(--bento-ink)', color: '#fff' }} onClick={() => onReadTogether(goal)} data-ler-com-o-grupo>{G('readTogether')}</button>
               : <p style={s.meta}>{G('howToFollow')}</p>)}
           </>
         ) : (

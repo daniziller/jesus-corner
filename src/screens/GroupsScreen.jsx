@@ -22,7 +22,7 @@ import GrupoPessoas from '../components/comunidade/GrupoPessoas'
 import Cabecalho from '../components/comunidade/Cabecalho'
 import FolhaDeConfirmacao from '../components/FolhaDeConfirmacao'
 import { leavePlan } from '../comunidade/comunidadeMath'
-import { getMyGroupsReadingGoals } from '../groups/groupGoalStore'
+import { getMyGroupsReadingGoals, getGroupReadingGoal } from '../groups/groupGoalStore'
 import { groupGoalScopeText } from '../groups/groupGoalMath'
 import { useAtualizarSozinho } from '../comunidade/useAtualizarSozinho'
 import { useIsWide } from '../utils/useIsDesktop'
@@ -35,8 +35,8 @@ const ALL_BLOCKS_WITH_BOOKS = BIBLE_BLOCKS.map(b => ({ id: b.id, name: b.name, n
 // sempre o mesmo) — usa o plano 'standard' só como fonte dos dados brutos.
 const BOOK_CHAPTER_COUNTS = computeBookChapterCounts(SESSIONS_BY_PLAN.standard)
 
-export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarChange, pendingGroupPlanInvites, onRespondGroupPlanInvite, onSocialChange, onOpenGroupRoom, onOpenBiblePassage, onOpenMessages, onOpenProfile, onOpenAdjustPlan, onGroupGoalChanged, onCreateAiChallenge, entryTarget, onEntryTargetConsumed }) {
-  const { lang, todaySession } = session
+export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarChange, pendingGroupPlanInvites, onRespondGroupPlanInvite, onSocialChange, onOpenGroupRoom, onOpenBiblePassage, onOpenMessages, onOpenProfile, onOpenAdjustPlan, onGroupGoalChanged, onCreateAiChallenge, onChooseGroupReading, entryTarget, onEntryTargetConsumed }) {
+  const { lang } = session
   const [myGroups, setMyGroups] = useState([])
   const [memberCounts, setMemberCounts] = useState({})
   const [groupInvites, setGroupInvites] = useState([])
@@ -173,13 +173,13 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
             lang={lang}
             authUser={authUser}
             hasAI={session.hasAI}
-            todaySession={todaySession}
             onOpenGroupRoom={onOpenGroupRoom}
             onOpenBiblePassage={onOpenBiblePassage}
             groupSchedule={session.groupReading?.groupId === openGroupId ? session.groupSchedule : null}
             readingWithThisGroup={session.groupReading?.groupId === openGroupId}
             onOpenAdjustPlan={onOpenAdjustPlan}
             onCreateAiChallenge={onCreateAiChallenge}
+            onChooseGroupReading={onChooseGroupReading}
             onGroupGoalChanged={() => { setReloadKey(k => k + 1); onGroupGoalChanged?.() }}
             onBack={() => setOpenGroupId(null)}
             onLeft={() => { setOpenGroupId(null); reload() }}
@@ -223,7 +223,7 @@ function GroupsEmptyState({ lang, onBack = null }) {
 // Desafio e Pessoas abrem a partir dos quadros dela. Sair do grupo passa
 // por uma folha de confirmação — e, para a única moderadora, por escolher
 // quem assume (ver leavePlan em comunidadeMath.js).
-function GroupDetailView({ groupId, groupName, goalLabel = null, lang, authUser, hasAI, todaySession, onOpenGroupRoom, onOpenBiblePassage, groupSchedule = null, readingWithThisGroup = false, onOpenAdjustPlan, onGroupGoalChanged, onCreateAiChallenge, onBack, onLeft }) {
+function GroupDetailView({ groupId, groupName, goalLabel = null, lang, authUser, hasAI, onOpenGroupRoom, onOpenBiblePassage, groupSchedule = null, readingWithThisGroup = false, onOpenAdjustPlan, onGroupGoalChanged, onCreateAiChallenge, onChooseGroupReading, onBack, onLeft }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   // 'home' | 'challenge' | 'prayer' | 'writePrayer' | 'talk' | 'people' | 'invite' | 'leaveModerator'
   const [view, setView] = useState('home')
@@ -234,6 +234,18 @@ function GroupDetailView({ groupId, groupName, goalLabel = null, lang, authUser,
   const [confirming, setConfirming] = useState(null)
 
   function reload() { setReloadKey(k => k + 1) }
+
+  // A meta de leitura do grupo (undefined enquanto carrega, null sem
+  // meta): é ela que a tela do grupo mostra como "leitura do grupo" —
+  // nunca a leitura individual de quem abriu.
+  const [goal, setGoal] = useState(undefined)
+  useEffect(() => {
+    let alive = true
+    getGroupReadingGoal(groupId).then(found => { if (alive) setGoal(found ?? null) }).catch(err => { console.error('[grupo] meta', err); if (alive) setGoal(prev => prev ?? null) })
+    return () => { alive = false }
+  }, [groupId, reloadKey, view])
+  // "Ler com o grupo": a pessoa escolheu que a leitura do grupo seja a dela.
+  const readTogether = onChooseGroupReading ? chosen => onChooseGroupReading(groupId, chosen) : undefined
 
   useEffect(() => {
     setDetailLoadError(false)
@@ -337,7 +349,8 @@ function GroupDetailView({ groupId, groupName, goalLabel = null, lang, authUser,
       <>
         <GrupoInicio
           lang={lang} groupId={groupId} groupName={groupName} goalLabel={goalLabel}
-          members={detail.members} pinnedNotice={detail.pinnedNotice} todaySession={todaySession}
+          members={detail.members} pinnedNotice={detail.pinnedNotice}
+          goal={goal} isModerator={isModerator} readingWithThisGroup={readingWithThisGroup} groupSchedule={groupSchedule} onReadTogether={readTogether} onOpenBible={onOpenBiblePassage}
           myUserId={authUser?.id} chapterCounts={BOOK_CHAPTER_COUNTS} joinRequests={joinRequests}
           onBack={onBack}
           onInvite={() => setView('invite')}
@@ -353,7 +366,7 @@ function GroupDetailView({ groupId, groupName, goalLabel = null, lang, authUser,
 
   const back = () => setView('home')
   const common = { lang, groupId, groupName, myUserId: authUser?.id, isModerator, onBack: back }
-  if (view === 'challenge') return <GrupoDesafio {...common} chapterCounts={BOOK_CHAPTER_COUNTS} blocks={ALL_BLOCKS_WITH_BOOKS} onOpenBible={onOpenBiblePassage} groupSchedule={groupSchedule} readingWithThisGroup={readingWithThisGroup} onReadTogether={onOpenAdjustPlan} onGoalChanged={onGroupGoalChanged} hasAI={hasAI} onCreateWithAI={onCreateAiChallenge ? () => onCreateAiChallenge(groupId) : undefined} />
+  if (view === 'challenge') return <GrupoDesafio {...common} chapterCounts={BOOK_CHAPTER_COUNTS} blocks={ALL_BLOCKS_WITH_BOOKS} onOpenBible={onOpenBiblePassage} groupSchedule={groupSchedule} readingWithThisGroup={readingWithThisGroup} onReadTogether={readTogether ?? onOpenAdjustPlan} onGoalChanged={onGroupGoalChanged} hasAI={hasAI} onCreateWithAI={onCreateAiChallenge ? () => onCreateAiChallenge(groupId) : undefined} />
   if (view === 'talk') return <GrupoConversa {...common} members={detail.members} pinnedNotice={detail.pinnedNotice} onMembersChange={reload} />
   if (view === 'people' || view === 'invite') return <GrupoPessoas {...common} members={detail.members} createdBy={detail.createdBy} focusInvite={view === 'invite'} onChange={reload} />
   return <GrupoOracao {...common} authUser={authUser} hasAI={hasAI} startWriting={view === 'writePrayer'} />
