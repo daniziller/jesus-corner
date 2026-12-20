@@ -20,6 +20,7 @@ import AccountsCard from '../admin/AccountsCard'
 import CampaignsSection from '../admin/CampaignsSection'
 import RecentSection from '../admin/RecentSection'
 import ActivitySection from '../admin/ActivitySection'
+import OnboardingSection from '../admin/OnboardingSection'
 import { getAdminMetrics, searchAdminUsers, listAnswerReports, sendBroadcast } from '../admin/adminStore'
 import {
   getModerationCase, decideModerationCase, exportModerationLog,
@@ -1006,12 +1007,12 @@ function GroupDetailMobile({ lang, groupId, onBack }) {
 const MORE_ITEMS = [
   { id: 'activity', icon: 'Calendar', built: true },
   { id: 'subscriptions', icon: 'Crown', built: true },
+  { id: 'onboarding', icon: 'Compass', built: true },
   { id: 'ai', icon: 'Sparkles', built: true },
   { id: 'access', icon: 'Ticket', built: true },
   { id: 'messages', icon: 'Megaphone', built: true },
   { id: 'campaigns', icon: 'TrendingUp', built: true },
   { id: 'export', icon: 'Download', built: true },
-  { id: 'onboarding', icon: 'Compass', built: false },
   { id: 'health', icon: 'Wrench', built: false },
 ]
 
@@ -1026,6 +1027,14 @@ function MoreMobile({ lang, onOpenAlertCase, onExitAdmin }) {
       <div style={styles.scrollBody}>
         <BackHeader title={M('nav2.activity', undefined, lang)} onBack={() => setSection(null)} />
         <ActivitySection lang={lang} compact />
+      </div>
+    )
+  }
+  if (section === 'onboarding') {
+    return (
+      <div style={styles.scrollBody}>
+        <BackHeader title={M('nav2.onboarding', undefined, lang)} onBack={() => setSection(null)} />
+        <OnboardingSection lang={lang} compact />
       </div>
     )
   }

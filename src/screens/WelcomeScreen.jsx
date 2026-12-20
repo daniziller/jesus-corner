@@ -26,6 +26,8 @@ export default function WelcomeScreen({ onStart, onGoLogin }) {
   // Laptop (EntradaMoldura): a capa — frase e promessas — já está ao lado,
   // então aqui ficam só os dois caminhos, num cartão claro.
   const { painel } = useEntrada()
+  // Quem já tem conta não entra como desistência no funil do admin.
+  const goLogin = () => { trackOnboardingEvent('login'); onGoLogin() }
   if (painel) {
     return (
       <div style={styles.sideScreen}>
@@ -36,7 +38,7 @@ export default function WelcomeScreen({ onStart, onGoLogin }) {
             <span style={styles.primaryText}>{L('startBtn')}</span>
             <span style={styles.primaryArrow}><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
           </button>
-          <button style={styles.sideSecondaryBtn} onClick={onGoLogin}>{L('loginBtn')}</button>
+          <button style={styles.sideSecondaryBtn} onClick={goLogin}>{L('loginBtn')}</button>
         </div>
       </div>
     )
@@ -70,7 +72,7 @@ export default function WelcomeScreen({ onStart, onGoLogin }) {
           <span style={styles.primaryText}>{L('startBtn')}</span>
           <span style={styles.primaryArrow}><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
         </button>
-        <button style={styles.secondaryBtn} onClick={onGoLogin}>{L('loginBtn')}</button>
+        <button style={styles.secondaryBtn} onClick={goLogin}>{L('loginBtn')}</button>
         <p style={styles.note}>{L('note')}</p>
       </div>
     </div>

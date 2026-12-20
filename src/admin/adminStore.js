@@ -42,6 +42,11 @@ export async function getAdminActivity({ days = 7 } = {}) {
   return authorizedPost('/api/admin/activity', { days })
 }
 
+// Onde as pessoas param no onboarding: 7, 30 ou 90 dias.
+export async function getAdminOnboarding({ days = 30 } = {}) {
+  return authorizedPost('/api/admin/onboarding', { days })
+}
+
 export async function getAdminMetrics({ days, language } = {}) {
   return authorizedPost('/api/admin/metrics', { days, language })
 }
