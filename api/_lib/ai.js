@@ -144,10 +144,10 @@ function formatPassageList(passages) {
     .join('\n')
 }
 
-async function generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, timeoutMs) {
+async function generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, timeoutMs, signal) {
   const { output } = await generateText({
     model: MODEL,
-    ...callLimit(timeoutMs),
+    ...callLimit(timeoutMs, signal),
     output: Output.object({ schema: buildThemePassagesSchema(days) }),
     prompt: `Você é um estudioso bíblico ajudando a montar um plano de leitura devocional sobre um assunto específico.
 
@@ -174,10 +174,10 @@ ${buildLangInstruction(lang)}`,
 // mas não são as mais relevantes, ou passagens importantes que ficaram de
 // fora. Custa uma segunda chamada de IA (dobra o tempo/custo da geração),
 // mas o ganho de qualidade compensa — ver decisão com o usuário.
-async function reviewThemePassages(scope, draft, canonicalBooks, lang, targetWords, days, timeoutMs) {
+async function reviewThemePassages(scope, draft, canonicalBooks, lang, targetWords, days, timeoutMs, signal) {
   const { output } = await generateText({
     model: MODEL,
-    ...callLimit(timeoutMs),
+    ...callLimit(timeoutMs, signal),
     output: Output.object({ schema: buildThemePassagesSchema(days) }),
     prompt: `Você é um revisor teológico criterioso. Outra pessoa (ou IA) montou um rascunho de plano de leitura devocional sobre um assunto — sua tarefa é revisar esse rascunho com espírito crítico e devolver a versão FINAL, corrigida.
 
@@ -230,25 +230,66 @@ const REVIEW_TIMEOUT_MS = 75_000
 const MIN_CALL_MS = 25_000
 
 // Sem as tentativas automáticas do SDK: aqui o tempo é contado à mão.
-function callLimit(timeoutMs) {
-  return timeoutMs > 0 ? { abortSignal: AbortSignal.timeout(timeoutMs), maxRetries: 0 } : {}
+// `signal` (opcional): a pessoa tocou em Cancelar e a conexão caiu
+// (api/generate-theme-plan.js) — interrompe a chamada junto com o prazo.
+function callLimit(timeoutMs, signal) {
+  if (!(timeoutMs > 0)) return signal ? { abortSignal: signal } : {}
+  const timeout = AbortSignal.timeout(timeoutMs)
+  const abortSignal = signal && typeof AbortSignal.any === 'function' ? AbortSignal.any([timeout, signal]) : timeout
+  return { abortSignal, maxRetries: 0 }
 }
 
-export async function findThemePassages(scope, canonicalBooks, lang, targetWords = 0, days = 7) {
+// Prazo por chamada das outras funções (varredura 2026-12-20): sem ele,
+// um provedor lento segurava a function até o maxDuration e a Vercel a
+// matava sem resposta JSON — o app ficava esperando e a pessoa não via erro
+// nenhum. Com o prazo, a chamada é interrompida (o uso conta pelo pior
+// caso, ver worstCaseUsage) e o endpoint responde o erro de sempre.
+// Cada valor cabe no maxDuration da function que chama (vercel.json; sem
+// entrada lá, vale o padrão do projeto — 300 s com Fluid Compute), contando
+// as duas tentativas de generate-sermon-summary e generate-reading-summary
+// e a busca do texto bíblico antes. chat-about-text tem 60 s no vercel.json.
+// As tentativas automáticas do SDK continuam, dentro do mesmo prazo.
+export const AI_CALL_TIMEOUT_MS = {
+  regenerateThemePassage: 60_000,      // regenerate-theme-passage (padrão)
+  generateStudy: 150_000,              // generate-study (padrão) — o maior texto
+  generateGroupChallenge: 90_000,      // generate-group-challenge (padrão)
+  answerTextQuestion: 45_000,          // chat-about-text (60 s)
+  answerAboutPassage: 45_000,          // ask-about-passage (padrão)
+  generateChapterContext: 60_000,      // generate-chapter-context (padrão)
+  generateReflectionQuestionPair: 45_000, // generate-reflection-question-pair (padrão)
+  generateStudyDayContent: 90_000,     // generate-study-day (padrão)
+  generateStudySynthesis: 60_000,      // generate-study-synthesis (padrão)
+  generateSermonSummary: 60_000,       // generate-sermon-summary (padrão, até 2 tentativas)
+  generateReadingSummary: 60_000,      // generate-reading-summary (padrão, até 2 tentativas)
+  suggestPassageQuestions: 45_000,     // suggest-passage-questions (padrão)
+  composePrayerRequest: 30_000,        // compose-prayer-request (padrão)
+  generateWeeklySummaryText: 30_000,   // send-weekly-digest (300 s, uma por pessoa)
+  suggestWeeklyQuestion: 45_000,       // suggest-weekly-question (padrão)
+}
+
+function deadline(timeoutMs) {
+  return { abortSignal: AbortSignal.timeout(timeoutMs) }
+}
+
+// `signal` (opcional): cancelamento vindo de quem pediu. Cancelado, não
+// tenta de novo nem cai no rascunho — lança o erro da interrupção.
+export async function findThemePassages(scope, canonicalBooks, lang, targetWords = 0, days = 7, { signal } = {}) {
   const startedAt = Date.now()
   const left = () => THEME_PLAN_BUDGET_MS - (Date.now() - startedAt)
   let draft
   try {
-    draft = await generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, DRAFT_TIMEOUT_MS)
+    draft = await generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, DRAFT_TIMEOUT_MS, signal)
   } catch (err) {
+    if (signal?.aborted) throw err
     console.error('[findThemePassages] rascunho falhou, tentando de novo:', err?.message)
-    draft = await generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, Math.min(DRAFT_TIMEOUT_MS, left() - 5_000))
+    draft = await generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, Math.min(DRAFT_TIMEOUT_MS, left() - 5_000), signal)
   }
   const reviewMs = Math.min(REVIEW_TIMEOUT_MS, left() - 5_000)
-  if (reviewMs < MIN_CALL_MS) return draft
+  if (reviewMs < MIN_CALL_MS || signal?.aborted) return draft
   try {
-    return await reviewThemePassages(scope, draft, canonicalBooks, lang, targetWords, days, reviewMs)
+    return await reviewThemePassages(scope, draft, canonicalBooks, lang, targetWords, days, reviewMs, signal)
   } catch (err) {
+    if (signal?.aborted) throw err
     console.error('[findThemePassages] revisão falhou, usando o rascunho:', err?.message)
     return draft
   }
@@ -263,6 +304,7 @@ const SinglePassageSchema = z.object({ passage: PassageSchema })
 export async function regenerateThemePassage(scope, otherPassages, lang, targetWords, canonicalBooks) {
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.regenerateThemePassage),
     output: Output.object({ schema: SinglePassageSchema }),
     prompt: `Você é um estudioso bíblico ajudando a montar um plano de leitura devocional sobre um assunto específico.
 
@@ -310,6 +352,7 @@ const StudySchema = z.object({
 export async function generateStudy(theme, canonicalBooks, lang) {
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.generateStudy),
     output: Output.object({ schema: StudySchema }),
     prompt: `Você é um estudioso bíblico montando um estudo devocional aprofundado sobre um tema específico, no mesmo formato de um curso bíblico: cada sessão cobre uma passagem da Bíblia com contexto histórico, geográfico e teológico, além de perguntas de reflexão pessoal.
 
@@ -357,6 +400,7 @@ const ChallengeSchema = z.object({
 export async function generateGroupChallenge(leaderText, canonicalBooks, lang) {
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.generateGroupChallenge),
     output: Output.object({ schema: ChallengeSchema }),
     prompt: `Você está ajudando o líder de um grupo de leitura bíblica a montar um desafio de leitura curto pro grupo dele, a partir do que ele escreveu sobre o que o grupo precisa agora.
 
@@ -427,6 +471,7 @@ export async function answerTextQuestion({ book, chStart, chEnd, bookInfo, messa
 
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.answerTextQuestion),
     maxOutputTokens: SHORT_MAX_OUTPUT_TOKENS,
     output: Output.object({ schema: AnswerSchema }),
     prompt: `Você é um estudioso bíblico conversando com uma pessoa que está lendo ${book} ${range} agora, dentro de um app de leitura devocional. Sua função é ajudar a entender esse texto em profundidade, usando a PRÓPRIA BÍBLIA como fonte — contexto, o que o texto diz, como ele se conecta com o resto da Escritura, e o que ensina.
@@ -513,6 +558,7 @@ export async function answerAboutPassage({ book, chapter, verseStart, verseEnd, 
 
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.answerAboutPassage),
     maxOutputTokens: SHORT_MAX_OUTPUT_TOKENS,
     output: Output.object({ schema: PassageAnswerSchema }),
     prompt: `Você é um estudioso bíblico ajudando uma pessoa que acabou de SELECIONAR este trecho enquanto lia ${book} ${chapter}:${verseRange}, dentro de um app de leitura devocional, e tocou em "Perguntar":
@@ -559,6 +605,7 @@ export async function generateChapterContext({ book, chapter, chapterText, bookI
   const overview = bookInfo?.contextOverview ?? bookInfo?.context ?? ''
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.generateChapterContext),
     output: Output.object({ schema: ChapterContextSchema }),
     prompt: `Você é um estudioso bíblico preparando uma pessoa pra ler ${book} ${chapter} num app de leitura devocional — uma tela opcional de "contexto em 30 segundos" antes do texto, não uma explicação depois.
 
@@ -597,6 +644,7 @@ export async function generateReflectionQuestionPair({ book, chStart, chEnd, cha
     : ''
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.generateReflectionQuestionPair),
     output: Output.object({ schema: ReflectionQuestionPairSchema }),
     prompt: `Você é um guia de reflexão devocional. Uma pessoa acabou de ler ${book} ${range} num app de leitura bíblica e vai refletir sobre o que leu.
 
@@ -637,6 +685,7 @@ export async function generateStudyDayContent({ book, chStart, chEnd, chapterTex
   const range = chStart === chEnd ? `${chStart}` : `${chStart}–${chEnd}`
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.generateStudyDayContent),
     output: Output.object({ schema: StudyDayContentSchema }),
     prompt: `Você é um guia de estudo bíblico escrevendo o ensino de um dia dentro de um estudo guiado de vários dias. O tema/pedido original de quem está fazendo o estudo: "${scope}".
 
@@ -667,6 +716,7 @@ export async function generateStudySynthesis({ answers, lang }) {
   const answersText = answers.map((a, i) => `Dia ${a.dayIndex + 1} (índice ${i}): "${a.text}"`).join('\n')
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.generateStudySynthesis),
     output: Output.object({ schema: StudySynthesisSchema }),
     prompt: `Estas são as respostas que uma pessoa escreveu, dia a dia, ao longo de um estudo bíblico guiado (uma pergunta de reflexão por dia):
 
@@ -701,6 +751,7 @@ const SermonSummarySchema = z.object({
 export async function generateSermonSummary({ text, lang }) {
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.generateSermonSummary),
     output: Output.object({ schema: SermonSummarySchema }),
     prompt: `Isto é uma anotação que uma pessoa escreveu enquanto ouvia um sermão/aula/vídeo — as palavras são só dela, nunca o texto bíblico:
 
@@ -744,6 +795,7 @@ export async function generateReadingSummary({ book, chStart, chEnd, chapterText
   const range = chStart === chEnd ? `${chStart}` : `${chStart}–${chEnd}`
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.generateReadingSummary),
     output: Output.object({ schema: ReadingSummarySchema }),
     prompt: `Você é um guia devocional. Uma pessoa acabou de terminar de ler ${book} ${range} num app de leitura bíblica e vai ver um fecho antes de refletir — um resumo pra fixar o que leu, não uma nova explicação.
 
@@ -774,6 +826,7 @@ const PassageSuggestionsSchema = z.object({
 export async function suggestPassageQuestions({ book, chapter, verseRange, passageText, lang }) {
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.suggestPassageQuestions),
     maxOutputTokens: SHORT_MAX_OUTPUT_TOKENS,
     output: Output.object({ schema: PassageSuggestionsSchema }),
     prompt: `Uma pessoa selecionou este trecho enquanto lia ${book} ${chapter}:${verseRange} num app de leitura devocional e vai ver três sugestões de pergunta prontas pra tocar (em vez de digitar):
@@ -798,6 +851,7 @@ const ComposePrayerRequestSchema = z.object({
 export async function composePrayerRequest({ text, lang }) {
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.composePrayerRequest),
     maxOutputTokens: SHORT_MAX_OUTPUT_TOKENS,
     output: Output.object({ schema: ComposePrayerRequestSchema }),
     prompt: `Uma pessoa escreveu um desabafo longo que quer transformar num pedido de oração curto pra compartilhar com seu grupo ou amigos:
@@ -828,6 +882,7 @@ const WeeklySummarySchema = z.object({
 export async function generateWeeklySummaryText({ lang, notesText, applicationLine }) {
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.generateWeeklySummaryText),
     output: Output.object({ schema: WeeklySummarySchema }),
     prompt: `Você está escrevendo o resumo semanal de um app de leitura devocional da Bíblia, pra tela que a própria pessoa vê no domingo à noite. Tom pastoral e pessoal, olhando de perto pro que ELA viveu — nunca genérico ou motivacional vazio.
 
@@ -859,6 +914,7 @@ export async function suggestWeeklyQuestion({ book, chStart, chEnd, chapterText,
   const range = chStart === chEnd ? `${chStart}` : `${chStart}–${chEnd}`
   const { output } = await generateText({
     model: MODEL,
+    ...deadline(AI_CALL_TIMEOUT_MS.suggestWeeklyQuestion),
     maxOutputTokens: SHORT_MAX_OUTPUT_TOKENS,
     output: Output.object({ schema: WeeklyQuestionSchema }),
     prompt: `Você está sugerindo a "pergunta da semana" pra sala de discussão de um grupo de leitura bíblica, sobre ${book} ${range}, dentro de um app de leitura devocional. Um líder humano vai revisar e pode editar antes de publicar — a voz final é dele, não a sua; escreva um rascunho forte o bastante pra já servir quase pronto.

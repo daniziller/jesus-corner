@@ -61,7 +61,11 @@ export function todaysSteps(routineModules, stepDays, todayIdx) {
 // prayerAt: ISO, prayerProgress: { startedAt, elapsedSeconds }, ... }.
 // `extraElapsed` = segundos já gravados hoje por passo fora do Progress
 // (a leitura registra em session_seconds, não no relógio do App).
-export function computeMeuPlano({ routineModules, stepDays, minutes, dayEntry, todayIdx, extraElapsed = {} }) {
+// `hasActiveStudy`: sem estudo ativo, o passo Estudo aparece (com o convite
+// para escolher um), mas os minutos dele não entram no total do dia — a
+// mesma conta do Ajustar (weekMinutes), que mostrava 30 min onde o Meu
+// Plano e o Hoje mostravam 45.
+export function computeMeuPlano({ routineModules, stepDays, minutes, dayEntry, todayIdx, extraElapsed = {}, hasActiveStudy = true }) {
   const keys = todaysSteps(routineModules, stepDays, todayIdx)
   const entry = dayEntry ?? {}
   let nowAssigned = false
@@ -82,8 +86,9 @@ export function computeMeuPlano({ routineModules, stepDays, minutes, dayEntry, t
   })
   const total = steps.length
   const doneCount = steps.filter(s => s.status === 'done').length
-  const totalMinutes = steps.reduce((s, x) => s + x.minutes, 0)
-  const remainingMinutes = steps.filter(s => s.status !== 'done').reduce((s, x) => s + x.minutes, 0)
+  const counted = steps.filter(s => s.key !== 'study' || hasActiveStudy)
+  const totalMinutes = counted.reduce((s, x) => s + x.minutes, 0)
+  const remainingMinutes = counted.filter(s => s.status !== 'done').reduce((s, x) => s + x.minutes, 0)
   const now = steps.find(s => s.status === 'now') ?? null
   const kind = total === 0 ? 'rest' : doneCount === 0 ? 'before' : doneCount === total ? 'done' : 'during'
   return { kind, steps, total, doneCount, totalMinutes, remainingMinutes, now }

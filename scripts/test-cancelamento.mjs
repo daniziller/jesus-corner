@@ -35,11 +35,13 @@ check('cancelada com data futura: Premium continua', isActive(sub({ cancel_at_pe
 check('cancelada e a data passou: conta gratuita, mesmo sem o aviso do provedor', isActive(sub({ cancel_at_period_end: true, current_period_end: passado }), agora), false)
 check('renovando com data passada (renovação a caminho): não corta', isActive(sub({ cancel_at_period_end: false, current_period_end: passado }), agora), true)
 check('vitalício e cortesia não mudam', [isActive({ access_type: 'lifetime', status: 'active', cancel_at_period_end: true, current_period_end: passado }, agora), isActive({ access_type: 'free', status: 'active' }, agora)], [true, true])
-check('servidor lê os campos novos', /select\('status, access_type, tier, cancel_at_period_end, current_period_end'\)/.test(ler('api/_lib/entitlement.js')), true)
+check('servidor lê os campos novos', /select\('status, access_type, tier, cancel_at_period_end, current_period_end, billing_provider'\)/.test(ler('api/_lib/entitlement.js')), true)
+// Desde 2026-12-20 a regra mora em src/billing/subscriptionMath.js, chamada
+// pelos dois lados (ver scripts/test-varredura-cobranca-dezembro.mjs).
 const cliente = ler('src/billing/subscriptionStore.js')
-check('app: mesma regra da data', /isCancelScheduled\(subscription\) && subscription\.current_period_end && Date\.parse\(subscription\.current_period_end\) <= nowMs\) return false/.test(cliente), true)
+check('app: mesma regra da data', [/return isSubscriptionActive\(subscription, nowMs\)/.test(cliente), /sub\.cancel_at_period_end === true && Number\.isFinite\(end\) && end <= nowMs\) return false/.test(ler('src/billing/subscriptionMath.js'))], [true, true])
 const digest = ler('api/send-weekly-digest.js')
-check('resumo semanal: confere Premium com os campos novos', [/'user_id, status, access_type, cancel_at_period_end, current_period_end'/.test(digest), /filter\(r => isActive\(r\)\)/.test(digest)], [true, true])
+check('resumo semanal: confere Premium com os campos novos', [/'user_id, status, access_type, cancel_at_period_end, current_period_end, billing_provider'/.test(digest), /filter\(r => isActive\(r\)\)/.test(digest)], [true, true])
 
 // ── Os três provedores gravam o cancelamento ────────────────────────────
 check('Stripe: cancel_at_period_end ou cancel_at', /p_cancel_at_period_end: !!\(subscription\.cancel_at_period_end \|\| subscription\.cancel_at\)/.test(ler('api/stripe-webhook.js')), true)

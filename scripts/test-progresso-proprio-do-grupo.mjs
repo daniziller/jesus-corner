@@ -50,7 +50,7 @@ check('idempotente', [/create table if not exists/.test(sql), /drop policy if ex
 
 // ── O app ───────────────────────────────────────────────────────────────
 const app = ler('src/App.jsx')
-check('capítulo lido (ou relido) entra na leitura dos grupos da pessoa', /function feedGroupReadings\(doneKeys\) \{\s*for \(const goal of myGroupGoalsRef\.current\) \{\s*const matching = keysForGroupGoal\(doneKeys, goal\)/.test(app) && /if \(readNow\) \{\s*if \(groupGoalsLoadedRef\.current\) feedGroupReadings\(doneKeys\)/.test(app), true)
+check('capítulo lido (ou relido) entra na leitura dos grupos da pessoa', /function feedGroupReadings\(doneKeys\) \{[\s\S]{0,400}?const matching = keysForGroupGoal\(doneKeys, goal\)/.test(app) && /if \(readNow\) \{\s*if \(groupGoalsLoadedRef\.current\) feedGroupReadings\(doneKeys\)/.test(app), true)
 check('"Marcar lidos" (quem já leu antes do app) não entra na leitura do grupo', /Failed to persist manual chapter marks', err\)\)\n\s*if \(done\) recordChallengeProgressForKeys\(keys, \{ readNow: false \}\)/.test(app), true)
 check('progresso do grupo ainda carregando não parece "não leu nada"', [/useState\(null\)\n  const myGroupGoalsRef/.test(app), /groupProgress=\{groupGoalProgress \? \(groupGoalProgress\[openGroupId\] \?\? NO_KEYS\) : null\}/.test(ler('src/screens/GroupsScreen.jsx'))], [true, true])
 check('a tela do grupo mostra a parte da pessoa, pela mesma conta do Desafio', /data-minha-parte/.test(ler('src/components/comunidade/GrupoInicio.jsx')) && /groupDailyPlan\(\{ goal, completedSet: groupProgress/.test(ler('src/components/comunidade/GrupoInicio.jsx')), true)

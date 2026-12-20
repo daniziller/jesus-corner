@@ -64,7 +64,7 @@ check('9 trocar de grupo: sai o do anterior antes',
   groupRereadOnJoin({ alreadyRead: ['Jonas:1'], reread: ['Gênesis:1', 'Rute:2'], previous: { rereadAdded: ['Rute:2'] } }),
   { reread: ['Gênesis:1', 'Jonas:1'], added: ['Jonas:1'] })
 check('9 escolha antiga (sem a lista): não tira nada', groupRereadOnLeave({ groupId: 'g1' }, ['Rute:1']), ['Rute:1'])
-check('9 o App grava a lista junto com a escolha', /const value = \{ \.\.\.next\.groupReading, rereadAdded: answer\.added \}/.test(app), true)
+check('9 o App grava a lista junto com a escolha', /const value = \{ \.\.\.next\.groupReading, rereadAdded: answer\.added, goalStamp: groupGoalStamp\(goal\) \}/.test(app), true)
 check('9 escolher outro plano à mão também tira', (app.match(/savePlanReread\(groupRereadOnLeave\(groupReading, planRereadRef\.current\)\)/g) ?? []).length, 2)
 
 // ── 8 e 11 ──

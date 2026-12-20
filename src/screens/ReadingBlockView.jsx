@@ -262,10 +262,12 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const showReadingClock = !freeReading && ['fixed', 'chrono'].includes(session.activePlan?.kind) && heroSession.type !== 'reflection' && !!readingClockPrefs?.showOnReading
   // O relógio conta o tempo do TRECHO aberto (o mesmo número do cartão do
   // Hoje e do Meu Plano), não o tamanho máximo da sessão.
-  // Na leitura de hoje é `session.todayReadingMinutes` (só o que falta ler,
-  // e o mesmo número depois de feita); noutra sessão, o trecho dela.
+  // Na leitura de hoje ainda por fazer é `session.todayReadingMinutes` (só
+  // o que falta ler); noutra sessão — inclusive depois de feita a de hoje,
+  // quando a pessoa abre outro trecho —, o trecho aberto. Antes, com a
+  // leitura de hoje feita, qualquer trecho contava o tempo de hoje.
   const ts = session.todaySession
-  const isTodaysReading = !!session.todayRoutine?.reading || (!!ts && ts.book === heroSession.book && ts.chStart === heroSession.chStart)
+  const isTodaysReading = !session.todayRoutine?.reading && !!ts && ts.book === heroSession.book && ts.chStart === heroSession.chStart
   const targetClockSeconds = Math.max(0, ((isTodaysReading ? session.todayReadingMinutes : null) ?? passageMinutes(heroSession) ?? session.plan.readingMinutes ?? 0) * 60)
 
   const [clockPaused, setClockPaused] = useState(false)
@@ -1929,7 +1931,7 @@ const askStyles = {
 // toda sessão. Livros que ainda não migraram pro novo formato (só têm
 // info.context, o campo antigo) continuam funcionando — cai no fallback.
 function InfoPanel({ type, books, chStart, chEnd, lang }) {
-  const chLabel = lang === 'en' ? 'Ch.' : 'Cap.'
+  const chLabel = t('textosDoPlano.chapterShort', undefined, lang)
   return (
     <div style={styles.panel}>
       {books.map(({ name, displayName, info }, i) => {
@@ -2112,7 +2114,7 @@ function BibleTextPanel({ session, lang, highlights, highlightSelection, focusVe
   const chapterNumbers = []
   for (let ch = session.chStart; ch <= session.chEnd; ch++) chapterNumbers.push(ch)
   // A palavra inteira ("CAPÍTULO 41", vira maiúscula por CSS).
-  const chLabel = lang === 'en' ? 'Chapter' : 'Capítulo'
+  const chLabel = t('textosDoPlano.chapterWord', undefined, lang)
 
   return (
     // Sem cartão próprio: o cartão branco vem do wrapper de fora (ver

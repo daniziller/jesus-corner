@@ -25,7 +25,9 @@ export function useReadingSessionToday(session) {
   }, [])
 
   const { routineModules, dailyRoutine, currentBlock, hasNoPlan, lang } = session
-  const passage = !hasNoPlan && currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''
+  // O mesmo título do Hoje e do Meu Plano ("Gênesis 12–18"), não só o
+  // primeiro capítulo.
+  const passage = hasNoPlan ? '' : session.todayReadingTitle || (currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : '')
   if (stepDays === undefined) return undefined
   if (stepDays === null) return passage || null
   const today = new Date()

@@ -606,7 +606,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
                       </button>
                     </div>
                   ) : (
-                    <span style={{ ...styles.stepValue, minWidth: 0 }}>{available ? `≈ ${readingMin} min` : '—'}</span>
+                    <span style={{ ...styles.stepValue, minWidth: 0 }}>{available ? t('handsFree.audioTime', { n: readingMin }, lang) : '—'}</span>
                   )}
                 </div>
               )

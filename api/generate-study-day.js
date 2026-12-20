@@ -21,11 +21,12 @@ import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
-import { slugify } from '../src/utils/slugify.js'
+// Busca do texto com prazo de 10 s (api/_lib/bibleText.js) — a cópia local
+// daqui não tinha prazo e uma falha de rede virava exceção sem resposta.
+import { fetchBookChapters } from './_lib/bibleText.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
-const APP_URL = 'https://app.jesuscorner.app'
 const MAX_SCOPE_LENGTH = 200
 const MAX_CHAPTER_SPAN = 10
 
@@ -33,11 +34,6 @@ const BOOK_EN_BY_PT = Object.fromEntries(
   BIBLE_BLOCKS.flatMap(b => b.books.map((name, i) => [name, b.booksEn[i]]))
 )
 const VALID_BOOKS = new Set(BIBLE_BLOCKS.flatMap(b => b.books))
-
-async function fetchBookChapters(folder, bookName) {
-  const res = await fetch(`${APP_URL}/bible-text/${folder}/${slugify(bookName)}.json`)
-  return res.ok ? res.json() : null
-}
 
 // Texto do capítulo com cada versículo marcado como [cap:vers] — sem os
 // números, a IA escolhia o versículo-âncora de memória (e num dia de vários

@@ -293,16 +293,10 @@ export default function HomeScreen({
   // aparece — pedido dela, 2026-12-15. Ver buildFreePlanCard em hojeMath.js.
   const freePlan = !session.hasPremium
   const cardModules = useMemo(() => (freePlan ? ['reading'] : routineModules), [freePlan, routineModules])
-  // No plano guiado, numa pausa da meta de leitura (férias ou "Hoje não vou
-  // ler") a leitura sai dos passos de hoje — a não ser que já tenha sido
-  // feita. (No grátis o cartão vira o de descanso: buildFreePlanCard.)
-  const todayModules = useMemo(
-    () => (!freePlan && session.readingPausedToday && !planDayEntry?.reading ? cardModules.filter(k => k !== 'reading') : cardModules),
-    [freePlan, session.readingPausedToday, planDayEntry?.reading, cardModules],
-  )
+  const todayModules = cardModules
   const planState = useMemo(
-    () => (stepDays ? computeMeuPlano({ routineModules: todayModules, stepDays, minutes: todayMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx }) : null),
-    [todayModules, stepDays, todayMinutes, planDayEntry, todayWeekdayIdx],
+    () => (stepDays ? computeMeuPlano({ routineModules: todayModules, stepDays, minutes: todayMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx, hasActiveStudy: !!activeStudyId }) : null),
+    [todayModules, stepDays, todayMinutes, planDayEntry, todayWeekdayIdx, activeStudyId],
   )
   // A meta na linha do cartão grátis: quando a leitura termina, no ritmo de
   // hoje (minutos por dia × dias marcados) — a mesma conta do Meu Plano.

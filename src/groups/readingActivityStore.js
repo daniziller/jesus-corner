@@ -52,9 +52,14 @@ export async function getGroupReadingActivity(groupId) {
   }))
 }
 
+// O banco aceita até 2000 pessoas por chamada: grupos maiores vão em lotes.
+export const ENCOURAGEMENT_BATCH = 1000
 export async function sendGroupEncouragement(groupId, userIds, message) {
-  const { error } = await supabase.rpc('send_group_encouragement', {
-    target_group_id: groupId, target_user_ids: userIds, p_message: message,
-  })
-  if (error) throw new Error(error.message)
+  const ids = userIds ?? []
+  for (let i = 0; i < Math.max(1, ids.length); i += ENCOURAGEMENT_BATCH) {
+    const { error } = await supabase.rpc('send_group_encouragement', {
+      target_group_id: groupId, target_user_ids: ids.slice(i, i + ENCOURAGEMENT_BATCH), p_message: message,
+    })
+    if (error) throw new Error(error.message)
+  }
 }

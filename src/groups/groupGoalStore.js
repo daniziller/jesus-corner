@@ -61,6 +61,10 @@ export async function getGroupGoalProgress(groupId) {
   return (data ?? []).map(row => ({
     userId: row.member_user_id, name: row.member_name ?? '', role: row.member_role, isMe: !!row.is_me,
     following: !!row.following, chaptersDone: row.chapters_done ?? null,
+    // Banco com a 0125: o dia de entrada e os dias de leitura de cada um
+    // vêm junto (antes, uma busca à parte limitada a 1000 pessoas).
+    joinedAt: row.joined_at ?? undefined,
+    readingDays: Array.isArray(row.reading_days) && row.reading_days.length === 7 ? row.reading_days.map(Boolean) : null,
   }))
 }
 
@@ -87,6 +91,15 @@ export async function getLateJoinDates(groupId, startKey) {
 export async function getGroupGoalPanelData(groupId) {
   const [goal, rows] = await Promise.all([getGroupReadingGoal(groupId), getGroupGoalProgress(groupId)])
   if (!goal || !rows) return { goal, rows }
+  const start = parseGoalDateKey(goal.startKey)
+  // Com a 0125, cada linha já traz a entrada: conta da entrada quem chegou
+  // depois do início. Banco antigo: a busca à parte de antes.
+  if (rows.some(r => r.joinedAt !== undefined)) {
+    return { goal, rows: rows.map(r => {
+      const key = r.joinedAt && start && new Date(r.joinedAt) > start ? joinedDateKey(r.joinedAt) : null
+      return { ...r, joinedKey: key }
+    }) }
+  }
   const joined = await getLateJoinDates(groupId, goal.startKey)
   return { goal, rows: rows.map(r => ({ ...r, joinedKey: joined[r.userId] ?? null })) }
 }

@@ -65,7 +65,10 @@ check('compra: só cancela o Stripe se a compra do Play vale', /row\.status === 
 // ── Aviso do Play (RTDN) ────────────────────────────────────────────────
 const rtdn = ler('api/google-play-rtdn.js')
 check('aviso: sem linha, cria pela conta que vem na compra', [/createRowFromPurchase\(purchase, purchaseToken\)/.test(rtdn), /obfuscatedExternalAccountId/.test(rtdn)], [true, true])
-check('aviso: não cria por cima de vitalício ou de outro acesso ativo', /current\.access_type === 'lifetime' \|\| current\.status === 'active'/.test(rtdn), true)
+// A regra saiu para playRtdnCreateAction (api/_lib/googlePlay.js, 2026-12-20),
+// que também troca o token quando a compra nova traz linkedPurchaseToken.
+const gp = ler('api/_lib/googlePlay.js')
+check('aviso: não cria por cima de vitalício ou de outro acesso ativo', [/if \(current\.access_type === 'lifetime'\) return 'skip'/.test(gp), /if \(current\.status === 'active' \|\| current\.status === 'trialing'\) return 'skip'/.test(gp), rtdn.includes("if (action === 'skip')")], [true, true, true])
 check('aviso: só cria compra que vale', /row\.status !== 'active'/.test(rtdn), true)
 check('aviso: reconhece como reforço', (rtdn.match(/await acknowledgeQuietly\(purchase, purchaseToken\)/g) ?? []).length, 2)
 check('aviso: atualização continua sem mexer em vitalício', /\.neq\('access_type', 'lifetime'\)/.test(rtdn), true)
@@ -80,7 +83,10 @@ check('Apple: confirmação que falha depois de pagar vira "pendente"', /throw n
 check('Apple: recuperação silenciosa não sincroniza com a App Store', /StoreKitPlugin\.pendingPurchases\(\)/.test(store), true)
 const tr = ler('src/i18n/translations.js')
 check('textos dos erros em PT e EN', ['playPaymentError', 'playVerifyPending', 'playAccountMismatch'].map(k => (tr.match(new RegExp(`${k}:`, 'g')) ?? []).length), [2, 2, 2])
-check('a tela mapeia cada erro para o texto', ["play_payment_failed: 'billing.playPaymentError'", "play_verify_pending: 'billing.playVerifyPending'", "account_mismatch: 'billing.playAccountMismatch'"].map(s => tela.includes(s)), [true, true, true])
+// O mapa saiu da tela para src/billing/checkoutErrors.js (account_mismatch
+// agora depende da loja — ver scripts/test-varredura-cobranca-dezembro.mjs).
+const errosDaCompra = ler('src/billing/checkoutErrors.js')
+check('a tela mapeia cada erro para o texto', ["play_payment_failed: 'billing.playPaymentError'", "play_verify_pending: 'billing.playVerifyPending'", "'billing.playAccountMismatch'"].map(s => errosDaCompra.includes(s)).concat(tela.includes('checkoutErrorKey(err.message, storeContext)')), [true, true, true, true])
 
 console.log(failures ? `\n${failures} falha(s).` : '\nTudo certo.')
 if (failures) process.exit(1)

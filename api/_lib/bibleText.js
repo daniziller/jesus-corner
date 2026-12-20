@@ -11,16 +11,28 @@ import { slugify } from '../../src/utils/slugify.js'
 const APP_URL = 'https://app.jesuscorner.app'
 const bookTextCache = new Map()
 
-export function fetchBookChapters(folder, bookName) {
+// Prazo da busca (varredura 2026-12-20): sem ele, o site do app lento
+// segurava a function inteira — e a chamada ao modelo nem começava — até
+// a Vercel matá-la sem resposta.
+export const BIBLE_TEXT_TIMEOUT_MS = 10_000
+
+// Devolve null quando o texto não veio (o contrato de sempre: quem chama
+// responde invalid_passage/no_valid_passage). Tempo esgotado sai no log
+// com mensagem própria, separada das outras falhas.
+export function fetchBookChapters(folder, bookName, timeoutMs = BIBLE_TEXT_TIMEOUT_MS) {
   const key = `${folder}:${bookName}`
   if (bookTextCache.has(key)) return bookTextCache.get(key)
-  const promise = fetch(`${APP_URL}/bible-text/${folder}/${slugify(bookName)}.json`)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const promise = fetch(`${APP_URL}/bible-text/${folder}/${slugify(bookName)}.json`, { signal: controller.signal })
     .then(res => (res.ok ? res.json() : null))
     .catch(err => {
-      console.error('[bible-text] failed to fetch book text:', bookName, err.message)
+      if (controller.signal.aborted) console.error(`[bible-text] tempo esgotado (${timeoutMs} ms) ao buscar o texto do livro:`, folder, bookName)
+      else console.error('[bible-text] failed to fetch book text:', bookName, err.message)
       return null
     })
     .then(data => {
+      clearTimeout(timer)
       if (!data) bookTextCache.delete(key)
       return data
     })

@@ -33,16 +33,7 @@ import { termsUrl, privacyUrl } from '../utils/legalLinks'
 import { trackOnboardingEvent } from '../analytics/onboardingEvents'
 import Cabecalho from '../components/comunidade/Cabecalho'
 import { apiUrl } from '../lib/apiUrl'
-
-// Erro da compra → texto na tela (o resto cai em billing.checkoutError).
-const CHECKOUT_ERRORS = {
-  other_provider_active: 'billing.otherProviderActiveError',
-  play_payment_failed: 'billing.playPaymentError',
-  play_verify_pending: 'billing.playVerifyPending',
-  apple_verify_pending: 'billing.appleVerifyPending',
-  account_mismatch: 'billing.playAccountMismatch',
-  sandbox_not_allowed: 'billing.sandboxNotAllowed',
-}
+import { checkoutErrorKey } from '../billing/checkoutErrors'
 
 export default function UpgradeScreen({ session, subscription, onSubscriptionRefreshed, onBack }) {
   const { lang } = session
@@ -199,7 +190,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
       }
     } catch (err) {
       if (err.message === 'user_cancelled') { setSubmitting(false); return }
-      setError(t(CHECKOUT_ERRORS[err.message] ?? 'billing.checkoutError', undefined, lang))
+      setError(t(checkoutErrorKey(err.message, storeContext), undefined, lang))
       setSubmitting(false)
     }
   }

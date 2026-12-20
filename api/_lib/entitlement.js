@@ -17,26 +17,22 @@
 // como Premium completo, IA incluída — o mesmo que o app libera
 // (resolveEntitlement). O limite mensal de IA (aiBudget.js) continua valendo.
 import { isTrialActive } from '../../src/billing/trialMath.js'
+import { isSubscriptionActive } from '../../src/billing/subscriptionMath.js'
 
-// Mesma regra de isPremiumActive (src/billing/subscriptionStore.js): free e
-// vitalício não têm ciclo de cobrança, então só valem com status 'active';
-// recorrente também vale em 'trialing'.
+// Mesma regra de isPremiumActive (src/billing/subscriptionStore.js): as
+// duas chamam isSubscriptionActive (src/billing/subscriptionMath.js) —
+// free e vitalício valem com status 'active'; recorrente também em
+// 'trialing', até o fim do período se cancelada e, na Apple e no Google
+// Play, até 7 dias depois do fim do período sem renovação registrada.
 export function isActive(sub, nowMs = Date.now()) {
-  if (!sub) return false
-  if (sub.access_type === 'free' || sub.access_type === 'lifetime') {
-    return sub.status === 'active'
-  }
-  // Cancelada valendo até o fim do período: passada a data, não conta mais,
-  // mesmo que o aviso de expiração do provedor atrase (2026-11-19).
-  if (sub.cancel_at_period_end && sub.current_period_end && Date.parse(sub.current_period_end) <= nowMs) return false
-  return sub.status === 'active' || sub.status === 'trialing'
+  return isSubscriptionActive(sub, nowMs)
 }
 
 export async function fetchEntitlement(supabase, userId) {
   const [{ data: sub }, { data: trial }] = await Promise.all([
     supabase
       .from('subscriptions')
-      .select('status, access_type, tier, cancel_at_period_end, current_period_end')
+      .select('status, access_type, tier, cancel_at_period_end, current_period_end, billing_provider')
       .eq('user_id', userId)
       .maybeSingle(),
     supabase.from('premium_trials').select('ends_at').eq('user_id', userId).maybeSingle(),
