@@ -336,7 +336,8 @@ export default function HomeScreen({
       // O cartão oferece "Tempo de hoje" (sem meta ainda, a folha leva
       // para escolher uma). Com a leitura de hoje já feita, ou num plano
       // que não segue a meta (cronológico, por tema, do grupo), não aparece.
-      canSetToday: !hasNoPlan && !session.readingAltPlanActive && (!planDayEntry?.reading || (!!pauseToday && !!todayOnlyPause(readingGoal))),
+      // ("Mudar só hoje" saiu com a meta por data, 2026-12-20.)
+      canSetToday: false,
       // Hoje dentro de uma pausa da meta (férias): o cartão diz até quando.
       pausedUntil: pauseToday ? formatGoalDate(parseGoalDateKey(pauseToday.endKey), lang) : '',
       // "Hoje não vou ler" (uma pausa só de hoje): o cartão diz isso, e dá

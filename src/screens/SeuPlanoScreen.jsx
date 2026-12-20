@@ -172,16 +172,7 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
             <button type="button" style={{ ...s.row, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('readingGoal')}>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={s.rowTitle}>{P('goalRow')}</span>
-                <span style={s.rowSub}>{goal ? P('goalRowSet', { date: goalDate }) : P('goalRowUnset')}</span>
-              </span>
-              <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
-            </button>
-          )}
-          {!hasNoPlan && (
-            <button type="button" style={{ ...s.row, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('todayTime')}>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={s.rowTitle}>{P('todayRow')}</span>
-                <span style={s.rowSub}>{P('todayRowSub')}</span>
+                <span style={s.rowSub}>{P('goalRowTime', { min: minutes.reading })}</span>
               </span>
               <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
             </button>
