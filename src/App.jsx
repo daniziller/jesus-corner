@@ -1238,11 +1238,12 @@ export default function App() {
   // grupo existe — a marcação pessoal de antes não entra. É o que a tela
   // do grupo, o cronograma e "o que ler em cada dia" usam.
   const [myGroupGoals, setMyGroupGoals] = useState([])
-  const [groupGoalProgress, setGroupGoalProgress] = useState({})
+  // null enquanto não carregou: "ainda não sei" não pode parecer "não leu nada".
+  const [groupGoalProgress, setGroupGoalProgress] = useState(null)
   const myGroupGoalsRef = useRef([])
   myGroupGoalsRef.current = myGroupGoals
   useEffect(() => {
-    if (!authUser?.id) { setMyGroupGoals([]); setGroupGoalProgress({}); return }
+    if (!authUser?.id) { setMyGroupGoals([]); setGroupGoalProgress(null); return }
     let alive = true
     Promise.all([getMyGroupsReadingGoals(), getMyGroupGoalProgress()])
       .then(([goals, progress]) => {
@@ -1250,7 +1251,7 @@ export default function App() {
         setMyGroupGoals(goals)
         setGroupGoalProgress(Object.fromEntries(Object.entries(progress).map(([id, keys]) => [id, new Set(keys)])))
       })
-      .catch(err => console.error('Failed to load group reading progress', err))
+      .catch(err => { console.error('Failed to load group reading progress', err); if (alive) setGroupGoalProgress(prev => prev ?? {}) })
     return () => { alive = false }
   }, [authUser?.id, todayKey, myGroups, groupGoalVersion])
   // Soma capítulos lidos à leitura de um grupo: aparece na hora e o banco
@@ -1258,12 +1259,12 @@ export default function App() {
   function addToGroupReading(groupId, keys) {
     if (!groupId || keys.length === 0) return Promise.resolve()
     let before
-    setGroupGoalProgress(prev => { before = prev[groupId]; return { ...prev, [groupId]: new Set([...(prev[groupId] ?? []), ...keys]) } })
+    setGroupGoalProgress(prev => { before = prev?.[groupId]; return { ...prev, [groupId]: new Set([...(prev?.[groupId] ?? []), ...keys]) } })
     return addGroupGoalProgress(groupId, keys)
-      .then(saved => { if (saved) setGroupGoalProgress(prev => ({ ...prev, [groupId]: new Set([...saved, ...[...(prev[groupId] ?? [])].filter(k => !keys.includes(k))]) })) })
+      .then(saved => { if (saved) setGroupGoalProgress(prev => ({ ...prev, [groupId]: new Set([...saved, ...[...(prev?.[groupId] ?? [])].filter(k => !keys.includes(k))]) })) })
       .catch(err => {
         console.error('Failed to record group reading progress', err)
-        setGroupGoalProgress(prev => ({ ...prev, [groupId]: new Set([...(prev[groupId] ?? [])].filter(k => !keys.includes(k) || before?.has(k))) }))
+        setGroupGoalProgress(prev => ({ ...prev, [groupId]: new Set([...(prev?.[groupId] ?? [])].filter(k => !keys.includes(k) || before?.has(k))) }))
         throw err
       })
   }
@@ -3503,11 +3504,14 @@ export default function App() {
   // da varredura): quem entra num desafio e relê um livro que já tinha
   // lido antes precisa ver a releitura contar. Gravar de novo é seguro:
   // recordChallengeProgress junta sem duplicar.
-  function recordChallengeProgressForKeys(doneKeys) {
+  // `readNow: false` — marcação à mão de quem já tinha lido antes do app
+  // ("Marcar lidos"): não é leitura feita agora, então não entra na leitura
+  // do grupo, em que todos começam do zero e leem juntos.
+  function recordChallengeProgressForKeys(doneKeys, { readNow = true } = {}) {
     if (doneKeys.length === 0) return
     // A leitura dos grupos da pessoa (0121): o capítulo lido agora conta
     // nela, mesmo que já estivesse marcado na conta.
-    for (const goal of myGroupGoalsRef.current) {
+    for (const goal of readNow ? myGroupGoalsRef.current : []) {
       const matching = keysForGroupGoal(doneKeys, goal)
       if (matching.length > 0) addToGroupReading(goal.groupId, matching).catch(() => {})
     }
@@ -3850,7 +3854,7 @@ export default function App() {
     dropReread(keys)
     const persist = done ? markChaptersManually(book, chapters) : unmarkChaptersManually(book, chapters)
     persist.catch(err => console.error('Failed to persist manual chapter marks', err))
-    if (done) recordChallengeProgressForKeys(keys)
+    if (done) recordChallengeProgressForKeys(keys, { readNow: false })
     if (done && newlyDoneKeys.length) scheduleGamificationCheck()
   }
 
@@ -4018,8 +4022,8 @@ export default function App() {
   const groupReadingOn = hasPremium && planId !== 'none' ? groupReading : null
   session.groupReading = groupReadingOn
   session.groupGoalProgress = groupGoalProgress
-  session.groupSchedule = groupReadingOn && groupReadingGoal && groupReadingGoal.groupId === groupReadingOn.groupId
-    ? groupSchedule({ goal: groupReadingGoal, completedSet: groupGoalProgress[groupReadingOn.groupId] ?? NO_KEYS, chapterCounts: bookChapterCounts, weeklyDays: stepDays?.reading ?? weeklyDays })
+  session.groupSchedule = groupGoalProgress && groupReadingOn && groupReadingGoal && groupReadingGoal.groupId === groupReadingOn.groupId
+    ? groupSchedule({ goal: groupReadingGoal, completedSet: groupGoalProgress?.[groupReadingOn.groupId] ?? NO_KEYS, chapterCounts: bookChapterCounts, weeklyDays: stepDays?.reading ?? weeklyDays })
     : null
   // "Mudar só hoje" (trechos da Bíblia) não se aplica a plano por tema ou
   // de grupo; no cronológico vale.

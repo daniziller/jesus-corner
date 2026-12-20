@@ -181,7 +181,7 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
             readingWithThisGroup={session.groupReading?.groupId === openGroupId}
             onOpenAdjustPlan={onOpenAdjustPlan}
             onChooseGroupReading={onChooseGroupReading}
-            groupProgress={groupGoalProgress?.[openGroupId] ?? NO_KEYS} onMarkGroupReading={onMarkGroupReading} readingDays={readingDays}
+            groupProgress={groupGoalProgress ? (groupGoalProgress[openGroupId] ?? NO_KEYS) : null} onMarkGroupReading={onMarkGroupReading} readingDays={readingDays}
             onGroupGoalChanged={() => { setReloadKey(k => k + 1); onGroupGoalChanged?.() }}
             onBack={() => setOpenGroupId(null)}
             onLeft={() => { setOpenGroupId(null); reload() }}
@@ -352,7 +352,7 @@ function GroupDetailView({ groupId, groupName, goalLabel = null, lang, authUser,
         <GrupoInicio
           lang={lang} groupId={groupId} groupName={groupName} goalLabel={goalLabel}
           members={detail.members} pinnedNotice={detail.pinnedNotice}
-          goal={goal} isModerator={isModerator} readingWithThisGroup={readingWithThisGroup} groupSchedule={groupSchedule} groupProgress={groupProgress} onReadTogether={readTogether} onOpenBible={onOpenBiblePassage}
+          goal={goal} isModerator={isModerator} readingWithThisGroup={readingWithThisGroup} groupSchedule={groupSchedule} groupProgress={groupProgress} planDays={readingDays} onReadTogether={readTogether} onOpenBible={onOpenBiblePassage}
           myUserId={authUser?.id} chapterCounts={BOOK_CHAPTER_COUNTS} joinRequests={joinRequests}
           onBack={onBack}
           onInvite={() => setView('invite')}
