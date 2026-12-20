@@ -8,6 +8,7 @@ import AppIcon from '../../icons/AppIcon'
 import Cabecalho from './Cabecalho'
 import FolhaDeConfirmacao from '../FolhaDeConfirmacao'
 import FolhaProporDesafio from './FolhaProporDesafio'
+import GrupoMeta from './GrupoMeta'
 import { e, Esqueleto } from './estilos'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { bookNameFor } from '../../utils/progress'
@@ -18,7 +19,7 @@ import { plural, challengeBoard, daysLeft, nextChallengeChapter, pastChallengeSu
 const ROWS_SHOWN = 4
 const realApi = { list: getChallengesForGroup, board: getChallengeLeaderboard, complete: completeChallenge, create: createChallenge, current: getGroupActiveChallenge }
 
-export default function GrupoDesafio({ lang, groupId, groupName, isModerator, myUserId, chapterCounts, blocks, onBack, onOpenBible, api = realApi }) {
+export default function GrupoDesafio({ lang, groupId, groupName, isModerator, myUserId, chapterCounts, blocks, onBack, onOpenBible, groupSchedule = null, readingWithThisGroup = false, onReadTogether, goalApi, api = realApi }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const say = piece => t(piece.key, piece.vars, lang)
   // null enquanto carrega; depois, [{ challenge, leaderboard }].
@@ -53,6 +54,11 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
     <div style={e.screen} data-comunidade="desafio">
       <Cabecalho lang={lang} title={L('challengeTitle')} sub={groupName} onBack={onBack} />
       <div style={e.body}>
+        {/* A meta de leitura do grupo (0117): o que todos leem e até quando. */}
+        <GrupoMeta
+          lang={lang} groupId={groupId} isModerator={isModerator} chapterCounts={chapterCounts} blocks={blocks}
+          schedule={groupSchedule} readingWithThisGroup={readingWithThisGroup} onReadTogether={onReadTogether} {...(goalApi ? { api: goalApi } : {})}
+        />
         {items === null && <Esqueleto heights={[230, 250]} />}
         {items && active.length === 0 && <section style={e.card} data-desafio="nenhum"><p style={e.empty}>{L('challengeNone')}</p></section>}
 

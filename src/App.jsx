@@ -182,6 +182,8 @@ import { detectLanguageFromIp } from './i18n/detectLanguage'
 import { t, currentLanguage } from './i18n'
 import { getMyActiveChallenges, recordChallengeProgress } from './groups/challengesStore'
 import { getPendingGroupInvitesCount, getMyGroups } from './groups/groupsStore'
+import { getMyGroupReading, setMyGroupReading, getGroupReadingGoal } from './groups/groupGoalStore'
+import { joinGroupReading, leaveGroupReading, groupSchedule, groupQueueOutdated, groupGoalBooks } from './groups/groupGoalMath'
 import {
   getMyPendingGroupPlanInvites, getMyAcceptedGroupPlans,
   sendGroupReadingPlan, respondToGroupReadingPlan,
@@ -1027,6 +1029,13 @@ export default function App() {
   // Nenhum dos dois marca nada como lido (ver bibleOrderMath.js).
   const [customBookOrder, setCustomBookOrderState] = useState(null)
   const [planPosition, setPlanPositionState] = useState({ start: null, free: null })
+  // "Ler com o grupo" (migration 0117): { groupId, saved } quando a pessoa
+  // segue a meta de leitura de um grupo — o plano dela vira "Minha ordem"
+  // com os livros da meta, e `saved` é como estava para voltar a "Ler
+  // sozinho". groupReadingGoal é a meta desse grupo (null = sem meta ou
+  // ainda buscando). Escolhido em Ajustar meu plano (LeituraEmGrupo.jsx).
+  const [groupReading, setGroupReadingState] = useState(null)
+  const [groupReadingGoal, setGroupReadingGoal] = useState(null)
   const [prayerStats, setPrayerStats] = useState(DEFAULT_PRAYER_STATS)
   // De onde veio a última sessão de leitura marcada como concluída antes de
   // ir pra Reflexão (ver ReadingBlockView.jsx/onGoToReflection) — só o
@@ -1169,6 +1178,32 @@ export default function App() {
     const timer = setInterval(check, 60000)
     return () => { document.removeEventListener('visibilitychange', onVisible); clearInterval(timer) }
   }, [])
+  // A escolha "Ler com o grupo" e a meta desse grupo, buscadas à parte da
+  // carga principal (não seguram a abertura do app).
+  useEffect(() => {
+    if (!authUser) { setGroupReadingState(null); setGroupReadingGoal(null); return }
+    let alive = true
+    getMyGroupReading()
+      .then(value => { if (alive) setGroupReadingState(value) })
+      .catch(err => console.error('Failed to load group reading', err))
+    return () => { alive = false }
+  }, [authUser?.id])
+  useEffect(() => {
+    const groupId = groupReading?.groupId
+    if (!groupId) { setGroupReadingGoal(null); return }
+    let alive = true
+    getGroupReadingGoal(groupId)
+      .then(goal => { if (alive) setGroupReadingGoal(goal) })
+      .catch(err => console.error('Failed to load group reading goal', err))
+    return () => { alive = false }
+  }, [groupReading?.groupId, todayKey])
+  // O moderador trocou os livros da meta: a fila de quem lê com o grupo
+  // acompanha (sem mexer no que já foi lido).
+  useEffect(() => {
+    if (!groupReading || !groupReadingGoal || bibleOrderMode !== 'custom') return
+    if (groupQueueOutdated(groupReadingGoal, customBookOrder)) saveCustomBookOrder(groupGoalBooks(groupReadingGoal))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupReadingGoal])
   // `extraSplit`: onde a meta foi salva e a troca de hoje — a divisão em
   // sessões recomeça ali no plano de sempre e no cronológico. `goalMinutes`:
   // o tempo que a meta pede hoje (plano por tema).
@@ -3237,6 +3272,29 @@ export default function App() {
     persistCustomBookOrder(order).catch(err => console.error('Failed to persist custom book order', err))
   }
 
+  // "Ler com o grupo" / "Ler sozinho" (Ajustar meu plano). Com o grupo, o
+  // plano vira "Minha ordem" com os livros da meta do grupo — dias e ritmo
+  // continuam os da pessoa — guardando a ordem de antes; sozinho, volta a
+  // ela. O progresso nunca muda: só a fila.
+  async function chooseGroupReading(groupId, goal = null) {
+    if (!groupId) {
+      const back = leaveGroupReading(groupReading)
+      if (back.customOrder) saveCustomBookOrder(back.customOrder)
+      saveBibleOrderMode(back.mode)
+      setGroupReadingState(null)
+      setGroupReadingGoal(null)
+      await setMyGroupReading(null)
+      return
+    }
+    const next = joinGroupReading({ goal, groupId, current: { mode: bibleOrderMode, customOrder: customBookOrder }, previous: groupReading })
+    if (!next) return
+    saveCustomBookOrder(next.customOrder)
+    saveBibleOrderMode('custom')
+    setGroupReadingState(next.groupReading)
+    setGroupReadingGoal(goal)
+    await setMyGroupReading(next.groupReading)
+  }
+
   // Escolhe quais textos de um plano por tema a pessoa vai ler HOJE (card do
   // plano ativo, ver PlanScreen.jsx) — mesmo padrão otimista de
   // markRoutineStep abaixo: atualiza dailyRoutine local na hora, persiste em
@@ -3789,6 +3847,12 @@ export default function App() {
   // as telas que mostram a meta leem de novo. (Fica aqui, e não dentro de
   // buildSession, que é uma função de fora do componente.)
   session.readingGoalVersion = readingGoalVersion
+  // Lendo com o grupo: onde a pessoa está no cronograma da meta do grupo
+  // (groupGoalMath.js) — o aviso de atraso no Hoje e em Ajustar meu plano.
+  session.groupReading = groupReading
+  session.groupSchedule = groupReading && groupReadingGoal && groupReadingGoal.groupId === groupReading.groupId
+    ? groupSchedule({ goal: groupReadingGoal, completedSet, chapterCounts: bookChapterCounts })
+    : null
   // "Mudar só hoje" (trechos da Bíblia) não se aplica a plano por tema ou
   // de grupo; no cronológico vale.
   session.readingAltPlanActive = session.activePlan?.kind === 'theme' || session.activePlan?.kind === 'group'
@@ -4033,7 +4097,7 @@ export default function App() {
     // "onde começar/ordem/ritmo" e "estudo atual/banco/dias" saíram pras
     // telas próprias readingOrganize (35i) e studyOrganize (35j) abaixo.
     adjustPlan: hasPremium
-      ? <AjustarPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={completedSet} stepMinutes={stepMinutes} draftState={adjustDraft} onDraftChange={setAdjustDraft} onClearDraft={() => setAdjustDraft(null)} onSave={saveAdjustedPlan} onNavigate={navigateTo} onBack={goBack} initialOpenStep={adjustOpenStep} scrollToDays={!!adjustOpenStep} key={adjustOpenStep ?? 'fechado'} />
+      ? <AjustarPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={completedSet} stepMinutes={stepMinutes} draftState={adjustDraft} onDraftChange={setAdjustDraft} onClearDraft={() => setAdjustDraft(null)} onSave={saveAdjustedPlan} onChooseGroupReading={chooseGroupReading} onNavigate={navigateTo} onBack={goBack} initialOpenStep={adjustOpenStep} scrollToDays={!!adjustOpenStep} key={adjustOpenStep ?? 'fechado'} />
       : <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />,
     readingOrganize: hasPremium
       ? <ReadingOrganizeScreen session={session} completedSet={completedSet} blocks={blocks} bookChapterCounts={bookChapterCounts} stepMinutes={stepMinutes} bibleOrderMode={bibleOrderMode} customBookOrder={customBookOrder} planPosition={planPosition} readingOrder={readingOrder} onSaveBibleOrderMode={saveBibleOrderMode} onSaveCustomBookOrder={saveCustomBookOrder} onReadingDaysChanged={recalcGoalForReadingDays} onSetStartPosition={applyReadingStartPosition} onBack={goBack} draftReading={organizeDraftReading} onDraftReadingDays={setDraftReadingDays} />
@@ -4192,7 +4256,7 @@ export default function App() {
     verseNote: <NotaDeVersiculoScreen lang={session.lang} groups={myGroups} highlightId={verseNoteTarget.highlightId ?? null} onClose={goBack} />,
     groups:  !meetsMinAge ? <MinAgeRestricted lang={session.lang} />
       : !hasPremium ? <PremiumRequired feature="groups" lang={session.lang} onNavigate={navigateTo} />
-      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
+      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} onOpenAdjustPlan={() => navigateTo('adjustPlan')} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
     // Caixa de mensagens (33b) — página própria, aberta pelo sino de 33a;
     // "Ver" num grupo/pedido de amizade volta pra Comunidade (groups) já
     // no lugar certo, via groupsEntryTarget acima.

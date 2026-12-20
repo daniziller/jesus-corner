@@ -13,7 +13,7 @@ import { e, Esqueleto } from './estilos'
 import { avatarInitialsOf } from '../../utils/avatarInitials'
 import { getFriends } from '../../friends/friendsStore'
 import { setMemberRole, inviteFriendToGroup } from '../../groups/groupsStore'
-import { plural, invitableFriends, removableMemberIds, canChangeRole, roleErrorKey } from '../../comunidade/comunidadeMath'
+import { plural, invitableFriends, removableMemberIds, canChangeRole, roleErrorKey, visibleMembers, MEMBERS_PAGE, MEMBERS_SEARCH_FROM } from '../../comunidade/comunidadeMath'
 
 const realApi = { friends: getFriends, setRole: setMemberRole, invite: inviteFriendToGroup }
 
@@ -30,6 +30,10 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
   const [blocking, setBlocking] = useState(null)
   const [removing, setRemoving] = useState(null)
   const removable = removableMemberIds(members, myUserId)
+  // Grupo grande: busca pelo nome e a lista em partes de 50.
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(MEMBERS_PAGE)
+  const shown = visibleMembers(members, query, limit)
 
   useEffect(() => {
     api.friends().then(setFriends).catch(err => { console.error('[grupo] amigos', err); setFriends([]) })
@@ -64,9 +68,16 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
     <div style={e.screen} data-comunidade="pessoas">
       <Cabecalho lang={lang} title={L('peopleTitle')} sub={`${groupName} · ${t(plural('community.people', members.length).key, { n: members.length }, lang)}`} onBack={onBack} />
       <div style={e.body}>
-        <section style={e.listCard} aria-label={L('peopleTitle')}>
-          {members.map((m, i) => (
-            <div key={m.userId} style={{ ...e.row, ...(i === members.length - 1 ? e.rowLast : null) }} data-pessoa={m.userId}>
+        {members.length > MEMBERS_SEARCH_FROM && (
+          <input
+            type="search" value={query} onChange={ev => { setQuery(ev.target.value); setLimit(MEMBERS_PAGE) }}
+            placeholder={L('peopleSearch')} aria-label={L('peopleSearch')} style={s2.search} data-busca-pessoas
+          />
+        )}
+        {query && shown.matching === 0 && <section style={e.card}><p style={e.empty}>{L('peopleSearchNone')}</p></section>}
+        {shown.rows.length > 0 && <section style={e.listCard} aria-label={L('peopleTitle')}>
+          {shown.rows.map((m, i) => (
+            <div key={m.userId} style={{ ...e.row, ...(i === shown.rows.length - 1 ? e.rowLast : null) }} data-pessoa={m.userId}>
               <span aria-hidden="true" style={e.avatar}>{avatarInitialsOf(m.name).slice(0, 1)}</span>
               <span style={e.rowText}>
                 <span style={e.rowTitle}>{m.userId === myUserId ? L('you') : m.name}</span>
@@ -86,7 +97,12 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
               )}
             </div>
           ))}
-        </section>
+        </section>}
+        {shown.hidden > 0 && (
+          <button type="button" style={e.textBtn} onClick={() => setLimit(n => n + MEMBERS_PAGE)} data-ver-mais-pessoas>
+            {L('peopleMore', { n: shown.hidden })}
+          </button>
+        )}
         {failed && <p style={e.error} role="alert">{L(failed)}</p>}
 
         <h2 style={e.label} ref={inviteRef}>{L('inviteFriendsLabel')}</h2>
@@ -141,5 +157,6 @@ export default function GrupoPessoas({ lang, groupId, groupName, members, isMode
 }
 
 const s2 = {
+  search: { boxSizing: 'border-box', width: '100%', height: 46, flexShrink: 0, border: '1px solid var(--bento-line)', borderRadius: 15, background: 'var(--bento-card)', padding: '0 16px', fontFamily: 'var(--font-bento)', fontSize: 14, fontWeight: 600, color: 'var(--bento-ink)' },
   more: { width: 44, height: 44, flexShrink: 0, border: 'none', background: 'none', padding: 0, marginRight: -10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
 }

@@ -144,9 +144,12 @@ export function challengePercent(done, books, chapterCounts) {
 // própria pessoa, se ela participa.
 export function challengeBoard(challenge, leaderboard, chapterCounts, myUserId) {
   const total = (challenge?.books ?? []).reduce((sum, book) => sum + (chapterCounts[book] ?? 0), 0)
+  // doneCount vem do banco (get_challenge_board, 0117); a lista de
+  // capítulos só chega na linha da própria pessoa.
+  const count = p => p.doneCount ?? (p.completedKeys ?? []).length
   const rows = [...(leaderboard ?? [])]
-    .sort((a, b) => b.completedKeys.length - a.completedKeys.length || String(a.joinedAt ?? '').localeCompare(String(b.joinedAt ?? '')))
-    .map((p, i) => ({ userId: p.userId, name: p.name, done: Math.min(p.completedKeys.length, total), percent: challengePercent(p.completedKeys.length, challenge.books, chapterCounts), position: i + 1, isMe: p.userId === myUserId }))
+    .sort((a, b) => count(b) - count(a) || String(a.joinedAt ?? '').localeCompare(String(b.joinedAt ?? '')))
+    .map((p, i) => ({ userId: p.userId, name: p.name, done: Math.min(count(p), total), percent: challengePercent(count(p), challenge.books, chapterCounts), position: i + 1, isMe: p.userId === myUserId }))
   return { total, rows, mine: rows.find(r => r.isMe) ?? null }
 }
 
@@ -373,4 +376,18 @@ export function friendSearch(text) {
   const clean = (text ?? '').trim()
   if (!clean) return null
   return clean.includes('@') && clean.includes('.') && !clean.startsWith('@') ? { by: 'email', value: clean } : { by: 'username', value: clean.replace(/^@/, '') }
+}
+
+// Lista de pessoas de um grupo grande: a busca pelo nome (sem diferenciar
+// acento nem maiúscula) e só as primeiras `limit` na tela — o resto entra
+// com "Ver mais". `hidden` diz quantas ficaram de fora.
+export const MEMBERS_PAGE = 50
+export const MEMBERS_SEARCH_FROM = 20
+function foldName(text) {
+  return String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+}
+export function visibleMembers(members, query = '', limit = MEMBERS_PAGE) {
+  const q = foldName(query)
+  const matching = q ? (members ?? []).filter(m => foldName(m.name).includes(q)) : (members ?? [])
+  return { rows: matching.slice(0, limit), matching: matching.length, hidden: Math.max(0, matching.length - limit) }
 }

@@ -35,6 +35,15 @@ export async function getMyGroups() {
 // de grupos onde a própria pessoa está.
 export async function getGroupMemberCounts(groupIds) {
   if (!groupIds.length) return {}
+  // Contado no banco (group_member_counts, migration 0117): baixar uma
+  // linha por membro deixava a contagem errada acima de 1000 pessoas (o
+  // PostgREST corta). Sem a função (banco antes da 0117), conta aqui.
+  const { data: rows, error: rpcError } = await supabase.rpc('group_member_counts', { p_group_ids: groupIds })
+  if (!rpcError) {
+    const counts = {}
+    for (const row of rows ?? []) counts[row.group_id] = row.members
+    return counts
+  }
   const { data, error } = await supabase
     .from('reading_group_members')
     .select('group_id')

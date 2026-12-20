@@ -88,6 +88,20 @@ export async function getMyActiveChallenges() {
 // Placar de um desafio: chaves concluídas de cada participante (o cálculo
 // de % fica pra quem chama, ver comentário no topo do arquivo).
 export async function getChallengeLeaderboard(challengeId) {
+  // get_challenge_board (migration 0117): quantos capítulos cada um leu, sem
+  // baixar a lista de capítulos de todo mundo — num grupo de 300 pessoas
+  // eram megabytes. A lista vem só na linha de quem pergunta. Sem a função
+  // (banco antes da 0117), lê a tabela como antes.
+  const { data: board, error: rpcError } = await supabase.rpc('get_challenge_board', { p_challenge_id: challengeId })
+  if (!rpcError) {
+    return (board ?? []).map(row => ({
+      userId: row.user_id,
+      name: row.name ?? '',
+      doneCount: row.done ?? 0,
+      completedKeys: row.completed_keys ?? [],
+      joinedAt: row.joined_at,
+    }))
+  }
   const { data, error } = await supabase
     .from('reading_challenge_progress')
     .select('user_id, completed_keys, joined_at, participant:profiles!reading_challenge_progress_user_id_fkey(name)')
@@ -96,6 +110,7 @@ export async function getChallengeLeaderboard(challengeId) {
   return (data ?? []).map(row => ({
     userId: row.user_id,
     name: row.participant?.name ?? '',
+    doneCount: (row.completed_keys ?? []).length,
     completedKeys: row.completed_keys ?? [],
     joinedAt: row.joined_at,
   }))

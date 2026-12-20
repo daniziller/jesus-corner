@@ -1,0 +1,223 @@
+// Meta de leitura do grupo (migration 0117) — a parte pura, sem sessão nem
+// React. O moderador define o que o grupo lê (a Bíblia inteira, o Antigo ou
+// o Novo Testamento, ou livros escolhidos) e de quando a quando; cada membro
+// escolhe em "Ajustar meu plano" se lê sozinho ou com o grupo. Lendo com o
+// grupo, o plano dele passa a ser "Minha ordem" com os livros da meta (os
+// dias e o ritmo continuam dele) e o app compara o que ele já leu com o
+// cronograma do grupo: quanto o grupo deveria ter lido até hoje, se a
+// leitura fosse distribuída por igual entre o início e a data final.
+//
+// Datas como 'AAAA-MM-DD' no fuso do aparelho (goalDateKey/parseGoalDateKey
+// de readingGoalMath.js). Capítulos lidos como 'Livro:capítulo', a chave do
+// completedSet.
+import { canonicalBookOrder } from '../reading/bibleOrderMath.js'
+import { computeGoal, goalDateKey, parseGoalDateKey, formatGoalDate } from '../plan/readingGoalMath.js'
+import { tr, trN } from '../i18n/tr.js'
+import { bookNameFor } from '../utils/progress.js'
+
+export const GROUP_GOAL_SCOPES = ['bible', 'ot', 'nt', 'books']
+const OT_COUNT = 39
+// Mesmos limites da função set_group_reading_goal (0117).
+export const GROUP_GOAL_MAX_DAYS = 3660
+export const GROUP_GOAL_MAX_BACKDATE_DAYS = 366
+
+const DAY_MS = 86400000
+function startOfDay(date) {
+  const d = new Date(date)
+  d.setHours(0, 0, 0, 0)
+  return d
+}
+// Dias corridos entre duas datas (meia-noite a meia-noite; aguenta horário
+// de verão por arredondar).
+function daysBetween(a, b) {
+  return Math.round((startOfDay(b) - startOfDay(a)) / DAY_MS)
+}
+
+// A linha do banco vira { scope, books, startKey, endKey, setBy } — ou null
+// se não for uma meta válida.
+export function goalFromRow(row) {
+  if (!row || !GROUP_GOAL_SCOPES.includes(row.scope)) return null
+  const startKey = typeof row.starts_on === 'string' ? row.starts_on.slice(0, 10) : null
+  const endKey = typeof row.ends_on === 'string' ? row.ends_on.slice(0, 10) : null
+  if (!parseGoalDateKey(startKey) || !parseGoalDateKey(endKey) || endKey <= startKey) return null
+  return { groupId: row.group_id ?? null, scope: row.scope, books: Array.isArray(row.books) ? row.books : [], startKey, endKey, setBy: row.set_by ?? null }
+}
+
+// Os livros da meta, na ordem da Bíblia. Livros desconhecidos saem.
+export function groupGoalBooks(goal) {
+  const all = canonicalBookOrder('ot_first')
+  if (!goal) return []
+  if (goal.scope === 'bible') return [...all]
+  if (goal.scope === 'ot') return all.slice(0, OT_COUNT)
+  if (goal.scope === 'nt') return all.slice(OT_COUNT)
+  const chosen = new Set(goal.books ?? [])
+  return all.filter(b => chosen.has(b))
+}
+
+export function chaptersIn(books, chapterCounts) {
+  return books.reduce((sum, b) => sum + (chapterCounts[b] ?? 0), 0)
+}
+
+export function chaptersReadIn(books, completedSet, chapterCounts) {
+  let done = 0
+  for (const b of books) {
+    const n = chapterCounts[b] ?? 0
+    for (let ch = 1; ch <= n; ch++) if (completedSet.has(`${b}:${ch}`)) done++
+  }
+  return done
+}
+
+// Onde a pessoa está em relação ao cronograma do grupo.
+//   status 'upcoming' — a meta ainda não começou;
+//          'done'     — já leu tudo o que a meta pede;
+//          'ended'    — a data final passou e ainda falta ler;
+//          'behind'   — leu menos do que o grupo deveria ter lido até hoje
+//                       (`chaptersBehind`, `daysBehind` no ritmo do grupo);
+//          'onTrack'  — em dia (ou adiantada: `chaptersAhead`).
+// `expected` conta o dia de hoje inteiro: quem lê hoje fica em dia hoje.
+export function groupSchedule({ goal, completedSet, chapterCounts, today = new Date() }) {
+  const books = groupGoalBooks(goal)
+  const total = chaptersIn(books, chapterCounts)
+  const done = Math.min(total, chaptersReadIn(books, completedSet, chapterCounts))
+  const start = parseGoalDateKey(goal?.startKey)
+  const end = parseGoalDateKey(goal?.endKey)
+  if (!start || !end || total === 0) return null
+  const totalDays = Math.max(1, daysBetween(start, end))
+  const elapsed = Math.min(totalDays, Math.max(0, daysBetween(start, today) + 1))
+  const expected = Math.min(total, Math.ceil((total * elapsed) / totalDays))
+  const daysLeft = Math.max(0, daysBetween(today, end))
+  const perDay = total / totalDays
+  const base = { total, done, expected, daysLeft, totalDays, percent: Math.round((done / total) * 100), expectedPercent: Math.round((expected / total) * 100) }
+  if (done >= total) return { ...base, status: 'done' }
+  if (daysBetween(start, today) < 0) return { ...base, status: 'upcoming', daysToStart: daysBetween(today, start) }
+  if (daysBetween(end, today) > 0) return { ...base, status: 'ended', chaptersBehind: total - done }
+  if (done < expected) {
+    const chaptersBehind = expected - done
+    // Em dias: quantos dias do cronograma o que ela leu cobre, contra os
+    // dias que já passaram.
+    return { ...base, status: 'behind', chaptersBehind, daysBehind: Math.max(1, elapsed - Math.floor(done / perDay)) }
+  }
+  return { ...base, status: 'onTrack', chaptersAhead: done - expected }
+}
+
+// Quanto tempo por dia de leitura a pessoa precisa, nos dias da semana que
+// ela escolheu, para terminar os livros da meta até a data final do grupo.
+// Reaproveita a conta da meta pessoal (computeGoal). null se a meta já
+// acabou ou não tem livros.
+export function groupPace({ goal, weeklyDays, completedSet, today = new Date() }) {
+  const end = parseGoalDateKey(goal?.endKey)
+  const books = groupGoalBooks(goal)
+  if (!end || books.length === 0 || daysBetween(today, end) < 0) return null
+  // Antes do início, a conta parte do primeiro dia da meta.
+  const start = parseGoalDateKey(goal.startKey)
+  const from = start && daysBetween(today, start) > 0 ? start : startOfDay(today)
+  return computeGoal({ end, weeklyDays, completedSet, books, from })
+}
+
+// "Ler com o grupo": o plano da pessoa vira "Minha ordem" com os livros da
+// meta, guardando como estava para voltar a "Ler sozinho".
+export function joinGroupReading({ goal, groupId, current, previous = null }) {
+  const books = groupGoalBooks(goal)
+  if (books.length === 0) return null
+  // Trocando de um grupo para outro, o que vale guardar é o plano de antes
+  // do primeiro grupo — não a fila do grupo anterior.
+  const saved = previous?.saved ?? { mode: current?.mode ?? 'canonical', customOrder: current?.customOrder ?? null }
+  return { mode: 'custom', customOrder: books, groupReading: { groupId, saved } }
+}
+
+// "Ler sozinho": o plano volta a ser o de antes.
+export function leaveGroupReading(groupReading) {
+  const saved = groupReading?.saved
+  const mode = ['canonical', 'chronological', 'custom', 'free'].includes(saved?.mode) ? saved.mode : 'canonical'
+  return { mode, customOrder: Array.isArray(saved?.customOrder) ? saved.customOrder : null, groupReading: null }
+}
+
+// Se a meta do grupo mudou (livros diferentes) desde que a pessoa entrou,
+// a fila dela precisa acompanhar.
+export function groupQueueOutdated(goal, customOrder) {
+  const books = groupGoalBooks(goal)
+  if (books.length === 0 || !Array.isArray(customOrder)) return false
+  return books.length !== customOrder.length || books.some((b, i) => customOrder[i] !== b)
+}
+
+// Confere o formulário do moderador antes de enviar (o banco confere de
+// novo). Devolve null se estiver tudo certo, ou a chave do erro.
+export function validateGroupGoalForm({ scope, books, startKey, endKey, today = new Date() }) {
+  if (!GROUP_GOAL_SCOPES.includes(scope)) return 'scope'
+  if (scope === 'books' && (!Array.isArray(books) || books.length === 0)) return 'books'
+  const start = parseGoalDateKey(startKey)
+  const end = parseGoalDateKey(endKey)
+  if (!start || !end) return 'dates'
+  if (daysBetween(start, end) <= 0) return 'endBeforeStart'
+  if (daysBetween(start, end) > GROUP_GOAL_MAX_DAYS) return 'tooLong'
+  if (daysBetween(start, today) > GROUP_GOAL_MAX_BACKDATE_DAYS) return 'startTooOld'
+  if (daysBetween(today, end) < 0) return 'endInPast'
+  return null
+}
+
+// Sugestão inicial do formulário: começa hoje e termina em um ano.
+export function defaultGroupGoalForm(today = new Date()) {
+  const start = startOfDay(today)
+  const end = new Date(start)
+  end.setFullYear(end.getFullYear() + 1)
+  return { scope: 'bible', books: [], startKey: goalDateKey(start), endKey: goalDateKey(end) }
+}
+
+// Capítulos por dia que o grupo precisa ler, contando todos os dias
+// corridos da meta — a linha de apoio do formulário e do cartão.
+export function groupChaptersPerDay(goal, chapterCounts) {
+  const start = parseGoalDateKey(goal?.startKey)
+  const end = parseGoalDateKey(goal?.endKey)
+  const total = chaptersIn(groupGoalBooks(goal), chapterCounts)
+  if (!start || !end || total === 0) return null
+  const days = Math.max(1, daysBetween(start, end))
+  return Math.round((total / days) * 10) / 10
+}
+
+// ── Textos (o idioma entra por parâmetro) ───────────────────────────────
+
+// "A Bíblia inteira", "O Novo Testamento", "Rute, Jonas e Ester"…
+export function groupGoalScopeText(goal, lang = 'pt') {
+  if (!goal) return ''
+  if (goal.scope !== 'books') return tr(lang, `groupGoal.scope_${goal.scope}`)
+  const names = groupGoalBooks(goal).map(b => bookNameFor(b, lang))
+  if (names.length <= 3) return names.join(', ')
+  return tr(lang, 'groupGoal.scopeBooksMany', { first: names.slice(0, 2).join(', '), n: names.length - 2 })
+}
+
+export function groupGoalDates(goal, lang = 'pt') {
+  const start = parseGoalDateKey(goal?.startKey)
+  const end = parseGoalDateKey(goal?.endKey)
+  if (!start || !end) return ''
+  return tr(lang, 'groupGoal.dates', { start: formatGoalDate(start, lang), end: formatGoalDate(end, lang) })
+}
+
+// A linha de onde a pessoa está no cronograma do grupo.
+export function groupScheduleLine(schedule, lang = 'pt') {
+  if (!schedule) return ''
+  switch (schedule.status) {
+    case 'done': return tr(lang, 'groupGoal.statusDone')
+    case 'upcoming': return trN(lang, 'groupGoal.statusUpcoming', schedule.daysToStart)
+    case 'ended': return trN(lang, 'groupGoal.statusEnded', schedule.chaptersBehind)
+    case 'behind': return tr(lang, 'groupGoal.statusBehind', {
+      days: trN(lang, 'groupGoal.days', schedule.daysBehind),
+      chapters: trN(lang, 'groupGoal.chapters', schedule.chaptersBehind),
+    })
+    default: return schedule.chaptersAhead > 0
+      ? tr(lang, 'groupGoal.statusAhead', { chapters: trN(lang, 'groupGoal.chapters', schedule.chaptersAhead) })
+      : tr(lang, 'groupGoal.statusOnTrack')
+  }
+}
+
+// O tempo sugerido arredondado para cima no passo do Ajustar (5 min), entre
+// os limites dele.
+export function roundPaceMinutes(minutes, step = 5, min = 5, max = 120) {
+  if (!(minutes > 0)) return null
+  return Math.min(max, Math.max(min, Math.ceil(minutes / step) * step))
+}
+
+// O aviso do Hoje para quem lê com o grupo e ficou para trás.
+export function groupBehindLine(schedule, lang = 'pt') {
+  if (schedule?.status !== 'behind') return ''
+  return tr(lang, 'groupGoal.homeBehind', { days: trN(lang, 'groupGoal.days', schedule.daysBehind) })
+}
