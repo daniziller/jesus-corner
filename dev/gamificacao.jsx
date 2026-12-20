@@ -987,11 +987,24 @@ function ParteDoGrupoPreview({ ver }) {
   const comum = { lang: 'pt', groupId: 'g1', groupName: 'Grupo Semente', myUserId: 'u5', isModerator: moderador, onBack: () => alert('voltar para o grupo') }
   // Bloquear: grava a chamada e, no mural, tira os recados da pessoa (como o banco faz).
   const blockApi = { block: async id => { await gravar('bloquear', id); banco.recados = banco.recados.filter(x => x.userId !== id) } }
+  // &ia=sim: desafio criado com IA em andamento (dia 4 de 10, dois dias
+  // feitos, um perdido). &ia=escolha: sem desafio, moderador com Premium —
+  // "Propor um desafio" pergunta o tipo.
+  const ia = params.get('ia')
+  const diaChave = d => { const x = new Date(); x.setDate(x.getDate() + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
+  const desafioIa = {
+    id: 'ia1', title: 'Dez dias com as parábolas', explanation: 'Uma parábola por dia, para ouvir Jesus ensinando com histórias.', startsAt: diaChave(-3), totalDays: 10,
+    days: ['Mateus 13', 'Lucas 10', 'Lucas 15', 'Mateus 18', 'Lucas 18', 'Mateus 20', 'Mateus 25', 'Lucas 12', 'Lucas 16', 'Marcos 4'].map((ref, i) => { const [book, ch] = ref.split(' '); return { book, bookEn: { Mateus: 'Matthew', Lucas: 'Luke', Marcos: 'Mark' }[book], chStart: Number(ch), chEnd: Number(ch), dayTitle: ['O semeador', 'O bom samaritano', 'O filho que voltou', 'O servo que não perdoou', 'O fariseu e o publicano', 'Os trabalhadores da vinha', 'Os talentos', 'O rico insensato', 'O administrador', 'A semente que cresce'][i] } }),
+  }
+  const marcadosIa = useState(() => [0, 2])[0]
   if (ver === 'desafio') return (
     <GrupoDesafio
+      hasAI={ia === 'escolha'} onCreateWithAI={() => alert('abrir Criar desafio com IA')}
       {...comum} chapterCounts={{ Marcos: 16, Salmos: 150, Tiago: 5 }} blocks={BIBLE_BLOCKS} onOpenBible={(livro, cap) => alert(`abrir a Bíblia em ${livro} ${cap}`)}
       api={{
-        list: async () => banco.desafios, board: async id => banco.placares[id].map(([userId, name, n], i) => ({ userId, name, completedKeys: chaves(n), joinedAt: haPouco(90 - i) })),
+        current: async () => (ia === 'sim' ? { kind: 'ai', id: 'ia1', title: desafioIa.title } : null),
+        aiChallenge: async () => desafioIa, aiProgress: async () => [...marcadosIa], aiMarkDay: async (id, dia) => { await gravar('dia', dia); marcadosIa.push(dia) },
+        list: async () => (ia ? banco.desafios.filter(x => !x.active) : banco.desafios), board: async id => banco.placares[id].map(([userId, name, n], i) => ({ userId, name, completedKeys: chaves(n), joinedAt: haPouco(90 - i) })),
         complete: async id => { await gravar('concluir', id); banco.desafios = banco.desafios.map(x => (x.id === id ? { ...x, active: false, manuallyCompleted: true } : x)) },
         create: async (grupo, livros, fim, nome, frase) => { await gravar('criar', nome, livros.join('+'), frase); banco.placares.novo = []; banco.desafios = [{ id: 'novo', active: true, name: nome, description: frase, books: livros, startsAt: new Date().toISOString(), endsAt: fim, createdByName: 'Diego' }, ...banco.desafios] },
       }}

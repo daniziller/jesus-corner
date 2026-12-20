@@ -154,6 +154,45 @@ export function challengeBoard(challenge, leaderboard, chapterCounts, myUserId) 
   return { total, rows, mine: rows.find(r => r.isMe) ?? null }
 }
 
+// Como se pode começar um desafio: escolhendo livros (qualquer pessoa do
+// grupo) ou criando com IA (só o moderador, e só com o Premium).
+export function challengeEntryOptions({ isModerator, hasAI }) {
+  return isModerator && hasAI ? ['books', 'ai'] : ['books']
+}
+
+// O desafio criado com IA, dia a dia, para a tela Desafio: cada dia com a
+// leitura e a situação ('done' feito, 'today' o de hoje, 'missed' já passou
+// sem marcar, 'upcoming' ainda não chegou), o dia de hoje e quanto a pessoa
+// já fez. `challenge` é o de getActiveGroupChallenge ({ startsAt:
+// 'AAAA-MM-DD', days: [{ book, bookEn, chStart, chEnd, dayTitle }] });
+// `completedDays`, os índices que a pessoa marcou.
+export function aiChallengeView(challenge, completedDays, now = new Date()) {
+  const days = challenge?.days ?? []
+  if (!challenge || days.length === 0) return null
+  const total = days.length
+  const [y, m, d] = String(challenge.startsAt ?? '').split('-').map(Number)
+  const start = new Date(y, (m || 1) - 1, d || 1)
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  // round, não floor: um dia com 23h ou 25h (horário de verão) conta um.
+  const elapsed = Math.round((today.getTime() - start.getTime()) / 86400000)
+  const todayIndex = elapsed >= 0 && elapsed < total ? elapsed : null
+  const doneSet = new Set((completedDays ?? []).filter(i => Number.isInteger(i) && i >= 0 && i < total))
+  const rows = days.map((day, index) => ({
+    index, book: day.book, bookEn: day.bookEn ?? null, chStart: day.chStart, chEnd: day.chEnd ?? day.chStart, title: day.dayTitle ?? null,
+    status: doneSet.has(index) ? 'done' : index === todayIndex ? 'today' : index < elapsed ? 'missed' : 'upcoming',
+  }))
+  return {
+    total, todayIndex, done: doneSet.size, percent: Math.round((doneSet.size / total) * 100),
+    today: todayIndex === null ? null : rows[todayIndex], rows,
+  }
+}
+
+// "João 3" / "João 3-4" de um dia do desafio com IA, no idioma do app.
+export function aiChallengeDayRef(day, lang = 'pt') {
+  const book = lang === 'en' ? (day.bookEn ?? day.book) : day.book
+  return `${book} ${day.chStart === day.chEnd ? day.chStart : `${day.chStart}-${day.chEnd}`}`
+}
+
 // Os quatro quadros da tela do grupo: Oração, Conversa, Desafio e Pessoas
 // — o número grande e a linha de apoio de cada um. `value` nulo = sem
 // número (nenhum desafio em andamento).
