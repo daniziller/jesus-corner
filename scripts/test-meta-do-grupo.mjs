@@ -151,7 +151,7 @@ const home = readFileSync(new URL('../src/screens/HomeScreen.jsx', import.meta.u
 const groupsStore = readFileSync(new URL('../src/groups/groupsStore.js', import.meta.url), 'utf8')
 const challengesStore = readFileSync(new URL('../src/groups/challengesStore.js', import.meta.url), 'utf8')
 const store = readFileSync(new URL('../src/groups/groupGoalStore.js', import.meta.url), 'utf8')
-check('a troca sozinho/grupo grava ordem, livros e escolha de uma vez', /updateRow\(\{ bible_order_mode: mode, custom_book_order: customOrder \?\? null, group_reading: groupReading \?\? null \}\)/.test(store), true)
+check('a troca sozinho/grupo grava ordem, livros e escolha de uma vez', /updateRow\(\{\s*bible_order_mode: mode, custom_book_order: customOrder \?\? null, group_reading: groupReading \?\? null,\s*\.\.\.\(planPosition \? \{ reading_plan_position: planPosition \} : null\),\s*\}\)/.test(store), true)
 check('grava antes de mexer na tela (falhou, nada muda)', app.indexOf('await saveGroupReadingChoice({ mode: \'custom\'') < app.indexOf('setGroupReadingOf({ userId, value: next.groupReading })'), true)
 check('sem meta para a pessoa (saiu, removida, grupo apagado, meta tirada): volta a ler sozinha, só com resposta confirmada', /else if \(confirmed\) chooseGroupReading\(null\)/.test(app), true)
 check('falha de rede não tira ninguém da leitura em grupo', /getGroupReadingGoal[\s\S]*?if \(error\) throw/.test(store) && /confirmed: \(meRes\.data \?\? \[\]\)\.length === 1/.test(store), true)

@@ -31,7 +31,7 @@ check('marcar trecho, capítulo e "Marcar lidos": todos os capítulos lidos cont
   /persist\.catch\(err => console\.error\('Failed to persist chapter progress', err\)\)\n\s*if \(done\) recordChallengeProgressForKeys\(\[key\]\)/.test(app),
   /persist\.catch\(err => console\.error\('Failed to persist manual chapter marks', err\)\)\n\s*if \(done\) recordChallengeProgressForKeys\(keys\)/.test(app),
 ], [true, true, true])
-check('releitura não mexe na marcação, na rotina nem no fluxo guiado', /if \(rereadOnly\) \{\n\s*if \(done\) recordChallengeProgressForKeys\(keys\)\n\s*return\n\s*\}/.test(app), true)
+check('releitura não mexe na marcação, na rotina nem no fluxo guiado', /if \(rereadOnly && !keys\.some\(k => planRereadRef\.current\.includes\(k\)\)\) \{\n\s*if \(done\) recordChallengeProgressForKeys\(keys\)\n\s*return\n\s*\}/.test(app), true)
 check('releitura vem antes de qualquer marcação', app.indexOf('if (rereadOnly) {') < app.indexOf('const newlyDoneKeys = done ? keys.filter(k => !base.has(k)) : []'), true)
 
 // ── A tela de leitura registra a releitura ──────────────────────────────

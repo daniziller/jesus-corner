@@ -7,7 +7,7 @@
 // lista de pessoas de um grupo grande (GrupoPessoas) — com dados de exemplo
 // na memória, no lugar do Supabase.
 //
-// Uso: ?estado=atrasado|emdia|semmeta|sozinho · &papel=membro · &lang=en ·
+// Uso: ?estado=atrasado|emdia|semmeta|sozinho|jalidos (a pergunta dos trechos já lidos) · &papel=membro · &lang=en ·
 //      &escopo=bible|ot|nt|books
 import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -15,6 +15,8 @@ import '../src/index.css'
 import GrupoMeta from '../src/components/comunidade/GrupoMeta'
 import GrupoPessoas from '../src/components/comunidade/GrupoPessoas'
 import LeituraEmGrupo from '../src/components/LeituraEmGrupo'
+import FolhaTrechosJaLidos from '../src/components/FolhaTrechosJaLidos'
+import { alreadyReadOptions } from '../src/plan/planRereadMath'
 import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../src/data/bibleBlocks'
 import { computeBookChapterCounts } from '../src/utils/progress'
 import { groupSchedule, groupGoalBooks } from '../src/groups/groupGoalMath'
@@ -55,6 +57,9 @@ function Preview() {
   const membros = Array.from({ length: 320 }, (_, i) => ({ userId: `u${i}`, name: i === 0 ? 'Você' : `Pessoa ${i + 1}`, role: i < 2 ? 'moderator' : 'member' }))
   return (
     <div style={{ display: 'flex', gap: 24, padding: 24, flexWrap: 'wrap', alignItems: 'flex-start', background: '#e9e4dc', minHeight: '100vh' }}>
+      {estado === 'jalidos' && (
+        <FolhaTrechosJaLidos lang={lang} count={15} options={alreadyReadOptions(Array(15).fill('x'), 260)} onChoose={() => {}} onClose={() => {}} />
+      )}
       <div style={col}>
         <p style={titulo}>Desafio do grupo · meta</p>
         <GrupoMeta key={meta ? meta.endKey + meta.scope : 'nada'} lang={lang} groupId="g1" isModerator={moderador} chapterCounts={counts} blocks={blocks}

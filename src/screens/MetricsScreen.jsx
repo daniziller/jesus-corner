@@ -110,7 +110,7 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
     return () => { alive = false }
   }, [session.readingGoalVersion])
   const projection = weeklyDays
-    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet, readingMinutesPerDay, weeklyDays, lang, books: planBooks })
+    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet: session.planCompletedSet ?? completedSet, readingMinutesPerDay, weeklyDays, lang, books: planBooks })
     : null
 
   const avgSeconds = useMemo(() => averageSessionSeconds(sessionRows, sinceDate, untilDate), [sessionRows, sinceDate, untilDate])

@@ -7,6 +7,7 @@
 // 35i. A parte pura (cálculo da fila e do próximo capítulo) vive em
 // bibleOrderMath.js, pra dar pra testar sem sessão.
 import { fetchRow, updateRow } from '../backend/userDataStore'
+import { normalizeReread } from '../plan/planRereadMath'
 
 export async function getBibleOrderMode() {
   const row = await fetchRow()
@@ -36,9 +37,13 @@ export async function setCustomBookOrder(bookOrder) {
 export async function getPlanPosition() {
   const row = await fetchRow()
   const saved = row?.reading_plan_position
-  return saved && typeof saved === 'object' ? { start: saved.start ?? null, free: saved.free ?? null } : { start: null, free: null }
+  return saved && typeof saved === 'object'
+    ? { start: saved.start ?? null, free: saved.free ?? null, reread: normalizeReread(saved.reread) }
+    : { start: null, free: null, reread: [] }
 }
 
+// `position` pode levar `reread` junto ("o que reler", src/plan/planRereadMath.js): a coluna é uma
+// só, então quem grava a posição manda também a lista.
 export async function setPlanPosition(position) {
   await updateRow({ reading_plan_position: position })
 }

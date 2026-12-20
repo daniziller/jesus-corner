@@ -73,6 +73,11 @@ export async function setMyGroupReading(value) {
 // a escolha (com o plano de antes guardado) mudam juntos ou não mudam. Em
 // gravações separadas, uma falha no meio deixava o plano com os livros do
 // grupo e sem o "como estava" para voltar.
-export async function saveGroupReadingChoice({ mode, customOrder, groupReading }) {
-  await updateRow({ bible_order_mode: mode, custom_book_order: customOrder ?? null, group_reading: groupReading ?? null })
+// `planPosition` (opcional) leva junto a posição do plano com "o que reler"
+// (a resposta sobre os trechos já lidos, src/plan/planRereadMath.js).
+export async function saveGroupReadingChoice({ mode, customOrder, groupReading, planPosition = undefined }) {
+  await updateRow({
+    bible_order_mode: mode, custom_book_order: customOrder ?? null, group_reading: groupReading ?? null,
+    ...(planPosition ? { reading_plan_position: planPosition } : null),
+  })
 }

@@ -183,6 +183,8 @@ import { t, currentLanguage } from './i18n'
 import { getMyActiveChallenges, recordChallengeProgress } from './groups/challengesStore'
 import { getPendingGroupInvitesCount, getMyGroups } from './groups/groupsStore'
 import { getMyGroupReading, setMyGroupReading, checkGroupReadingGoal, saveGroupReadingChoice } from './groups/groupGoalStore'
+import { planSetOf, alreadyReadInBooks, alreadyReadOptions, applyAlreadyReadChoice, rereadWithout } from './plan/planRereadMath'
+import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
 import { joinGroupReading, leaveGroupReading, groupSchedule, groupQueueOutdated, groupGoalBooks } from './groups/groupGoalMath'
 import {
   getMyPendingGroupPlanInvites, getMyAcceptedGroupPlans,
@@ -241,7 +243,10 @@ function defaultBlockIdFor(completedSet, planId, readingOrder, readingMinutesPer
 // muda o TAMANHO das sessões, então "dias restantes" é só a contagem de
 // sessões que faltam no plano atual.
 // ─────────────────────────────────────────
-function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, completedSet, prayerStats, readingOrder, activeAltPlan, themePlans, routineModules, activeStudyId, lastReadPosition, groupPlans, stepMinutes, planOrder) {
+function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, completedSet, prayerStats, readingOrder, activeAltPlan, themePlans, routineModules, activeStudyId, lastReadPosition, groupPlans, stepMinutes, planOrder, trueSet = completedSet, trueProgress = null) {
+  // `completedSet` aqui é o que o PLANO considera lido (sem o que ele ainda
+  // vai reler); `trueSet`/`trueProgress` são tudo o que está marcado, para
+  // os números de progresso da Bíblia.
   const lang = authUser.language ?? 'pt'
   const todayRoutine = dailyRoutine[dateKey()] ?? {}
 
@@ -271,7 +276,7 @@ function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, c
   const pausedFixedSession = activePlanData.kind !== 'fixed'
     ? findPlanSession({ blocks, sessionsByBlock, ...fixedQueue }).session
     : null
-  const overall = computeOverallStats(blocks)
+  const overall = computeOverallStats(trueProgress?.blocks ?? blocks)
   const planRaw = PLANS.find(p => p.id === planId) ?? PLANS.find(p => p.id === 'standard')
   // Minutos de cada passo (Bloco 4 do redesign) — a fonte real agora é
   // stepMinutes (conta, sincroniza entre aparelhos — ver stepMinutesStore.js),
@@ -315,7 +320,7 @@ function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, c
   // dado real, usado em Métricas e na Home. O campo `xp` que ela também
   // calcula (e o sistema de XP/nível/conquistas que crescia em cima dele)
   // saiu na varredura de identidade (Bloco 1, FLUXO-DO-APP.md seção 11).
-  const gami = computeGamificationStats(completedSet, sessionsByBlock, blocks)
+  const gami = computeGamificationStats(trueSet, trueProgress?.sessionsByBlock ?? sessionsByBlock, trueProgress?.blocks ?? blocks)
 
   const displayTitle = lang === 'en' ? currentSession.titleEn : currentSession.title
   const displayPassage = lang === 'en' ? currentSession.passageEn : currentSession.passage
@@ -376,7 +381,7 @@ function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, c
     // Por CAPÍTULOS lidos (de 1.189), como a roda do Hoje e as Métricas.
     // Antes era por sessões do plano e mudava com os minutos por dia: o
     // Perfil dizia 93% com a Bíblia toda lida.
-    biblePercent: computeBibleProgress(completedSet).percent,
+    biblePercent: computeBibleProgress(trueSet).percent,
     atPercent: overall.atPercent,
     ntPercent: overall.ntPercent,
     chaptersRead: gami.chaptersRead,
@@ -1029,6 +1034,20 @@ export default function App() {
   // Nenhum dos dois marca nada como lido (ver bibleOrderMath.js).
   const [customBookOrder, setCustomBookOrderState] = useState(null)
   const [planPosition, setPlanPositionState] = useState({ start: null, free: null })
+  // "Ler mesmo assim" (src/plan/planRereadMath.js): capítulos já marcados
+  // como lidos que o plano ainda vai percorrer. O plano enxerga o que foi
+  // lido sem eles (planCompletedSet); o resto do app (aba Bíblia, métricas,
+  // selos) continua vendo tudo o que está marcado. Guardado junto da
+  // posição do plano (reading_plan_position.reread). Os refs servem a
+  // chamadas em sequência, que não podem partir de um valor antigo.
+  const [planReread, setPlanRereadState] = useState([])
+  const planRereadRef = useRef([])
+  const planPositionRef = useRef(planPosition)
+  planPositionRef.current = planPosition
+  function setPlanRereadLocal(list) { planRereadRef.current = list; setPlanRereadState(list) }
+  // A pergunta "você já leu N capítulos deste plano" (FolhaTrechosJaLidos):
+  // { count, options, resolve } enquanto está aberta.
+  const [alreadyReadAsk, setAlreadyReadAsk] = useState(null)
   // "Ler com o grupo" (migration 0117): { groupId, saved } quando a pessoa
   // segue a meta de leitura de um grupo — o plano dela vira "Minha ordem"
   // com os livros da meta, e `saved` é como estava para voltar a "Ler
@@ -1242,10 +1261,22 @@ export default function App() {
     () => planQueue('fixed', bibleOrderMode, customBookOrder, planPosition, readingOrder),
     [bibleOrderMode, customBookOrder, planPosition, readingOrder]
   )
+  // O que o PLANO considera lido: o marcado, menos o que ele ainda vai
+  // reler. É o mesmo conjunto quando não há nada a reler.
+  const planCompletedSet = useMemo(() => planSetOf(completedSet, planReread), [completedSet, planReread])
   const { blocks, sessionsByBlock } = useMemo(
-    () => deriveProgress(completedSet, planId, readingOrder, stepMinutes.reading, mergeSplitPoints(mergeSplitPoints(splitPointsFor(fixedQueue.start), goalSplit), todaySplit?.key === dateKey() ? todaySplit.points : null)),
+    () => deriveProgress(planCompletedSet, planId, readingOrder, stepMinutes.reading, mergeSplitPoints(mergeSplitPoints(splitPointsFor(fixedQueue.start), goalSplit), todaySplit?.key === dateKey() ? todaySplit.points : null)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [completedSet, planId, readingOrder, stepMinutes.reading, fixedQueue, todaySplit, goalSplit, todayKey]
+    [planCompletedSet, planId, readingOrder, stepMinutes.reading, fixedQueue, todaySplit, goalSplit, todayKey]
+  )
+  // O progresso de verdade (tudo o que está marcado), para métricas e
+  // selos. Sem nada a reler, é o mesmo objeto do plano.
+  const trueProgress = useMemo(
+    () => (planCompletedSet === completedSet
+      ? { blocks, sessionsByBlock }
+      : deriveProgress(completedSet, planId, readingOrder, stepMinutes.reading, mergeSplitPoints(mergeSplitPoints(splitPointsFor(fixedQueue.start), goalSplit), todaySplit?.key === dateKey() ? todaySplit.points : null))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [blocks, sessionsByBlock, planCompletedSet, completedSet, planId, readingOrder, stepMinutes.reading, fixedQueue, goalSplit, todaySplit, todayKey]
   )
   // As próximas leituras do plano de sempre, na ordem da fila — a lista
   // "Próximas leituras" do Meu Plano do grátis (MeuPlanoGratisScreen.jsx).
@@ -1254,7 +1285,7 @@ export default function App() {
       // No cronológico (Premium), as próximas leituras são as dele — com o
       // tamanho de sessão e a divisão da meta (ver resolveActivePlan.js).
       if (readingAltPlan?.type === 'chrono') {
-        const active = resolveActivePlanSessions(readingAltPlan, themePlans, completedSet, blocks, sessionsByBlock, planId, null, groupPlans, stepMinutes.reading, planOrder)
+        const active = resolveActivePlanSessions(readingAltPlan, themePlans, planCompletedSet, blocks, sessionsByBlock, planId, null, groupPlans, stepMinutes.reading, planOrder)
         if (active.kind === 'chrono') {
           return orderedPlanSessions({ blocks: active.blocks, sessionsByBlock: active.sessionsByBlock, ...active.queue })
             .filter(e => e.session.type !== 'reflection' && e.session.status !== 'done')
@@ -1266,7 +1297,7 @@ export default function App() {
         .slice(0, 12).map(e => e.session)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [blocks, sessionsByBlock, fixedQueue, readingAltPlan, themePlans, completedSet, planId, groupPlans, stepMinutes.reading, planOrder]
+    [blocks, sessionsByBlock, fixedQueue, readingAltPlan, themePlans, planCompletedSet, planId, groupPlans, stepMinutes.reading, planOrder]
   )
   // Total de capítulos por livro — usado pelo fluxo "onde começar" (28d/28e,
   // Bloco 6) pra saber quantos capítulos tem o livro escolhido, sem
@@ -1445,7 +1476,8 @@ export default function App() {
       setActiveStudyIdState(userActiveStudyId)
       setBibleOrderModeState(userBibleOrderMode)
       setCustomBookOrderState(userCustomBookOrder)
-      setPlanPositionState(userPlanPosition)
+      setPlanPositionState({ start: userPlanPosition.start, free: userPlanPosition.free })
+      setPlanRereadLocal(userPlanPosition.reread ?? [])
       setPrayerStats(stats)
       setActiveChallenges(challenges)
       setPendingSocialCount(pendingSocial)
@@ -2097,8 +2129,17 @@ export default function App() {
     if (!authUser) return
     await persistStepMinutes({ reading: minutes })
     setStepMinutesState(prev => ({ ...prev, reading: minutes }))
-    // Quem estava "sem plano" volta a ter o plano da Bíblia.
-    if (planId === 'none') selectPlan('standard')
+    // Quem estava "sem plano" volta a ter o plano da Bíblia — um plano que
+    // começa: pergunta sobre os capítulos dele que já estão lidos (fechar a
+    // pergunta deixa como está, que é pular).
+    if (planId === 'none') {
+      const answer = bibleOrderMode === 'free' ? null : await askAlreadyRead(booksOfOrder(bibleOrderMode, customBookOrder))
+      if (answer) {
+        savePlanReread(answer.reread)
+        unmarkAlreadyRead(answer.unmark)
+      }
+      selectPlan('standard')
+    }
     // Os dias da semana de leitura, escolhidos na mesma tela.
     if (Array.isArray(readingDays) && readingDays.some(Boolean)) {
       const nextStepDays = { ...(stepDays ?? await getStepDays()), reading: readingDays }
@@ -2181,7 +2222,7 @@ export default function App() {
     // que acabou ou sumiu já devolveu a pessoa ao plano da Bíblia, então
     // não abre a tela de um plano que não tem mais o que ler.
     const todayThemePicks = dailyRoutine[dateKey()]?.themePicks
-    const active = resolveActivePlanSessions(readingAltPlan, themePlans, completedSet, blocks, sessionsByBlock, planId, todayThemePicks, groupPlans, stepMinutes?.reading, planOrder)
+    const active = resolveActivePlanSessions(readingAltPlan, themePlans, planCompletedSet, blocks, sessionsByBlock, planId, todayThemePicks, groupPlans, stepMinutes?.reading, planOrder)
     // "Sem plano" (28d) — não existe "sessão de hoje" pra abrir; manda pra
     // aba Bíblia em modo livre, onde a pessoa lê e marca o que quiser (ver
     // session.hasNoPlan em buildSession).
@@ -2938,6 +2979,7 @@ export default function App() {
       const position = { start: null, free: null }
       await persistPlanPosition(position)
       setPlanPositionState(position)
+      setPlanRereadLocal([])
     }
     if (answers.startOrder === 'chrono') {
       await persistActiveAltPlan(null, { type: 'chrono', paceId: answers.planId })
@@ -2953,6 +2995,7 @@ export default function App() {
       const position = { start: { book: answers.startBook, chapter: 1 }, free: null }
       await persistPlanPosition(position)
       setPlanPositionState(position)
+      setPlanRereadLocal([])
     }
     saveOnboardingAnswers(answers)
     // "Começar 3 dias grátis" (OnboardingPlans): guardado até a conta
@@ -3078,7 +3121,8 @@ export default function App() {
     setActiveStudyIdState(userActiveStudyId)
     setBibleOrderModeState(userBibleOrderMode)
     setCustomBookOrderState(userCustomBookOrder)
-    setPlanPositionState(userPlanPosition)
+    setPlanPositionState({ start: userPlanPosition.start, free: userPlanPosition.free })
+    setPlanRereadLocal(userPlanPosition.reread ?? [])
     setActiveChallenges(challenges)
     setPendingSocialCount(pendingSocial)
     setMyAvatarUrl(myProfile?.avatarUrl ?? null)
@@ -3159,6 +3203,7 @@ export default function App() {
     setBibleOrderModeState('canonical')
     setCustomBookOrderState(null)
     setPlanPositionState({ start: null, free: null })
+    setPlanRereadLocal([])
     setPrayerStats(DEFAULT_PRAYER_STATS)
     setActiveChallenges([])
     setPendingSocialCount(0)
@@ -3255,9 +3300,55 @@ export default function App() {
     }
   }
 
+  // A posição e "o que reler" moram na mesma coluna: toda gravação leva os
+  // dois, senão um apagaria o outro.
   function savePlanPosition(next) {
-    setPlanPositionState(next)
-    persistPlanPosition(next).catch(err => console.error('Failed to persist plan position', err))
+    const position = { start: next.start ?? null, free: next.free ?? null }
+    planPositionRef.current = position
+    setPlanPositionState(position)
+    persistPlanPosition({ ...position, reread: planRereadRef.current }).catch(err => console.error('Failed to persist plan position', err))
+  }
+  function savePlanReread(list) {
+    if (list === planRereadRef.current) return
+    setPlanRereadLocal(list)
+    persistPlanPosition({ ...planPositionRef.current, reread: list }).catch(err => console.error('Failed to persist plan reread', err))
+  }
+  // Capítulo concluído no plano, desmarcado ou marcado à mão: sai de "o
+  // que reler" (rereadWithout devolve a mesma lista quando nada sai).
+  function dropReread(keys) {
+    const next = rereadWithout(planRereadRef.current, keys)
+    savePlanReread(next)
+    return next
+  }
+
+  // Ao começar um plano (ordem nova, ler com o grupo): se ele passa por
+  // capítulos já marcados como lidos, pergunta o que fazer — pular, ler
+  // mesmo assim ou desmarcar (planRereadMath.js). Devolve a nova lista
+  // "o que reler" e o que desmarcar; null se a pessoa desistiu (nada
+  // muda). Sem nada lido no plano, não pergunta.
+  async function askAlreadyRead(books) {
+    const base = completedSetRef.current
+    const list = alreadyReadInBooks(books, base, bookChapterCounts)
+    const total = (books ?? []).reduce((n, b) => n + (bookChapterCounts[b] ?? 0), 0)
+    const options = alreadyReadOptions(list, total)
+    if (options.length === 0) return { reread: [], unmark: [] }
+    const choice = await new Promise(resolve => setAlreadyReadAsk({ count: list.length, options, resolve }))
+    setAlreadyReadAsk(null)
+    if (!choice) return null
+    return applyAlreadyReadChoice(choice, list, planRereadRef.current)
+  }
+  // Desmarca os capítulos escolhidos em "desmarcar".
+  function unmarkAlreadyRead(keys) {
+    if (!authUser || keys.length === 0) return
+    const nextSet = new Set(completedSetRef.current)
+    keys.forEach(k => nextSet.delete(k))
+    completedSetRef.current = nextSet
+    setCompletedSet(nextSet)
+    markKeysUndone(authUser.email, keys).catch(err => console.error('Failed to unmark already read chapters', err))
+  }
+  // Os livros de uma ordem de leitura (o plano que está para começar).
+  function booksOfOrder(mode, customOrder) {
+    return planQueue(mode === 'chronological' ? 'chrono' : 'fixed', mode, customOrder, { start: null, free: null }, readingOrder).bookOrder ?? []
   }
 
   // Ordem da leitura contínua da Bíblia (35i) — turno 35. A cronológica
@@ -3272,7 +3363,7 @@ export default function App() {
     // (e não de onde a ordem livre tinha ficado da última vez).
     if (mode === 'free' && bibleOrderMode !== 'free') {
       const queue = planQueue(bibleOrderMode === 'chronological' ? 'chrono' : 'fixed', bibleOrderMode, customBookOrder, planPosition, readingOrder)
-      savePlanPosition({ ...planPosition, free: resolveNextChapter(completedSet, queue.bookOrder, bookChapterCounts, queue.start) })
+      savePlanPosition({ ...planPosition, free: resolveNextChapter(planCompletedSet, queue.bookOrder, bookChapterCounts, queue.start) })
     }
     setBibleOrderModeState(mode)
     persistBibleOrderMode(mode).catch(err => console.error('Failed to persist bible order mode', err))
@@ -3314,7 +3405,12 @@ export default function App() {
     }
     const next = joinGroupReading({ goal, groupId, current: { mode: bibleOrderMode, customOrder: customBookOrder }, previous: groupReading })
     if (!next) return
-    await saveGroupReadingChoice({ mode: 'custom', customOrder: next.customOrder, groupReading: next.groupReading })
+    // O plano do grupo começa: e os capítulos dele que já estão lidos?
+    const answer = await askAlreadyRead(next.customOrder)
+    if (!answer) return
+    await saveGroupReadingChoice({ mode: 'custom', customOrder: next.customOrder, groupReading: next.groupReading, planPosition: { ...planPositionRef.current, reread: answer.reread } })
+    setPlanRereadLocal(answer.reread)
+    unmarkAlreadyRead(answer.unmark)
     setGroupReadingOf({ userId, value: next.groupReading })
     setGroupReadingGoal(goal)
     setCustomBookOrderState(next.customOrder)
@@ -3329,7 +3425,17 @@ export default function App() {
   // Em "Organizar a leitura", mudar a ordem ou os livros à mão é escolher o
   // próprio plano: quem lia com o grupo passa a ler sozinho. Trocando de
   // ordem, "Minha ordem" volta a ter os livros de antes do grupo.
-  function saveBibleOrderModeByHand(mode) {
+  // Uma ordem nova (que não a livre) é um plano que começa: antes, a
+  // pergunta sobre os capítulos dele que já estão lidos. Desistir na
+  // pergunta deixa tudo como estava.
+  async function saveBibleOrderModeByHand(mode) {
+    if (mode !== 'free' && mode !== bibleOrderMode && planId !== 'none') {
+      const customOrder = mode === 'custom' && groupReading ? leaveGroupReading(groupReading).customOrder : customBookOrder
+      const answer = await askAlreadyRead(booksOfOrder(mode, customOrder))
+      if (!answer) return
+      savePlanReread(answer.reread)
+      unmarkAlreadyRead(answer.unmark)
+    }
     if (groupReading) {
       if (mode !== 'custom') saveCustomBookOrder(leaveGroupReading(groupReading).customOrder)
       endGroupReadingKeepingPlan()
@@ -3384,6 +3490,7 @@ export default function App() {
     await restartReading(extras)
     setCompletedSet(new Set())
     setPlanPositionState({ start: null, free: null })
+    setPlanRereadLocal([])
     getGamificationRow().then(setGamification).catch(err => console.error('[gamificação] recarregar', err))
     // Primeiro bloco da ordem de leitura ATUAL, não sempre o 1 (Pentateuco)
     // — com NT primeiro, reiniciar deve voltar pros Evangelhos.
@@ -3629,7 +3736,9 @@ export default function App() {
   function toggleSession(session, done, { keepReading = false, rereadOnly = false } = {}) {
     if (!authUser) return
     const keys = sessionKeys(session)
-    if (rereadOnly) {
+    // "Ler de novo" não marca nada — a não ser que o trecho esteja em "o
+    // que reler" do plano: aí é a leitura do plano e segue como conclusão.
+    if (rereadOnly && !keys.some(k => planRereadRef.current.includes(k))) {
       if (done) recordChallengeProgressForKeys(keys)
       return
     }
@@ -3646,6 +3755,8 @@ export default function App() {
     if (done && hasPremium) detectAndLogMilestones(base, nextSet)
     completedSetRef.current = nextSet
     setCompletedSet(nextSet)
+    // O que o plano passa a considerar lido (concluído sai de "o que reler").
+    const planNext = planSetOf(nextSet, dropReread(keys))
     const persist = done ? markKeysDone(authUser.email, keys) : markKeysUndone(authUser.email, keys)
     persist.catch(err => console.error('Failed to persist session progress', err))
     if (done) recordChallengeProgressForKeys(keys)
@@ -3659,7 +3770,7 @@ export default function App() {
       // A leitura do dia só fica feita com o trecho de hoje inteiro lido
       // (decisão dela, 2026-12-19): ler outro texto conta no progresso, mas
       // o plano de hoje continua por fazer.
-      if (guidedReadingComplete(nextSet)) markRoutineStep('reading')
+      if (guidedReadingComplete(planNext)) markRoutineStep('reading')
       // Marcar uma sessão como lida também conta como "último texto lido"
       // — o card "Continue sua leitura" volta pra ela (ver
       // findPlanSession).
@@ -3667,7 +3778,7 @@ export default function App() {
         setLastReadPosition(session.book, session.chEnd)
         setLastReadPositionState({ book: session.book, chapter: session.chEnd })
       }
-      if (guidedReadingComplete(nextSet) && !keepReading) advanceGuided('reading')
+      if (guidedReadingComplete(planNext) && !keepReading) advanceGuided('reading')
     }
   }
 
@@ -3697,6 +3808,7 @@ export default function App() {
     if (done && hasPremium) detectAndLogMilestones(base, nextSet)
     completedSetRef.current = nextSet
     setCompletedSet(nextSet)
+    const planNext = planSetOf(nextSet, dropReread([key]))
     const persist = done ? markKeysDone(authUser.email, [key]) : markKeysUndone(authUser.email, [key])
     persist.catch(err => console.error('Failed to persist chapter progress', err))
     if (done) recordChallengeProgressForKeys([key])
@@ -3706,13 +3818,13 @@ export default function App() {
       // Um capítulo avulso não fecha a leitura do dia: só o trecho de hoje
       // inteiro lido (decisão dela, 2026-12-19). Fechando capítulo a
       // capítulo, o tempo gravado é o do trecho todo, não o do último.
-      if (guidedReadingComplete(nextSet)) {
+      if (guidedReadingComplete(planNext)) {
         const ts = sessionRef.current?.todaySession
         markRoutineStep('reading', true, { readingMinutes: ts && key.startsWith(`${ts.book}:`) ? passageMinutes(ts) : null })
       }
       setLastReadPosition(session.book, chapter)
       setLastReadPositionState({ book: session.book, chapter })
-      if (guidedReadingComplete(nextSet)) advanceGuided('reading')
+      if (guidedReadingComplete(planNext)) advanceGuided('reading')
     }
   }
 
@@ -3732,6 +3844,7 @@ export default function App() {
     if (done && hasPremium) detectAndLogMilestones(base, nextSet)
     completedSetRef.current = nextSet
     setCompletedSet(nextSet)
+    dropReread(keys)
     const persist = done ? markChaptersManually(book, chapters) : unmarkChaptersManually(book, chapters)
     persist.catch(err => console.error('Failed to persist manual chapter marks', err))
     if (done) recordChallengeProgressForKeys(keys)
@@ -3753,7 +3866,7 @@ export default function App() {
   // é de outro bloco, a leitura reabre nele.
   function movePlanTo(book, chapter, fromBlockId) {
     savePlanPosition({ ...planPosition, free: { book, chapter } })
-    const target = sessionAt(deriveProgress(completedSet, planId, readingOrder, stepMinutes.reading, splitPointsFor({ book, chapter })), book, chapter)
+    const target = sessionAt(deriveProgress(planCompletedSet, planId, readingOrder, stepMinutes.reading, splitPointsFor({ book, chapter })), book, chapter)
     if (!target || target.block.id === fromBlockId) return
     setActiveBlockId(target.block.id)
     setJourneyResumeSessionId(target.session.id)
@@ -3886,7 +3999,9 @@ export default function App() {
     )
   }
 
-  const session = buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, completedSet, prayerStats, readingOrder, readingAltPlan, themePlans, routineModules, activeStudyId, lastReadPosition, groupPlans, stepMinutes, planOrder)
+  const session = buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, planCompletedSet, prayerStats, readingOrder, readingAltPlan, themePlans, routineModules, activeStudyId, lastReadPosition, groupPlans, stepMinutes, planOrder, completedSet, trueProgress)
+  // O que o plano considera lido — para as contas de ritmo e previsão.
+  session.planCompletedSet = planCompletedSet
   // Modo guiado disponível pros componentes (banner + auto-avanço). idx/step
   // derivados aqui pra não repetir a conta em cada tela.
   // Muda quando a troca de "tempo de hoje" é gravada (saveTodayReadingTime):
@@ -3900,7 +4015,7 @@ export default function App() {
   const groupReadingOn = hasPremium && planId !== 'none' ? groupReading : null
   session.groupReading = groupReadingOn
   session.groupSchedule = groupReadingOn && groupReadingGoal && groupReadingGoal.groupId === groupReadingOn.groupId
-    ? groupSchedule({ goal: groupReadingGoal, completedSet, chapterCounts: bookChapterCounts, weeklyDays: stepDays?.reading ?? weeklyDays })
+    ? groupSchedule({ goal: groupReadingGoal, completedSet: planCompletedSet, chapterCounts: bookChapterCounts, weeklyDays: stepDays?.reading ?? weeklyDays })
     : null
   // "Mudar só hoje" (trechos da Bíblia) não se aplica a plano por tema ou
   // de grupo; no cronológico vale.
@@ -3914,7 +4029,7 @@ export default function App() {
   // então a próxima cai no tamanho da sessão.
   {
     const entry = dailyRoutine?.[dateKey()] ?? null
-    session.todayReadingMinutes = todayReadingMinutes({ todaySession: session.todaySession, dayEntry: entry, fallback: session.plan?.readingMinutes ?? null, completedSet })
+    session.todayReadingMinutes = todayReadingMinutes({ todaySession: session.todaySession, dayEntry: entry, fallback: session.plan?.readingMinutes ?? null, completedSet: planCompletedSet })
     // Plano por tema com mais de um texto hoje (escolhidos à mão ou pela
     // meta): o tempo de hoje é a soma do que falta ler deles.
     if (session.activePlan?.kind === 'theme' && !entry?.reading && (session.activePlan.todayKeys?.length ?? 0) > 1 && session.activePlan.readingMinutes > 0) {
@@ -3922,8 +4037,8 @@ export default function App() {
     }
     // O título do trecho de hoje, só com o que falta ler.
     session.todayReadingTitle = session.todaySession && !session.todaySession.needsThemePick && session.todaySession.type !== 'reflection'
-      ? unreadPassageTitle(session.todaySession, completedSet, session.lang) : ''
-    session.nextReadingMinutes = nextReadingMinutes({ upcoming: goalIgnoresPlan || planId === 'none' ? null : upcomingReadingSessions, readingDoneToday: !!entry?.reading, fallback: session.plan?.readingMinutes ?? null, completedSet })
+      ? unreadPassageTitle(session.todaySession, planCompletedSet, session.lang) : ''
+    session.nextReadingMinutes = nextReadingMinutes({ upcoming: goalIgnoresPlan || planId === 'none' ? null : upcomingReadingSessions, readingDoneToday: !!entry?.reading, fallback: session.plan?.readingMinutes ?? null, completedSet: planCompletedSet })
   }
   session.guided = guidedFlow
     ? { steps: guidedFlow.steps, idx: guidedFlow.idx, total: guidedFlow.steps.length, step: guidedFlow.steps[guidedFlow.idx] }
@@ -4133,23 +4248,23 @@ export default function App() {
     // por inteiro: rotina do dia consumindo o modelo novo (step_days,
     // estudo com dias/minutos próprios, ordem de leitura) nascido no Bloco 1.
     routine: hasPremium
-      ? <MeuPlanoScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} onNavigate={navigateTo} onStartGuided={startGuidedRoutine} onEndStudy={() => selectActiveStudy(null)} onOpenSeuPlano={() => goToTab('seuPlano')} />
+      ? <MeuPlanoScreen session={session} completedSet={planCompletedSet} stepMinutes={stepMinutes} onNavigate={navigateTo} onStartGuided={startGuidedRoutine} onEndStudy={() => selectActiveStudy(null)} onOpenSeuPlano={() => goToTab('seuPlano')} />
       // No grátis a aba é o plano de leitura que sai da meta (sem trava).
-      : <MeuPlanoGratisScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} upcomingSessions={upcomingReadingSessions} onNavigate={navigateTo} />,
+      : <MeuPlanoGratisScreen session={session} completedSet={planCompletedSet} stepMinutes={stepMinutes} upcomingSessions={upcomingReadingSessions} onNavigate={navigateTo} />,
     // "Seu plano" (handoff-meu-plano-47, P6) — push a partir da linha
     // "Seu plano" do Meu Plano; sem barra de abas.
     // Minha meta de leitura — grátis e Premium (sem trava).
-    readingGoal: <TempoLeituraScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} stepDays={stepDays} onSave={saveReadingTime} onBack={goBack} />,
-    seuPlano: <SeuPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={completedSet} stepMinutes={stepMinutes} onBack={goBack} onNavigate={navigateTo} onChangeDays={() => { setAdjustOpenStep('reading'); navigateTo('adjustPlan') }} />,
+    readingGoal: <TempoLeituraScreen session={session} completedSet={planCompletedSet} stepMinutes={stepMinutes} stepDays={stepDays} onSave={saveReadingTime} onBack={goBack} />,
+    seuPlano: <SeuPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={planCompletedSet} stepMinutes={stepMinutes} onBack={goBack} onNavigate={navigateTo} onChangeDays={() => { setAdjustOpenStep('reading'); navigateTo('adjustPlan') }} />,
     // Turno 35, Bloco 1 (handoff-meu-plano-35/) — 35c substitui a 5a por
     // inteiro: passos com dias próprios em vez de um "ritmo da semana" só;
     // "onde começar/ordem/ritmo" e "estudo atual/banco/dias" saíram pras
     // telas próprias readingOrganize (35i) e studyOrganize (35j) abaixo.
     adjustPlan: hasPremium
-      ? <AjustarPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={completedSet} stepMinutes={stepMinutes} draftState={adjustDraft} onDraftChange={setAdjustDraft} onClearDraft={() => setAdjustDraft(null)} onSave={saveAdjustedPlan} onChooseGroupReading={chooseGroupReading} onNavigate={navigateTo} onBack={goBack} initialOpenStep={adjustOpenStep} scrollToDays={!!adjustOpenStep} key={adjustOpenStep ?? 'fechado'} />
+      ? <AjustarPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={planCompletedSet} stepMinutes={stepMinutes} draftState={adjustDraft} onDraftChange={setAdjustDraft} onClearDraft={() => setAdjustDraft(null)} onSave={saveAdjustedPlan} onChooseGroupReading={chooseGroupReading} onNavigate={navigateTo} onBack={goBack} initialOpenStep={adjustOpenStep} scrollToDays={!!adjustOpenStep} key={adjustOpenStep ?? 'fechado'} />
       : <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />,
     readingOrganize: hasPremium
-      ? <ReadingOrganizeScreen session={session} completedSet={completedSet} blocks={blocks} bookChapterCounts={bookChapterCounts} stepMinutes={stepMinutes} bibleOrderMode={bibleOrderMode} customBookOrder={customBookOrder} planPosition={planPosition} readingOrder={readingOrder} onSaveBibleOrderMode={saveBibleOrderModeByHand} onSaveCustomBookOrder={saveCustomBookOrderByHand} onReadingDaysChanged={recalcGoalForReadingDays} onSetStartPosition={applyReadingStartPosition} onBack={goBack} draftReading={organizeDraftReading} onDraftReadingDays={setDraftReadingDays} />
+      ? <ReadingOrganizeScreen session={session} completedSet={planCompletedSet} blocks={blocks} bookChapterCounts={bookChapterCounts} stepMinutes={stepMinutes} bibleOrderMode={bibleOrderMode} customBookOrder={customBookOrder} planPosition={planPosition} readingOrder={readingOrder} onSaveBibleOrderMode={saveBibleOrderModeByHand} onSaveCustomBookOrder={saveCustomBookOrderByHand} onReadingDaysChanged={recalcGoalForReadingDays} onSetStartPosition={applyReadingStartPosition} onBack={goBack} draftReading={organizeDraftReading} onDraftReadingDays={setDraftReadingDays} />
       : <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />,
     studyOrganize: hasPremium
       ? <StudyOrganizeScreen session={session} onEndStudy={() => selectActiveStudy(null)} onStepDaysChanged={next => setStepDaysState(prev => (prev ? { ...prev, study: next.study } : prev))} onNavigate={navigateTo} onBack={goBack} onOpenStudyDetail={() => goToTab('studyDetail')} />
@@ -4295,7 +4410,7 @@ export default function App() {
     })(),
     chronologicalPlan: !hasPremium
       ? <PremiumRequired feature="generic" lang={session.lang} onNavigate={navigateTo} />
-      : <ChronologicalPlanScreen session={session} authUser={authUser} completedSet={completedSet} paceId={session.activePlan.paceId ?? 'standard'} autoOpenMovementId={chronoAutoOpenMovementId} autoOpenSessionId={chronoAutoOpenSessionId} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onGoToReflectionFrom={goToReflectionFrom} onBack={goBack} />,
+      : <ChronologicalPlanScreen session={session} authUser={authUser} completedSet={planCompletedSet} paceId={session.activePlan.paceId ?? 'standard'} autoOpenMovementId={chronoAutoOpenMovementId} autoOpenSessionId={chronoAutoOpenSessionId} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onGoToReflectionFrom={goToReflectionFrom} onBack={goBack} />,
     journey: <JourneyScreen onOpenSuaBiblia={() => goToTab('suaBiblia')} onOpenSelo={openSelo} onCelebrateNow={celebrateGamificationNow} session={session} authUser={authUser} stepMinutes={stepMinutes} blocks={blocks} sessionsByBlock={sessionsByBlock} browseSessionsByBlock={browseSessionsByBlock} completedSet={completedSet} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onMarkChaptersManually={markChaptersManuallyFor} initialBlockId={activeBlockId} entryMode={journeyEntryMode} resumeSessionId={journeyResumeSessionId} forceChapterContext={forceChapterContextNext} browseJumpTarget={browseJumpTarget} onBrowseJumpConsumed={() => setBrowseJumpTarget(null)} onNavigate={navigateTo} onContinueSession={continueToday} onMovePlan={movePlanTo} onGoToReflectionFrom={goToReflectionFrom} onExitReading={() => { exitGuidedRoutine(); setJourneyEntryMode('overview'); goBack() }} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onPastRootChange={setJourneyPastRoot} onViewChange={setJourneyView} onBuildThemeStudy={buildThemeStudy} onOpenSermonNote={resumeSermonNote} />,
     // A anotação longa (handoff-biblioteca-55 §7A): a página de escrever
     // (N2) — uma nova ou o rascunho em andamento — e a anotação guardada
@@ -4318,7 +4433,7 @@ export default function App() {
     // `stats`) saiu de vez em 2026-09-07 (rodada 34) — já estava
     // supersedida por esta tela, e o handoff pede pra apagar qualquer
     // "Progresso"/"Sua caminhada" que ainda existisse.
-    metrics: <MetricsScreen session={session} completedSet={completedSet} sessionsByBlock={sessionsByBlock} stepMinutes={stepMinutes} hasWeeklySummary={weeklySummaries.length > 0} onNavigate={navigateTo} onBack={goBack} />,
+    metrics: <MetricsScreen session={session} completedSet={completedSet} sessionsByBlock={trueProgress.sessionsByBlock} stepMinutes={stepMinutes} hasWeeklySummary={weeklySummaries.length > 0} onNavigate={navigateTo} onBack={goBack} />,
     // Progresso por bloco e o PDF fazem parte das métricas completas (Premium).
     metricsBlocks: hasPremium
       ? <MetricsBlocksScreen session={session} completedSet={completedSet} onBack={goBack} />
@@ -4390,7 +4505,7 @@ export default function App() {
       onBackToPlan={backToPlanFromBlessing}
     />,
     physicalReading: <PhysicalReadingScreen
-      session={session} done={guidedReadingComplete(completedSet)}
+      session={session} done={guidedReadingComplete(planCompletedSet)}
       onMarkDone={finishPhysicalReading} onReadInApp={continueToday} onBack={goBack}
     />,
     // "Pedidos de oração" (O1, handoff-passos-pedidos-53-54) — aberta pelo
@@ -4636,6 +4751,15 @@ export default function App() {
         />
       )}
 
+      {alreadyReadAsk && (
+        <FolhaTrechosJaLidos
+          lang={session.lang}
+          count={alreadyReadAsk.count}
+          options={alreadyReadAsk.options}
+          onChoose={choice => alreadyReadAsk.resolve(choice)}
+          onClose={() => alreadyReadAsk.resolve(null)}
+        />
+      )}
       {unmarkOffer && (
         <FolhaDeConfirmacao
           lang={session.lang}
