@@ -21,16 +21,22 @@ export async function generateThemePlan(scope, paceId, lang, days) {
   // O servidor responde em até ~4 min (ver findThemePassages em
   // api/_lib/ai.js); passou disso, a conexão caiu no caminho — o app para
   // de esperar em vez de ficar preso.
+  // (AbortController + setTimeout, e não AbortSignal.timeout, que não
+  // existe em iPhones mais antigos.)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), GENERATE_TIMEOUT_MS)
   let res
   try {
     res = await fetch(apiUrl('/api/generate-theme-plan'), {
       method: 'POST',
       headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ scope, paceId, lang, days }),
-      signal: AbortSignal.timeout(GENERATE_TIMEOUT_MS),
+      signal: controller.signal,
     })
   } catch (err) {
-    throw new Error(err?.name === 'TimeoutError' || err?.name === 'AbortError' ? 'generation_timeout' : 'network_error')
+    throw new Error(err?.name === 'AbortError' ? 'generation_timeout' : 'network_error')
+  } finally {
+    clearTimeout(timer)
   }
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body?.error || `request_failed_${res.status}`)
