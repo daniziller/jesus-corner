@@ -1,17 +1,9 @@
--- Revisão de segurança (2026-12-20): fecha três caminhos de gasto e abuso
--- achados na revisão do servidor. Nenhum vazava dado de outra pessoa; todos
+-- Revisão de segurança (2026-12-20): fecha dois caminhos de gasto e abuso
+-- achados na revisão do servidor (o terceiro, o chat, está na 0116, que só
+-- pode ir depois do deploy). Nenhum vazava dado de outra pessoa; todos
 -- deixavam alguém gastar dinheiro do app ou usar o nosso remetente de e-mail.
 --
--- 1. Chat sobre o texto (text_ai_chats): o app podia gravar mensagens
---    direto na tabela, de qualquer tamanho, inclusive com role 'assistant'.
---    As últimas 10 entram no prompt da pergunta seguinte, então "respostas"
---    forjadas de 100 mil caracteres encareciam cada chamada e furavam o
---    limite de 500 caracteres por pergunta. Agora só o servidor grava: a
---    pergunta já entrava por claim_chat_question (0095) e a resposta passa a
---    ser gravada com o service role (api/chat-about-text.js). A leitura da
---    própria conversa pelo app continua igual.
---
--- 2. Convidar amigo por e-mail (request_friend_by_email, 0090): o teto de 20
+-- 1. Convidar amigo por e-mail (request_friend_by_email, 0090): o teto de 20
 --    por dia contava e depois gravava, sem trava — pedidos simultâneos
 --    passavam todos. Agora conta e grava sob uma trava por pessoa (como
 --    claim_chat_question). E cada endereço recebe no máximo um convite a
@@ -21,25 +13,22 @@
 --    devolve 'already_invited' e o endpoint não manda outro e-mail. Para
 --    quem pediu, a resposta continua a mesma — não revela quem tem conta.
 --
--- 3. Voz natural (claim_tts_generation, 0081): ganha um teto por mês além
+-- 2. Voz natural (claim_tts_generation, 0081): ganha um teto por mês além
 --    do teto do dia (o endpoint passa 60 por dia e 600 por mês — ver
 --    api/_lib/ttsLimit.js), conferidos sob uma trava por pessoa. O
 --    parâmetro novo tem default null: o código que ainda chama com três
 --    argumentos continua funcionando, só sem o teto do mês.
 --
--- O que fica igual para o app: ler a conversa do chat, o pedido de amizade
--- por e-mail e a voz natural funcionam como antes.
+-- O que fica igual para o app: o pedido de amizade por e-mail e a voz
+-- natural funcionam como antes.
 --
--- Precisa estar aplicada ANTES do deploy do código desta revisão: sem ela,
--- a resposta do chat é gravada normalmente (o service role ignora RLS), mas
--- os tetos novos da voz e do convite não valem.
---
+-- Pode ir antes do deploy desta revisão: o código atual chama a voz com
+-- três argumentos (o do mês tem default) e trata 'already_invited' como
+-- "tem conta" — responde ok sem mandar e-mail, que é o que se quer.
+
 -- Como rodar: cole no SQL Editor do Supabase. Idempotente.
 
--- ── 1. Chat: só o servidor grava ────────────────────────────────────────
-drop policy if exists "usuario insere as proprias mensagens" on public.text_ai_chats;
-
--- ── 2. Convite por e-mail ───────────────────────────────────────────────
+-- ── 1. Convite por e-mail ───────────────────────────────────────────────
 alter table public.friend_email_requests add column if not exists target_hash text;
 create index if not exists friend_email_requests_target_created_idx
   on public.friend_email_requests (target_hash, created_at)
@@ -100,7 +89,7 @@ $$;
 revoke all on function public.request_friend_by_email(uuid, text, integer) from public, anon, authenticated;
 grant execute on function public.request_friend_by_email(uuid, text, integer) to service_role;
 
--- ── 3. Voz natural: teto do mês ─────────────────────────────────────────
+-- ── 2. Voz natural: teto do mês ─────────────────────────────────────────
 -- A assinatura muda (um parâmetro a mais): a versão de três argumentos sai,
 -- senão as duas conviveriam e a chamada com três ficaria ambígua.
 drop function if exists public.claim_tts_generation(uuid, text, integer);

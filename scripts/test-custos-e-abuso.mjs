@@ -55,7 +55,9 @@ check('convite: endereço já convidado não recebe outro e-mail', /if \(outcome
 
 // ── A migração ──────────────────────────────────────────────────────────
 const sql = ler('supabase/migrations/0115_custos_e_abuso.sql')
-check('0115: o app deixa de gravar no chat', /drop policy if exists "usuario insere as proprias mensagens" on public\.text_ai_chats;/.test(sql), true)
+const sql116 = ler('supabase/migrations/0116_chat_so_o_servidor_grava.sql')
+check('0116: o app deixa de gravar no chat (e a 0115 não mexe nisso)', [/drop policy if exists "usuario insere as proprias mensagens" on public\.text_ai_chats;/.test(sql116), /text_ai_chats/.test(sql.replace(/^--.*$/gm, ''))], [true, false])
+check('0116: avisa que vai depois do deploy', /ORDEM: aplicar só DEPOIS do deploy/.test(sql116), true)
 check('0115: o convite conta e grava sob trava por pessoa', /pg_advisory_xact_lock\(hashtextextended\('request_friend_by_email:' \|\| p_caller::text, 0\)\)/.test(sql), true)
 check('0115: um convite por endereço a cada 2 dias', [/target_hash = v_hash and created_at > now\(\) - interval '2 days'/.test(sql), /then 'already_invited' else 'not_found'/.test(sql)], [true, true])
 check('0115: a voz confere o mês sob trava', [/pg_advisory_xact_lock\(hashtextextended\('claim_tts_generation:'/.test(sql), /p_month_max integer default null/.test(sql)], [true, true])
