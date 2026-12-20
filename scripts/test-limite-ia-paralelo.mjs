@@ -44,7 +44,7 @@ function fakeDb(start = 0, { missing = false } = {}) {
   return db
 }
 
-check('reserva padrão de US$0,02', DEFAULT_RESERVE_MICROS, 20_000)
+check('reserva padrão de US$0,10, o pior caso de uma chamada', DEFAULT_RESERVE_MICROS, 100_000)
 
 // ── Dez pedidos ao mesmo tempo, com US$0,01 sobrando no mês ─────────────
 {

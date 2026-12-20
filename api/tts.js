@@ -37,10 +37,13 @@ const MODEL = 'elevenlabs/eleven-multilingual-v2'
 // documentação do AI Gateway). Trocar de voz gera áudios novos (entra na
 // chave do cache).
 const VOICE = 'hpp4J3VqNfWAUOO0d1Us'
-// O app manda trechos de até ~700 caracteres (BATCH_CHARS em
-// src/audio/premiumSpeech.js); 1.500 dá folga e, junto com o limite
-// diário, segura o custo de quem chame a API direto com textos longos.
-const MAX_CHARS = 1500
+// O app manda trechos de até 700 caracteres (BATCH_CHARS em
+// src/audio/premiumSpeech.js, que junta pedaços de no máximo 220). Era
+// 1.500 com folga; desde a revisão de segurança de 2026-12-20 é 800 e o
+// que passar disso é recusado (antes era cortado e gerado mesmo assim) —
+// junto com os tetos de api/_lib/ttsLimit.js, segura o custo de quem chame
+// a API direto com textos inventados.
+const MAX_CHARS = 800
 // O Multilingual v2 detecta o idioma pelo texto: não aceita "language"
 // (a ElevenLabs recusa language_code nesse modelo) nem instruções de
 // narração — o tom vem da própria voz.
@@ -70,7 +73,8 @@ export default async function handler(req, res) {
   if (typeof text !== 'string' || !text.trim()) {
     return res.status(400).json({ error: 'bad_request' })
   }
-  const clean = text.trim().slice(0, MAX_CHARS)
+  const clean = text.trim()
+  if (clean.length > MAX_CHARS) return res.status(400).json({ error: 'text_too_long' })
   const cleanLang = lang === 'en' ? 'en' : 'pt'
 
   // Já guardado no servidor: devolve o link, sem gerar.

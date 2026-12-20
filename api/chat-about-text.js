@@ -186,7 +186,11 @@ export default async function handler(req, res) {
     ? `${answer.reply}\n\n${cleanLang === 'en' ? CVV_LINE_EN : CVV_LINE_PT}`
     : answer.reply
 
-  const { data: assistantMessage, error: insertErr } = await supabase
+  // Gravada com o service role (revisão de segurança, 2026-12-20): a
+  // migração 0115 tirou do app a permissão de gravar nesta tabela — antes
+  // dava pra forjar "respostas" enormes que entravam no histórico da
+  // próxima pergunta e encareciam cada chamada.
+  const { data: assistantMessage, error: insertErr } = await supabaseAdmin()
     .from('text_ai_chats')
     .insert({ user_id: caller.id, passage_key: passageKey, role: 'assistant', content: replyText })
     .select('id, role, content, created_at')

@@ -165,10 +165,16 @@ export function recordModelUsage(model, usage) {
   meter.micros += costMicros(tokens, model)
 }
 
-// Quanto reservar antes de cada geração, em micro-dólares. A média real
-// em produção ficou perto de US$0,012 por chamada (2026-12); US$0,02 cobre
-// a maioria com folga. No fim, a reserva é trocada pelo custo real.
-export const DEFAULT_RESERVE_MICROS = 20_000
+// Quanto reservar antes de cada geração, em micro-dólares. No fim, a
+// reserva é trocada pelo custo real. A média real em produção fica perto de
+// US$0,016 por chamada (2026-12), mas a reserva cobre o PIOR caso de uma
+// chamada — teto de 8 mil tokens de saída (US$0,08, DEFAULT_MAX_OUTPUT_TOKENS
+// em api/_lib/ai.js) mais a entrada. Era US$0,02 até a revisão de segurança
+// de 2026-12-20: com a reserva abaixo do custo possível, ~75 pedidos em
+// paralelo passavam juntos e o mês estourava várias vezes o teto; e quando
+// a função era encerrada por tempo (sem acertar no fim), ficava gravado só
+// US$0,02 de uma chamada que custou mais.
+export const DEFAULT_RESERVE_MICROS = 100_000
 
 // O mês já bateu o teto no momento de reservar (pedidos em paralelo que
 // passaram juntos por ensureAiBudget). Os endpoints respondem 429 com

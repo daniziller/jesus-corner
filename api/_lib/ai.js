@@ -15,19 +15,43 @@ import { recordModelUsage } from './aiBudget.js'
 // que soma o custo na conta de quem pediu — é o limite mensal de US$2 por
 // pessoa (pedido dela, 2026-11-18). As funções abaixo chamam generateText
 // como sempre; só o import mudou.
+//
+// Teto de saída (revisão de segurança, 2026-12-20): nenhuma chamada fica
+// sem maxOutputTokens. Sem teto, uma pergunta com prompt injection pedindo
+// "responda com 50 páginas" saía no tamanho máximo do provedor. A média
+// real é de ~800 tokens de saída; 8 mil cobre os maiores (estudo, plano por
+// tema). As respostas curtas (chat, perguntas, pedido de oração) usam
+// SHORT_MAX_OUTPUT_TOKENS.
+export const DEFAULT_MAX_OUTPUT_TOKENS = 8000
+export const SHORT_MAX_OUTPUT_TOKENS = 2000
+
+// Chamada interrompida (tempo esgotado, AbortSignal): o provedor cobra o
+// que já gerou, mas o SDK não devolve o uso. Conta o pior caso — o prompt
+// inteiro (≈1 token a cada 3 caracteres) mais o teto de saída —, pra
+// interrupção não sair de graça pro limite.
+function isAbort(err) {
+  return err?.name === 'AbortError' || err?.name === 'TimeoutError'
+}
+export function worstCaseUsage(options) {
+  const promptChars = JSON.stringify(options.messages ?? options.prompt ?? '').length + String(options.system ?? '').length
+  return { inputTokens: Math.ceil(promptChars / 3), outputTokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS }
+}
+
 async function generateText(options) {
+  const opts = { ...options, maxOutputTokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS }
   let result
   try {
-    result = await sdkGenerateText(options)
+    result = await sdkGenerateText(opts)
   } catch (err) {
     // JSON fora do schema: o SDK lança NoObjectGeneratedError DEPOIS de o
     // modelo já ter respondido (tokens cobrados) — sem isto essa tentativa
     // não entrava na conta da pessoa e os retries saíam de graça pro limite.
     // Chamadas de um passo só, então err.usage é o total.
-    if (NoObjectGeneratedError.isInstance(err) && err.usage) recordModelUsage(options.model, err.usage)
+    if (NoObjectGeneratedError.isInstance(err) && err.usage) recordModelUsage(opts.model, err.usage)
+    else if (isAbort(err)) recordModelUsage(opts.model, worstCaseUsage(opts))
     throw err
   }
-  recordModelUsage(options.model, result.totalUsage ?? result.usage)
+  recordModelUsage(opts.model, result.totalUsage ?? result.usage)
   return result
 }
 
@@ -378,9 +402,15 @@ function formatContextSections(sections, chStart, chEnd) {
     .join('\n')
 }
 
-function formatHistory(history) {
+// Cada mensagem do histórico entra cortada (revisão de segurança,
+// 2026-12-20): perguntas têm até 500 caracteres e a maior resposta guardada
+// em produção tinha ~2,1 mil; 4 mil deixa as reais inteiras, e um histórico
+// gravado à mão com textos enormes não encarece a pergunta seguinte.
+export const HISTORY_MESSAGE_MAX_CHARS = 4000
+
+export function formatHistory(history) {
   if (!history?.length) return '(nenhuma mensagem anterior)'
-  return history.map(m => `${m.role === 'user' ? 'Pessoa' : 'Você'}: ${m.content}`).join('\n')
+  return history.map(m => `${m.role === 'user' ? 'Pessoa' : 'Você'}: ${String(m.content ?? '').slice(0, HISTORY_MESSAGE_MAX_CHARS)}`).join('\n')
 }
 
 // bookInfo — a entrada de src/data/bookInfo.js (ou .en.js) do livro em
@@ -397,6 +427,7 @@ export async function answerTextQuestion({ book, chStart, chEnd, bookInfo, messa
 
   const { output } = await generateText({
     model: MODEL,
+    maxOutputTokens: SHORT_MAX_OUTPUT_TOKENS,
     output: Output.object({ schema: AnswerSchema }),
     prompt: `Você é um estudioso bíblico conversando com uma pessoa que está lendo ${book} ${range} agora, dentro de um app de leitura devocional. Sua função é ajudar a entender esse texto em profundidade, usando a PRÓPRIA BÍBLIA como fonte — contexto, o que o texto diz, como ele se conecta com o resto da Escritura, e o que ensina.
 
@@ -482,6 +513,7 @@ export async function answerAboutPassage({ book, chapter, verseStart, verseEnd, 
 
   const { output } = await generateText({
     model: MODEL,
+    maxOutputTokens: SHORT_MAX_OUTPUT_TOKENS,
     output: Output.object({ schema: PassageAnswerSchema }),
     prompt: `Você é um estudioso bíblico ajudando uma pessoa que acabou de SELECIONAR este trecho enquanto lia ${book} ${chapter}:${verseRange}, dentro de um app de leitura devocional, e tocou em "Perguntar":
 
@@ -742,6 +774,7 @@ const PassageSuggestionsSchema = z.object({
 export async function suggestPassageQuestions({ book, chapter, verseRange, passageText, lang }) {
   const { output } = await generateText({
     model: MODEL,
+    maxOutputTokens: SHORT_MAX_OUTPUT_TOKENS,
     output: Output.object({ schema: PassageSuggestionsSchema }),
     prompt: `Uma pessoa selecionou este trecho enquanto lia ${book} ${chapter}:${verseRange} num app de leitura devocional e vai ver três sugestões de pergunta prontas pra tocar (em vez de digitar):
 
@@ -765,6 +798,7 @@ const ComposePrayerRequestSchema = z.object({
 export async function composePrayerRequest({ text, lang }) {
   const { output } = await generateText({
     model: MODEL,
+    maxOutputTokens: SHORT_MAX_OUTPUT_TOKENS,
     output: Output.object({ schema: ComposePrayerRequestSchema }),
     prompt: `Uma pessoa escreveu um desabafo longo que quer transformar num pedido de oração curto pra compartilhar com seu grupo ou amigos:
 
@@ -825,6 +859,7 @@ export async function suggestWeeklyQuestion({ book, chStart, chEnd, chapterText,
   const range = chStart === chEnd ? `${chStart}` : `${chStart}–${chEnd}`
   const { output } = await generateText({
     model: MODEL,
+    maxOutputTokens: SHORT_MAX_OUTPUT_TOKENS,
     output: Output.object({ schema: WeeklyQuestionSchema }),
     prompt: `Você está sugerindo a "pergunta da semana" pra sala de discussão de um grupo de leitura bíblica, sobre ${book} ${range}, dentro de um app de leitura devocional. Um líder humano vai revisar e pode editar antes de publicar — a voz final é dele, não a sua; escreva um rascunho forte o bastante pra já servir quase pronto.
 

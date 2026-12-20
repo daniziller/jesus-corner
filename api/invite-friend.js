@@ -76,6 +76,18 @@ function buildEmailHtml(lang, inviterName) {
 </html>`
 }
 
+// O nome de quem convida vai no assunto e no título do e-mail, mandado pelo
+// nosso domínio. Revisão de segurança (2026-12-20): um nome como "Seu acesso
+// expira, entre em golpe.com" virava um e-mail de golpe com o nosso
+// remetente. Nome com cara de link, endereço ou domínio cai no genérico
+// ("Um amigo"); e no máximo 40 caracteres.
+export function inviterDisplayName(name, fallback) {
+  const clean = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40).trim()
+  if (!clean) return fallback
+  const looksLikeLink = /https?:|www\.|[\/@\\]|[\p{L}\p{N}-]\.[\p{L}]{2,}/iu.test(clean)
+  return looksLikeLink ? fallback : clean
+}
+
 function isValidEmail(email) {
   return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
 }
@@ -126,6 +138,10 @@ export default async function handler(request) {
   if (outcome === 'rate_limited') return json({ error: 'rate_limited' }, 429)
   if (outcome === 'self') return json({ error: 'self' }, 400)
   if (outcome === 'invalid') return json({ error: 'invalid_email' }, 400)
+  // Esse endereço já recebeu um convite nos últimos 2 dias, de qualquer
+  // pessoa (migração 0115): não manda outro — ninguém usa o app para encher
+  // a caixa de alguém. A resposta é a mesma de sempre.
+  if (outcome === 'already_invited') return json({ status: 'ok' })
   // Tem conta (pedido gravado, ou já existia): mesma resposta de "convite
   // enviado", sem e-mail nenhum.
   if (outcome !== 'not_found') return json({ status: 'ok' })
@@ -142,7 +158,7 @@ export default async function handler(request) {
   // usuário) e entrava cru no <h1> do e-mail: dava pra mandar HTML
   // arbitrário (links/botões falsos) do remetente oficial pra qualquer
   // endereço (varredura 2026-10-25).
-  const rawName = caller.user_metadata?.name?.trim().slice(0, 80) || COPY[lang].defaultName
+  const rawName = inviterDisplayName(caller.user_metadata?.name, COPY[lang].defaultName)
   const inviterName = rawName.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
   const emailRes = await fetch('https://api.resend.com/emails', {
