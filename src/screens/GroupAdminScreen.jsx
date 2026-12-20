@@ -458,9 +458,7 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
           </p>
         </div>
       )}
-      <div style={styles.footer}>
-        <button type="button" disabled={!!anyChallenge} style={{ ...styles.footerPrimaryBtn, ...(anyChallenge ? { opacity: 0.45, cursor: 'default' } : null) }} onClick={() => onNavigate?.('createChallenge')}>{L('createChallengeBtn')}</button>
-      </div>
+      {/* Sem "Criar desafio": o desafio do grupo é a leitura que a moderação define (painel acima). */}
 
       {endingChallenge && anyChallenge && (
         <FolhaDeConfirmacao

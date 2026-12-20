@@ -23,7 +23,7 @@ import { getChallengesForGroup, getChallengeLeaderboard } from '../../groups/cha
 import { getGroupActiveChallenge } from '../../groups/groupChallengesStore'
 import { orarPor } from '../../pedidos/orei'
 import { plural, readingProgress, challengeBoard, groupTiles, markPrayed } from '../../comunidade/comunidadeMath'
-import { groupGoalTodayChapter, groupReadingRelation, groupGoalScopeText, groupGoalDates, groupScheduleLine } from '../../groups/groupGoalMath'
+import { groupGoalTodayChapter, groupReadingRelation, groupGoalScopeText, groupGoalDates, groupScheduleLine, groupOwnProgress } from '../../groups/groupGoalMath'
 import { keptGroupReadingSeparate, keepGroupReadingSeparate } from '../../groups/groupReadingAskStore'
 import { bookNameFor } from '../../utils/progress'
 
@@ -56,7 +56,7 @@ const realApi = {
 export default function GrupoInicio({
   lang, groupId, groupName, goalLabel = null, members, pinnedNotice, myUserId, chapterCounts, joinRequests = 0,
   // A meta de leitura do grupo: undefined enquanto carrega, null sem meta.
-  goal, isModerator = false, readingWithThisGroup = false, groupSchedule = null, onReadTogether, onOpenBible,
+  goal, isModerator = false, readingWithThisGroup = false, groupSchedule = null, groupProgress = null, onReadTogether, onOpenBible,
   onBack, onInvite, onOpen, onWrite, onOpenRoom, onLeave, api = realApi,
 }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
@@ -114,7 +114,10 @@ export default function GrupoInicio({
   }, [groupId])
 
   const ready = prayers !== null && comments !== null && challenge !== undefined
-  const tiles = groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent: challenge?.myPercent, members, otherChallengeTitle: otherChallenge, joinRequests })
+  // O quadro Desafio: o quanto a pessoa já leu da leitura do grupo.
+  const own = goal ? groupOwnProgress(goal, groupProgress, chapterCounts) : null
+  const ownGoal = own ? { percent: own.percent, name: groupGoalScopeText(goal, lang) } : null
+  const tiles = groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent: challenge?.myPercent, members, otherChallengeTitle: otherChallenge, joinRequests, goal: ownGoal })
   const progress = readingProgress(roomStats)
   // O pedido mais recente ainda aberto e o recado mais recente (os recados
   // chegam do mais antigo pro mais novo).

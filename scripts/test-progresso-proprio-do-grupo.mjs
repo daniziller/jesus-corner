@@ -61,6 +61,11 @@ check('a exportação dos dados inclui o progresso na leitura do grupo', ler('ap
 
 // ── O desafio é a leitura que a moderação define ────────────────────────
 check('o cartão se apresenta como o desafio do grupo', [STRINGS.pt.groupGoal.title, STRINGS.en.groupGoal.title], ['Desafio de leitura do grupo', "Group's reading challenge"])
+const telaDesafio = ler('src/components/comunidade/GrupoDesafio.jsx')
+check('não dá mais para propor outro desafio no grupo', [/propor-desafio|FolhaProporDesafio|FolhaTipoDeDesafio|onCreateWithAI|api\.create/.test(telaDesafio), /createChallengeBtn/.test(ler('src/screens/GroupAdminScreen.jsx')), /onCreateAiChallenge/.test(app + ler('src/screens/GroupsScreen.jsx'))], [false, false, false])
+check('um desafio antigo em andamento ainda aparece e pode ser concluído', /active\.map\(/.test(telaDesafio) && /api\.complete\(completing\.id\)/.test(telaDesafio), true)
+const { groupTiles } = await import('../src/comunidade/comunidadeMath.js')
+check('o quadro Desafio do grupo mostra a leitura da moderação', groupTiles({ prayers: [], comments: [], members: [], challenge: { name: 'Antigo', books: ['Rute'] }, myPercent: 80, goal: { percent: 25, name: 'O Novo Testamento' } })[2], { id: 'challenge', value: 25, percent: true, sub: { key: 'community.tileChallengeName', vars: { name: 'O Novo Testamento' } } })
 for (const lang of ['pt', 'en']) check(`textos (${lang})`, ['setByModerator', 'ownProgress', 'dailyMark', 'dailyMarkFailed'].filter(k => !STRINGS[lang].groupGoal[k]), [])
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1) }
