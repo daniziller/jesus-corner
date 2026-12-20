@@ -144,11 +144,10 @@ import { bookInfo as gamificationBookInfo } from './data/gamificationBlocks'
 import MeuPlanoScreen from './screens/MeuPlanoScreen'
 import SeuPlanoScreen from './screens/SeuPlanoScreen'
 import MeuPlanoGratisScreen from './screens/MeuPlanoGratisScreen'
-import MetaLeituraScreen from './screens/MetaLeituraScreen'
-import { getReadingGoal, setReadingGoal as persistReadingGoal } from './plan/readingGoalStore'
-import { staleTodayOverride, settleTodayTime, goalDateKey, todaySplitPoints, withGoalStart, goalStartPoints, pauseOn, activeGoal, todayOverride, computeGoal, parseGoalDateKey } from './plan/readingGoalMath'
+import TempoLeituraScreen from './screens/TempoLeituraScreen'
+import { takeLegacyReadingGoal, clearLegacyReadingGoal } from './plan/readingGoalStore'
+import { todayOverride } from './plan/readingGoalMath'
 import { todayReadingMinutes, nextReadingMinutes, unreadPassageTitle, passageMinutes } from './plan/readingTimes'
-import TempoDeHojeSheet from './components/plano/TempoDeHojeSheet'
 import AjustarPlanoScreen from './screens/AjustarPlanoScreen'
 import { getGroupMessagesSummary } from './groups/messagesStore'
 import { totalUnreadMessages } from './groups/messagesBadge'
@@ -1149,7 +1148,7 @@ export default function App() {
   const [readingPausedDay, setReadingPausedDay] = useState(null)
   // Há meta de leitura valendo (os planos por tema usam o tempo dela para
   // escolher os textos de hoje).
-  const [readingGoalOn, setReadingGoalOn] = useState(false)
+  const readingGoalOn = (stepMinutes.reading ?? 0) > 0
   // O dia de hoje, conferido quando o app volta para a frente e a cada
   // minuto: com o app aberto de um dia para o outro, o que vale "só hoje"
   // (troca do trecho, pausa) e as telas do dia precisam virar junto.
@@ -1508,9 +1507,8 @@ export default function App() {
   // justamente pra resolver o bloqueio.
   function navigateTo(tab) {
     // "Tempo de leitura de hoje" é uma folha por cima da tela, não uma tela.
-    if (tab === 'todayTime') { setTodayTimeOpen(true); return }
-    // "Dias e pausas": a tela da meta, aberta nos dias de leitura.
-    if (tab === 'readingGoalDays') { setGoalFocus('days'); tab = 'readingGoal' } else if (tab === 'readingGoal') setGoalFocus(null)
+    // (Rotas antigas da meta com data: caem em "Meu tempo de leitura".)
+    if (tab === 'todayTime' || tab === 'readingGoalDays') tab = 'readingGoal'
     if (disabledTabs.includes(tab) && tab !== 'upgrade') return
     // Ajustar aberto pelo botão dos cabeçalhos: tudo fechado (A1). Só
     // "Mudar meus dias" pede um passo aberto, e ele chama setAdjustOpenStep
@@ -2025,133 +2023,64 @@ export default function App() {
     await Promise.all(jobs)
   }
 
-  // "Salvar minha meta" (MetaLeituraScreen.jsx): a meta vira a leitura de
-  // cada dia — os minutos calculados passam a ser o tamanho da sessão e os
-  // dias escolhidos, os dias de leitura. Vale no grátis e no Premium. Grava
-  // primeiro a meta e os minutos (se o banco recusar, nada muda na tela).
-  // Os dias de leitura mudaram fora do Ajustar (Organizar leitura): com
-  // meta de leitura, o tempo de cada dia é refeito para a data continuar a
-  // mesma — a regra do Ajustar plano. Com o tempo de hoje trocado, a conta
-  // é refeita na virada do dia (settleTodayTime), já com os dias novos.
+  // "Meu tempo de leitura" (TempoLeituraScreen.jsx, pedido dela,
+  // 2026-12-20): a pessoa escolhe só os minutos de leitura por dia e o app
+  // calcula quando a Bíblia termina. Vale no grátis e no Premium.
+  async function saveReadingTime({ minutes }) {
+    if (!authUser) return
+    await persistStepMinutes({ reading: minutes })
+    setStepMinutesState(prev => ({ ...prev, reading: minutes }))
+    // Quem estava "sem plano" volta a ter o plano da Bíblia.
+    if (planId === 'none') selectPlan('standard')
+  }
+  // Os dias de leitura mudaram (Organizar leitura): valem para o app todo.
   async function recalcGoalForReadingDays(readingDays) {
-    // Os dias valem para o app todo mesmo sem plano ou sem meta (os passos
-    // de hoje e o plano guiado leem daqui).
     if (authUser && Array.isArray(readingDays)) setStepDaysState(prev => (prev ? { ...prev, reading: readingDays } : prev))
-    if (!authUser || planId === 'none' || !readingDays?.some(Boolean)) return
-    try {
-      const goal = activeGoal(await getReadingGoal())
-      if (!goal || todayOverride(goal)) return
-      const calc = computeGoal({ end: parseGoalDateKey(goal.endKey), weeklyDays: readingDays, completedSet: completedSetRef.current, books: sessionRef.current?.planBooks ?? null, pauses: goal.pauses })
-      if (calc.status !== 'ok' || calc.minutes === stepMinutes?.reading) return
-      await persistStepMinutes({ reading: calc.minutes })
-      setStepMinutesState(prev => ({ ...prev, reading: calc.minutes }))
-    } catch (err) {
-      console.error('[meta] recalcular com os dias novos', err)
-    }
   }
   // Plano por tema ou de grupo em destaque: o trecho de hoje é dele, não da
   // leitura contínua da Bíblia (o cronológico É a leitura contínua).
   const goalIgnoresPlan = readingAltPlan?.type === 'theme' || readingAltPlan?.type === 'group'
-  async function saveReadingGoal({ goal, minutes, readingDays, fromZero = false }) {
-    if (!authUser) return
-    // A primeira leitura da meta começa onde a pessoa está (goal.start).
-    // (Com um plano por tema, cronológico ou de grupo ativo, o trecho de
-    // hoje é desse plano: o ponto vem da fila do plano da Bíblia.)
-    goal = withGoalStart(goal, fromZero ? null : firstUnreadOf(goalIgnoresPlan ? upcomingReadingSessions?.[0] : sessionRef.current?.todaySession, completedSetRef.current))
-    await persistReadingGoal(goal)
-    await persistStepMinutes({ reading: minutes })
-    setStepMinutesState(prev => ({ ...prev, reading: minutes }))
-    applyTodaySplit(goal)
-    setReadingGoalVersion(v => v + 1)
-    // Quem estava "sem plano" volta a ter o plano da Bíblia.
-    if (planId === 'none') selectPlan('standard')
-    const nextStepDays = { ...(stepDays ?? await getStepDays()), reading: readingDays }
-    setStepDaysState(nextStepDays)
-    await persistStepDays({ reading: readingDays })
-    // A meta semanal acompanha os dias de leitura, como no Ajustar.
-    const goalDays = goalWeekDays(nextStepDays, routineModules, weeklyDays)
-    if (!sameWeekDays(goalDays, weeklyDays)) {
-      setWeeklyDaysState(goalDays)
-      setWeeklyGoalDaysState(countTrue(goalDays))
-      await persistWeeklyDays(goalDays)
-    }
-  }
-
-  // Meta reiniciada com "zerar o que já li" (MetaLeituraScreen.jsx, já com
-  // a senha conferida pela folha de reiniciar): grava primeiro a meta — se
-  // falhar, nada foi apagado e a folha avisa — e só então zera a leitura
-  // (handleResetProgress, que leva a pessoa para a Hoje).
-  async function restartGoalFromZero(extras, payload) {
-    await saveReadingGoal({ ...payload, fromZero: true })
-    await handleResetProgress(extras)
-  }
-
-  // "Tempo de leitura de hoje" (TempoDeHojeSheet.jsx, pedido dela,
-  // 2026-12-17): a pessoa muda quanto lê só hoje e a meta redistribui o
-  // resto nos outros dias. A troca fica na própria meta (goal.today) e os
-  // minutos de hoje viram o tamanho da sessão de hoje. Desfazer usa a
-  // mesma função, com a meta sem a troca e os minutos que a meta pede.
-  const [todayTimeOpen, setTodayTimeOpen] = useState(false)
-  const [goalFocus, setGoalFocus] = useState(null)
-  async function saveTodayReadingTime({ goal, minutes }) {
-    if (!authUser) return
-    await persistReadingGoal(goal)
-    if (minutes) {
-      await persistStepMinutes({ reading: minutes })
-      setStepMinutesState(prev => ({ ...prev, reading: minutes }))
-    }
-    applyTodaySplit(goal)
-    setReadingGoalVersion(v => v + 1)
-  }
-  function applyTodaySplit(goal) {
-    const points = todaySplitPoints(goal)
-    setTodaySplit(points ? { key: dateKey(), points } : null)
-    setGoalSplit(goalStartPoints(goal))
-    setReadingPausedDay(pauseOn(activeGoal(goal)?.pauses) ? dateKey() : null)
-    setReadingGoalOn(!!activeGoal(goal))
-  }
-  // Ao abrir o app: uma troca feita mais cedo hoje continua valendo.
+  const readingGoalVersion = 0
+  // Quem tinha meta com data (aposentada em 2026-12-20): o tempo por dia
+  // que a meta pedia continua valendo como o tempo de leitura da pessoa, e
+  // a meta sai da conta. Com o tempo de hoje trocado, vale o dos outros
+  // dias. No grátis, os dias de leitura voltam a ser todos (a escolha de
+  // dias ficava na tela da meta; no Premium ela segue no Ajustar plano).
+  const convertedGoalRef = useRef(null)
   useEffect(() => {
-    if (!authUser?.id) { setTodaySplit(null); setGoalSplit(null); setReadingPausedDay(null); setReadingGoalOn(false); return }
+    if (!authUser?.id || !stepDays || convertedGoalRef.current === authUser.id) return
+    convertedGoalRef.current = authUser.id
     let alive = true
-    getReadingGoal().then(g => { if (alive) applyTodaySplit(g) }).catch(() => {})
+    ;(async () => {
+      try {
+        const goal = await takeLegacyReadingGoal()
+        if (!goal || !alive) return
+        const others = todayOverride(goal)?.others
+        const current = Number.isFinite(others) && others > 0 ? Math.round(others) : stepMinutes?.reading
+        if (Number.isInteger(current) && current > 0 && current !== stepMinutes?.reading) {
+          await persistStepMinutes({ reading: current })
+          if (alive) setStepMinutesState(prev => ({ ...prev, reading: current }))
+        }
+        if (!hasPremiumRef.current && stepDays.reading?.some(v => !v)) {
+          const allDays = [true, true, true, true, true, true, true]
+          const nextStepDays = { ...stepDays, reading: allDays }
+          await persistStepDays({ reading: allDays })
+          if (alive) setStepDaysState(nextStepDays)
+          const goalDays = goalWeekDays(nextStepDays, routineModules, weeklyDays)
+          if (!sameWeekDays(goalDays, weeklyDays)) {
+            await persistWeeklyDays(goalDays)
+            if (alive) { setWeeklyDaysState(goalDays); setWeeklyGoalDaysState(countTrue(goalDays)) }
+          }
+        }
+        await clearLegacyReadingGoal()
+      } catch (err) {
+        convertedGoalRef.current = null
+        console.error('[tempo de leitura] conversão da meta antiga', err)
+      }
+    })()
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authUser?.id, todayKey])
-  // Muda a cada gravação da troca de hoje: as telas que mostram a meta
-  // (Hoje, Meu Plano) leem de novo.
-  const [readingGoalVersion, setReadingGoalVersion] = useState(0)
-  // O dia virou com uma troca guardada: a conta da meta é refeita de hoje
-  // em diante com o que foi lido de verdade — é aqui que os outros dias
-  // absorvem a diferença — e a troca some. Roda ao abrir o app e quando ele
-  // volta para a frente, uma vez por dia.
-  const settledDayRef = useRef(null)
-  useEffect(() => {
-    if (!authUser || !stepDays) return
-    let cancelled = false
-    async function settle() {
-      const key = `${authUser.id}:${goalDateKey(new Date())}`
-      if (settledDayRef.current === key) return
-      settledDayRef.current = key
-      try {
-        const goal = await getReadingGoal()
-        // Interrompido no meio (o efeito rodou de novo): a próxima rodada
-        // tem de poder tentar, senão a troca de ontem ficava o dia todo.
-        if (cancelled) { settledDayRef.current = null; return }
-        if (!staleTodayOverride(goal)) return
-        const next = settleTodayTime({ goal, weeklyDays: stepDays.reading, completedSet, books: sessionRef.current?.planBooks ?? null })
-        await saveTodayReadingTime(next)
-      } catch (err) {
-        settledDayRef.current = null
-        console.error('[tempo de hoje] acerto do dia', err)
-      }
-    }
-    settle()
-    const onVisible = () => { if (document.visibilityState === 'visible') settle() }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => { cancelled = true; document.removeEventListener('visibilitychange', onVisible) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authUser?.id, stepDays, completedSet])
+  }, [authUser?.id, stepDays])
 
   function finishCelebration(nextTab = 'home') {
     const done = pendingCelebrationRef.current
@@ -3989,7 +3918,7 @@ export default function App() {
     // "Seu plano" (handoff-meu-plano-47, P6) — push a partir da linha
     // "Seu plano" do Meu Plano; sem barra de abas.
     // Minha meta de leitura — grátis e Premium (sem trava).
-    readingGoal: <MetaLeituraScreen focus={goalFocus} session={session} completedSet={completedSet} stepMinutes={stepMinutes} onSave={saveReadingGoal} onRestartFromZero={restartGoalFromZero} onOpenTodayTime={() => navigateTo('todayTime')} onBack={goBack} />,
+    readingGoal: <TempoLeituraScreen session={session} completedSet={completedSet} stepMinutes={stepMinutes} stepDays={stepDays} onSave={saveReadingTime} onBack={goBack} />,
     seuPlano: <SeuPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={completedSet} stepMinutes={stepMinutes} onBack={goBack} onNavigate={navigateTo} onChangeDays={() => { setAdjustOpenStep('reading'); navigateTo('adjustPlan') }} />,
     // Turno 35, Bloco 1 (handoff-meu-plano-35/) — 35c substitui a 5a por
     // inteiro: passos com dias próprios em vez de um "ritmo da semana" só;
@@ -4501,14 +4430,6 @@ export default function App() {
           lang={session.lang}
           onSubscribe={() => { markTrialEndSeen(authUser.id); setTrialEndDismissed(true); navigateTo('upgrade') }}
           onStayFree={() => { markTrialEndSeen(authUser.id); setTrialEndDismissed(true) }}
-        />
-      )}
-      {todayTimeOpen && authUser && (
-        <TempoDeHojeSheet
-          session={session} completedSet={completedSet} stepMinutes={stepMinutes} stepDays={stepDays}
-          onSave={saveTodayReadingTime}
-          onOpenGoal={() => navigateTo('readingGoal')}
-          onClose={() => setTodayTimeOpen(false)}
         />
       )}
       {friendLink && authUser && (

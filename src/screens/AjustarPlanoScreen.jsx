@@ -352,17 +352,8 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                       {key === 'reading' && <p style={s.daysNote}>{P('ajOtherDaysStudy')}</p>}
                     </div>
                   )}
-                  {open && key === 'reading' && !hasNoPlan && (
-                    <button type="button" style={s.shortcut} onClick={() => onNavigate?.('readingGoal')}>
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={s.shortcutTitle}>{P('goalRow')}</span>
-                        <span style={s.shortcutSub}>{goal ? P('goalRowSet', { date: formatGoalDate(parseGoalDateKey(goal.endKey), lang) }) : P('goalRowUnset')}</span>
-                      </span>
-                      <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
-                    </button>
-                  )}
                   {open && (key === 'reading' || key === 'study') && (
-                    <button type="button" style={{ ...s.shortcut, ...(key === 'study' && !activeStudy ? { marginTop: 14 } : {}), ...(key === 'reading' && !hasNoPlan ? { marginTop: 0 } : {}) }} onClick={() => onNavigate?.(key === 'reading' ? 'readingOrganize' : 'studyOrganize')}>
+                    <button type="button" style={{ ...s.shortcut, ...(key === 'study' && !activeStudy ? { marginTop: 14 } : {}), }} onClick={() => onNavigate?.(key === 'reading' ? 'readingOrganize' : 'studyOrganize')}>
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={s.shortcutTitle}>{P(key === 'reading' ? 'organizeReading' : 'ajOrganizeStudy')}</span>
                         <span style={s.shortcutSub}>{P(key === 'reading' ? 'organizeReadingSub' : 'ajOrganizeStudySub')}</span>

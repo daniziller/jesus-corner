@@ -4,7 +4,7 @@
 // um nome só no app inteiro: "Mudar a meta", "Dias e pausas", "Mudar só
 // hoje". Puro, sem I/O — testado em scripts/test-minha-leitura.mjs.
 import { tr } from '../i18n/tr.js'
-import { formatDailyMinutes, formatGoalDate, daysPerWeekText, todayOverride, todayOnlyPause, pauseOn, parseGoalDateKey, normalizePauses, goalDateKey } from './readingGoalMath.js'
+import { formatDailyMinutes, todayOverride, todayOnlyPause, pauseOn } from './readingGoalMath.js'
 
 const tx = (lang, key, vars) => tr(lang, `planoTx.${key}`, vars)
 const weekdayIdx = date => (date.getDay() + 6) % 7
@@ -26,60 +26,27 @@ export function todayReadingState({ goal = null, weeklyDays = null, dayEntry = n
 }
 
 // As linhas do cartão: [{ key, label, value, sub, action: { id, label } | null }].
-//   goal — a meta que ainda vale (ou null);  statusText — "Você está em dia…";
-//   pace — planPace(...) (ou null);  finishLabel — "março de 2029" sem meta;
-//   weeklyDays — os dias de leitura;  todayTitle/todayMinutes — o trecho de
-//   hoje;  state — todayReadingState(...);  canAdjust — sem meta, o ritmo
-//   muda no Ajustar plano (Premium);  books — plano em "minha ordem".
-// As ações: 'goal' (Minha meta de leitura), 'goalDays' (a mesma tela, nos
-// dias e pausas), 'adjust' (Ajustar plano), 'todayTime' (a folha de hoje).
-export function minhaLeituraRows({ goal = null, statusText = '', pace = null, finishLabel = null, weeklyDays = null, todayTitle = '', todayMinutes = null, state = 'plan', canAdjust = false, books = null, lang = 'pt', from = new Date() }) {
+// Desde 2026-12-20 (pedido dela) a pessoa escolhe só o TEMPO de leitura por
+// dia, e o app diz quando termina:
+//   minutes — o tempo de leitura por dia;  finishLabel — "março de 2029";
+//   todayTitle/todayMinutes — o trecho de hoje;  state — todayReadingState(...).
+// A única ação é 'goal' (Meu tempo de leitura — TempoLeituraScreen.jsx).
+export function minhaLeituraRows({ minutes = null, finishLabel = null, todayTitle = '', todayMinutes = null, state = 'plan', lang = 'pt' }) {
   const rows = []
-  // ── Meta ──
-  if (goal) {
-    rows.push({
-      key: 'goal', label: tx(lang, 'mlMeta'),
-      value: tx(lang, books ? 'freeGoalTitleBooks' : 'freeGoalTitle', { date: formatGoalDate(parseGoalDateKey(goal.endKey), lang) }),
-      sub: statusText,
-      action: { id: 'goal', label: tx(lang, 'mlChangeGoal') },
-    })
-  } else {
-    rows.push({
-      key: 'goal', label: tx(lang, 'mlMeta'),
-      value: tx(lang, 'mlNoGoalValue'),
-      sub: finishLabel ? tx(lang, 'mlNoGoalEnds', { date: finishLabel }) : '',
-      action: { id: 'goal', label: tx(lang, 'mlChooseGoal') },
-    })
-  }
-  // ── Ritmo ──
-  const daysCount = weeklyDays ? weeklyDays.filter(Boolean).length : 0
-  const pauses = goal ? normalizePauses(goal.pauses, from).filter(p => !(p.startKey === goalDateKey(from) && p.endKey === goalDateKey(from))) : []
-  const paceSub = [
-    weeklyDays ? daysPerWeekText(daysCount, lang) : null,
-    goal ? (pauses.length ? tx(lang, pauses.length === 1 ? 'freePausesOne' : 'freePausesMany', { n: pauses.length }) : tx(lang, 'mlNoPauses')) : null,
-  ].filter(Boolean).join(' · ')
+  // ── Tempo ──
   rows.push({
-    key: 'pace', label: tx(lang, 'mlRitmo'),
-    value: pace ? tx(lang, 'mlPace', { min: formatDailyMinutes(pace.average) }) : tx(lang, 'mlNoPace'),
-    sub: paceSub,
-    action: goal ? { id: 'goalDays', label: tx(lang, 'mlDaysPauses') } : canAdjust ? { id: 'adjust', label: tx(lang, 'mlAdjust') } : null,
+    key: 'time', label: tx(lang, 'mlTempo'),
+    value: minutes > 0 ? tx(lang, 'mlTimeValue', { min: formatDailyMinutes(minutes) }) : tx(lang, 'mlNoPace'),
+    sub: finishLabel ? tx(lang, 'mlNoGoalEnds', { date: finishLabel }) : '',
+    action: { id: 'goal', label: tx(lang, 'mlChangeTime') },
   })
   // ── Hoje ──
   const passage = [todayTitle, todayMinutes ? formatDailyMinutes(todayMinutes) : null].filter(Boolean).join(' · ')
-  const paused = goal ? pauseOn(goal.pauses, from) : null
   const today = {
     done: { value: [tx(lang, 'mlTodayDone'), todayMinutes ? formatDailyMinutes(todayMinutes) : null].filter(Boolean).join(' · '), sub: '' },
-    skipped: { value: tx(lang, 'mlTodaySkipped'), sub: tx(lang, 'mlTodaySkippedSub') },
-    paused: { value: tx(lang, 'mlTodayPaused'), sub: paused ? tx(lang, 'mlTodayPausedSub', { date: formatGoalDate(parseGoalDateKey(paused.endKey), lang) }) : '' },
     rest: { value: tx(lang, 'mlTodayRest'), sub: '' },
-    changed: { value: passage, sub: tx(lang, 'mlTodayChanged') },
-    goal: { value: passage, sub: tx(lang, 'mlTodayGoal') },
     plan: { value: passage, sub: tx(lang, 'mlTodayPlan') },
   }[state] ?? { value: passage, sub: '' }
-  rows.push({
-    key: 'today', label: tx(lang, 'mlHoje'), ...today,
-    // Mudar só hoje vale com meta e com leitura por fazer (ou pulada).
-    action: goal && ['goal', 'changed', 'skipped'].includes(state) ? { id: 'todayTime', label: tx(lang, 'mlChangeToday') } : null,
-  })
+  rows.push({ key: 'today', label: tx(lang, 'mlHoje'), ...today, action: null })
   return rows.filter(r => r.value)
 }

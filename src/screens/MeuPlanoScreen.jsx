@@ -255,20 +255,12 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   )
   const goalPauseNow = goal ? pauseOn(goal.pauses) : null
   const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({
-    goal, pace: leituraPace, weeklyDays: stepDays.reading, books: session.planBooks ?? null, lang, canAdjust: true,
-    statusText: goal ? goalStatusText({
-      progress: goalProgress({ goal, minutes: minutes.reading, weeklyDays: stepDays.reading, completedSet, books: session.planBooks ?? null }),
-      pausedUntil: goalPauseNow && !todayOnlyPause(goal) ? formatGoalDate(parseGoalDateKey(goalPauseNow.endKey), lang) : '', lang,
-    }) : '',
-    finishLabel: proj?.finishDateLabel ?? null,
+    minutes: minutes.reading, finishLabel: proj?.finishDateLabel ?? null, lang,
     todayTitle: session.todayReadingTitle ?? '', todayMinutes: session.todayReadingMinutes ?? null,
-    state: todayReadingState({ goal, weeklyDays: stepDays.reading, dayEntry }),
+    state: todayReadingState({ weeklyDays: stepDays.reading, dayEntry }),
   }) : []
-  function handleLeitura(id) {
-    if (id === 'todayTime') onNavigate?.('todayTime')
-    else if (id === 'goalDays') onNavigate?.('readingGoalDays')
-    else if (id === 'adjust') onNavigate?.('adjustPlan')
-    else onNavigate?.('readingGoal')
+  function handleLeitura() {
+    onNavigate?.('readingGoal')
   }
   const blocosDoLado = loading ? null : (
     <>

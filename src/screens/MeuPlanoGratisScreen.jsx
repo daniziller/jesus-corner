@@ -7,6 +7,7 @@
 //
 // As contas estão em src/meuPlano/planoGratisMath.js e
 // src/plan/readingGoalMath.js (puras, testadas).
+import { computeProjection } from '../plan/readingProjection'
 import { useEffect, useMemo, useState } from 'react'
 import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
@@ -132,18 +133,20 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   // "Minha leitura": a meta, o ritmo e a leitura de hoje num cartão só, cada
   // linha com a sua ação (src/plan/minhaLeituraMath.js).
   const dayEntry = dailyRoutine?.[dateKey(today)]
-  const leituraRows = goal && progress && stepDays ? minhaLeituraRows({
-    goal, statusText: status, pace, weeklyDays: stepDays.reading, books, lang,
+  const finishLabel = useMemo(
+    () => (stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books }).finishDateLabel : null),
+    [stepDays, hasNoPlan, completedSet, minutes.reading, lang, books],
+  )
+  const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({
+    minutes: minutes.reading, finishLabel, lang,
     todayTitle, todayMinutes: session.todayReadingMinutes ?? null,
-    state: todayReadingState({ goal, weeklyDays: stepDays.reading, dayEntry }),
+    state: todayReadingState({ weeklyDays: stepDays.reading, dayEntry }),
   }) : []
-  function handleLeitura(id) {
-    if (id === 'todayTime') onNavigate?.('todayTime')
-    else if (id === 'goalDays') onNavigate?.('readingGoalDays')
-    else onNavigate?.('readingGoal')
+  function handleLeitura() {
+    onNavigate?.('readingGoal')
   }
   const blocoMeta = (
-    goal && progress ? (
+    stepDays && !hasNoPlan ? (
       <CartaoMinhaLeitura label={P('mlLabel')} rows={leituraRows} onAction={handleLeitura}>
         {!books && (
           <div style={{ margin: '0 2px 12px' }}>
