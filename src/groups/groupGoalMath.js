@@ -273,6 +273,125 @@ export function groupReadingRelation({ goal, readingWithThisGroup = false, keptS
   return keptSeparate ? 'separate' : 'ask'
 }
 
+// ── O que ler em cada dia ───────────────────────────────────────────────
+// A meta do grupo repartida pelos dias de leitura DA PESSOA: o que ainda
+// falta para ela (capítulos da meta que não leu, na ordem da Bíblia)
+// dividido pelos dias da semana que ela escolheu, de hoje (ou do início da
+// meta) até a data final. `weeklyDays` (segunda=0) são os dias do plano
+// dela, se lê com o grupo, ou os dias que escolheu só para a leitura do
+// grupo, se mantém separado. Quem atrasa não acumula tudo num dia: a conta
+// é refeita com o que falta e os dias que restam.
+//
+// `doneAtDayStart`: quantos capítulos da meta ela tinha lido quando o dia
+// começou (guardado no aparelho). Sem isso, ler a parte de hoje faria a
+// conta repartir de novo e "hoje" nunca acabaria.
+//
+// Devolve null sem meta válida; senão { status, total, done, remaining,
+// readingDays, perDay, everyDayFallback, endKey, today, days }:
+//   status 'done' | 'ended' | 'upcoming' | 'running';
+//   today  { isReadingDay, count, readToday, finished } (a parte de hoje);
+//   days   [{ dateKey, isToday, count, ranges: [{ book, from, to }] }] —
+//          só os dias com capítulo (e hoje, se for dia de leitura).
+export function groupDailyPlan({ goal, completedSet, chapterCounts, weeklyDays = null, today = new Date(), doneAtDayStart = null }) {
+  const start = parseGoalDateKey(goal?.startKey)
+  const end = parseGoalDateKey(goal?.endKey)
+  const books = groupGoalBooks(goal)
+  const total = chaptersIn(books, chapterCounts)
+  if (!start || !end || !(total > 0)) return null
+  const unread = []
+  for (const book of books) {
+    const n = chapterCounts[book] ?? 0
+    for (let ch = 1; ch <= n; ch++) if (!completedSet?.has(`${book}:${ch}`)) unread.push({ book, chapter: ch })
+  }
+  const remaining = unread.length
+  const done = total - remaining
+  const base = { total, done, remaining, readingDays: 0, perDay: 0, everyDayFallback: false, endKey: goal.endKey, today: { isReadingDay: false, count: 0, readToday: 0, finished: false }, days: [] }
+  if (remaining === 0) return { ...base, status: 'done' }
+  const now = startOfDay(today)
+  if (daysBetween(end, now) > 0) return { ...base, status: 'ended' }
+  const upcoming = daysBetween(start, now) < 0
+  const from = upcoming ? start : now
+
+  let marked = Array.isArray(weeklyDays) && weeklyDays.some(Boolean) ? weeklyDays : EVERY_DAY
+  const datesFor = days => {
+    const out = []
+    const span = daysBetween(from, end)
+    for (let i = 0; i <= span; i++) {
+      const d = new Date(from)
+      d.setDate(d.getDate() + i)
+      if (days[(d.getDay() + 6) % 7]) out.push(d)
+    }
+    return out
+  }
+  let dates = datesFor(marked)
+  // Dias marcados que não caem mais até o fim da meta: vale todo dia.
+  const everyDayFallback = dates.length === 0
+  if (everyDayFallback) { marked = EVERY_DAY; dates = datesFor(marked) }
+  const n = dates.length
+
+  // A parte de hoje é fixada pelo que faltava quando o dia começou.
+  const todayIsReadingDay = !upcoming && daysBetween(dates[0], now) === 0
+  const readToday = todayIsReadingDay && Number.isFinite(doneAtDayStart) ? Math.min(done, Math.max(0, done - doneAtDayStart)) : 0
+  const share = (amount, slots, i) => Math.ceil((amount * (i + 1)) / slots) - Math.ceil((amount * i) / slots)
+  const counts = []
+  if (todayIsReadingDay) {
+    const todayShare = n === 1 ? remaining + readToday : share(remaining + readToday, n, 0)
+    const todayCount = Math.min(remaining, Math.max(0, todayShare - readToday))
+    counts.push(todayCount)
+    const rest = remaining - todayCount
+    for (let i = 0; i < n - 1; i++) counts.push(share(rest, n - 1, i))
+  } else {
+    for (let i = 0; i < n; i++) counts.push(share(remaining, n, i))
+  }
+
+  let cursor = 0
+  const days = []
+  dates.forEach((date, i) => {
+    const count = counts[i]
+    const isToday = todayIsReadingDay && i === 0
+    if (count === 0 && !isToday) return
+    const ranges = []
+    for (const { book, chapter } of unread.slice(cursor, cursor + count)) {
+      const last = ranges[ranges.length - 1]
+      if (last && last.book === book && last.to === chapter - 1) last.to = chapter
+      else ranges.push({ book, from: chapter, to: chapter })
+    }
+    cursor += count
+    days.push({ dateKey: goalDateKey(date), isToday, count, ranges })
+  })
+  return {
+    ...base, status: upcoming ? 'upcoming' : 'running', readingDays: n, perDay: remaining / n, everyDayFallback, days,
+    today: { isReadingDay: todayIsReadingDay, count: todayIsReadingDay ? counts[0] : 0, readToday, finished: todayIsReadingDay && counts[0] === 0 },
+  }
+}
+
+// "Marcos 3–5, João 1": os trechos de um dia.
+export function groupDayRangesText(ranges, lang = 'pt') {
+  return (ranges ?? []).map(r => `${bookNameFor(r.book, lang)} ${r.from}${r.to > r.from ? `–${r.to}` : ''}`).join(', ')
+}
+
+// "Hoje", "Amanhã" ou "seg., 22 de dez.".
+export function groupDayLabel(dateKey, lang = 'pt', today = new Date()) {
+  const date = parseGoalDateKey(dateKey)
+  if (!date) return ''
+  const diff = daysBetween(today, date)
+  if (diff === 0) return tr(lang, 'groupGoal.dailyToday')
+  if (diff === 1) return tr(lang, 'groupGoal.dailyTomorrow')
+  return date.toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+// A linha-resumo: quanto falta, em quantos dias de leitura e o ritmo.
+export function groupDailySummary(plan, lang = 'pt') {
+  if (!plan) return ''
+  if (plan.status === 'done') return tr(lang, 'groupGoal.statusDone')
+  const chapters = trN(lang, 'groupGoal.chapters', plan.remaining)
+  const date = formatGoalDate(parseGoalDateKey(plan.endKey), lang)
+  if (plan.status === 'ended') return tr(lang, 'groupGoal.dailyEnded', { chapters, date })
+  const rounded = Math.round(plan.perDay * 10) / 10
+  const pace = (rounded < 1 ? 1 : rounded).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR')
+  return tr(lang, plan.perDay < 1 ? 'groupGoal.dailySummarySlow' : 'groupGoal.dailySummary', { chapters, days: trN(lang, 'groupGoal.readingDays', plan.readingDays), date, n: pace })
+}
+
 // ── O painel do moderador ───────────────────────────────────────────────
 // O moderador vê, de quem escolheu "Ler com o grupo", quantos capítulos da
 // meta já leu (get_group_goal_progress, migration 0119). Ele não conhece os

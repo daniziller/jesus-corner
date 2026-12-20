@@ -2,18 +2,20 @@
 // do grupo: o que o grupo lê, de quando a quando e quantos capítulos por
 // dia. O moderador define, muda ou tira a meta (FolhaMetaDoGrupo); quem
 // lê com o grupo vê onde está no cronograma; os outros, como ler junto
-// (a escolha fica em Ajustar meu plano).
+// (a escolha fica em Ajustar meu plano). Logo abaixo, "O que ler em cada
+// dia" (GrupoLeituraPorDia).
 import { useEffect, useState } from 'react'
 import { t } from '../../i18n'
 import FolhaDeConfirmacao from '../FolhaDeConfirmacao'
 import FolhaMetaDoGrupo from './FolhaMetaDoGrupo'
+import GrupoLeituraPorDia from './GrupoLeituraPorDia'
 import { e, Esqueleto } from './estilos'
 import { getGroupReadingGoal, setGroupReadingGoal, clearGroupReadingGoal } from '../../groups/groupGoalStore'
 import { groupGoalScopeText, groupGoalDates, groupChaptersPerDay, groupScheduleLine } from '../../groups/groupGoalMath'
 
 const realApi = { get: getGroupReadingGoal, set: setGroupReadingGoal, clear: clearGroupReadingGoal }
 
-export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, blocks, schedule = null, readingWithThisGroup = false, onReadTogether, onChanged, api = realApi }) {
+export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, blocks, schedule = null, readingWithThisGroup = false, onReadTogether, onChanged, completedSet = null, planDays = null, onOpenBible, dayApi, api = realApi }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   // undefined enquanto carrega; null sem meta.
   const [goal, setGoal] = useState(undefined)
@@ -54,6 +56,13 @@ export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, b
           </div>
         )}
       </section>
+      {/* O que ler em cada dia, pelos dias de leitura da pessoa e pelo que falta para ela. */}
+      {goal && completedSet && (
+        <GrupoLeituraPorDia
+          lang={lang} groupId={groupId} goal={goal} completedSet={completedSet} chapterCounts={chapterCounts} planDays={planDays}
+          readingWithThisGroup={readingWithThisGroup} onOpenBible={onOpenBible} {...(dayApi ? { api: dayApi } : {})}
+        />
+      )}
       {editing && (
         <FolhaMetaDoGrupo
           lang={lang} blocks={blocks} chapterCounts={chapterCounts} initial={goal}

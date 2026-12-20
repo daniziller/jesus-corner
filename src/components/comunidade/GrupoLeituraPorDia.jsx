@@ -1,0 +1,109 @@
+// GrupoLeituraPorDia.jsx — "O que ler em cada dia", no Desafio do grupo: a
+// meta de leitura do grupo repartida pelos dias de leitura da pessoa, a
+// partir do que ainda falta para ela. Quem lê com o grupo usa os dias do
+// próprio plano; quem mantém a leitura do grupo separada escolhe aqui em
+// que dias da semana lê a do grupo (fica guardado no aparelho). A conta é
+// de groupDailyPlan (groupGoalMath.js).
+import { useMemo, useState } from 'react'
+import { t } from '../../i18n'
+import { e } from './estilos'
+import { groupDailyPlan, groupDayRangesText, groupDayLabel, groupDailySummary, groupGoalBooks, chaptersReadIn } from '../../groups/groupGoalMath'
+import { groupReadingDays, setGroupReadingDays, groupDayStartDone } from '../../groups/groupReadingAskStore'
+import { WEEKDAY_ABBR3, WEEKDAY_FULL } from '../../routine/weeklyDaysMath'
+import { dateKey } from '../../utils/dateKey'
+
+const FIRST_DAYS = 7
+const MORE_DAYS = 30
+const realApi = { days: groupReadingDays, setDays: setGroupReadingDays, dayStart: groupDayStartDone }
+
+export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, chapterCounts, planDays = null, readingWithThisGroup = false, onOpenBible, api = realApi }) {
+  const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
+  // Os dias escolhidos só para a leitura do grupo; sem escolha, começam
+  // iguais aos do plano da pessoa.
+  const [ownDays, setOwnDays] = useState(() => api.days?.(groupId) ?? null)
+  const [shown, setShown] = useState(FIRST_DAYS)
+  const fallbackDays = Array.isArray(planDays) && planDays.some(Boolean) ? planDays : [true, true, true, true, true, true, true]
+  const days = readingWithThisGroup ? fallbackDays : (ownDays ?? fallbackDays)
+
+  const plan = useMemo(() => {
+    const done = chaptersReadIn(groupGoalBooks(goal), completedSet, chapterCounts)
+    const doneAtDayStart = api.dayStart ? api.dayStart(groupId, dateKey(), done) : done
+    return groupDailyPlan({ goal, completedSet, chapterCounts, weeklyDays: days, doneAtDayStart })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goal, completedSet, chapterCounts, days.join(), groupId])
+  if (!plan) return null
+
+  function toggle(index) {
+    const next = days.map((on, i) => (i === index ? !on : on))
+    // Pelo menos um dia: sem dia nenhum não há o que repartir.
+    if (!next.some(Boolean)) return
+    api.setDays?.(groupId, next)
+    setOwnDays(next)
+    setShown(FIRST_DAYS)
+  }
+
+  const abbr = WEEKDAY_ABBR3[lang] ?? WEEKDAY_ABBR3.pt
+  const full = WEEKDAY_FULL[lang] ?? WEEKDAY_FULL.pt
+  const open = plan.status === 'running' || plan.status === 'upcoming'
+  const visible = plan.days.slice(0, shown)
+  return (
+    <section style={e.card} data-leitura-por-dia={plan.status}>
+      <p style={{ ...e.label, padding: 0 }}>{G('dailyTitle')}</p>
+      {open && (readingWithThisGroup ? (
+        <p style={s.hint} data-dias="do-plano">{G('dailyPlanDays')}</p>
+      ) : (
+        <>
+          <p style={s.hint}>{G('dailyChooseDays')}</p>
+          <div style={s.chips} role="group" aria-label={G('dailyChooseDays')} data-dias="do-grupo">
+            {abbr.map((name, i) => (
+              <button key={name} type="button" aria-pressed={!!days[i]} aria-label={full[i]} style={{ ...s.chip, ...(days[i] ? s.chipOn : null) }} onClick={() => toggle(i)} data-dia={i}>{name}</button>
+            ))}
+          </div>
+        </>
+      ))}
+      <p style={s.summary} data-resumo>{groupDailySummary(plan, lang)}</p>
+      {open && plan.everyDayFallback && <p style={s.hint} data-todos-os-dias>{G('dailyAllDays')}</p>}
+      {open && visible.length > 0 && (
+        <div style={s.list}>
+          {visible.map((day, i) => {
+            const text = groupDayRangesText(day.ranges, lang)
+            const first = day.ranges[0]
+            return (
+              <div key={day.dateKey} style={{ ...s.row, ...(i === visible.length - 1 ? s.rowLast : null) }} data-dia-de-leitura={day.dateKey} data-hoje={day.isToday ? 'sim' : undefined}>
+                <div style={s.rowText}>
+                  <p style={{ ...s.when, ...(day.isToday ? s.whenToday : null) }}>{groupDayLabel(day.dateKey, lang)}</p>
+                  <p style={s.what}>{day.count === 0 ? G('dailyTodayDone') : text}</p>
+                  {day.count > 0 && <p style={s.count}>{G(day.count === 1 ? 'chaptersOne' : 'chaptersMany', { n: day.count })}</p>}
+                </div>
+                {day.isToday && first && onOpenBible && (
+                  <button type="button" style={s.read} onClick={() => onOpenBible(first.book, first.from)} data-acao="ler-parte-de-hoje">{G('dailyRead')}</button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {open && plan.days.length > shown && (
+        <button type="button" style={{ ...e.textBtn, marginTop: 4 }} onClick={() => setShown(n => n + MORE_DAYS)} data-acao="mais-dias">{G('dailyMore')}</button>
+      )}
+    </section>
+  )
+}
+
+const FONT = 'var(--font-bento)'
+const s = {
+  hint: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t2)', margin: '8px 0 0' },
+  chips: { display: 'flex', gap: 5, marginTop: 10 },
+  chip: { flex: 1, minWidth: 0, height: 44, border: 'none', borderRadius: 12, background: 'var(--bento-line)', color: 'var(--bento-t2)', fontFamily: FONT, fontSize: 11.5, fontWeight: 800, padding: 0, cursor: 'pointer' },
+  chipOn: { background: 'var(--bento-ink)', color: '#fff' },
+  summary: { fontFamily: FONT, fontSize: 13.5, fontWeight: 800, lineHeight: 1.4, color: 'var(--bento-ink)', margin: '12px 0 0' },
+  list: { marginTop: 6 },
+  row: { display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', borderBottom: '1px solid var(--bento-line)' },
+  rowLast: { borderBottom: 'none' },
+  rowText: { flex: 1, minWidth: 0 },
+  when: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--bento-t2)', margin: 0 },
+  whenToday: { color: 'var(--bento-now-text)' },
+  what: { fontFamily: FONT, fontSize: 14.5, fontWeight: 800, lineHeight: 1.3, color: 'var(--bento-ink)', margin: '3px 0 0' },
+  count: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, color: 'var(--bento-t2)', margin: '2px 0 0' },
+  read: { flexShrink: 0, height: 44, border: 'none', borderRadius: 14, background: 'var(--bento-accent)', padding: '0 16px', fontFamily: FONT, fontSize: 13, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
+}
