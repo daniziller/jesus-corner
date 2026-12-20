@@ -37,6 +37,11 @@ export async function getAdminRecent() {
   return authorizedPost('/api/admin/recent')
 }
 
+// Quem usou o app: hoje (1), em 7 ou em 30 dias.
+export async function getAdminActivity({ days = 7 } = {}) {
+  return authorizedPost('/api/admin/activity', { days })
+}
+
 export async function getAdminMetrics({ days, language } = {}) {
   return authorizedPost('/api/admin/metrics', { days, language })
 }
