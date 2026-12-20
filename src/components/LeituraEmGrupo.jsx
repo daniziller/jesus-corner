@@ -80,6 +80,7 @@ export default function LeituraEmGrupo({ lang, groupReading, schedule, completed
           <p style={s.groupName}>{current.groupName}</p>
           <p style={s.line}>{groupGoalScopeText(current, lang)} · {groupGoalDates(current, lang)}</p>
           {schedule && <p style={{ ...s.status, ...(schedule.status === 'behind' || schedule.status === 'ended' ? s.statusLate : null) }} data-cronograma={schedule.status}>{groupScheduleLine(schedule, lang)}</p>}
+          <p style={s.privacy} data-moderador-ve>{G('moderatorSees')}</p>
           {pace?.status === 'tooShort' || (paceMin && paceMin > maxMinutes)
             ? <p style={s.line}>{paceMin ? G('paceTooMuch', { n: paceMin }) : G('paceTooShort')}</p>
             : paceMin && (
@@ -113,6 +114,7 @@ const s = {
   groupName: { fontFamily: FONT, fontSize: 14.5, fontWeight: 800, color: 'var(--bento-ink)', margin: 0 },
   line: { fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t2)', margin: 0 },
   status: { fontFamily: FONT, fontSize: 12.5, fontWeight: 800, lineHeight: 1.4, color: 'var(--bento-ink)', margin: 0 },
+  privacy: { fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t3)', margin: '6px 0 0' },
   statusLate: { color: 'var(--bento-now-text)' },
   paceRow: { display: 'flex', alignItems: 'center', gap: 10 },
   useBtn: { flexShrink: 0, height: 40, padding: '0 14px', borderRadius: 13, border: 'none', background: 'var(--bento-ink)', fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: '#fff', cursor: 'pointer' },

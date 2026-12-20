@@ -30,6 +30,10 @@ import {
 import { getLatestGroupPlan } from '../groups/groupPlansStore'
 import { getActiveGroupChallenge, getGroupActiveChallenge, endGroupChallenge } from '../groups/groupChallengesStore'
 import { getPendingGroupReports } from '../groups/reportsStore'
+import { getGroupReadingGoal, getGroupGoalProgress } from '../groups/groupGoalStore'
+import { groupGoalPanel } from '../groups/groupGoalMath'
+import { SESSIONS_BY_PLAN } from '../data/bibleBlocks'
+import { computeBookChapterCounts } from '../utils/progress'
 import { getGroupReadingActivity, withPlanContext, stoppedMembers } from '../groups/readingActivityStore'
 import { parseLocalDateKey } from '../utils/dateKey'
 
@@ -74,6 +78,9 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
   const [anyChallenge, setAnyChallenge] = useState(null)
   const [endingChallenge, setEndingChallenge] = useState(false)
   const [pendingReports, setPendingReports] = useState([])
+  // Com meta de leitura no grupo: quantos estão atrás do cronograma (0119).
+  // null = sem meta (ou banco sem a função): vale o "parou de ler" do plano.
+  const [goalBehind, setGoalBehind] = useState(null)
   const [activity, setActivity] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -131,6 +138,11 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
       setLoading(false)
       setLoadError(true)
     })
+    // À parte do resto: se falhar, o painel abre do mesmo jeito.
+    setGoalBehind(null)
+    Promise.all([getGroupReadingGoal(groupId), getGroupGoalProgress(groupId)])
+      .then(([goal, rows]) => { if (!cancelled) setGoalBehind(goal && rows ? groupGoalPanel({ goal, rows, chapterCounts: computeBookChapterCounts(SESSIONS_BY_PLAN.standard) }).behind.length : null) })
+      .catch(err => console.error('[painel do grupo] meta', err))
     return () => { cancelled = true }
   }, [groupId, reloadKey])
 
@@ -264,7 +276,13 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
       onClick: () => onOpenReportedMessages?.(groupId),
     })
   }
-  if (stoppedCount > 0) {
+  if (goalBehind > 0) {
+    waitingLines.push({
+      key: 'behindGoal',
+      text: L(goalBehind === 1 ? 'waitingBehindGoalOne' : 'waitingBehindGoalMany', { n: goalBehind }),
+      onClick: () => onOpenReadingActivity?.(groupId),
+    })
+  } else if (goalBehind === null && stoppedCount > 0) {
     waitingLines.push({
       key: 'stopped',
       text: L(stoppedCount === 1 ? 'waitingStoppedOne' : 'waitingStoppedMany', { n: stoppedCount }),
@@ -354,7 +372,7 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
             <span style={styles.actionIconWrap}><AppIcon name="BarChart3" size={17} color="var(--bento-t2)" /></span>
             <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
               <p style={styles.actionLabel}>{L('readingActivityRowLabel')}</p>
-              <p style={styles.actionSub}>{L(stoppedCount === 1 ? 'readingActivityRowSubOne' : 'readingActivityRowSubMany', { n: stoppedCount })}</p>
+              <p style={styles.actionSub}>{goalBehind !== null ? L(goalBehind === 1 ? 'readingActivityRowSubGoalOne' : 'readingActivityRowSubGoalMany', { n: goalBehind }) : L(stoppedCount === 1 ? 'readingActivityRowSubOne' : 'readingActivityRowSubMany', { n: stoppedCount })}</p>
             </div>
             <span style={styles.chevron}><AppIcon name="ChevronRight" size={14} strokeWidth={2.2} style={{ verticalAlign: '-2px' }} /></span>
           </button>

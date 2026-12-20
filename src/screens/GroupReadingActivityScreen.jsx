@@ -11,6 +11,12 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { getGroupReadingActivity, sendGroupEncouragement, withPlanContext, stoppedMembers } from '../groups/readingActivityStore'
 import { getLatestGroupPlan } from '../groups/groupPlansStore'
+import { getGroupReadingGoal, getGroupGoalProgress } from '../groups/groupGoalStore'
+import { groupGoalPanel, groupGoalScopeText, groupGoalDates } from '../groups/groupGoalMath'
+import { SESSIONS_BY_PLAN } from '../data/bibleBlocks'
+import { computeBookChapterCounts } from '../utils/progress'
+
+const BOOK_CHAPTER_COUNTS = computeBookChapterCounts(SESSIONS_BY_PLAN.standard)
 
 const FONT = 'var(--font-bento)'
 
@@ -39,9 +45,15 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
   const [activity, setActivity] = useState(null)
   const [plan, setPlan] = useState(undefined) // undefined = carregando, null = grupo sem plano
   const [composeOpen, setComposeOpen] = useState(false)
+  // A meta de leitura do grupo e o progresso de cada um nela (0119):
+  // undefined = carregando; null = sem meta (ou banco sem a função).
+  const [goalPanel, setGoalPanel] = useState(undefined)
 
   useEffect(() => {
     if (!groupId) return
+    Promise.all([getGroupReadingGoal(groupId), getGroupGoalProgress(groupId)])
+      .then(([goal, rows]) => setGoalPanel(goal && rows ? { goal, ...groupGoalPanel({ goal, rows, chapterCounts: BOOK_CHAPTER_COUNTS }) } : null))
+      .catch(err => { console.error('Failed to load group goal progress', err); setGoalPanel(null) })
     // .catch — sem ele, qualquer falha deixava a tela no esqueleto pra
     // sempre (varredura 2026-10-25); lista vazia ao menos tem saída.
     getGroupReadingActivity(groupId).then(setActivity).catch(err => { console.error('Failed to load group reading activity', err); setActivity([]) })
@@ -50,7 +62,7 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
     getLatestGroupPlan(groupId).then(setPlan).catch(err => { console.error('Failed to load group plan', err); setPlan(null) })
   }, [groupId])
 
-  if (!activity || plan === undefined) {
+  if (!activity || plan === undefined || goalPanel === undefined) {
     return (
       <div style={styles.screen}>
         <div style={styles.header}>
@@ -59,6 +71,9 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
       </div>
     )
   }
+
+  // Com meta de leitura no grupo, a tela é a da meta.
+  if (goalPanel) return <GoalView lang={lang} L={L} groupId={groupId} panel={goalPanel} onBack={onBack} />
 
   const rows = withPlanContext(activity, plan)
   const onTrack = rows.filter(a => a.status === 'onTrack')
@@ -141,6 +156,79 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
           L={L} recipientNames={joinNames(stopped.map(s => s.name), lang)}
           onClose={() => setComposeOpen(false)}
           onSend={message => sendGroupEncouragement(groupId, stopped.map(s => s.userId), message)}
+        />
+      )}
+    </div>
+  )
+}
+
+// A meta de leitura do grupo vista por quem modera: quem está em dia, quem
+// ficou para trás e quem não segue a meta — e "Escrever para" os atrasados.
+function GoalView({ lang, L, groupId, panel, onBack }) {
+  const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
+  const [composeOpen, setComposeOpen] = useState(false)
+  const { goal, total, members, onTrack, behind, notFollowing } = panel
+  return (
+    <div style={styles.screen} data-quem-esta-lendo="meta">
+      <div style={styles.header}>
+        <BackBtn onBack={onBack} lang={lang} />
+        <div>
+          <p style={styles.headerTitle}>{L('headerTitle')}</p>
+          <p style={styles.headerSub}>{groupGoalScopeText(goal, lang)} · {groupGoalDates(goal, lang)}</p>
+        </div>
+      </div>
+      <div style={styles.statRow}>
+        <div style={styles.statCard}>
+          <p style={styles.statLabel}>{L('onTrackLabel')}</p>
+          <p style={styles.statValue}>{onTrack.length}</p>
+        </div>
+        <div style={{ ...styles.statCard, ...(behind.length > 0 ? { background: 'rgba(240,102,43,.16)' } : null) }}>
+          <p style={{ ...styles.statLabel, ...(behind.length > 0 ? { color: 'var(--bento-accent)' } : null) }}>{L('behindLabel')}</p>
+          <p style={{ ...styles.statValue, ...(behind.length > 0 ? { color: 'var(--bento-accent)' } : null) }}>{behind.length}</p>
+        </div>
+        <div style={styles.statCard}>
+          <p style={styles.statLabel}>{G('panelNotFollowing')}</p>
+          <p style={styles.statValue}>{notFollowing.length}</p>
+        </div>
+      </div>
+
+      <div style={styles.body}>
+        {behind.length > 0 && (
+          <div style={styles.sandCard}>
+            <p style={styles.sandLabel}>{G('panelBehindLabel')}</p>
+            <p style={styles.sandText}>{G(behind.length === 1 ? 'panelBehindTextOne' : 'panelBehindTextMany', { names: joinNames(behind.map(m => m.name), lang) })}</p>
+            <button type="button" style={styles.writeBtn} onClick={() => setComposeOpen(true)}>
+              {L(behind.length === 1 ? 'writeToOneBtn' : 'writeToManyBtn', { n: behind.length, name: behind[0]?.name?.trim().split(/\s+/)[0] })}
+            </button>
+          </div>
+        )}
+
+        <div style={styles.card}>
+          {members.map((m, i) => (
+            <div key={m.userId} style={{ ...styles.memberRow, borderBottom: i === members.length - 1 ? 'none' : '1px solid var(--bento-line)' }} data-status={m.status}>
+              <span style={styles.avatarCircle}>{initialsOf(m.name)}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={styles.memberName}>{m.name}</p>
+                <p style={{ fontFamily: FONT, fontSize: 12, fontWeight: 500, color: 'var(--bento-t3)', margin: '3px 0 0' }}>
+                  {m.following ? G('panelMemberProgress', { done: m.done, total }) : G('panelMemberNotFollowing')}
+                </p>
+              </div>
+              {m.following && <span style={{ ...styles.dayLabel, color: m.status === 'behind' ? 'var(--bento-destructive)' : 'var(--bento-ink)' }}>{m.percent}%</span>}
+            </div>
+          ))}
+        </div>
+
+        <div style={styles.card}>
+          <p style={styles.hiddenLabel}>{L('hiddenCardLabel')}</p>
+          <p style={styles.hiddenText}>{G('panelHiddenText')}</p>
+        </div>
+      </div>
+
+      {composeOpen && (
+        <ComposeSheet
+          L={L} recipientNames={joinNames(behind.map(m => m.name), lang)}
+          onClose={() => setComposeOpen(false)}
+          onSend={message => sendGroupEncouragement(groupId, behind.map(m => m.userId), message)}
         />
       )}
     </div>

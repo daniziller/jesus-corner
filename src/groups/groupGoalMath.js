@@ -232,3 +232,44 @@ export function groupBehindLine(schedule, lang = 'pt') {
   if (schedule?.status !== 'behind') return ''
   return tr(lang, 'groupGoal.homeBehind', { days: trN(lang, 'groupGoal.days', schedule.daysBehind) })
 }
+
+// ── O painel do moderador ───────────────────────────────────────────────
+// O moderador vê, de quem escolheu "Ler com o grupo", quantos capítulos da
+// meta já leu (get_group_goal_progress, migration 0119). Ele não conhece os
+// dias de leitura de cada um, então o esperado aqui é por dias corridos:
+// a leitura distribuída por igual do início à data final, contada até
+// ontem. De quem não segue a meta não vem número nenhum.
+export function groupGoalExpected(goal, total, today = new Date()) {
+  const start = parseGoalDateKey(goal?.startKey)
+  const end = parseGoalDateKey(goal?.endKey)
+  if (!start || !end || !(total > 0)) return 0
+  const totalDays = daysBetween(start, end) + 1
+  const elapsed = Math.min(totalDays, Math.max(0, daysBetween(start, today)))
+  return Math.min(total, Math.floor((total * elapsed) / totalDays))
+}
+
+// `rows`: [{ userId, name, isMe, following, chaptersDone }]. Devolve cada
+// membro com o status ('done' | 'onTrack' | 'behind' | 'upcoming' |
+// 'notFollowing') e as listas do painel. Quem segue vem primeiro, de quem
+// leu mais para quem leu menos.
+export function groupGoalPanel({ goal, rows, chapterCounts, today = new Date() }) {
+  const total = chaptersIn(groupGoalBooks(goal), chapterCounts)
+  const expected = groupGoalExpected(goal, total, today)
+  const start = parseGoalDateKey(goal?.startKey)
+  const notStarted = !!start && daysBetween(start, today) < 0
+  const members = (rows ?? []).map(r => {
+    if (!r.following) return { ...r, status: 'notFollowing', done: null, percent: null }
+    const done = Math.min(total, Math.max(0, r.chaptersDone ?? 0))
+    const status = total > 0 && done >= total ? 'done' : notStarted ? 'upcoming' : done < expected ? 'behind' : 'onTrack'
+    return { ...r, status, done, percent: total > 0 ? Math.round((done / total) * 100) : 0 }
+  })
+  members.sort((a, b) => (b.following - a.following) || ((b.done ?? 0) - (a.done ?? 0)) || String(a.name ?? '').localeCompare(String(b.name ?? '')))
+  const following = members.filter(m => m.following)
+  return {
+    total, expected, members,
+    onTrack: following.filter(m => m.status !== 'behind'),
+    // Nunca a própria pessoa: não faz sentido "escrever para" si.
+    behind: following.filter(m => m.status === 'behind' && !m.isMe),
+    notFollowing: members.filter(m => !m.following),
+  }
+}

@@ -46,6 +46,21 @@ export async function getMyGroupsReadingGoals() {
     .sort((a, b) => a.groupName.localeCompare(b.groupName))
 }
 
+// Para o moderador: quem segue a meta e quantos capítulos dela cada um já
+// leu (migration 0119). null quando o banco ainda não tem a função — o
+// painel fica como antes; outro erro LANÇA.
+export async function getGroupGoalProgress(groupId) {
+  const { data, error } = await supabase.rpc('get_group_goal_progress', { target_group_id: groupId })
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') return null
+    throw new Error(error.message)
+  }
+  return (data ?? []).map(row => ({
+    userId: row.member_user_id, name: row.member_name ?? '', role: row.member_role, isMe: !!row.is_me,
+    following: !!row.following, chaptersDone: row.chapters_done ?? null,
+  }))
+}
+
 export async function setGroupReadingGoal(groupId, { scope, books, startKey, endKey }) {
   const { error } = await supabase.rpc('set_group_reading_goal', {
     p_group_id: groupId, p_scope: scope, p_books: scope === 'books' ? books : [], p_starts_on: startKey, p_ends_on: endKey,
