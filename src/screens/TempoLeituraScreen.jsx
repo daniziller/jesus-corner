@@ -1,15 +1,17 @@
 // TempoLeituraScreen.jsx — "Meu tempo de leitura" (pedido dela, 2026-12-20):
-// a pessoa escolhe SÓ quanto tempo lê por dia; o app mostra na hora em
+// a pessoa escolhe quanto tempo lê por dia e em que dias da semana; o app
+// mostra na hora em
 // quanto tempo a Bíblia termina nesse ritmo. Substitui a antiga "Minha meta
 // de leitura" (datas, dias, pausas e "Mudar só hoje"), que ficou complexa
 // demais. Vale para o grátis e para o Premium. Push, sem barra de abas.
 // A previsão é a mesma conta do resto do app (src/plan/readingProjection.js).
 import { useMemo, useState } from 'react'
 import AppIcon from '../icons/AppIcon'
+import WeekdayChipRow from '../components/WeekdayChipRow'
 import { t } from '../i18n'
 import { resolveMinutes } from '../meuPlano/meuPlanoMath'
 import { computeProjection, formatYearsMonths } from '../plan/readingProjection'
-import { DAILY_MINUTES_MIN, DAILY_MINUTES_MAX, DAILY_MINUTES_STEP } from '../plan/readingGoalMath'
+import { DAILY_MINUTES_MIN, DAILY_MINUTES_MAX, DAILY_MINUTES_STEP, daysPerWeekText } from '../plan/readingGoalMath'
 
 const FONT = 'var(--font-bento)'
 const QUICK = [10, 15, 20, 30, 45, 60]
@@ -24,7 +26,10 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
 
-  const weeklyDays = stepDays?.reading?.some(Boolean) ? stepDays.reading : ALL_DAYS
+  // Os dias da semana em que a pessoa lê (pedido dela, 2026-12-20).
+  const [days, setDays] = useState(() => (stepDays?.reading?.some(Boolean) ? [...stepDays.reading] : ALL_DAYS))
+  const weeklyDays = days
+  const noDays = !days.some(Boolean)
   const proj = useMemo(
     () => computeProjection({ completedSet, readingMinutesPerDay: minutes, weeklyDays, lang, books: planBooks ?? null }),
     [completedSet, minutes, weeklyDays, lang, planBooks],
@@ -38,11 +43,11 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
   }
 
   async function save() {
-    if (saving) return
+    if (saving || noDays) return
     setSaving(true)
     setError(false)
     try {
-      await onSave?.({ minutes })
+      await onSave?.({ minutes, readingDays: days })
       onBack?.()
     } catch (err) {
       console.error('[tempo de leitura] salvar', err)
@@ -83,9 +88,19 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
           </div>
         </div>
 
+        <div style={s.card}>
+          <div style={s.cardHead}>
+            <p style={s.label}>{T('daysLabel')}</p>
+            <p style={s.headRight}>{noDays ? '' : daysPerWeekText(days.filter(Boolean).length, lang)}</p>
+          </div>
+          <WeekdayChipRow days={days} onChange={setDays} lang={lang} tone="ajustar" />
+        </div>
+
         <div style={s.result}>
           <p style={s.resultLabel}>{T(planBooks ? 'resultLabelBooks' : 'resultLabel')}</p>
-          {finished ? (
+          {noDays ? (
+            <p style={s.resultMsg}>{T('noDays')}</p>
+          ) : finished ? (
             <p style={s.resultMsg}>{T('finished')}</p>
           ) : proj.finishDateLabel ? (
             <>
@@ -103,7 +118,7 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
       </div>
 
       <div style={s.footer}>
-        <button type="button" style={{ ...s.save, opacity: saving ? 0.6 : 1 }} onClick={save} disabled={saving}>
+        <button type="button" style={{ ...s.save, opacity: saving || noDays ? 0.6 : 1 }} onClick={save} disabled={saving || noDays}>
           {saving ? T('saving') : T('save')}
         </button>
       </div>
@@ -120,6 +135,8 @@ const s = {
   intro: { fontFamily: FONT, fontSize: 13, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t2)', margin: '0 2px' },
   card: { borderRadius: 24, background: 'var(--bento-card)', padding: '18px 16px 16px', flexShrink: 0 },
   label: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 2px 12px' },
+  cardHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' },
+  headRight: { fontFamily: FONT, fontSize: 11, fontWeight: 700, color: 'var(--bento-t3)', margin: '0 2px 12px' },
   stepper: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   stepBtn: { width: 52, height: 52, flexShrink: 0, borderRadius: 17, border: 'none', background: 'var(--bento-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   value: { fontFamily: FONT, fontSize: 40, fontWeight: 800, lineHeight: 1, letterSpacing: '-1.5px', color: 'var(--bento-ink)', margin: 0 },

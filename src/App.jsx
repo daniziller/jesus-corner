@@ -2026,12 +2026,25 @@ export default function App() {
   // "Meu tempo de leitura" (TempoLeituraScreen.jsx, pedido dela,
   // 2026-12-20): a pessoa escolhe só os minutos de leitura por dia e o app
   // calcula quando a Bíblia termina. Vale no grátis e no Premium.
-  async function saveReadingTime({ minutes }) {
+  async function saveReadingTime({ minutes, readingDays = null }) {
     if (!authUser) return
     await persistStepMinutes({ reading: minutes })
     setStepMinutesState(prev => ({ ...prev, reading: minutes }))
     // Quem estava "sem plano" volta a ter o plano da Bíblia.
     if (planId === 'none') selectPlan('standard')
+    // Os dias da semana de leitura, escolhidos na mesma tela.
+    if (Array.isArray(readingDays) && readingDays.some(Boolean)) {
+      const nextStepDays = { ...(stepDays ?? await getStepDays()), reading: readingDays }
+      setStepDaysState(nextStepDays)
+      await persistStepDays({ reading: readingDays })
+      // A meta semanal acompanha os dias de leitura, como no Ajustar.
+      const goalDays = goalWeekDays(nextStepDays, routineModules, weeklyDays)
+      if (!sameWeekDays(goalDays, weeklyDays)) {
+        setWeeklyDaysState(goalDays)
+        setWeeklyGoalDaysState(countTrue(goalDays))
+        await persistWeeklyDays(goalDays)
+      }
+    }
   }
   // Os dias de leitura mudaram (Organizar leitura): valem para o app todo.
   async function recalcGoalForReadingDays(readingDays) {
@@ -2044,8 +2057,7 @@ export default function App() {
   // Quem tinha meta com data (aposentada em 2026-12-20): o tempo por dia
   // que a meta pedia continua valendo como o tempo de leitura da pessoa, e
   // a meta sai da conta. Com o tempo de hoje trocado, vale o dos outros
-  // dias. No grátis, os dias de leitura voltam a ser todos (a escolha de
-  // dias ficava na tela da meta; no Premium ela segue no Ajustar plano).
+  // dias. Os dias de leitura continuam os mesmos.
   const convertedGoalRef = useRef(null)
   useEffect(() => {
     if (!authUser?.id || !stepDays || convertedGoalRef.current === authUser.id) return
@@ -2060,17 +2072,6 @@ export default function App() {
         if (Number.isInteger(current) && current > 0 && current !== stepMinutes?.reading) {
           await persistStepMinutes({ reading: current })
           if (alive) setStepMinutesState(prev => ({ ...prev, reading: current }))
-        }
-        if (!hasPremiumRef.current && stepDays.reading?.some(v => !v)) {
-          const allDays = [true, true, true, true, true, true, true]
-          const nextStepDays = { ...stepDays, reading: allDays }
-          await persistStepDays({ reading: allDays })
-          if (alive) setStepDaysState(nextStepDays)
-          const goalDays = goalWeekDays(nextStepDays, routineModules, weeklyDays)
-          if (!sameWeekDays(goalDays, weeklyDays)) {
-            await persistWeeklyDays(goalDays)
-            if (alive) { setWeeklyDaysState(goalDays); setWeeklyGoalDaysState(countTrue(goalDays)) }
-          }
         }
         await clearLegacyReadingGoal()
       } catch (err) {
