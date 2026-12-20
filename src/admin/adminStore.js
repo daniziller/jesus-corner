@@ -47,6 +47,12 @@ export async function getAdminOnboarding({ days = 30 } = {}) {
   return authorizedPost('/api/admin/onboarding', { days })
 }
 
+// Custo de IA e estudos gerados por pessoa, num dos últimos 6 meses
+// ('aaaa-mm'); sem mês, o atual.
+export async function getAdminAiCost({ month = null } = {}) {
+  return authorizedPost('/api/admin/ai-cost', { month })
+}
+
 export async function getAdminMetrics({ days, language } = {}) {
   return authorizedPost('/api/admin/metrics', { days, language })
 }

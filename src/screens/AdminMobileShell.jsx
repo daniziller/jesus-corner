@@ -21,6 +21,7 @@ import CampaignsSection from '../admin/CampaignsSection'
 import RecentSection from '../admin/RecentSection'
 import ActivitySection from '../admin/ActivitySection'
 import OnboardingSection from '../admin/OnboardingSection'
+import AiCostSection from '../admin/AiCostSection'
 import { getAdminMetrics, searchAdminUsers, listAnswerReports, sendBroadcast } from '../admin/adminStore'
 import {
   getModerationCase, decideModerationCase, exportModerationLog,
@@ -1009,6 +1010,7 @@ const MORE_ITEMS = [
   { id: 'subscriptions', icon: 'Crown', built: true },
   { id: 'onboarding', icon: 'Compass', built: true },
   { id: 'ai', icon: 'Sparkles', built: true },
+  { id: 'aiCost', icon: 'Gem', built: true },
   { id: 'access', icon: 'Ticket', built: true },
   { id: 'messages', icon: 'Megaphone', built: true },
   { id: 'campaigns', icon: 'TrendingUp', built: true },
@@ -1027,6 +1029,14 @@ function MoreMobile({ lang, onOpenAlertCase, onExitAdmin }) {
       <div style={styles.scrollBody}>
         <BackHeader title={M('nav2.activity', undefined, lang)} onBack={() => setSection(null)} />
         <ActivitySection lang={lang} compact />
+      </div>
+    )
+  }
+  if (section === 'aiCost') {
+    return (
+      <div style={styles.scrollBody}>
+        <BackHeader title={M('nav2.aiCost', undefined, lang)} onBack={() => setSection(null)} />
+        <AiCostSection lang={lang} compact />
       </div>
     )
   }

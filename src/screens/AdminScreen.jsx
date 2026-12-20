@@ -33,6 +33,7 @@ import CampaignsSection from '../admin/CampaignsSection'
 import RecentSection from '../admin/RecentSection'
 import ActivitySection from '../admin/ActivitySection'
 import OnboardingSection from '../admin/OnboardingSection'
+import AiCostSection from '../admin/AiCostSection'
 import { blockBillingNote, blockBillingIsWarning } from '../admin/blockBillingNote'
 import { useIsDesktop } from '../utils/useIsDesktop'
 
@@ -57,6 +58,7 @@ const NAV_SECTIONS = [
   { id: 'subscriptions', icon: 'Crown', built: true },
   { id: 'onboarding', icon: 'Compass', built: true },
   { id: 'ai', icon: 'Sparkles', built: true },
+  { id: 'aiCost', icon: 'Gem', built: true },
   { id: 'groups', icon: 'Landmark', built: true },
   { id: 'moderation', icon: 'Shield', built: true },
   { id: 'access', icon: 'Ticket', built: true },
@@ -130,6 +132,7 @@ export default function AdminScreen({ session, onExitAdmin }) {
               {section === 'onboarding' && <OnboardingSection lang={lang} />}
               {section === 'subscriptions' && <RecentSection lang={lang} />}
               {section === 'ai' && <AiSection lang={lang} />}
+              {section === 'aiCost' && <AiCostSection lang={lang} />}
               {section === 'messages' && <MessagesSection lang={lang} />}
               {section === 'invites' && <InvitesSection lang={lang} />}
               {section === 'groups' && <GroupsAdminSection lang={lang} />}
