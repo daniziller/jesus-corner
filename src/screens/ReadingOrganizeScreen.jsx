@@ -46,9 +46,13 @@ const ORDER_OPTIONS = [
   { key: 'free', title: 'orderFreeTitle', sub: 'orderFreeSub' },
 ]
 
-export default function ReadingOrganizeScreen({ session, completedSet, blocks, bookChapterCounts, stepMinutes, bibleOrderMode: orderMode, customBookOrder, planPosition, readingOrder, onSaveBibleOrderMode, onSaveCustomBookOrder, onReadingDaysChanged, onSetStartPosition, onBack }) {
+export default function ReadingOrganizeScreen({ session, completedSet, blocks, bookChapterCounts, stepMinutes, bibleOrderMode: orderMode, customBookOrder, planPosition, readingOrder, onSaveBibleOrderMode, onSaveCustomBookOrder, onReadingDaysChanged, onSetStartPosition, onBack, draftReading = null, onDraftReadingDays }) {
   const { lang, plan } = session
-  const readingMinutes = stepMinutes?.reading ?? plan.readingMinutes ?? 15
+  // Aberta de dentro do Ajustar plano, a tela mostra (e muda) os dias e os
+  // minutos do RASCUNHO de lá — `draftReading: { days, minutes }` — para as
+  // duas telas dizerem sempre a mesma coisa; valem ao salvar o plano. Aberta
+  // por outro caminho, lê e grava o que está salvo, como sempre.
+  const readingMinutes = draftReading?.minutes ?? stepMinutes?.reading ?? plan.readingMinutes ?? 15
   const L = (k, vars) => t(`readingOrganize.${k}`, vars, lang)
 
   const [stepDays, setStepDaysState] = useState(null)
@@ -78,13 +82,14 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
   }), [blocks])
   const planBooks = orderMode === 'custom' ? queue.bookOrder : null
 
-  const daysCount = stepDays ? stepDays.reading.filter(Boolean).length : 0
+  const readingDays = draftReading?.days ?? stepDays?.reading ?? null
+  const daysCount = readingDays ? readingDays.filter(Boolean).length : 0
   // Com meta de leitura, a data é a da meta — a mesma do Meu Plano
   // (planFinish, readingTimes.js).
   const [readingGoal, setReadingGoal] = useState(null)
   useEffect(() => { getReadingGoal().then(g => setReadingGoal(g ?? null)).catch(() => {}) }, [])
-  const proj = stepDays
-    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet, readingMinutesPerDay: readingMinutes, weeklyDays: stepDays.reading, lang, books: planBooks })
+  const proj = readingDays
+    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet, readingMinutesPerDay: readingMinutes, weeklyDays: readingDays, lang, books: planBooks })
     : null
 
   const pace = estimateReadingPace(paceSessions)
@@ -225,11 +230,14 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
             <p style={styles.sandCount}>{L('daysCountMany', { n: daysCount })}</p>
           </div>
           <p style={{ ...styles.hint, color: 'var(--bento-sand-ink-mid)' }}>{L('daysHint')}</p>
-          {stepDays && (
+          {draftReading && <p style={{ ...styles.hint, color: 'var(--bento-sand-ink-mid)' }}>{L('daysDraftNote')}</p>}
+          {readingDays && (
             <WeekdayChipRow
-              days={stepDays.reading}
+              days={readingDays}
               lang={lang}
               onChange={days => {
+                // Vinda do Ajustar: muda o rascunho de lá (salvo com o plano).
+                if (draftReading) { onDraftReadingDays?.(days); return }
                 // Manda o objeto stepDays local inteiro, não só
                 // `{ reading: days }` — mesma corrida de StudyOrganizeScreen.jsx
                 // (setStepDays faz merge buscando o servidor; um patch
