@@ -37,7 +37,9 @@ export async function checkGroupReadingGoal(groupId) {
 // grupos), com o nome do grupo — a lista de "Ler com o grupo".
 export async function getMyGroupsReadingGoals() {
   const { data, error } = await supabase.from('group_reading_goals').select(`${COLUMNS}, reading_groups(name)`)
-  if (error) { console.error('[groupGoalStore] getMyGroupsReadingGoals failed:', error.message); return [] }
+  // Erro de verdade LANÇA: uma lista vazia por falha de rede fazia o app
+  // achar que a pessoa não tem leitura em grupo nenhuma.
+  if (error) throw new Error(error.message)
   return (data ?? [])
     .map(row => {
       const goal = goalFromRow(row)
@@ -129,12 +131,14 @@ export async function saveGroupReadingChoice({ mode, customOrder, groupReading, 
 // Os capítulos que a pessoa leu NA leitura de cada grupo: só conta o que
 // ela leu depois que a leitura do grupo existe (inclusive releitura). Não
 // é a marcação pessoal da conta. Devolve { [groupId]: ['Livro:cap', …] };
-// {} sem a tabela (banco antes da 0121) ou em erro.
+// {} sem a tabela (banco antes da 0121); erro de verdade lança.
 export async function getMyGroupGoalProgress() {
   const { data, error } = await supabase.from('group_reading_goal_progress').select('group_id, completed_keys')
   if (error) {
-    if (error.code !== '42P01' && error.code !== 'PGRST205') console.error('[groupGoalStore] getMyGroupGoalProgress failed:', error.message)
-    return {}
+    // Banco antes da 0121: ninguém tem progresso ainda. Outro erro LANÇA —
+    // "não consegui ler" não pode virar "não leu nada".
+    if (error.code === '42P01' || error.code === 'PGRST205') return {}
+    throw new Error(error.message)
   }
   return Object.fromEntries((data ?? []).map(row => [row.group_id, row.completed_keys ?? []]))
 }

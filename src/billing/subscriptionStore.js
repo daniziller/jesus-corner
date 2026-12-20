@@ -39,6 +39,20 @@ export function isCancelScheduled(subscription) {
   return !!subscription && subscription.access_type === 'recurring' && subscription.cancel_at_period_end === true
 }
 
+// Respostas da verificação da Apple que não mudam tentando de novo: a
+// compra não vai valer, então não adianta mostrar "confirmando".
+const APPLE_FINAL_ERRORS = new Set(['sandbox_not_allowed', 'unknown_product'])
+
+// Assinatura ativa por OUTRA loja: comprar de novo aqui cobraria nas duas
+// (o servidor só consegue cancelar o Stripe). Mesmo aviso do checkout.
+async function refuseIfOtherStoreActive(store) {
+  const sub = await getMySubscription()
+  const provider = sub?.billing_provider
+  if (sub?.access_type === 'recurring' && provider && provider !== store && provider !== 'stripe' && isPremiumActive(sub)) {
+    throw new Error('other_provider_active')
+  }
+}
+
 async function authorizedPost(path, body) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('not_authenticated')
@@ -130,6 +144,7 @@ async function verifyPlayPurchase(purchaseToken, basePlanId) {
 export async function startPlayBillingPurchase({ sku, basePlanId }) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('not_authenticated')
+  await refuseIfOtherStoreActive('google_play')
 
   const methodData = [{
     supportedMethods: 'https://play.google.com/billing',
@@ -220,6 +235,7 @@ export async function getIOSProducts(productIds) {
 export async function startIOSPurchase({ productId }) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('not_authenticated')
+  await refuseIfOtherStoreActive('apple')
 
   const { transactionId, jws } = await StoreKitPlugin.purchase({ productId, appAccountToken: user.id })
   // A cobrança já aconteceu: se a confirmação falhar (rede, servidor),
@@ -231,11 +247,15 @@ export async function startIOSPurchase({ productId }) {
     result = await authorizedPost('/api/verify-apple-purchase', { jws, productId })
   } catch (err) {
     if (err?.message === 'account_mismatch') throw err
+    if (APPLE_FINAL_ERRORS.has(err?.message)) {
+      await StoreKitPlugin.finishTransaction({ transactionId }).catch(() => {})
+      throw err
+    }
     try {
       await new Promise(resolve => setTimeout(resolve, 1500))
       result = await authorizedPost('/api/verify-apple-purchase', { jws, productId })
     } catch (err2) {
-      if (err2?.message === 'account_mismatch') throw err2
+      if (err2?.message === 'account_mismatch' || APPLE_FINAL_ERRORS.has(err2?.message)) throw err2
       throw new Error('apple_verify_pending')
     }
   }
@@ -265,7 +285,10 @@ export async function recoverIOSPurchases() {
       const result = await authorizedPost('/api/verify-apple-purchase', { jws: tx.jws, productId: tx.productId })
       if (result?.active) recovered = true
       await StoreKitPlugin.finishTransaction({ transactionId: tx.transactionId }).catch(() => {})
-    } catch {
+    } catch (err) {
+      // Recusa definitiva (compra de teste fora da lista, produto que o app
+      // não conhece): encerra a transação para não tentar a cada abertura.
+      if (APPLE_FINAL_ERRORS.has(err?.message)) await StoreKitPlugin.finishTransaction({ transactionId: tx.transactionId }).catch(() => {})
       // De outra conta do app ou servidor fora do ar: fica pra próxima.
     }
   }
@@ -295,6 +318,7 @@ export async function restoreIOSPurchases() {
       await StoreKitPlugin.finishTransaction({ transactionId: tx.transactionId }).catch(() => {})
     } catch (err) {
       if (err?.message === 'account_mismatch') mismatch = true
+      else if (err?.message === 'sandbox_not_allowed') throw err
       else if (err?.message !== 'unknown_product') throw new Error('restore_failed')
     }
   }

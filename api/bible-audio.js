@@ -7,10 +7,12 @@
 // A chave da API.Bible fica só aqui (API_BIBLE_KEY nas variáveis da
 // Vercel). A resposta é um link assinado do MP3 que vale cerca de uma
 // hora; o app toca direto dele e guarda o link na memória até vencer.
-// Exige login (qualquer conta, grátis ou Premium): a gravação não tem custo
-// por uso, mas a cota de pedidos da API é do app.
+// Só Premium (ou teste grátis), como no app (planFeatures.js, 2026-12-15):
+// a gravação não tem custo por uso, mas a cota de pedidos da API é do app,
+// e conta grátis não ouve nada.
 import { createClient } from '@supabase/supabase-js'
 import { NAA_AUDIO_BIBLE_ID, parseChapterId, audioPayload } from './_lib/bibleAudio.js'
+import { fetchEntitlement } from './_lib/entitlement.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
@@ -30,6 +32,8 @@ export default async function handler(req, res) {
   })
   const { data: userData, error: userErr } = await supabase.auth.getUser()
   if (userErr || !userData?.user) return res.status(401).json({ error: 'unauthorized' })
+  const ent = await fetchEntitlement(supabase, userData.user.id)
+  if (!ent.hasPremium) return res.status(403).json({ error: 'subscription_required' })
 
   const chapter = parseChapterId(req.query?.chapter)
   if (!chapter) return res.status(400).json({ error: 'bad_request' })

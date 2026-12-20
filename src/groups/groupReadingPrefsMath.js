@@ -35,11 +35,14 @@ export function prefsFromDevice(separateIds, daysMap) {
 // Junta a conta com o aparelho. Em cada grupo e em cada campo vale o da
 // CONTA (é o que os outros aparelhos já veem); o aparelho só completa o
 // que a conta não tem — é assim que as escolhas antigas sobem para a conta.
-export function mergeGroupReadingPrefs(account, device) {
+// Exceção: `deviceWins`, os grupos cuja escolha mudou neste aparelho e não
+// chegou à conta (sem rede) — ali vale a do aparelho, que é a mais nova.
+export function mergeGroupReadingPrefs(account, device, deviceWins = []) {
   const a = cleanGroupReadingPrefs(account)
   const d = cleanGroupReadingPrefs(device)
+  const wins = new Set(Array.isArray(deviceWins) ? deviceWins : [])
   const out = { ...d }
-  for (const [id, value] of Object.entries(a)) out[id] = { ...d[id], ...value }
+  for (const [id, value] of Object.entries(a)) out[id] = wins.has(id) ? { ...value, ...d[id] } : { ...d[id], ...value }
   return cleanGroupReadingPrefs(out)
 }
 

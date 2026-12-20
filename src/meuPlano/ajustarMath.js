@@ -19,7 +19,9 @@ const tx = (lang, key, vars) => tr(lang, `planoTx.${key}`, vars)
 const txN = (lang, base, n, vars) => trN(lang, `planoTx.${base}`, n, vars)
 
 export const MIN_MINUTES = 5
-export const MAX_MINUTES = 60
+// O mesmo teto da tela "Tempo de leitura" (readingGoalMath, 120 min):
+// com 60 aqui, abrir "Ajustar" e salvar cortava um tempo maior escolhido lá.
+export const MAX_MINUTES = 120
 export const MINUTES_STEP = 5
 export const CLOCK_KEYS = ['showOnReading', 'warnAtZero', 'askToContinue']
 

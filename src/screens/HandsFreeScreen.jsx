@@ -367,8 +367,10 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
 
     function finishReading() {
       if (runId !== runIdRef.current) return
+      // Marca o texto ouvido; a leitura do dia só fica feita quando o trecho
+      // de hoje inteiro foi lido (toggleSession → guidedReadingComplete) —
+      // no plano por tema, um texto dos vários do dia não fecha o dia.
       onFinishReading?.()
-      onMarkRoutineStep?.('reading')
       const ctl = announce(L('readingDone'))
       speakCtlRef.current = ctl
       afterAnnounce(ctl, advance, 400)

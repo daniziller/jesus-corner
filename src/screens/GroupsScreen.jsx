@@ -168,7 +168,7 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
           <AddFriendsScreen session={session} authUser={authUser} onBack={() => setFriendsOpen(false)} onChange={reload} />
         ) : openGroup ? (
           <GroupDetailView
-            key={openGroupId}
+            key={`${openGroupId}:${session.groupPrefsVersion ?? 0}`}
             groupId={openGroupId}
             groupName={openGroup.name}
             goalLabel={goalLabels[openGroupId] ?? null}

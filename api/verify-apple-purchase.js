@@ -139,13 +139,27 @@ export default async function handler(req, res) {
   // originalTransactionId. Sem isto ficavam duas linhas com o mesmo id: os
   // avisos da Apple (apple-server-notifications.js) não sabiam qual
   // atualizar e falhavam, e um aviso atrasado podia reativar a conta antiga.
+  //
+  // Só a conta que ainda é cobrada PELA APPLE perde o acesso. Outra conta
+  // que guardou o id antigo mas hoje paga por outro meio (Stripe, Play) ou
+  // é vitalícia só solta o id — não pode ser cancelada por isso, e o id
+  // precisa sair dela (a coluna é única) para a compra nova ser gravada.
   if (status === 'active') {
-    const { error: transferErr } = await supabaseAdmin
+    const now = new Date().toISOString()
+    let { error: transferErr } = await supabaseAdmin
       .from('subscriptions')
-      .update({ apple_original_transaction_id: null, status: 'canceled', cancel_at_period_end: false, updated_at: new Date().toISOString() })
+      .update({ apple_original_transaction_id: null, status: 'canceled', cancel_at_period_end: false, updated_at: now })
       .eq('apple_original_transaction_id', originalTransactionId)
       .neq('user_id', caller.id)
+      .eq('billing_provider', 'apple')
       .neq('access_type', 'lifetime')
+    if (!transferErr) {
+      ;({ error: transferErr } = await supabaseAdmin
+        .from('subscriptions')
+        .update({ apple_original_transaction_id: null, updated_at: now })
+        .eq('apple_original_transaction_id', originalTransactionId)
+        .neq('user_id', caller.id))
+    }
     if (transferErr) {
       console.error('Failed to detach Apple subscription from previous account:', transferErr.message)
       return res.status(500).json({ error: 'save_failed' })

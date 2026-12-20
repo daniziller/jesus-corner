@@ -89,9 +89,10 @@ export function minutesForNext(minutes, session) {
 
 // Os minutos da PRÓXIMA leitura (cartão "Amanhã"). `upcoming`: as sessões
 // de leitura que faltam, na ordem do plano — a primeira é a de hoje
-// enquanto a leitura de hoje não foi feita.
-export function nextReadingMinutes({ upcoming = null, readingDoneToday = false, fallback = null, completedSet = null } = {}) {
-  const next = upcoming?.[readingDoneToday ? 0 : 1] ?? null
+// enquanto a leitura de hoje não foi feita. Num dia sem leitura (descanso)
+// a primeira já é a da próxima vez.
+export function nextReadingMinutes({ upcoming = null, readingDoneToday = false, readingDayToday = true, fallback = null, completedSet = null } = {}) {
+  const next = upcoming?.[readingDoneToday || !readingDayToday ? 0 : 1] ?? null
   return unreadPassageMinutes(next, completedSet) ?? fallback
 }
 
