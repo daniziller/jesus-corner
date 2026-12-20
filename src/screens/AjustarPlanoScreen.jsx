@@ -37,7 +37,7 @@ import { stepName } from '../meuPlano/meuPlanoMath'
 import {
   buildPlan, weekMinutes, daysWithSomethingCount, barHeight, stepSummary, clockSummary, canDisable, lastBibleStepMessage,
   withEnabled, withMinutes, withMethod, withDayToggled, withClock, diffPlans, changesLine, reconcileDraft, weekFooter,
-  chaptersApprox, stageMinutes, perWeekLabel, MIN_MINUTES, MAX_MINUTES, MINUTES_STEP,
+  chaptersApprox, stageMinutes, perWeekLabel, MIN_MINUTES, MAX_MINUTES, MINUTES_STEP, maxMinutesFor,
 } from '../meuPlano/ajustarMath'
 import { STEP_KEYS } from '../routine/stepDaysMath'
 import { daysWithSomething } from '../meuPlano/seuPlanoMath'
@@ -345,7 +345,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                             <AppIcon name="Minus" size={16} strokeWidth={2.4} color="var(--bento-ink)" />
                           </button>
                           <span style={s.stepValue}><span style={s.stepNum}>{draft.minutes[key]}</span><span style={s.stepUnit}> min</span></span>
-                          <button type="button" aria-label={P('ajPlus5')} style={{ ...s.stepPlus, opacity: draft.minutes[key] >= MAX_MINUTES ? 0.4 : 1 }} disabled={draft.minutes[key] >= MAX_MINUTES} onClick={() => setMinutes(key, MINUTES_STEP)}>
+                          <button type="button" aria-label={P('ajPlus5')} style={{ ...s.stepPlus, opacity: draft.minutes[key] >= maxMinutesFor(key) ? 0.4 : 1 }} disabled={draft.minutes[key] >= maxMinutesFor(key)} onClick={() => setMinutes(key, MINUTES_STEP)}>
                             <AppIcon name="Plus" size={16} strokeWidth={2.4} color="var(--bento-accent)" />
                           </button>
                         </div>

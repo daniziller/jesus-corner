@@ -141,9 +141,20 @@ export default async function handler(req, res) {
   // existe mais ritmo escolhido pela pessoa pra plano por tema.
   const targetWords = pace.readingMinutes == null ? 0 : pace.readingMinutes * WORDS_PER_MINUTE
 
+  // "Cancelar" na espera do estudo (themePlansStore.generateThemePlan com
+  // `signal`) derruba a conexão: a geração para de verdade (o sinal vai até
+  // a chamada ao modelo) e a vaga do mês NÃO é gasta. Já com a resposta do
+  // modelo em mãos, a geração terminou: conta, como a proposta não salva
+  // (regra de 2026-12-09). `res` 'close' antes de a resposta terminar é a
+  // desconexão do cliente numa function Node; 'aborted' cobre Node antigo.
+  const clientGone = new AbortController()
+  const onClientGone = () => { if (!res.writableEnded) clientGone.abort() }
+  req.on?.('aborted', onClientGone)
+  res.on?.('close', onClientGone)
+
   let passages, overview, aiTitle
   try {
-    const aiResult = await meterAi(caller.id, 'plano-por-tema', () => findThemePassages(cleanScope, CANONICAL_BOOKS, cleanLang, targetWords, cleanDays))
+    const aiResult = await meterAi(caller.id, 'plano-por-tema', () => findThemePassages(cleanScope, CANONICAL_BOOKS, cleanLang, targetWords, cleanDays, { signal: clientGone.signal }))
     passages = aiResult.passages
     overview = (aiResult.overview ?? '').trim()
     // Cap defensivo — a IA já recebe a instrução de ser curta, mas isso
@@ -151,6 +162,13 @@ export default async function handler(req, res) {
     // (22a, um título só, sem quebra de linha) espera exibir.
     aiTitle = (aiResult.title ?? '').trim().slice(0, MAX_TITLE_LENGTH)
   } catch (err) {
+    if (clientGone.signal.aborted) {
+      // Quem pediu cancelou antes do fim: sem resposta pra dar e sem vaga
+      // gasta (recordStudyGeneration só roda lá embaixo).
+      console.warn('[generate-theme-plan] cancelado por quem pediu antes do fim da geração')
+      if (!res.writableEnded) res.end()
+      return
+    }
     console.error('[generate-theme-plan] AI call failed:', err.message)
     return aiFailureResponse(res, err)
   }
@@ -231,7 +249,8 @@ export default async function handler(req, res) {
     passages: texts,
   }
 
-  // Deu certo: gasta uma vaga do mês (mesmo que a pessoa nunca salve).
+  // Deu certo: gasta uma vaga do mês (mesmo que a pessoa nunca salve, e
+  // mesmo que tenha cancelado depois que o modelo já respondeu).
   if (countsTowardQuota) await recordStudyGeneration(caller.id, 'plano-por-tema')
   return res.status(200).json({ ok: true, plan })
 }

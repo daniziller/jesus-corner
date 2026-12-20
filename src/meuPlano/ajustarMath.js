@@ -19,15 +19,23 @@ const tx = (lang, key, vars) => tr(lang, `planoTx.${key}`, vars)
 const txN = (lang, base, n, vars) => trN(lang, `planoTx.${base}`, n, vars)
 
 export const MIN_MINUTES = 5
-// O mesmo teto da tela "Tempo de leitura" (readingGoalMath, 120 min):
-// com 60 aqui, abrir "Ajustar" e salvar cortava um tempo maior escolhido lá.
-export const MAX_MINUTES = 120
+// Teto por passo: a leitura vai até 120 min, o mesmo da tela "Tempo de
+// leitura" (com 60, abrir o Ajustar e salvar cortava o tempo escolhido
+// lá); oração, estudo e reflexão até 60 — o que o banco aceita
+// (stepMinutesStore.js, migrations 0049/0058). Com 120 em todos, a oração
+// passava de 60 e o plano não salvava.
+export const MAX_READING_MINUTES = 120
+export const MAX_STEP_MINUTES = 60
+export const MAX_MINUTES = MAX_READING_MINUTES
+export function maxMinutesFor(key) {
+  return key === 'reading' ? MAX_READING_MINUTES : MAX_STEP_MINUTES
+}
 export const MINUTES_STEP = 5
 export const CLOCK_KEYS = ['showOnReading', 'warnAtZero', 'askToContinue']
 
-export function clampMinutes(n) {
+export function clampMinutes(n, key = 'reading') {
   const rounded = Math.round((n ?? MIN_MINUTES) / MINUTES_STEP) * MINUTES_STEP
-  return Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, rounded))
+  return Math.min(maxMinutesFor(key), Math.max(MIN_MINUTES, rounded))
 }
 
 // O plano como a tela vê (salvo ou rascunho). Fontes: routine_modules,
@@ -42,7 +50,7 @@ export function buildPlan({ routineModules, stepMinutes, plan, prayerMethod, ref
   const minutes = {}
   for (const k of STEP_KEYS) {
     enabled[k] = enabledSet.has(k)
-    minutes[k] = readingByGoal && k === 'reading' ? Math.max(1, Math.round(m[k] ?? MIN_MINUTES)) : clampMinutes(m[k])
+    minutes[k] = readingByGoal && k === 'reading' ? Math.max(1, Math.round(m[k] ?? MIN_MINUTES)) : clampMinutes(m[k], k)
   }
   return {
     enabled, minutes,
@@ -144,7 +152,7 @@ export function withEnabled(plan, key, on) {
   return { ...plan, enabled: { ...plan.enabled, [key]: on } }
 }
 export function withMinutes(plan, key, minutes) {
-  return { ...plan, minutes: { ...plan.minutes, [key]: clampMinutes(minutes) } }
+  return { ...plan, minutes: { ...plan.minutes, [key]: clampMinutes(minutes, key) } }
 }
 export function withMethod(plan, key, method) {
   if (key === 'prayer') return { ...plan, prayerMethod: method === 'free' ? 'free' : 'acts' }

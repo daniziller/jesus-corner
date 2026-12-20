@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabaseClient'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { apiUrl } from '../lib/apiUrl'
 import { findTierByGooglePlayProductId } from './storeTiers'
+import { isSubscriptionActive } from './subscriptionMath'
 
 // A linha de subscriptions do usuário logado — RLS já filtra pra só a
 // própria linha (user_id é a PK, ver supabase/migrations/0016_subscriptions.sql),
@@ -19,18 +20,13 @@ export async function getMySubscription() {
   }
 }
 
+// Mesma regra de isActive (api/_lib/entitlement.js): as duas chamam
+// isSubscriptionActive (./subscriptionMath.js) — grátis e vitalício valem
+// com status 'active'; recorrente até o fim do período se cancelada e, na
+// Apple e no Google Play, até 7 dias depois do fim do período sem
+// renovação registrada.
 export function isPremiumActive(subscription, nowMs = Date.now()) {
-  if (!subscription) return false
-  // Grátis e vitalício não têm ciclo de cobrança — uma vez ativados, ficam
-  // ativos pra sempre (não existe "trialing"/"past_due" pra esses tipos).
-  if (subscription.access_type === 'free' || subscription.access_type === 'lifetime') {
-    return subscription.status === 'active'
-  }
-  // Cancelada valendo até o fim do período: o Premium vai até a data e
-  // depois para, mesmo que o aviso de expiração do provedor atrase — a
-  // mesma regra de api/_lib/entitlement.js (2026-11-19).
-  if (isCancelScheduled(subscription) && subscription.current_period_end && Date.parse(subscription.current_period_end) <= nowMs) return false
-  return subscription.status === 'active' || subscription.status === 'trialing'
+  return isSubscriptionActive(subscription, nowMs)
 }
 
 // Assinatura recorrente cancelada pela pessoa que ainda vale até

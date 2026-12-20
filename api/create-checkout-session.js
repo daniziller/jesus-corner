@@ -20,6 +20,7 @@
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
 import { paidPlanCents, normalizeInterval } from '../src/billing/storeTiers.js'
+import { isActive } from './_lib/entitlement.js'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2026-06-24.dahlia' })
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
@@ -116,7 +117,7 @@ export default async function handler(req, res) {
 
   const { data: existing } = await supabase
     .from('subscriptions')
-    .select('stripe_customer_id, stripe_subscription_id, status, billing_provider')
+    .select('stripe_customer_id, stripe_subscription_id, status, billing_provider, access_type, cancel_at_period_end, current_period_end')
     .eq('user_id', caller.id)
     .maybeSingle()
 
@@ -129,9 +130,12 @@ export default async function handler(req, res) {
   // uma assinatura de loja a partir daqui (isso exige o fluxo nativo da
   // própria Play Store/App Store, com a pessoa presente). Bloqueia aqui em
   // vez de deixar rolar.
+  // "Ativa" pela mesma regra do Premium (isActive): uma assinatura de loja
+  // vencida há mais de 7 dias, ou cancelada com o período já passado, não
+  // trava mais o checkout só porque o aviso da loja atrasou (2026-12-20).
   if (
     (existing?.billing_provider === 'google_play' || existing?.billing_provider === 'apple') &&
-    (existing.status === 'active' || existing.status === 'trialing')
+    isActive(existing)
   ) {
     return res.status(409).json({ error: 'other_provider_active' })
   }

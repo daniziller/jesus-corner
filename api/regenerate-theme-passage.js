@@ -10,11 +10,12 @@ import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { BIBLE_BLOCKS, WORDS_PER_MINUTE, PLANS } from '../src/data/bibleBlocks.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
-import { slugify } from '../src/utils/slugify.js'
+// Busca do texto com prazo de 10 s (api/_lib/bibleText.js) — a cópia local
+// daqui não tinha prazo e uma falha de rede virava exceção sem resposta.
+import { fetchBookChapters } from './_lib/bibleText.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
-const APP_URL = 'https://app.jesuscorner.app'
 const ALLOWED_PACE_IDS = PLANS.map(p => p.id)
 const MAX_SCOPE_LENGTH = 200
 const MAX_OTHER_PASSAGES = 30
@@ -30,12 +31,6 @@ function wordCount(text) {
 function chapterWordCount(chapterData) {
   if (!chapterData?.verses) return 0
   return Object.values(chapterData.verses).reduce((sum, v) => sum + wordCount(v), 0)
-}
-
-async function fetchBookChapters(folder, bookName) {
-  const slug = slugify(bookName)
-  const res = await fetch(`${APP_URL}/bible-text/${folder}/${slug}.json`)
-  return res.ok ? res.json() : null
 }
 
 export default async function handler(req, res) {

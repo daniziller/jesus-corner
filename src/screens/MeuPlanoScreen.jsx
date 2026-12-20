@@ -85,22 +85,20 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   const minutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
   const todayMinutes = useMemo(() => minutesForToday(minutes, session), [minutes, session.todayReadingMinutes])
   const dayEntry = dailyRoutine?.[dateKey(today)]
-  // Numa pausa da meta de leitura (férias ou "Hoje não vou ler") a leitura
-  // sai dos passos de hoje — a não ser que já tenha sido feita.
-  const todayModules = useMemo(
-    () => (session.readingPausedToday && !dayEntry?.reading ? (routineModules ?? []).filter(k => k !== 'reading') : routineModules),
-    [session.readingPausedToday, dayEntry?.reading, routineModules],
-  )
+  const todayModules = routineModules
   const state = useMemo(
-    () => computeMeuPlano({ routineModules: todayModules, stepDays, minutes: todayMinutes, dayEntry, todayIdx, extraElapsed: { reading: readingSecondsToday } }),
-    [todayModules, stepDays, todayMinutes, dayEntry, todayIdx, readingSecondsToday],
+    () => computeMeuPlano({ routineModules: todayModules, stepDays, minutes: todayMinutes, dayEntry, todayIdx, extraElapsed: { reading: readingSecondsToday }, hasActiveStudy: !!activeStudyId }),
+    [todayModules, stepDays, todayMinutes, dayEntry, todayIdx, readingSecondsToday, activeStudyId],
   )
   const loading = stepDays === null
 
-  const readingPassage = !hasNoPlan && currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''
+  // Onde a pessoa está no livro ("Gênesis 12", para "Gênesis 12 de 50").
+  const positionPassage = !hasNoPlan && currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''
+  // O trecho de hoje, com o mesmo título do Hoje ("Gênesis 12–18").
+  const readingPassage = hasNoPlan ? '' : session.todayReadingTitle || positionPassage
   const ctx = {
     prayerMethod: methods.prayer, reflectionMethod: methods.reflection, readingPassage,
-    study: activeStudy, studyToday: (isStudyOnlyDay(state) && !session.readingPausedToday),
+    study: activeStudy, studyToday: isStudyOnlyDay(state),
   }
   // "Amanhã": a leitura é o PRÓXIMO trecho. Com o tempo de hoje trocado, as
   // sessões mudam de tamanho amanhã — aí vale a média dos outros dias.
@@ -125,7 +123,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
 
   // P5 — cartão de pausa da leitura: só em dia de estudo (estudo no
   // caminho e leitura fora dele), com estudo ativo e plano de leitura.
-  const studyOnly = (isStudyOnlyDay(state) && !session.readingPausedToday)
+  const studyOnly = isStudyOnlyDay(state)
   const pause = studyOnly && activeStudy && !hasNoPlan && currentBlock?.book
     ? {
         title: P('pausedAt', { book: bookNameFor(currentBlock.book, lang), ch: currentBlock.chapter }),
@@ -275,7 +273,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
         <button type="button" style={s.planRow} onClick={() => onOpenSeuPlano?.()}>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={s.planLabel}>{P('yourPlan')}</span>
-            <span style={s.planTitle}>{[planName, readingPassage ? P('passageOf', { passage: readingPassage, n: currentBlock.bookChapters }) : ''].filter(Boolean).join(' · ')}</span>
+            <span style={s.planTitle}>{[planName, positionPassage ? P('passageOf', { passage: positionPassage, n: currentBlock.bookChapters }) : ''].filter(Boolean).join(' · ')}</span>
             <span style={s.planLine}>{seuPlanoLine(readingDays, (goal && !hasNoPlan ? goalMonthLabel(goal, lang) : null) ?? proj?.finishDateLabel ?? null, lang)}</span>
           </span>
           <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />

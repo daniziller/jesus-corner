@@ -84,6 +84,24 @@ export function playSubscriptionState(purchase, nowMs = Date.now()) {
 // é o servidor, depois de gravar a assinatura. Só faz algo quando a compra
 // ainda está pendente e paga; erro aqui não derruba a compra (a notificação
 // do Play, em api/google-play-rtdn.js, tenta de novo).
+// Aviso do Play (google-play-rtdn.js) de um token que nenhuma linha
+// conhece: o que fazer com a linha da conta (`current`, a linha de
+// subscriptions de quem comprou, ou null). 'create' grava a compra;
+// 'replace_linked' troca o token antigo pelo novo — compra nova feita
+// direto na Play Store (reassinatura, troca de plano) chega com
+// linkedPurchaseToken apontando o token que a linha guarda, e antes era
+// ignorada enquanto a linha ainda parecia ativa pelo token antigo;
+// 'skip' deixa como está (vitalício, ou outro acesso ativo que a linha
+// apagaria — quem resolve é a confirmação do app).
+export function playRtdnCreateAction(current, purchase) {
+  if (!current) return 'create'
+  if (current.access_type === 'lifetime') return 'skip'
+  const linked = purchase?.linkedPurchaseToken
+  if (linked && current.billing_provider === 'google_play' && current.google_play_purchase_token === linked) return 'replace_linked'
+  if (current.status === 'active' || current.status === 'trialing') return 'skip'
+  return 'create'
+}
+
 export function needsAcknowledge(purchase) {
   if (purchase?.acknowledgementState !== 'ACKNOWLEDGEMENT_STATE_PENDING') return false
   return purchase?.subscriptionState === 'SUBSCRIPTION_STATE_ACTIVE'

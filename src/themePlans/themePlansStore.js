@@ -15,17 +15,29 @@ import { apiUrl } from '../lib/apiUrl'
 // "Duração") é quantos dias o plano deve ter — um de ALLOWED_STUDY_DAYS.
 const GENERATE_TIMEOUT_MS = 255_000
 
-export async function generateThemePlan(scope, paceId, lang, days) {
+// `signal` (opcional): o "Cancelar" da espera. Disparado, o pedido é
+// interrompido — o servidor vê a conexão cair, para a geração e não gasta
+// a vaga do mês (api/generate-theme-plan.js) — e a função lança um erro
+// com err.code === 'cancelled' (message 'cancelled'), que quem chama
+// trata como "não mostrar erro". Sem `signal`, nada muda.
+export async function generateThemePlan(scope, paceId, lang, days, { signal } = {}) {
+  if (signal?.aborted) throw cancelledError()
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
+  if (signal?.aborted) throw cancelledError()
   // O servidor responde em até ~4 min (ver findThemePassages em
   // api/_lib/ai.js); passou disso, a conexão caiu no caminho — o app para
   // de esperar em vez de ficar preso.
   // (AbortController + setTimeout, e não AbortSignal.timeout, que não
-  // existe em iPhones mais antigos.)
+  // existe em iPhones mais antigos — nem AbortSignal.any, pelo mesmo
+  // motivo: o sinal de fora só aciona este controller.)
   const controller = new AbortController()
+  let cancelled = false
   const timer = setTimeout(() => controller.abort(), GENERATE_TIMEOUT_MS)
+  const onCancel = () => { cancelled = true; controller.abort() }
+  signal?.addEventListener?.('abort', onCancel, { once: true })
   let res
+  let body
   try {
     res = await fetch(apiUrl('/api/generate-theme-plan'), {
       method: 'POST',
@@ -33,14 +45,23 @@ export async function generateThemePlan(scope, paceId, lang, days) {
       body: JSON.stringify({ scope, paceId, lang, days }),
       signal: controller.signal,
     })
+    body = await res.json().catch(() => ({}))
   } catch (err) {
+    if (cancelled) throw cancelledError()
     throw new Error(err?.name === 'AbortError' ? 'generation_timeout' : 'network_error')
   } finally {
     clearTimeout(timer)
+    signal?.removeEventListener?.('abort', onCancel)
   }
-  const body = await res.json().catch(() => ({}))
+  if (cancelled) throw cancelledError()
   if (!res.ok) throw new Error(body?.error || `request_failed_${res.status}`)
   return body.plan
+}
+
+function cancelledError() {
+  const err = new Error('cancelled')
+  err.code = 'cancelled'
+  return err
 }
 
 // "Trocar" um dia da proposta (35e) — devolve só a passagem nova, pronta

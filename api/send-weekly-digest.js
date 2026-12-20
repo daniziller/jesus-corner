@@ -266,7 +266,7 @@ export default async function handler(req, res) {
       fetchAllPaged('text_ai_chats', 'user_id, created_at', ['id'], q => q.eq('role', 'user').gte('created_at', startIso).lt('created_at', endExclusiveIso)),
       // Quem assina: só o Premium recebe o texto escrito do resumo (pedido
       // dela, 2026-11-18 — a conta grátis não usa IA nenhuma).
-      fetchAllPaged('subscriptions', 'user_id, status, access_type, cancel_at_period_end, current_period_end', ['user_id']),
+      fetchAllPaged('subscriptions', 'user_id, status, access_type, cancel_at_period_end, current_period_end, billing_provider', ['user_id']),
     ])
   } catch (err) {
     console.error('Failed to load weekly digest source data:', err.message)

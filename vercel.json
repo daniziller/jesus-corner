@@ -75,13 +75,38 @@
       "maxDuration": 60
     },
     "api/generate-theme-plan.js": {
-      "maxDuration": 240
+      "maxDuration": 240,
+      "supportsCancellation": true
     },
     "api/chat-about-text.js": {
       "maxDuration": 60
     },
     "api/tts.js": {
       "maxDuration": 60
+    },
+    "api/generate-study.js": {
+      "maxDuration": 180
+    },
+    "api/generate-group-challenge.js": {
+      "maxDuration": 120
+    },
+    "api/generate-study-day.js": {
+      "maxDuration": 120
+    },
+    "api/generate-sermon-summary.js": {
+      "maxDuration": 150
+    },
+    "api/generate-reading-summary.js": {
+      "maxDuration": 150
+    },
+    "api/regenerate-theme-passage.js": {
+      "maxDuration": 90
+    },
+    "api/generate-chapter-context.js": {
+      "maxDuration": 90
+    },
+    "api/generate-study-synthesis.js": {
+      "maxDuration": 90
     }
   }
 }

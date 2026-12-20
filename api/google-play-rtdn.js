@@ -10,7 +10,7 @@
 // OIDC assinado que o Pub/Sub também manda — considerar migrar pra isso
 // depois, é a opção mais correta.
 import { createClient } from '@supabase/supabase-js'
-import { getSubscriptionPurchase, playSubscriptionState, playSubscriptionRow, acknowledgeSubscription } from './_lib/googlePlay.js'
+import { getSubscriptionPurchase, playSubscriptionState, playSubscriptionRow, acknowledgeSubscription, playRtdnCreateAction } from './_lib/googlePlay.js'
 import { googlePlayEvents, googlePlayVoidedEvent, recordBillingEvents } from './_lib/billingLedger.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
@@ -146,7 +146,10 @@ async function acknowledgeQuietly(purchase, purchaseToken) {
 // 'created' | 'skipped' | 'error'. Só cria quando a compra está valendo,
 // tem dono conhecido e a conta não tem outro acesso que essa linha
 // apagaria (vitalício, ou outra assinatura ativa — nesse caso quem resolve
-// é a confirmação do app, que também cancela o Stripe).
+// é a confirmação do app, que também cancela o Stripe). Exceção: compra
+// nova que substitui a da linha (linkedPurchaseToken = token da linha) —
+// a linha passa para o token novo, e quem chama reconhece a compra
+// (playRtdnCreateAction, em _lib/googlePlay.js).
 async function createRowFromPurchase(purchase, purchaseToken) {
   const userId = purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId
   const row = userId ? playSubscriptionRow({ userId, purchase, purchaseToken }) : null
@@ -157,14 +160,15 @@ async function createRowFromPurchase(purchase, purchaseToken) {
 
   const { data: current, error: currentErr } = await supabaseAdmin
     .from('subscriptions')
-    .select('status, access_type')
+    .select('status, access_type, billing_provider, google_play_purchase_token')
     .eq('user_id', userId)
     .maybeSingle()
   if (currentErr) {
     console.error('Failed to look up account for Play RTDN:', currentErr.message)
     return 'error'
   }
-  if (current && (current.access_type === 'lifetime' || current.status === 'active' || current.status === 'trialing')) {
+  const action = playRtdnCreateAction(current, purchase)
+  if (action === 'skip') {
     console.warn('Account already has access, leaving Play purchase for the app to confirm')
     return 'skipped'
   }

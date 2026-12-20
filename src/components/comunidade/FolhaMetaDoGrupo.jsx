@@ -17,11 +17,12 @@ export default function FolhaMetaDoGrupo({ lang, blocks, chapterCounts, initial 
   const [error, setError] = useState(null)
   const set = patch => { setForm(f => ({ ...f, ...patch })); setError(null) }
   const toggle = book => set({ books: form.books.includes(book) ? form.books.filter(b => b !== book) : [...form.books, book] })
-  const perDay = validateGroupGoalForm(form) ? null : groupChaptersPerDay(form, chapterCounts)
+  const keptStartKey = initial?.startKey ?? null
+  const perDay = validateGroupGoalForm({ ...form, keptStartKey }) ? null : groupChaptersPerDay(form, chapterCounts)
 
   async function submit(ev) {
     ev.preventDefault()
-    const problem = validateGroupGoalForm(form)
+    const problem = validateGroupGoalForm({ ...form, keptStartKey })
     if (problem) { setError(G(`err_${problem}`)); return }
     setBusy(true)
     try {

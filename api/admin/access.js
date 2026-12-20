@@ -102,16 +102,34 @@ async function grantAccess(req, res, callerId) {
   const months = DURATIONS[kind]
   const expiresAt = months ? new Date(Date.now() + months * 30 * 86400000).toISOString() : null
 
+  // O registro (access_grants) vai PRIMEIRO: é por ele que o cron
+  // api/expire-access-grants.js vence a cortesia. Antes a assinatura era
+  // gravada antes e uma falha no registro só ia pro log — a cortesia
+  // ficava sem prazo, valendo pra sempre (varredura 2026-12-20).
+  const { data: grant, error: grantError } = await supabaseAdmin.from('access_grants').insert({
+    user_id: userId, granted_by: callerId, kind, reason: reason.trim(), expires_at: expiresAt,
+  }).select('id').single()
+  if (grantError || !grant) { console.error('[admin/access] access_grants insert failed', grantError?.message ?? 'sem id'); return res.status(500).json({ error: 'grant_failed' }) }
+
+  // A cortesia não é cobrada por loja nenhuma: billing_provider 'none' e os
+  // ids da Apple/Google Play limpos. Por cima de uma ex-assinatura da loja,
+  // a linha guardava billing_provider e o token antigos, e um aviso
+  // atrasado da loja (apple-server-notifications.js, google-play-rtdn.js,
+  // que atualizam pelo id e pelo billing_provider) derrubava a cortesia.
   const { error: subError } = await supabaseAdmin.from('subscriptions').upsert({
     user_id: userId, status: 'active', access_type: kind === 'lifetime' ? 'lifetime' : 'free',
     tier: 'premium_ai', current_period_end: expiresAt, updated_at: new Date().toISOString(),
+    billing_provider: 'none',
+    apple_original_transaction_id: null, apple_product_id: null,
+    google_play_purchase_token: null, google_play_product_id: null, google_play_order_id: null,
   })
-  if (subError) { console.error('[admin/access] subscription upsert failed', subError.message); return res.status(500).json({ error: 'grant_failed' }) }
-
-  const { error: grantError } = await supabaseAdmin.from('access_grants').insert({
-    user_id: userId, granted_by: callerId, kind, reason: reason.trim(), expires_at: expiresAt,
-  })
-  if (grantError) console.error('[admin/access] access_grants insert failed', grantError.message)
+  if (subError) {
+    console.error('[admin/access] subscription upsert failed', subError.message)
+    // Desfaz o registro: sem a assinatura, não houve cortesia.
+    const { error: undoError } = await supabaseAdmin.from('access_grants').delete().eq('id', grant.id)
+    if (undoError) console.error('[admin/access] access_grants rollback failed', undoError.message, grant.id)
+    return res.status(500).json({ error: 'grant_failed' })
+  }
 
   const en = await userLanguage(supabaseAdmin, userId) === 'en'
   const durationLabel = kind === 'lifetime'

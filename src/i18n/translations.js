@@ -1408,6 +1408,22 @@ export const STRINGS = {
     // Meta de leitura do grupo (migration 0117, src/groups/groupGoalMath.js):
     // o moderador define o que o grupo lê e até quando; cada pessoa escolhe
     // em Ajustar meu plano se lê sozinha ou com o grupo.
+    textosDoPlano: {
+      chooseTodayTitle: 'Escolha os textos de hoje',
+      chooseTodaySubtitle: 'Escolha o que vai ler hoje',
+      chapterOfBook: '{book} {chapter} de {total} capítulos',
+      sessionOf: '{block} · Sessão {n} de {total}',
+      lessThanMonth: 'menos de um mês',
+      yearsOne: '{n} ano',
+      yearsMany: '{n} anos',
+      monthsOne: '{n} mês',
+      monthsMany: '{n} meses',
+      yearsAndMonths: '{years} e {months}',
+      chapterShort: 'Cap.',
+      chapterWord: 'Capítulo',
+      cappedTitle: 'Seu tempo de leitura mudou',
+      cappedText: 'Sua meta antiga pedia mais tempo por dia do que o app permite agora. Seu tempo de leitura ficou em {n} minutos por dia; você pode mudar em Tempo de leitura.',
+    },
     groupGoal: {
       scope_bible: 'A Bíblia inteira',
       scope_ot: 'O Antigo Testamento',
@@ -2563,6 +2579,9 @@ export const STRINGS = {
       introBody: 'Para o carro ou a caminhada: a gente conduz seu plano de hoje só por áudio. Um som avisa cada troca e a voz diz o que vem a seguir. Não precisa tocar na tela.',
       // Tela de começar: escolher as etapas e o tempo de cada uma.
       totalTime: 'Tempo total',
+      // A leitura em voz alta é mais lenta que a leitura com os olhos: o
+      // tempo aqui é o do áudio, diferente do tempo do plano.
+      audioTime: '≈ {n} min de áudio',
       stepsOne: '1 etapa',
       stepsMany: '{n} etapas',
       chooseSteps: 'Etapas e tempo',
@@ -3363,6 +3382,7 @@ export const STRINGS = {
       playVerifyPending: 'O Google Play recebeu seu pagamento, mas ainda não conseguimos confirmar aqui. Seu Premium aparece em alguns minutos — se não aparecer, abra esta tela de novo.',
       appleVerifyPending: 'A Apple recebeu seu pagamento, mas ainda não conseguimos confirmar aqui. Você não será cobrado de novo: abra esta tela outra vez em alguns minutos ou toque em "Restaurar compras".',
       playAccountMismatch: 'Essa assinatura do Google Play pertence a outra conta do Jesus\' Corner. Entre com a conta que fez a compra.',
+      appleAccountMismatch: 'Essa assinatura da App Store pertence a outra conta do Jesus\' Corner. Entre com a conta que fez a compra.',
       redeemStoreActiveError: 'Você tem uma assinatura ativa pela loja (Google Play/App Store). Cancele por lá primeiro, pra não continuar sendo cobrado. O código continua valendo: resgate de novo quando a assinatura terminar.',
       securePaymentDisclaimer: 'Pagamento processado com segurança pelo Stripe.',
       // App da Play antigo, sem a cobrança do Google (ver billing/playApp.js).
@@ -6068,6 +6088,22 @@ export const STRINGS = {
       unblockFailed: "Couldn't unblock right now. Try again.",
     },
     // Group reading goal (migration 0117, src/groups/groupGoalMath.js).
+    textosDoPlano: {
+      chooseTodayTitle: "Choose today's texts",
+      chooseTodaySubtitle: "Pick what you'll read today",
+      chapterOfBook: '{book} {chapter} of {total} chapters',
+      sessionOf: '{block} · Session {n} of {total}',
+      lessThanMonth: 'less than a month',
+      yearsOne: '{n} year',
+      yearsMany: '{n} years',
+      monthsOne: '{n} month',
+      monthsMany: '{n} months',
+      yearsAndMonths: '{years} and {months}',
+      chapterShort: 'Ch.',
+      chapterWord: 'Chapter',
+      cappedTitle: 'Your reading time changed',
+      cappedText: 'Your old goal asked for more time per day than the app now allows. Your reading time is now {n} minutes a day; you can change it in Reading time.',
+    },
     groupGoal: {
       scope_bible: 'The whole Bible',
       scope_ot: 'The Old Testament',
@@ -7099,6 +7135,7 @@ export const STRINGS = {
       introTitle: 'Hands-free mode',
       introBody: "For the car or a walk: we guide today's plan by audio alone. A chime marks each change and the voice tells you what's next. No need to touch the screen.",
       totalTime: 'Total time',
+      audioTime: '≈ {n} min of audio',
       stepsOne: '1 step',
       stepsMany: '{n} steps',
       chooseSteps: 'Steps and time',
@@ -7802,6 +7839,7 @@ export const STRINGS = {
       playVerifyPending: "Google Play received your payment, but we couldn't confirm it here yet. Your Premium will show up in a few minutes — if it doesn't, open this screen again.",
       appleVerifyPending: "Apple received your payment, but we couldn't confirm it here yet. You won't be charged again: open this screen again in a few minutes or tap \"Restore purchases\".",
       playAccountMismatch: "This Google Play subscription belongs to another Jesus' Corner account. Sign in with the account that made the purchase.",
+      appleAccountMismatch: "This App Store subscription belongs to another Jesus' Corner account. Sign in with the account that made the purchase.",
       redeemStoreActiveError: "You have an active subscription through the store (Google Play/App Store). Cancel it there first so you stop being charged. Your code is still valid: redeem it again once the subscription ends.",
       securePaymentDisclaimer: 'Payment securely processed by Stripe.',
       playUpdateTitle: 'Update the app to subscribe',

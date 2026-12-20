@@ -187,6 +187,47 @@ export function groupRereadOnJoin({ alreadyRead, reread, previous = null }) {
   return { reread: [...base, ...added], added }
 }
 
+// A "rodada" da meta: o início e os livros. Mudou um dos dois, o "o que
+// reler" de quem lê com o grupo precisa ser refeito (groupRereadForGoal).
+export function groupGoalStamp(goal) {
+  if (!goal) return null
+  return `${goal.startKey ?? ''}|${groupGoalBooks(goal).join(',')}`
+}
+
+// O "o que reler" de quem lê com o grupo para a meta como ela está agora:
+// os capítulos dos livros do grupo marcados na conta e que ainda não
+// estão na leitura do grupo (`groupKeys`). Com rodada nova (o progresso do
+// grupo zera, 0124) ou livro novo, o plano voltava a pular o que a pessoa
+// já tinha lido antes, enquanto o grupo mandava ler de novo.
+export function groupRereadForGoal({ goal, completedSet, groupKeys, reread, groupReading, chapterCounts }) {
+  const inGroup = new Set(groupKeys ?? [])
+  const alreadyRead = []
+  for (const book of groupGoalBooks(goal)) {
+    const n = chapterCounts?.[book] ?? 0
+    for (let ch = 1; ch <= n; ch++) {
+      const key = `${book}:${ch}`
+      if (completedSet?.has(key) && !inGroup.has(key)) alreadyRead.push(key)
+    }
+  }
+  return groupRereadOnJoin({ alreadyRead, reread, previous: groupReading })
+}
+
+// Chaves "Livro:cap" em trechos contínuos por livro, na ordem dada:
+// ['Rute:1','Rute:2','Rute:4','Jonas:1'] → Rute 1–2, Rute 4, Jonas 1.
+export function keysToRanges(keys) {
+  const out = []
+  for (const key of keys ?? []) {
+    const i = key.lastIndexOf(':')
+    const book = key.slice(0, i)
+    const ch = Number(key.slice(i + 1))
+    if (!book || !(ch >= 1)) continue
+    const last = out[out.length - 1]
+    if (last && last.book === book && last.chEnd === ch - 1) last.chEnd = ch
+    else out.push({ book, chStart: ch, chEnd: ch })
+  }
+  return out
+}
+
 // Deixando o grupo: sai de "o que reler" o que entrou por causa dele.
 export function groupRereadOnLeave(groupReading, reread) {
   const added = new Set(Array.isArray(groupReading?.rereadAdded) ? groupReading.rereadAdded : [])
@@ -205,7 +246,11 @@ export function groupQueueOutdated(goal, customOrder) {
 
 // Confere o formulário do moderador antes de enviar (o banco confere de
 // novo). Devolve null se estiver tudo certo, ou a chave do erro.
-export function validateGroupGoalForm({ scope, books, startKey, endKey, today = new Date() }) {
+// `keptStartKey`: o início da meta que está sendo editada. Mantido o mesmo
+// início, o limite de "no máximo um ano atrás" não vale — senão, depois de
+// um ano, dar mais prazo ou pôr um livro exigia mudar o início, o que
+// começa uma rodada nova e zera todo mundo (migration 0125).
+export function validateGroupGoalForm({ scope, books, startKey, endKey, today = new Date(), keptStartKey = null }) {
   if (!GROUP_GOAL_SCOPES.includes(scope)) return 'scope'
   if (scope === 'books' && (!Array.isArray(books) || books.length === 0)) return 'books'
   const start = parseGoalDateKey(startKey)
@@ -213,7 +258,7 @@ export function validateGroupGoalForm({ scope, books, startKey, endKey, today = 
   if (!start || !end) return 'dates'
   if (daysBetween(start, end) <= 0) return 'endBeforeStart'
   if (daysBetween(start, end) > GROUP_GOAL_MAX_DAYS) return 'tooLong'
-  if (daysBetween(start, today) > GROUP_GOAL_MAX_BACKDATE_DAYS) return 'startTooOld'
+  if (startKey !== keptStartKey && daysBetween(start, today) > GROUP_GOAL_MAX_BACKDATE_DAYS) return 'startTooOld'
   if (daysBetween(today, end) < 0) return 'endInPast'
   return null
 }
@@ -490,16 +535,27 @@ export function groupDailySummary(plan, lang = 'pt') {
 // a leitura distribuída por igual do início à data final, contada até
 // ontem. De quem não segue a meta não vem número nenhum. Quem entrou no
 // grupo depois do início (`joinedKey`) conta da entrada até a data final.
-export function groupGoalExpected(goal, total, today = new Date(), joinedKey = null) {
+// `weeklyDays` (seg..dom): os dias em que a pessoa lê a leitura do grupo —
+// a mesma conta da tela dela (groupSchedule), para o painel não chamar de
+// atrasado quem lê só aos domingos e está em dia. Sem os dias, todo dia.
+export function groupGoalExpected(goal, total, today = new Date(), joinedKey = null, weeklyDays = null) {
   const start = groupCountFrom(goal, joinedKey)
   const end = parseGoalDateKey(goal?.endKey)
   if (!start || !end || !(total > 0)) return 0
+  if (Array.isArray(weeklyDays) && weeklyDays.length === 7 && weeklyDays.some(Boolean) && readingDaysUntil(end, weeklyDays, start) > 0) {
+    const totalReading = readingDaysUntil(end, weeklyDays, start)
+    const yesterday = startOfDay(today)
+    yesterday.setDate(yesterday.getDate() - 1)
+    const until = yesterday > end ? end : yesterday
+    const elapsedReading = until < start ? 0 : readingDaysUntil(until, weeklyDays, start)
+    return Math.min(total, Math.floor((total * elapsedReading) / totalReading))
+  }
   const totalDays = daysBetween(start, end) + 1
   const elapsed = Math.min(totalDays, Math.max(0, daysBetween(start, today)))
   return Math.min(total, Math.floor((total * elapsed) / totalDays))
 }
 
-// `rows`: [{ userId, name, isMe, following, chaptersDone, joinedKey? }]. Devolve cada
+// `rows`: [{ userId, name, isMe, following, chaptersDone, joinedKey?, readingDays? }]. Devolve cada
 // membro com o status ('done' | 'onTrack' | 'behind' | 'upcoming' |
 // 'notFollowing') e as listas do painel. Quem segue vem primeiro, de quem
 // leu mais para quem leu menos.
@@ -512,7 +568,7 @@ export function groupGoalPanel({ goal, rows, chapterCounts, today = new Date() }
     if (!r.following) return { ...r, status: 'notFollowing', done: null, percent: null }
     const done = Math.min(total, Math.max(0, r.chaptersDone ?? 0))
     // O esperado é de cada um: quem entrou depois conta da entrada.
-    const mine = r.joinedKey ? groupGoalExpected(goal, total, today, r.joinedKey) : expected
+    const mine = r.joinedKey || r.readingDays ? groupGoalExpected(goal, total, today, r.joinedKey ?? null, r.readingDays ?? null) : expected
     const status = total > 0 && done >= total ? 'done' : notStarted ? 'upcoming' : done < mine ? 'behind' : 'onTrack'
     return { ...r, status, done, percent: total > 0 ? Math.round((done / total) * 100) : 0 }
   })

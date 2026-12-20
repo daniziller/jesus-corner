@@ -13,6 +13,7 @@
 import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../data/bibleBlocks.js'
 import { sessionKeys } from '../utils/progress.js'
 import { remainingReading, daysForReadingDays } from './readingGoalMath.js'
+import { tr, trN } from '../i18n/tr.js'
 
 const MONTH_NAMES_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const MONTH_NAMES_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -97,15 +98,11 @@ export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDa
 // texto exato que 15f/27a/26d/30b mostram. months <= 0 devolve a versão
 // mais curta ("menos de um mês" / "less than a month").
 export function formatYearsMonths(months, lang = 'pt') {
-  if (months == null || months <= 0) return lang === 'en' ? 'less than a month' : 'menos de um mês'
+  if (months == null || months <= 0) return tr(lang, 'textosDoPlano.lessThanMonth')
   const years = Math.floor(months / 12)
   const remMonths = months % 12
-  if (lang === 'en') {
-    const yearsPart = years > 0 ? `${years} year${years === 1 ? '' : 's'}` : ''
-    const monthsPart = remMonths > 0 ? `${remMonths} month${remMonths === 1 ? '' : 's'}` : ''
-    return [yearsPart, monthsPart].filter(Boolean).join(' and ') || 'less than a month'
-  }
-  const yearsPart = years > 0 ? `${years} ano${years === 1 ? '' : 's'}` : ''
-  const monthsPart = remMonths > 0 ? `${remMonths} ${remMonths === 1 ? 'mês' : 'meses'}` : ''
-  return [yearsPart, monthsPart].filter(Boolean).join(' e ') || 'menos de um mês'
+  const yearsPart = years > 0 ? trN(lang, 'textosDoPlano.years', years) : ''
+  const monthsPart = remMonths > 0 ? trN(lang, 'textosDoPlano.months', remMonths) : ''
+  if (yearsPart && monthsPart) return tr(lang, 'textosDoPlano.yearsAndMonths', { years: yearsPart, months: monthsPart })
+  return yearsPart || monthsPart || tr(lang, 'textosDoPlano.lessThanMonth')
 }
