@@ -30,6 +30,7 @@ import AdminMobileShell from './AdminMobileShell'
 import { downloadCsvRows } from '../admin/csv'
 import AccountsCard from '../admin/AccountsCard'
 import CampaignsSection from '../admin/CampaignsSection'
+import RecentSection from '../admin/RecentSection'
 import { blockBillingNote, blockBillingIsWarning } from '../admin/blockBillingNote'
 import { useIsDesktop } from '../utils/useIsDesktop'
 
@@ -50,7 +51,7 @@ import { useIsDesktop } from '../utils/useIsDesktop'
 const NAV_SECTIONS = [
   { id: 'overview', icon: 'BarChart3', built: true },
   { id: 'users', icon: 'Users', built: true },
-  { id: 'subscriptions', icon: 'Crown', built: false },
+  { id: 'subscriptions', icon: 'Crown', built: true },
   { id: 'onboarding', icon: 'Compass', built: false },
   { id: 'ai', icon: 'Sparkles', built: true },
   { id: 'groups', icon: 'Landmark', built: true },
@@ -122,6 +123,7 @@ export default function AdminScreen({ session, onExitAdmin }) {
             <>
               {section === 'overview' && <OverviewSection lang={lang} onNavigate={setSection} />}
               {section === 'users' && <UsersSection lang={lang} onNavigate={setSection} />}
+              {section === 'subscriptions' && <RecentSection lang={lang} />}
               {section === 'ai' && <AiSection lang={lang} />}
               {section === 'messages' && <MessagesSection lang={lang} />}
               {section === 'invites' && <InvitesSection lang={lang} />}

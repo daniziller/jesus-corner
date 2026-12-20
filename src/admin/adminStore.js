@@ -32,6 +32,11 @@ export async function checkAdminRole() {
   }
 }
 
+// Últimas assinaturas, cancelamentos, testes, cortesias e cadastros.
+export async function getAdminRecent() {
+  return authorizedPost('/api/admin/recent')
+}
+
 export async function getAdminMetrics({ days, language } = {}) {
   return authorizedPost('/api/admin/metrics', { days, language })
 }
