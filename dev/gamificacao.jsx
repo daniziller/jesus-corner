@@ -988,8 +988,7 @@ function ParteDoGrupoPreview({ ver }) {
   // Bloquear: grava a chamada e, no mural, tira os recados da pessoa (como o banco faz).
   const blockApi = { block: async id => { await gravar('bloquear', id); banco.recados = banco.recados.filter(x => x.userId !== id) } }
   // &ia=sim: desafio criado com IA em andamento (dia 4 de 10, dois dias
-  // feitos, um perdido). &ia=escolha: sem desafio, moderador com Premium —
-  // "Propor um desafio" pergunta o tipo.
+  // feitos, um perdido) — tipo antigo, que só aparece enquanto um já criado não termina.
   const ia = params.get('ia')
   const diaChave = d => { const x = new Date(); x.setDate(x.getDate() + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
   const desafioIa = {
@@ -999,8 +998,8 @@ function ParteDoGrupoPreview({ ver }) {
   const marcadosIa = useState(() => [0, 2])[0]
   if (ver === 'desafio') return (
     <GrupoDesafio
-      hasAI={ia === 'escolha'} onCreateWithAI={() => alert('abrir Criar desafio com IA')}
       {...comum} chapterCounts={{ Marcos: 16, Salmos: 150, Tiago: 5 }} blocks={BIBLE_BLOCKS} onOpenBible={(livro, cap) => alert(`abrir a Bíblia em ${livro} ${cap}`)}
+      goalApi={{ get: async () => null, set: async () => {}, clear: async () => {} }}
       api={{
         current: async () => (ia === 'sim' ? { kind: 'ai', id: 'ia1', title: desafioIa.title } : null),
         aiChallenge: async () => desafioIa, aiProgress: async () => [...marcadosIa], aiMarkDay: async (id, dia) => { await gravar('dia', dia); marcadosIa.push(dia) },

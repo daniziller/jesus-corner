@@ -154,12 +154,6 @@ export function challengeBoard(challenge, leaderboard, chapterCounts, myUserId) 
   return { total, rows, mine: rows.find(r => r.isMe) ?? null }
 }
 
-// Como se pode começar um desafio: escolhendo livros (qualquer pessoa do
-// grupo) ou criando com IA (só o moderador, e só com o Premium).
-export function challengeEntryOptions({ isModerator, hasAI }) {
-  return isModerator && hasAI ? ['books', 'ai'] : ['books']
-}
-
 // O desafio criado com IA, dia a dia, para a tela Desafio: cada dia com a
 // leitura e a situação ('done' feito, 'today' o de hoje, 'missed' já passou
 // sem marcar, 'upcoming' ainda não chegou), o dia de hoje e quanto a pessoa
@@ -196,14 +190,18 @@ export function aiChallengeDayRef(day, lang = 'pt') {
 // Os quatro quadros da tela do grupo: Oração, Conversa, Desafio e Pessoas
 // — o número grande e a linha de apoio de cada um. `value` nulo = sem
 // número (nenhum desafio em andamento).
-export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent, members, otherChallengeTitle = null, joinRequests = 0 }) {
+export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent, members, otherChallengeTitle = null, joinRequests = 0, goal = null }) {
   const open = (prayers ?? []).filter(p => p.status !== 'closed').length
   const talk = (comments ?? []).length
   const moderators = (members ?? []).filter(m => m.role === 'moderator').length
   return [
     { id: 'prayer', value: open, sub: plural('community.tilePrayer', open) },
     { id: 'talk', value: talk, sub: (pinnedNotice ?? '').trim() ? { key: `community.tileTalkPinned${talk === 1 ? 'One' : 'Many'}`, vars: { n: talk } } : plural('community.tileTalk', talk) },
-    challenge
+    // O desafio do grupo é a leitura que a moderação define: com ela, o
+    // quadro mostra o quanto a pessoa já leu dela (`goal`: { percent, name }).
+    goal
+      ? { id: 'challenge', value: goal.percent ?? 0, percent: true, sub: { key: 'community.tileChallengeName', vars: { name: goal.name } } }
+      : challenge
       ? { id: 'challenge', value: myPercent ?? 0, percent: true, sub: { key: 'community.tileChallengeName', vars: { name: challenge.name || challenge.books.join(', ') } } }
       // Desafio criado com IA em andamento: sem percentual aqui (as
       // leituras ficam no Hoje), mas o quadro diz qual é.

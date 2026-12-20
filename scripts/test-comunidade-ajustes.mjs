@@ -24,7 +24,7 @@ check('função de gatilho fechada', /revoke all on function public\.enforce_sin
 const store = ler('src/groups/challengesStore.js')
 check('o app soma o progresso pelo banco e só cai no jeito antigo sem a função', /rpc\('add_challenge_progress'[\s\S]{0,120}if \(!rpcError\) return/.test(store), true)
 const desafio = ler('src/components/comunidade/GrupoDesafio.jsx')
-check('com desafio de IA em andamento a tela não diz "nenhum"', /active\.length === 0 && !current &&[^\n]*challengeNone/.test(desafio) && /data-desafio="no-hoje"/.test(desafio), true)
+check('desafio de tema que já estava em andamento continua aparecendo até terminar', /data-desafio="no-hoje"/.test(desafio) && /data-desafio="com-ia"/.test(desafio), true)
 const pessoas = ler('src/components/comunidade/GrupoPessoas.jsx')
 check('moderador responde pedidos de entrada na tela Pessoas', /if \(!isModerator \|\| !api\.requests\) return/.test(pessoas) && /data-pedidos-de-entrada/.test(pessoas), true)
 const painel = ler('src/screens/GroupAdminScreen.jsx')
