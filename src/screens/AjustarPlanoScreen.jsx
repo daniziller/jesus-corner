@@ -109,17 +109,16 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   const draft = draftState?.draft ?? null
   const hasActiveStudy = !!activeStudy
   const changes = useMemo(() => (saved && draft ? diffPlans(saved, draft, lang) : []), [saved, draft, lang])
-  // O ritmo da leitura: a MÉDIA de um dia comum e o dia mais longo. A
-  // semana (as colunas) soma a média — o mesmo número de Minha meta de
-  // leitura e do Meu Plano; o tamanho da sessão é só o teto
-  // (src/plan/readingTimes.js).
+  // O ritmo da leitura (média de um dia comum) aparece só no texto do passo.
+  // As colunas da semana somam os minutos ESCOLHIDOS em cada passo — os
+  // mesmos números dos cartões abaixo e do total "por semana" do rodapé.
   const readingPace = useMemo(
     () => (draft?.enabled.reading && !hasNoPlan ? planPace({ cap: draft.minutes.reading, goal, completedSet, books: session.planBooks ?? null }) : null),
     [draft?.enabled.reading, draft?.minutes.reading, hasNoPlan, goal, completedSet, session.planBooks],
   )
   const mins = useMemo(
-    () => (draft ? weekMinutes(readingPace ? { ...draft, minutes: { ...draft.minutes, reading: readingPace.average } } : draft, hasActiveStudy) : null),
-    [draft, hasActiveStudy, readingPace],
+    () => (draft ? weekMinutes(draft, hasActiveStudy) : null),
+    [draft, hasActiveStudy],
   )
   const proj = draft && draft.enabled.reading && !hasNoPlan
     ? computeProjection({ completedSet, readingMinutesPerDay: draft.minutes.reading, weeklyDays: draft.stepDays.reading, lang, books: session.planBooks })
