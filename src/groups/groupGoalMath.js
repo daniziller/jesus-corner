@@ -261,6 +261,16 @@ export function groupBehindLine(schedule, lang = 'pt') {
   return tr(lang, 'groupGoal.homeBehind', { days: trN(lang, 'groupGoal.days', schedule.daysBehind) })
 }
 
+// A parte de hoje da leitura do grupo, em capítulos, para o Hoje de quem lê
+// com o grupo ("Hoje no grupo: Marcos 3–5 (3 capítulos)."). '' quando hoje
+// não é dia de leitura ou a leitura não está em andamento.
+export function groupTodayLine(plan, lang = 'pt') {
+  if (plan?.status !== 'running' || !plan.today?.isReadingDay) return ''
+  const today = plan.days.find(d => d.isToday)
+  if (plan.today.finished || !today || today.count === 0) return tr(lang, 'groupGoal.homeTodayDone')
+  return tr(lang, 'groupGoal.homeTodayPart', { ref: groupDayRangesText(today.ranges, lang), chapters: trN(lang, 'groupGoal.chapters', today.count) })
+}
+
 // ── A leitura do grupo, independente da de cada um ─────────────────────
 // O capítulo em que o grupo está hoje PELO CALENDÁRIO da meta: os capítulos
 // distribuídos por igual do início à data final. Não olha o plano nem o

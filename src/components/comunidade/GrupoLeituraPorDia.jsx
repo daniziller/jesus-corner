@@ -9,15 +9,15 @@ import { useMemo, useState } from 'react'
 import { t } from '../../i18n'
 import { e } from './estilos'
 import { groupDailyPlan, groupSchedule, groupScheduleLine, groupDayRangesText, groupDayLabel, groupDailySummary, groupGoalBooks, chaptersReadIn } from '../../groups/groupGoalMath'
-import { groupReadingDays, setGroupReadingDays, groupDayStartDone } from '../../groups/groupReadingAskStore'
+import { groupReadingDays, setGroupReadingDays, groupDayStartDone, groupMarkedToday, setGroupMarkedToday } from '../../groups/groupReadingAskStore'
 import { WEEKDAY_ABBR3, WEEKDAY_FULL } from '../../routine/weeklyDaysMath'
 import { dateKey } from '../../utils/dateKey'
 
 const FIRST_DAYS = 7
 const MORE_DAYS = 30
-const realApi = { days: groupReadingDays, setDays: setGroupReadingDays, dayStart: groupDayStartDone }
+const realApi = { days: groupReadingDays, setDays: setGroupReadingDays, dayStart: groupDayStartDone, marked: groupMarkedToday, setMarked: setGroupMarkedToday }
 
-export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, chapterCounts, planDays = null, readingWithThisGroup = false, joinedKey = null, onOpenBible, onMarkRead, api = realApi }) {
+export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, chapterCounts, planDays = null, readingWithThisGroup = false, joinedKey = null, onOpenBible, onMarkRead, onUnmarkRead, api = realApi }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   // Os dias escolhidos só para a leitura do grupo; sem escolha, começam
   // iguais aos do plano da pessoa.
@@ -25,6 +25,9 @@ export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, 
   const [shown, setShown] = useState(FIRST_DAYS)
   const [marking, setMarking] = useState(false)
   const [markFailed, setMarkFailed] = useState(false)
+  // O que foi marcado hoje com "Marcar como lido" (neste aparelho): é o
+  // que o "Desfazer" devolve.
+  const [markedToday, setMarkedToday] = useState(() => api.marked?.(groupId, dateKey()) ?? [])
   const fallbackDays = Array.isArray(planDays) && planDays.some(Boolean) ? planDays : [true, true, true, true, true, true, true]
   const days = readingWithThisGroup ? fallbackDays : (ownDays ?? fallbackDays)
 
@@ -59,7 +62,25 @@ export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, 
     if (marking || !onMarkRead) return
     const keys = day.ranges.flatMap(r => Array.from({ length: r.to - r.from + 1 }, (_, i) => `${r.book}:${r.from + i}`))
     setMarking(true); setMarkFailed(false)
-    try { await onMarkRead(keys) } catch (err) { console.error('[grupo] marcar leitura', err); setMarkFailed(true) }
+    try {
+      await onMarkRead(keys)
+      const all = [...new Set([...markedToday, ...keys])]
+      api.setMarked?.(groupId, dateKey(), all)
+      setMarkedToday(all)
+    } catch (err) { console.error('[grupo] marcar leitura', err); setMarkFailed(true) }
+    setMarking(false)
+  }
+
+  // "Desfazer": tira da leitura do grupo o que foi marcado hoje por aqui.
+  const undoable = onUnmarkRead ? markedToday.filter(k => completedSet?.has(k)) : []
+  async function undoMarked() {
+    if (marking || undoable.length === 0) return
+    setMarking(true); setMarkFailed(false)
+    try {
+      await onUnmarkRead(undoable)
+      api.setMarked?.(groupId, dateKey(), [])
+      setMarkedToday([])
+    } catch (err) { console.error('[grupo] desfazer leitura', err); setMarkFailed(true) }
     setMarking(false)
   }
 
@@ -112,6 +133,12 @@ export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, 
           })}
         </div>
       )}
+      {open && undoable.length > 0 && (
+        <p style={s.undo} data-desfazer={undoable.length}>
+          {G(undoable.length === 1 ? 'dailyMarkedOne' : 'dailyMarkedMany', { n: undoable.length })}{' '}
+          <button type="button" disabled={marking} style={s.undoBtn} onClick={undoMarked} data-acao="desfazer-marcado">{G('dailyUndo')}</button>
+        </p>
+      )}
       {markFailed && <p style={e.error} data-falhou>{G('dailyMarkFailed')}</p>}
       {open && plan.days.length > shown && (
         <button type="button" style={{ ...e.textBtn, marginTop: 4 }} onClick={() => setShown(n => n + MORE_DAYS)} data-acao="mais-dias">{G('dailyMore')}</button>
@@ -135,6 +162,8 @@ const s = {
   whenToday: { color: 'var(--bento-now-text)' },
   what: { fontFamily: FONT, fontSize: 14.5, fontWeight: 800, lineHeight: 1.3, color: 'var(--bento-ink)', margin: '3px 0 0' },
   count: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, color: 'var(--bento-t2)', margin: '2px 0 0' },
+  undo: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t2)', margin: '10px 0 0' },
+  undoBtn: { border: 'none', background: 'none', padding: '6px 2px', fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', textDecoration: 'underline', cursor: 'pointer' },
   ahead: { fontFamily: FONT, fontSize: 12.5, fontWeight: 700, lineHeight: 1.45, color: 'var(--bento-accent, var(--accent))', margin: '6px 0 0' },
   actions: { flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 6 },
   mark: { height: 44, border: 'none', borderRadius: 14, background: 'var(--bento-line)', padding: '0 12px', fontFamily: FONT, fontSize: 12, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },

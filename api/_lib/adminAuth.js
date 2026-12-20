@@ -35,21 +35,12 @@ export function adminMfaRequired() {
   return process.env.ADMIN_REQUIRE_MFA !== 'false'
 }
 
-// Contas dispensadas da segunda etapa (2026-12-15, a pedido da dona da
-// conta): e-mails em ADMIN_MFA_EXEMPT_EMAILS entram no painel só com e-mail
-// e senha. A lista fica no servidor; vazia = ninguém dispensado. Quem não
-// está nela (a agência de Campanhas, por exemplo) continua com a segunda
-// etapa. Para voltar a exigir de todos, basta esvaziar a variável.
-function mfaExemptEmails() {
-  return (process.env.ADMIN_MFA_EXEMPT_EMAILS ?? '')
-    .split(',')
-    .map(e => e.trim().toLowerCase())
-    .filter(Boolean)
-}
-
-// A segunda etapa vale para esta conta?
-export function mfaRequiredFor(email) {
-  return adminMfaRequired() && !mfaExemptEmails().includes((email ?? '').toLowerCase())
+// A segunda etapa vale para TODAS as contas do painel. Já houve uma lista
+// de e-mails dispensados (ADMIN_MFA_EXEMPT_EMAILS, 15/12/2026); foi
+// retirada em 20/12/2026 — a variável, se ainda existir na Vercel, não é
+// mais lida. A única saída é a de emergência (ADMIN_REQUIRE_MFA=false).
+export function mfaRequiredFor() {
+  return adminMfaRequired()
 }
 
 // O nível de garantia (aal1/aal2) vem no próprio token, que getUser() já

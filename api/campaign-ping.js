@@ -7,10 +7,12 @@
 // soma no anúncio: primeira abertura, volta no 3º e no 7º dia, teste
 // grátis, assinatura mensal/anual.
 //
-// É uma soma por anúncio e por dia (campaign_daily). Nada é gravado na
-// conta: o servidor não fica sabendo, depois, de qual anúncio ela veio —
-// isso só acontece para quem marcou a caixa no cadastro (account_origin).
-// Por isso quem diz o que já foi contado é o próprio aparelho (`counted`).
+// É uma soma por anúncio e por dia (campaign_daily). O servidor não fica
+// sabendo, depois, de qual anúncio a conta veio — isso só acontece para
+// quem marcou a caixa no cadastro (account_origin). O aparelho diz o que já
+// foi contado (`counted`), e o banco guarda só QUAIS passos a conta já
+// contou, sem o código do anúncio (campaign_ping_counted, 0123), para a
+// mesma conta não somar o mesmo passo duas vezes.
 //
 // POST { code, counted: [] } -> { counted: [], done: bool }
 import { createClient } from '@supabase/supabase-js'
@@ -48,7 +50,13 @@ export default async function handler(req, res) {
     const plan = planPing({ ageDays, counted: (counted ?? []).slice(0, 10), hasTrial: !!trial.data, subPlan })
     // Tudo num comando só: ou somam todos os passos, ou nenhum.
     if (plan.events.length) {
-      const { error } = await supabaseAdmin.rpc('record_campaign_events', { p_code: code, p_events: plan.events })
+      // Cada passo conta uma vez por conta (migration 0123): repetir a
+      // chamada sem a lista `counted` não soma de novo. Sem a função no
+      // banco, vale a soma antiga (0104).
+      let { error } = await supabaseAdmin.rpc('record_campaign_events_once', { p_user_id: user.id, p_code: code, p_events: plan.events })
+      if (error && (error.code === 'PGRST202' || error.code === '42883')) {
+        ({ error } = await supabaseAdmin.rpc('record_campaign_events', { p_code: code, p_events: plan.events }))
+      }
       if (error) throw new Error(error.message)
     }
     return res.status(200).json({ counted: plan.counted, done: plan.done })

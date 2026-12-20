@@ -66,7 +66,7 @@ const cartao = ler('src/components/comunidade/GrupoLeituraPorDia.jsx')
 check('quem lê com o grupo usa os dias do plano; separado escolhe', cartao.includes('readingWithThisGroup ? fallbackDays : (ownDays ?? fallbackDays)'), true)
 check('não deixa desmarcar o último dia', cartao.includes('if (!next.some(Boolean)) return'), true)
 check('o cartão está no Desafio do grupo', ler('src/components/comunidade/GrupoMeta.jsx').includes('<GrupoLeituraPorDia'), true)
-check('a Comunidade recebe o progresso do grupo (não a marcação pessoal) e os dias de leitura', ler('src/App.jsx').includes('groupGoalProgress={groupGoalProgress} onMarkGroupReading={addToGroupReading} readingDays={stepDays?.reading ?? weeklyDays}'), true)
+check('a Comunidade recebe o progresso do grupo (não a marcação pessoal) e os dias de leitura', ler('src/App.jsx').includes('groupGoalProgress={groupGoalProgress} onMarkGroupReading={addToGroupReading} onUnmarkGroupReading={removeFromGroupReading} readingDays={stepDays?.reading ?? weeklyDays}'), true)
 const guarda = ler('src/groups/groupReadingAskStore.js')
 check('os dias escolhidos ficam no aparelho', guarda.includes('jc:groupReadingDays') && !guarda.includes('supabase'), true)
 for (const lang of ['pt', 'en']) {

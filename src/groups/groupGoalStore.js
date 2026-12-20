@@ -142,6 +142,19 @@ export async function getMyGroupGoalProgress() {
 // Soma capítulos lidos à leitura de um grupo. O banco confere tudo (membro,
 // leitura em andamento, livro e capítulo) e devolve a lista completa; null
 // quando o banco ainda não tem a função. Outro erro LANÇA.
+// Desfaz capítulos marcados na leitura de um grupo (migration 0122): só o
+// progresso próprio da pessoa. Devolve a lista que ficou; null quando o
+// banco ainda não tem a função. Outro erro LANÇA.
+export async function removeGroupGoalProgress(groupId, keys) {
+  if (!groupId || !keys || keys.length === 0) return null
+  const { data, error } = await supabase.rpc('remove_group_goal_progress', { p_group_id: groupId, p_keys: keys })
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') return null
+    throw new Error(error.message)
+  }
+  return Array.isArray(data) ? data : []
+}
+
 export async function addGroupGoalProgress(groupId, keys) {
   if (!groupId || !keys || keys.length === 0) return null
   const { data, error } = await supabase.rpc('add_group_goal_progress', { p_group_id: groupId, p_keys: keys })

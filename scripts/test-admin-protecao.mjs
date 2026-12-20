@@ -19,13 +19,14 @@ check('segunda etapa ligada por padrão', adminMfaRequired(), true)
 process.env.ADMIN_REQUIRE_MFA = 'false'
 check('ADMIN_REQUIRE_MFA=false desliga (emergência)', adminMfaRequired(), false)
 delete process.env.ADMIN_REQUIRE_MFA
-delete process.env.ADMIN_MFA_EXEMPT_EMAILS
-check('sem lista de dispensa, a segunda etapa vale para qualquer conta', [mfaRequiredFor('dona@exemplo.com'), mfaRequiredFor('agencia@exemplo.com'), mfaRequiredFor(null)], [true, true, true])
+check('a segunda etapa vale para qualquer conta', [mfaRequiredFor('dona@exemplo.com'), mfaRequiredFor('agencia@exemplo.com'), mfaRequiredFor(null)], [true, true, true])
+// A lista de dispensa foi retirada: a variável antiga não dispensa mais ninguém.
 process.env.ADMIN_MFA_EXEMPT_EMAILS = ' Dona@Exemplo.com , '
-check('só a conta da lista é dispensada; as outras continuam com a segunda etapa', [mfaRequiredFor('dona@exemplo.com'), mfaRequiredFor('DONA@exemplo.com'), mfaRequiredFor('agencia@exemplo.com'), mfaRequiredFor(''), mfaRequiredFor(null)], [false, false, true, true, true])
+check('a variável antiga de dispensa não é mais lida', [mfaRequiredFor('dona@exemplo.com'), mfaRequiredFor('DONA@exemplo.com'), mfaRequiredFor('agencia@exemplo.com')], [true, true, true])
 delete process.env.ADMIN_MFA_EXEMPT_EMAILS
 
 const auth = ler('api/_lib/adminAuth.js')
+check('o código não lê mais a lista de dispensa', auth.includes('process.env.ADMIN_MFA_EXEMPT_EMAILS'), false)
 check('sem aal2: 403 mfa_required', /if \(!allowWithoutMfa && mfaRequiredFor\(userData\.user\.email\) && aal !== 'aal2'\) \{\n\s*res\.status\(403\)\.json\(\{ error: 'mfa_required' \}\)/.test(auth), true)
 check('cada acesso fica registrado (quem, endpoint, operação, de quem)', [/from\('admin_access_log'\)\.insert\(\{/.test(auth), /if \(log\) await logAccess\(req, userData\.user, aal\)/.test(auth)], [true, true])
 const checkSrc = ler('api/admin/check.js')
