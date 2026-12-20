@@ -60,9 +60,9 @@ check('…e os ids não se repetem entre tipos', new Set(esperando.map(i => i.id
 check('nada esperando: lista vazia', waitingItems({}), [])
 
 // Meus grupos.
-check('linha do grupo: pessoas e como o grupo lê', groupRowSub({ myRole: 'member', readingMode: 'shared' }, 12).map(p => p.key), ['community.peopleMany', 'community.readingShared'])
-check('…cada um no seu plano', groupRowSub({ myRole: 'member', readingMode: 'individual' }, 1).map(p => p.key), ['community.peopleOne', 'community.readingIndividual'])
-check('…quem modera vê "Você modera"', groupRowSub({ myRole: 'moderator', readingMode: 'shared' }, 6)[1].key, 'community.youModerate')
+check('linha do grupo: pessoas e a meta do grupo', groupRowSub({ myRole: 'member' }, 12, 'Novo Testamento'), [{ key: 'community.peopleMany', vars: { n: 12 } }, { key: 'community.groupGoalLabel', vars: { goal: 'Novo Testamento' } }])
+check('…sem meta, só as pessoas', groupRowSub({ myRole: 'member' }, 1).map(p => p.key), ['community.peopleOne'])
+check('…quem modera vê "Você modera"', groupRowSub({ myRole: 'moderator' }, 6, 'Novo Testamento')[1].key, 'community.youModerate')
 const grupos = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ groupId: id, name: id.toUpperCase() }))
 const lista = groupRows(grupos, [{ groupId: 'e', unreadCount: 2 }, { groupId: 'c', unreadCount: 5 }])
 check('grupos com mensagem nova sobem (mais novas em cima); o resto fica na ordem', lista.rows.map(g => `${g.groupId}:${g.unread}`), ['c:5', 'e:2', 'a:0', 'b:0'])

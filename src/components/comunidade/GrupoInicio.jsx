@@ -47,7 +47,7 @@ const realApi = {
 }
 
 export default function GrupoInicio({
-  lang, groupId, groupName, readingMode, members, pinnedNotice, todaySession, myUserId, chapterCounts, joinRequests = 0,
+  lang, groupId, groupName, goalLabel = null, members, pinnedNotice, todaySession, myUserId, chapterCounts, joinRequests = 0,
   onBack, onInvite, onOpen, onWrite, onOpenRoom, onLeave, api = realApi,
 }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
@@ -103,7 +103,7 @@ export default function GrupoInicio({
   }
 
   const chapterLabel = reading ? `${lang === 'en' ? reading.bookEn : reading.book} ${reading.chStart}${reading.chEnd !== reading.chStart ? `–${reading.chEnd}` : ''}` : ''
-  const headerSub = [say(plural('community.people', members.length)), L(readingMode === 'shared' ? 'readingShared' : 'readingIndividual')].join(' · ')
+  const headerSub = [say(plural('community.people', members.length)), ...(goalLabel ? [L('groupGoalLabel', { goal: goalLabel })] : [])].join(' · ')
 
   return (
     <div style={s.screen} data-comunidade="grupo">

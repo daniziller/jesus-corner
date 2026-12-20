@@ -914,12 +914,12 @@ function SuaBibliaPreview({ onBack }) {
 // app (a foto é recortada de verdade; o envio é de mentira).
 const pessoas = ['Marina Costa', 'Rafael Souza', 'Ana Ribeiro', 'Tiago Lima', 'Júlia Almeida']
 const gruposDeExemplo = [
-  { groupId: 'g1', name: tc('Grupo Semente'), myRole: 'member', readingMode: 'shared' },
-  { groupId: 'g2', name: tc('Família Almeida'), myRole: 'moderator', readingMode: 'individual' },
-  { groupId: 'g3', name: tc('Manhã com a Palavra'), myRole: 'member', readingMode: 'individual' },
-  { groupId: 'g4', name: tc('Jovens da Central'), myRole: 'member', readingMode: 'shared' },
-  { groupId: 'g5', name: tc('Casais'), myRole: 'member', readingMode: 'individual' },
-  { groupId: 'g6', name: tc('Discipulado'), myRole: 'moderator', readingMode: 'shared' },
+  { groupId: 'g1', name: tc('Grupo Semente'), myRole: 'member' },
+  { groupId: 'g2', name: tc('Família Almeida'), myRole: 'moderator' },
+  { groupId: 'g3', name: tc('Manhã com a Palavra'), myRole: 'member' },
+  { groupId: 'g4', name: tc('Jovens da Central'), myRole: 'member' },
+  { groupId: 'g5', name: tc('Casais'), myRole: 'member' },
+  { groupId: 'g6', name: tc('Discipulado'), myRole: 'moderator' },
 ]
 function ComunidadePreview() {
   const n = (k, padrao) => Number(params.get(k) ?? padrao)
@@ -1080,7 +1080,7 @@ function GrupoPreview() {
   return (
     <>
       <GrupoInicio
-        lang="pt" groupId="g1" groupName="Grupo Semente" readingMode="shared" members={membros}
+        lang="pt" groupId="g1" groupName="Grupo Semente" members={membros}
         pinnedNotice={params.get('aviso') === 'nao' ? null : 'Encontro presencial no sábado, 16h.'}
         todaySession={params.get('leitura') === 'nao' ? { type: 'reflection', book: 'João' } : { book: 'João', bookEn: 'John', chStart: 3, chEnd: 4, type: 'reading' }}
         myUserId="u5" chapterCounts={{ Marcos: 16 }}

@@ -20,7 +20,7 @@ const FRIEND_TONES = ['var(--bento-accent)', 'var(--bento-sand)', 'var(--bento-m
 
 export default function ComunidadeRaiz({
   session, authUser, avatarUrl, onAvatarChange, photoApi,
-  loaded, groups, memberCounts, messagesSummary, messages, planInvites, groupInvites, friendRequests, friends,
+  loaded, groups, memberCounts, goalLabels = {}, messagesSummary, messages, planInvites, groupInvites, friendRequests, friends,
   onOpenMessages, onOpenProfile, onOpenGroup, onOpenFriends, onCreateGroup, onJoinWithCode, onAnswer,
 }) {
   const { lang } = session
@@ -128,7 +128,7 @@ export default function ComunidadeRaiz({
                   <span aria-hidden="true" style={{ ...s.groupAvatar, ...(g.unread > 0 ? null : s.groupAvatarQuiet) }}>{avatarInitialsOf(g.name)}</span>
                   <span style={s.rowText}>
                     <span style={s.rowTitle}>{g.name}</span>
-                    <span style={s.rowSub}>{groupRowSub(g, memberCounts[g.groupId]).map(say).join(' · ')}</span>
+                    <span style={s.rowSub}>{groupRowSub(g, memberCounts[g.groupId], goalLabels[g.groupId] ?? null).map(say).join(' · ')}</span>
                   </span>
                   {g.unread > 0
                     ? <span style={s.unread} aria-label={say(plural('community.newsTitle', g.unread))}>{g.unread > 99 ? '99+' : g.unread}</span>

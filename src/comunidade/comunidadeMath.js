@@ -83,13 +83,14 @@ export function waitingItems({ planInvites, groupInvites, friendRequests }) {
 
 export const GROUPS_SHOWN = 4
 
-// A segunda linha de um grupo: "12 pessoas · Um plano só" — e, se a pessoa
-// modera, "Você modera" no lugar do tipo de leitura (cabe uma coisa só).
-export function groupRowSub(group, memberCount) {
+// A segunda linha de um grupo: "12 pessoas · Meta: Novo Testamento" — e,
+// se a pessoa modera, "Você modera" no lugar da meta (cabe uma coisa só).
+// `goalLabel`: o que a meta de leitura do grupo pede ("Novo Testamento"),
+// já no idioma; sem meta, a linha fica só com as pessoas.
+export function groupRowSub(group, memberCount, goalLabel = null) {
   const people = plural('community.people', memberCount ?? 0)
-  const detail = group.myRole === 'moderator' ? 'community.youModerate'
-    : group.readingMode === 'shared' ? 'community.readingShared' : 'community.readingIndividual'
-  return [people, { key: detail, vars: {} }]
+  if (group.myRole === 'moderator') return [people, { key: 'community.youModerate', vars: {} }]
+  return goalLabel ? [people, { key: 'community.groupGoalLabel', vars: { goal: goalLabel } }] : [people]
 }
 
 // Os grupos da lista: os com mensagem nova primeiro (mais novas em cima),

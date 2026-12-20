@@ -15,7 +15,7 @@ export async function getMyGroups() {
   if (!userId) return []
   const { data, error } = await supabase
     .from('reading_group_members')
-    .select('group_id, role, reading_groups(id, name, created_at, reading_mode)')
+    .select('group_id, role, reading_groups(id, name, created_at)')
     .eq('user_id', userId)
     .eq('status', 'joined')
   if (error) { console.error('[groupsStore] getMyGroups failed:', error.message); return [] }
@@ -25,7 +25,6 @@ export async function getMyGroups() {
       groupId: row.group_id,
       name: row.reading_groups.name,
       myRole: row.role,
-      readingMode: row.reading_groups.reading_mode ?? 'individual',
     }))
 }
 
@@ -174,15 +173,13 @@ export async function respondToJoinRequest(groupId, userId, accept) {
 // Cria um grupo (e já entra como moderador) via RPC — ver
 // create_reading_group() na migração pra saber por que isso é uma RPC e
 // não dois inserts direto do client.
-// `readingMode` — 'individual' (padrão, como sempre foi) ou 'shared'
-// ("um plano só", quadro 24b). Limitação real, documentada na migration
-// 0051: guarda a escolha, mas nenhuma tela ainda sincroniza de fato a
-// leitura de um grupo 'shared' — GroupHomeView.jsx continua usando a
-// sessão de hoje de cada pessoa.
-export async function createGroup(name, readingMode = 'individual') {
-  const { data, error } = await supabase.rpc('create_reading_group', { group_name: name.trim(), p_reading_mode: readingMode })
+// O banco ainda guarda reading_mode (migration 0051), mas o app não usa
+// mais: todo grupo nasce 'individual', e ler junto é a meta de leitura do
+// grupo (groupGoalStore.js).
+export async function createGroup(name) {
+  const { data, error } = await supabase.rpc('create_reading_group', { group_name: name.trim(), p_reading_mode: 'individual' })
   if (error) throw new Error(error.message)
-  return { groupId: data?.id, name: data?.name, readingMode: data?.reading_mode }
+  return { groupId: data?.id, name: data?.name }
 }
 
 // Convida um amigo já aceito pra um grupo do qual eu já sou membro.
