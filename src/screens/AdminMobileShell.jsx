@@ -18,6 +18,7 @@ import { formatAmount } from '../billing/formatAmount'
 import { downloadCsvRows } from '../admin/csv'
 import AccountsCard from '../admin/AccountsCard'
 import CampaignsSection from '../admin/CampaignsSection'
+import RecentSection from '../admin/RecentSection'
 import { getAdminMetrics, searchAdminUsers, listAnswerReports, sendBroadcast } from '../admin/adminStore'
 import {
   getModerationCase, decideModerationCase, exportModerationLog,
@@ -1002,12 +1003,12 @@ function GroupDetailMobile({ lang, groupId, onBack }) {
 
 // ══════════════════════════ Mais ══════════════════════════
 const MORE_ITEMS = [
+  { id: 'subscriptions', icon: 'Crown', built: true },
   { id: 'ai', icon: 'Sparkles', built: true },
   { id: 'access', icon: 'Ticket', built: true },
   { id: 'messages', icon: 'Megaphone', built: true },
   { id: 'campaigns', icon: 'TrendingUp', built: true },
   { id: 'export', icon: 'Download', built: true },
-  { id: 'subscriptions', icon: 'Crown', built: false },
   { id: 'onboarding', icon: 'Compass', built: false },
   { id: 'health', icon: 'Wrench', built: false },
 ]
@@ -1018,6 +1019,14 @@ function MoreMobile({ lang, onOpenAlertCase, onExitAdmin }) {
   if (section === 'access') return <MoreAccessMobile lang={lang} onBack={() => setSection(null)} />
   if (section === 'messages') return <MoreMessagesMobile lang={lang} onBack={() => setSection(null)} />
   if (section === 'export') return <MoreExportMobile lang={lang} onBack={() => setSection(null)} />
+  if (section === 'subscriptions') {
+    return (
+      <div style={styles.scrollBody}>
+        <BackHeader title={M('nav2.subscriptions', undefined, lang)} onBack={() => setSection(null)} />
+        <RecentSection lang={lang} compact />
+      </div>
+    )
+  }
   if (section === 'campaigns') {
     return (
       <div style={styles.scrollBody}>
