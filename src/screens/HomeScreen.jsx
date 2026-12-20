@@ -85,7 +85,7 @@ export default function HomeScreen({
   onNavigate, onOpenProfile,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
   applicationRefreshKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
-  bell = null,
+  bell = null, primeirosPassos = null,
   active = true, pedidosApi = realPedidosApi,
 }) {
   const {
@@ -572,7 +572,8 @@ export default function HomeScreen({
           </div>
           <div style={styles.columns}>
             <div style={styles.colMain}>
-              {blocoPlano}
+              {primeirosPassos}
+              <div data-tour="today" style={styles.tourWrap}>{blocoPlano}</div>
             </div>
             <div style={styles.colAside}>
               {blocoPedidos}
@@ -584,9 +585,10 @@ export default function HomeScreen({
       ) : (
         <div style={styles.body}>
           {faixaTeste}
-          {blocoBiblia}
+          {primeirosPassos}
+          <div data-tour="progress" style={styles.tourWrap}>{blocoBiblia}</div>
           {blocoQuadrados}
-          {blocoPlano}
+          <div data-tour="today" style={styles.tourWrap}>{blocoPlano}</div>
           {blocoPedidos}
           {blocoTrilha}
           {blocoParaHoje}
@@ -626,6 +628,8 @@ function recapPeriodLabel(summary, lang) {
 
 const FONT = 'var(--font-bento)'
 const styles = {
+  // Embrulho só para o passeio guiado achar o cartão; não muda o layout.
+  tourWrap: { display: 'contents' },
   screen: { background: 'var(--bento-bg)', height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch', display: 'flex', flexDirection: 'column' },
   header: { flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '22px 20px 0' },
   body: { padding: '14px 20px calc(var(--nav-height) + 24px)', display: 'flex', flexDirection: 'column', gap: 10 },

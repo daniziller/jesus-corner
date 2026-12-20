@@ -68,16 +68,16 @@ const LeituraRodape = forwardRef(function LeituraRodape({ card, blocoId, done, o
         </div>
       ) : (
         <div style={desktop ? s.dock : s.barRow}>
-          <button type="button" style={{ ...s.tools, ...(onConclude ? s.flat : null) }} onClick={onTools} aria-label={t('bibliaTx.tools')}>
+          <button type="button" data-tour="reader-tools" style={{ ...s.tools, ...(onConclude ? s.flat : null) }} onClick={onTools} aria-label={t('bibliaTx.tools')}>
             <AppIcon name="Pencil" size={16} strokeWidth={1.8} absoluteStrokeWidth color="var(--bento-ink)" />
           </button>
           {onConclude ? (
-            <button type="button" style={s.conclude} onClick={onConclude}>
+            <button type="button" data-tour="reader-conclude" style={s.conclude} onClick={onConclude}>
               <span>{t('bibliaTx.concludeReading')}</span>
               <AppIcon name="ArrowRight" size={16} strokeWidth={2.6} color="var(--bento-ink)" style={{ flexShrink: 0 }} />
             </button>
           ) : (
-            <button type="button" style={{ ...s.mark, ...(button.done ? s.markDone : null) }} onClick={button.done ? onUnmark : onMark}>
+            <button type="button" data-tour="reader-conclude" style={{ ...s.mark, ...(button.done ? s.markDone : null) }} onClick={button.done ? onUnmark : onMark}>
               <AppIcon name="Check" size={13} strokeWidth={2} absoluteStrokeWidth color="var(--bento-accent)" />
               {button.label}
             </button>

@@ -27,7 +27,7 @@ import { TRIAL_DAYS } from '../billing/trialMath'
 
 const FONT = 'var(--font-bento)'
 
-export default function OnboardingPlans({ lang, onContinue, onBack, trial = false }) {
+export default function OnboardingPlans({ lang, onContinue, onBack, trial = false, busy = false }) {
   const L = (k, vars) => t(`onb.${k}`, vars, lang)
   const B = (k, vars) => t(`billing.${k}`, vars, lang)
   // Brasil paga em reais; o resto do mundo, em dólar. Até o país chegar,
@@ -110,12 +110,12 @@ export default function OnboardingPlans({ lang, onContinue, onBack, trial = fals
           </section>
         </div>
         <div style={s.footer}>
-          <button type="button" style={s.trialBtn} onClick={() => onContinue(true)}>
+          <button type="button" style={s.trialBtn} disabled={busy} onClick={() => onContinue(true)}>
             <AppIcon name="Gift" size={17} strokeWidth={2.3} color="var(--bento-ink)" />
             <span style={s.trialBtnText}>{L('trialBtn', { n: TRIAL_DAYS })}</span>
           </button>
           <p style={s.trialNote}>{L('trialNote')}</p>
-          <button type="button" style={s.skipBtn} onClick={() => onContinue(false)}>{L('trialSkip')}</button>
+          <button type="button" style={s.skipBtn} disabled={busy} onClick={() => onContinue(false)}>{L('trialSkip')}</button>
         </div>
       </div>
     )
@@ -163,7 +163,7 @@ export default function OnboardingPlans({ lang, onContinue, onBack, trial = fals
         <p style={s.note}>{L('plansNote')}</p>
       </div>
       <div style={s.footer}>
-        <button type="button" style={s.btn} onClick={() => onContinue(false)}>
+        <button type="button" style={s.btn} disabled={busy} onClick={() => onContinue(false)}>
           <span style={s.btnText}>{L('plansBtn')}</span>
           <span style={s.btnArrow}><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
         </button>

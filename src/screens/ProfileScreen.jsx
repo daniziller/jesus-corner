@@ -419,6 +419,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
             setShowApplicationCard(next)
           }} />}
         />
+        <Row icon="Sparkles" label={L('howToUseLabel')} sub={L('howToUseSub')} onPress={() => onNavigate('howToUse')} />
         <Row icon="Mail" label={L('contactLabel')} sub={L('contactSub')} onPress={() => onNavigate('contact')} />
         {isAdmin && (
           <Row icon="Wrench" label={L('adminLabel')} sub={L('adminSub')} onPress={() => onNavigate('admin')} />

@@ -62,6 +62,7 @@ export default function BottomNav({ activeTab, onNavigate, groupsHasPending, gro
         return (
           <button
             key={id}
+            data-tour={`nav-${id}`}
             className={`nav-item ${active ? 'active' : ''}`}
             onClick={() => !disabled && onNavigate(id)}
             disabled={disabled}

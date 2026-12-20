@@ -14,7 +14,9 @@ import { supabaseAdmin } from './_lib/invites.js'
 // o funil do admin (23a) ficava mostrando quase só zero. Sem 'subscribed':
 // nenhum cliente manda, e "Assinaram" vem de subscriptions.created_at.
 const ALLOWED_STEPS = new Set([
-  'welcome', 'history', 'pains', 'demo', 'minutes', 'days', 'reminder', 'chooseStart', 'plans', 'result',
+  // 'time' (2026-12-20): tempo e dias numa tela só; 'history', 'minutes',
+  // 'days' e 'reminder' são de versões antigas do onboarding.
+  'welcome', 'history', 'pains', 'demo', 'time', 'minutes', 'days', 'reminder', 'chooseStart', 'plans', 'result',
   'signup', 'signup_completed', 'checkout_started',
 ])
 
