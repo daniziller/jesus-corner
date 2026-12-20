@@ -48,6 +48,8 @@ function Preview() {
   const [meta, setMeta] = useState(metaInicial)
   const [groupReading, setGroupReading] = useState(estado === 'sozinho' || !metaInicial ? null : { groupId: 'g1', saved: { mode: 'canonical', customOrder: null } })
   const [minutos, setMinutos] = useState(10)
+  // "Ler" no dia de hoje marca o capítulo como lido, para ver a conta andar.
+  const [lidosAgora, setLidosAgora] = useState(lidos)
   const schedule = meta && groupReading ? groupSchedule({ goal: meta, completedSet: lidos, chapterCounts: counts }) : null
   const goalApi = {
     get: async () => meta,
@@ -63,7 +65,8 @@ function Preview() {
       <div style={col}>
         <p style={titulo}>Desafio do grupo · meta</p>
         <GrupoMeta key={meta ? meta.endKey + meta.scope : 'nada'} lang={lang} groupId="g1" isModerator={moderador} chapterCounts={counts} blocks={blocks}
-          schedule={schedule} readingWithThisGroup={!!groupReading} onReadTogether={() => setGroupReading({ groupId: 'g1', saved: null })} api={goalApi} />
+          schedule={schedule} readingWithThisGroup={!!groupReading} onReadTogether={() => setGroupReading({ groupId: 'g1', saved: null })} api={goalApi}
+          completedSet={lidosAgora} planDays={[true, false, true, false, true, false, false]} onOpenBible={(book, ch) => { const n = new Set(lidosAgora); n.add(`${book}:${ch}`); setLidosAgora(n) }} />
       </div>
       <div style={col}>
         <p style={titulo}>Ajustar meu plano · como você lê</p>

@@ -28,7 +28,7 @@ const realApi = {
   aiChallenge: getActiveGroupChallenge, aiProgress: getMyGroupChallengeProgress, aiMarkDay: markGroupChallengeDayDone,
 }
 
-export default function GrupoDesafio({ lang, groupId, groupName, isModerator, myUserId, chapterCounts, blocks, onBack, onOpenBible, groupSchedule = null, readingWithThisGroup = false, onReadTogether, onGoalChanged, goalApi, hasAI = false, onCreateWithAI, api = realApi }) {
+export default function GrupoDesafio({ lang, groupId, groupName, isModerator, myUserId, chapterCounts, blocks, onBack, onOpenBible, groupSchedule = null, readingWithThisGroup = false, onReadTogether, onGoalChanged, goalApi, completedSet = null, planDays = null, dayApi, hasAI = false, onCreateWithAI, api = realApi }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const say = piece => t(piece.key, piece.vars, lang)
   // null enquanto carrega; depois, [{ challenge, leaderboard }].
@@ -95,6 +95,7 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
         <GrupoMeta
           lang={lang} groupId={groupId} isModerator={isModerator} chapterCounts={chapterCounts} blocks={blocks}
           schedule={groupSchedule} readingWithThisGroup={readingWithThisGroup} onReadTogether={onReadTogether} onChanged={onGoalChanged} {...(goalApi ? { api: goalApi } : {})}
+          completedSet={completedSet} planDays={planDays} onOpenBible={onOpenBible} dayApi={dayApi}
         />
         {items === null && <Esqueleto heights={[230, 250]} />}
         {items && active.length === 0 && !current && <section style={e.card} data-desafio="nenhum"><p style={e.empty}>{L('challengeNone')}</p></section>}
