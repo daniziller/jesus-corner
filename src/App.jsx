@@ -146,6 +146,12 @@ import SeuPlanoScreen from './screens/SeuPlanoScreen'
 import MeuPlanoGratisScreen from './screens/MeuPlanoGratisScreen'
 import TempoLeituraScreen from './screens/TempoLeituraScreen'
 import MontandoEstudo from './components/estudos/MontandoEstudo'
+import TourGuiado from './components/tutorial/TourGuiado'
+import PrimeirosPassos from './components/tutorial/PrimeirosPassos'
+import DicaDeTela from './components/tutorial/DicaDeTela'
+import LembreteSheet from './components/tutorial/LembreteSheet'
+import { readTutorial, writeTutorial, startTutorial, clearTutorial } from './tutorial/tutorialStore'
+import { TAB_TO_ITEM, withItemDone, checklistVisible, tipFor, withTipSeen, shouldAskReminder, reminderDaysFrom } from './tutorial/tutorialMath'
 import { takeLegacyReadingGoal, clearLegacyReadingGoal } from './plan/readingGoalStore'
 import { todayOverride } from './plan/readingGoalMath'
 import { todayReadingMinutes, nextReadingMinutes, unreadPassageTitle, passageMinutes } from './plan/readingTimes'
@@ -195,7 +201,7 @@ import TrialEndedScreen from './screens/TrialEndedScreen'
 import { applyPendingOnboardingChoices } from './onboarding/pendingOnboardingChoices'
 import { installSystemBack, rearmSystemBack, shouldTrapSystemBack } from './navigation/systemBack'
 import { logActivity } from './activity/activityStore'
-import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThisDeviceOnly, getMyReminderSchedule, reminderPermissionGranted } from './notifications/pushStore'
+import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThisDeviceOnly, getMyReminderSchedule, reminderPermissionGranted, requestReminderPermission } from './notifications/pushStore'
 import { avatarInitialsOf } from './utils/avatarInitials'
 import { keysForChallenge } from './groups/challengeKeys'
 
@@ -1509,6 +1515,7 @@ export default function App() {
   // group_comments). 'upgrade' nunca é bloqueada — é pra onde a pessoa vai
   // justamente pra resolver o bloqueio.
   function navigateTo(tab) {
+    if (tab === 'howToUse') { replayTutorial(); return }
     // "Tempo de leitura de hoje" é uma folha por cima da tela, não uma tela.
     // (Rotas antigas da meta com data: caem em "Meu tempo de leitura".)
     if (tab === 'todayTime' || tab === 'readingGoalDays') tab = 'readingGoal'
@@ -2441,6 +2448,58 @@ export default function App() {
   const aiStudyGenerationRef = useRef(0)
   // A tela de espera "Montando seu estudo" ({ cancel }) ou null.
   const [studyBuilding, setStudyBuilding] = useState(null)
+  // Tutorial de primeiro uso (src/tutorial/tutorialMath.js): passeio pelo
+  // Hoje, primeira leitura guiada, lista "Primeiros passos", dicas de
+  // tela e o convite do lembrete. Estado por aparelho.
+  const [tutorial, setTutorialState] = useState(readTutorial)
+  const [reminderSheetOpen, setReminderSheetOpen] = useState(false)
+  function updateTutorial(fn) {
+    setTutorialState(prev => {
+      const next = fn(prev)
+      if (next !== prev) writeTutorial(next)
+      return next
+    })
+  }
+  const hasAuthUser = !!authUser
+  // Abrir a tela da tarefa já conta o item da lista.
+  useEffect(() => {
+    const item = TAB_TO_ITEM[activeTab]
+    // "Abrir a Bíblia" é a tela dos livros, não a leitura do dia.
+    if (item === 'bible' && journeyEntryMode === 'reading') return
+    if (item && hasAuthUser) updateTutorial(st => withItemDone(st, item))
+  }, [activeTab, hasAuthUser, journeyEntryMode])
+  const hasReadSomething = completedSet.size > 0
+  useEffect(() => {
+    if (hasReadSomething && hasAuthUser) updateTutorial(st => withItemDone(st, 'read'))
+  }, [hasReadSomething, hasAuthUser, tutorial.active])
+  // O convite do lembrete: uma vez, na volta ao Hoje depois da 1ª leitura.
+  const askReminderNow = hasAuthUser && activeTab === 'home' && tutorial.tour === 'done' && !pendingCelebration && shouldAskReminder(tutorial)
+  useEffect(() => {
+    if (!askReminderNow) return
+    setReminderSheetOpen(true)
+    updateTutorial(st => ({ ...st, reminderAsked: true }))
+  }, [askReminderNow])
+  async function chooseTutorialReminder({ hour, minute }) {
+    if (!(await requestReminderPermission())) return false
+    const days = reminderDaysFrom(Array.isArray(stepDays?.reading) ? stepDays.reading : weeklyDays)
+    await subscribeToPush({ hour, minute, days })
+    updateTutorial(st => withItemDone(st, 'reminder'))
+    setReminderSheetOpen(false)
+    return true
+  }
+  // "Como usar o app" (Perfil): recomeça o tutorial inteiro.
+  function replayTutorial() {
+    setTutorialState(startTutorial())
+    setProfileOpen(false)
+    goToTab('home')
+  }
+  function handleChecklistItem(id) {
+    if (id === 'read') continueToday()
+    else if (id === 'time') navigateTo('readingGoal')
+    else if (id === 'reminder') setReminderSheetOpen(true)
+    else if (id === 'plan') navigateTo('routine')
+    else if (id === 'bible') navigateTo('journey')
+  }
   // Turno 41, Bloco 3 — o dia que ACABOU de ser concluído em 41d (por
   // enquanto 'studyDay' sempre mostra o dia ATUAL, que já avançou pro
   // seguinte no instante em que 41e precisa mostrar o que a pessoa
@@ -2845,7 +2904,9 @@ export default function App() {
     else clearPendingTrial()
     // O lembrete (15c) só vira inscrição push com uma conta de verdade —
     // fica pendente até o primeiro login (ver applyPendingReminder).
-    savePendingReminder(answers.reminder)
+    savePendingReminder(answers.reminder ?? null)
+    // Conta nova: o tutorial de primeiro uso começa no primeiro acesso.
+    setTutorialState(startTutorial())
     // Sincroniza o estado local de plano AGORA — sem sessão nenhuma ainda,
     // o próximo bootstrap (que recarregaria isso do banco) só roda depois
     // do cadastro; SignupScreen usa `planId` pra montar o cartão "o que vai
@@ -2854,10 +2915,10 @@ export default function App() {
     setPendingSignupAnswers(answers)
   }
 
-  // Horário escolhido no onboarding, aplicado assim que existe usuário real
-  // e a permissão de notificação foi dada (pedida no 15c). Todos os dias da
-  // semana: a pessoa escolheu QUANTOS dias, não quais — o lembrete é "uma
-  // vez por dia", e ela ajusta em Perfil.
+  // Lembrete pendente de um onboarding antigo (o horário era perguntado
+  // antes do cadastro; hoje o convite vem depois da primeira leitura, em
+  // LembreteSheet.jsx). Aplicado assim que existe usuário real e a
+  // permissão já foi dada, nos dias de leitura escolhidos.
   async function applyPendingReminder() {
     const pending = getPendingReminder()
     if (!pending) return
@@ -2868,7 +2929,7 @@ export default function App() {
       // Já existe lembrete deste aparelho nesta conta (ajustado em Perfil
       // depois): não troca pelo horário antigo do onboarding.
       if (await getMyReminderSchedule()) { clearPendingReminder(); return }
-      await subscribeToPush({ hour: pending.hour, minute: pending.minute, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] })
+      await subscribeToPush({ hour: pending.hour, minute: pending.minute, days: reminderDaysFrom(await getWeeklyDays().catch(() => null)) })
       clearPendingReminder()
     } catch (err) {
       console.error('Failed to apply onboarding reminder', err)
@@ -3000,6 +3061,8 @@ export default function App() {
   // sem service worker registrado, serviceWorker.ready nunca resolve.
   function handleLogout() {
     clearPendingReminder()
+    clearTutorial()
+    setTutorialState(readTutorial())
     // logout() fica registrado em authStore até terminar: entrar com outra
     // conta nesses segundos espera por ele (ver waitForPendingLogout).
     logout(() => Promise.race([
@@ -3658,6 +3721,8 @@ export default function App() {
           <EntradaMoldura>
             <SignupScreen
               planId={pendingSignupAnswers.planId}
+              readingMinutes={pendingSignupAnswers.readingMinutes ?? 0}
+              days={pendingSignupAnswers.days ?? 0}
               onAuthenticated={handleAuthenticated}
               onBack={() => { setOnboardingDraft(pendingSignupAnswers); setPendingSignupAnswers(null) }}
               onGoLogin={() => { setAuthScreenForced(true); setPendingSignupAnswers(null) }}
@@ -3918,6 +3983,9 @@ export default function App() {
       onOpenTrilha={() => goToTab('trilha')}
       gamification={gamification}
       bell={isDesktop ? null : <NotificationBell variant="header" pendingCount={pendingSocialCount} onNavigate={navigateTo} lang={session.lang} />}
+      primeirosPassos={checklistVisible(tutorial)
+        ? <PrimeirosPassos tutorial={tutorial} lang={session.lang} onItem={handleChecklistItem} onHide={() => updateTutorial(st => ({ ...st, checklistHidden: true }))} />
+        : null}
     />,
     // Gamificação (handoff-gamificacao-43-46) — Sua Bíblia (G2), aberta
     // pelo cartão SUA BÍBLIA do Hoje. Tela empilhada sem barra de abas,
@@ -4329,6 +4397,29 @@ export default function App() {
   // ("barra de abas só em 41a") — só o hub (addStudy) mostra a barra;
   // todas as outras telas de Estudos (41b em diante) ficam empilhadas com
   // voltar, sem barra.
+  // Tutorial: o que aparece agora (um de cada vez).
+  const T = (k, vars) => t(`tutorialTx.${k}`, vars, session.lang)
+  const tutorialFree = !!authUser && tutorial.active && !profileOpen && !pendingCelebration && !studyBuilding && !reminderSheetOpen
+  const homeTourOn = tutorialFree && tutorial.tour === 'pending' && activeTab === 'home'
+  const readerTourOn = tutorialFree && tutorial.tour === 'done' && tutorial.reader === 'pending' && activeTab === 'journey' && journeyEntryMode === 'reading'
+  const screenTipId = tutorialFree && !homeTourOn && !readerTourOn && !(activeTab === 'journey' && journeyEntryMode === 'reading') ? tipFor(tutorial, activeTab) : null
+  const tourLabels = { count: T('tourCount'), skip: T('tourSkip'), back: T('tourBack'), next: T('tourNext'), done: T('tourDone') }
+  const homeTourSteps = (homeTourOn ? [
+    { title: T('homeWelcomeTitle'), body: T('homeWelcomeBody') },
+    { target: '[data-tour="today"] > *', title: T('homeTodayTitle'), body: T(hasPremium ? 'homeTodayBodyPremium' : 'homeTodayBody') },
+    { target: '[data-tour="progress"] > *', title: T('homeProgressTitle'), body: T('homeProgressBody') },
+    { target: '[data-tour="nav-routine"]', title: T('homePlanTitle'), body: T('homePlanBody') },
+    { target: '[data-tour="nav-journey"]', title: T('homeBibleTitle'), body: T('homeBibleBody') },
+    { target: '[data-tour="nav-notes"]', title: T('homeLibraryTitle'), body: T(hasPremium ? 'homeLibraryBodyPremium' : 'homeLibraryBody') },
+    { target: '[data-tour="nav-groups"]', title: T('homeCommunityTitle'), body: T(hasPremium ? 'homeCommunityBodyPremium' : 'homeCommunityBody') },
+    { title: T('homeEndTitle'), body: T('homeEndBody'), cta: T('homeEndCta'), later: T('homeEndLater') },
+  ] : [])
+  const readerTourSteps = (readerTourOn ? [
+    { title: T('readerStartTitle'), body: T('readerStartBody') },
+    { target: '[data-tour="reader-clock"]', title: T('readerClockTitle'), body: T('readerClockBody') },
+    { target: '[data-tour="reader-tools"]', title: T('readerToolsTitle'), body: T('readerToolsBody') },
+    { target: '[data-tour="reader-conclude"]', title: T('readerConcludeTitle'), body: T('readerConcludeBody') },
+  ] : [])
   const navHidden = immersiveReading || (activeTab === 'notes' && libraryPastRoot) || ['adjustPlan', 'readingOrganize', 'studyOrganize', 'metrics', 'metricsBlocks', 'aiSettings', 'contact', 'blockedPeople', 'applicationPhrases', 'suaBiblia', 'conquistas', 'familia', 'novaConquista', 'livroCompleto', 'trilha', 'mapaTrilha', 'novaParada', 'estante', 'selo', 'seuPlano', 'readingGoal', 'chapterRoom', 'sermonNote', 'verseNote', 'monthRecap', 'prayer', 'prayerRequestDetail', 'blessing', 'readingChoice', 'physicalReading', 'readingSummary', 'reflection', 'routineComplete', 'language', 'appearance', 'groupAdmin', 'createStudy', 'studyProposal', 'createAiStudy', 'studyProposalNew', 'groupPlanProposal', 'weeklySummaryNumbers', 'weeklySummaryText', 'weeklySummaryPrayerGroup', 'admin', 'groupMessages', 'publicStudies', 'studyDay', 'studyDayComplete', 'studyDetail', 'studyComplete', 'handsFree'].includes(activeTab)
   const isAdminScreen = activeTab === 'admin'
 
@@ -4474,6 +4565,26 @@ export default function App() {
       )}
       {studyBuilding && authUser && (
         <MontandoEstudo lang={session.lang} onCancel={studyBuilding.cancel} />
+      )}
+      {homeTourOn && (
+        <TourGuiado
+          key="tour-home" steps={homeTourSteps} labels={tourLabels}
+          onFinish={() => { updateTutorial(st => ({ ...st, tour: 'done' })); continueToday() }}
+          onSkip={() => updateTutorial(st => ({ ...st, tour: 'done' }))}
+        />
+      )}
+      {readerTourOn && (
+        <TourGuiado
+          key="tour-reader" steps={readerTourSteps} labels={tourLabels}
+          onFinish={() => updateTutorial(st => ({ ...st, reader: 'done' }))}
+          onSkip={() => updateTutorial(st => ({ ...st, reader: 'done' }))}
+        />
+      )}
+      {screenTipId && (
+        <DicaDeTela tipId={screenTipId} lang={session.lang} aboveNav={!navHidden && !isDesktop} onClose={() => updateTutorial(st => withTipSeen(st, screenTipId))} />
+      )}
+      {reminderSheetOpen && authUser && (
+        <LembreteSheet lang={session.lang} onChoose={chooseTutorialReminder} onClose={() => setReminderSheetOpen(false)} />
       )}
       {friendLink && authUser && (
         <FriendLinkSheet

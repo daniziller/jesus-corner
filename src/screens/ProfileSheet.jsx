@@ -425,6 +425,7 @@ export default function ProfileSheet({
 
         {/* Rodapé — Ajuda / Sair da conta (quadro 19a). */}
         <div style={s.footer}>
+          <button style={s.footerBtn} onClick={() => go('howToUse')}>{L('howToUseLabel')}</button>
           <button style={s.footerBtn} onClick={() => go('contact')}>{L('helpLabel')}</button>
           <button style={{ ...s.footerBtn, color: 'var(--bento-t3)' }} onClick={onLogout}>{L('logoutLabel')}</button>
         </div>

@@ -39,7 +39,7 @@ const pkg = JSON.parse(ler('package.json'))
 check('plugin de notificação local instalado e no Package.swift', [!!pkg.dependencies['@capacitor/local-notifications'], /CapacitorLocalNotifications/.test(ler('ios/App/CapApp-SPM/Package.swift'))], [true, true])
 const push = ler('src/notifications/pushStore.js')
 check('pushStore delega para a notificação local no iPhone', ['scheduleLocalReminder', 'cancelLocalReminder', 'getLocalReminderSchedule'].map(f => new RegExp(`if \\(isIOSApp\\(\\)\\) return ${f}`).test(push)), [true, true, true])
-check('onboarding e App usam a permissão do pushStore', [/await requestReminderPermission\(\)/.test(ler('src/screens/OnboardingFlow.jsx')), /await reminderPermissionGranted\(\)/.test(ler('src/App.jsx'))], [true, true])
+check('o convite do lembrete e o App usam a permissão do pushStore', [/await requestReminderPermission\(\)/.test(ler('src/App.jsx')), /await reminderPermissionGranted\(\)/.test(ler('src/App.jsx'))], [true, true])
 
 // buildLocalReminders sem o plugin nativo: lê a função do arquivo.
 const local = ler('src/notifications/localReminders.js')

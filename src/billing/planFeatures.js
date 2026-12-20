@@ -14,9 +14,10 @@
 // Hoje), que é Premium — a reflexão livre, sim, abre depois de cada
 // leitura para qualquer conta.
 //
-// 'goal' (2026-12-15): o plano de leitura com meta — a pessoa escolhe o
-// prazo e os dias, o app calcula a leitura de cada dia (MetaLeituraScreen,
-// MeuPlanoGratisScreen). O plano GUIADO continua no Premium.
+// 'goal': o plano de leitura — a pessoa escolhe o tempo por dia e os dias
+// da semana, o app calcula a leitura de cada dia e a previsão de término
+// (TempoLeituraScreen, MeuPlanoGratisScreen). O plano GUIADO continua no
+// Premium.
 //
 // Áudio (2026-12-15): saiu daqui. Desde a Bíblia em áudio (2026-12-09) o
 // fone da leitura e o modo Ouvir são só Premium (BibleListenProvider,

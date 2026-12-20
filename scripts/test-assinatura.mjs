@@ -66,7 +66,7 @@ check('nenhum texto do app fala em "Premium + IA"', JSON.stringify(STRINGS).matc
 
 // ── O onboarding diz o que é grátis e o que é Premium ───────────────────
 const fluxo = ler('src/screens/OnboardingFlow.jsx')
-check('"Grátis e Premium" vem logo antes do resultado', /'chooseStart', 'plans', 'result'\]/.test(fluxo), true)
+check('"Grátis e Premium" é a última parada antes do cadastro', /'chooseStart', 'plans'\]/.test(fluxo), true)
 check('o passo novo é contado no funil do admin', /'chooseStart', 'plans', 'result'/.test(ler('api/track-onboarding-event.js')), true)
 const planos = ler('src/screens/OnboardingPlans.jsx')
 check('a tela do onboarding usa a mesma lista e o mesmo preço da assinatura', [/FREE_FEATURES/.test(planos), /PREMIUM_FEATURES/.test(planos), /paidPlanCents\(currency, 'year'\)/.test(planos), /currencyForCountry/.test(planos)], [true, true, true, true])
