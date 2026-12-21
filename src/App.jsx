@@ -4077,15 +4077,6 @@ export default function App() {
     setJourneyResumeSessionId(target.session.id)
   }
 
-  if (!bootstrapped) {
-    return (
-      <>
-        <SplashScreen />
-        <Analytics />
-      </>
-    )
-  }
-
   // Plano por tema com tempo de leitura: os textos de hoje saem sozinhos
   // ("os próximos por ler que cabem no tempo"). Sem gravar, a lista andava
   // a cada texto lido e sempre sobrava um por ler — a leitura do dia nunca
@@ -4099,6 +4090,15 @@ export default function App() {
     chooseThemeTexts(readingAltPlan.planId, keys)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUser?.id, readingAltPlan, dailyRoutine, themePlans, stepMinutes, todayKey])
+
+  if (!bootstrapped) {
+    return (
+      <>
+        <SplashScreen />
+        <Analytics />
+      </>
+    )
+  }
 
   if (offlineAtStart) {
     return <OfflineScreen onRetry={() => window.location.reload()} />

@@ -94,5 +94,16 @@ check('painel devolve entrada e dias', /drop function if exists public\.get_grou
 check('"já leram" só quem respondeu', /group_reading_prefs -> target_group_id::text ->> 'separate'/.test(sql.slice(sql.indexOf('group_chapter_room_stats'))), true)
 check('nada para anon', (sql.match(/from public, anon;/g) ?? []).length, 6)
 
+// ── Nenhum hook depois do primeiro return da tela (React #310) ─────────
+// O App devolve a tela de abertura enquanto carrega; um hook depois desse
+// return roda só em algumas renderizações e o app quebra ao entrar.
+{
+  const corpo = app.slice(app.indexOf('export default function App('))
+  const depois = corpo.slice(corpo.indexOf('\n  if (!bootstrapped) {'))
+  const fim = depois.indexOf('\n}\n')
+  const hooks = (depois.slice(0, fim).match(/\n  (?:const [^=\n]+= )?use[A-Z]\w*\(/g) ?? [])
+  check('nenhum hook depois do primeiro return do App', hooks, [])
+}
+
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')
