@@ -19,6 +19,7 @@ import { downloadCsvRows } from '../admin/csv'
 import AccountsCard from '../admin/AccountsCard'
 import CampaignsSection from '../admin/CampaignsSection'
 import RecentSection from '../admin/RecentSection'
+import LiveCard from '../admin/LiveCard'
 import ActivitySection from '../admin/ActivitySection'
 import OnboardingSection from '../admin/OnboardingSection'
 import AiCostSection from '../admin/AiCostSection'
@@ -287,6 +288,8 @@ function OverviewMobile({ lang, session, onOpenAlerts }) {
           <p style={styles.chipSubMuted}>{M('trialsConvert', { pct: subscriptions.trialConversionPct ?? '—' }, lang)}</p>
           <p style={styles.chipSubMuted}>{M('totalSuffix', undefined, lang)}</p>
         </div>
+
+        <LiveCard lang={lang} compact />
 
         <AccountsCard lang={lang} accounts={metrics.accounts} paid={metrics.paid} origin={metrics.origin} compact />
 

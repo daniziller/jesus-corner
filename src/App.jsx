@@ -196,7 +196,7 @@ import { getPendingFriendRequestsCount, sendFriendRequestByUserId } from './frie
 import { getMyProfile } from './profile/profileStore'
 import { getMySubscription, isPremiumActive } from './billing/subscriptionStore'
 import { resolveEntitlement } from './billing/entitlement'
-import { recordAccountPlatform } from './analytics/accountPlatform'
+import { recordAccountPlatform, recordPresence, PRESENCE_INTERVAL_MS } from './analytics/accountPlatform'
 import { applyPendingTrialAndLoad, trialEndSeen, markTrialEndSeen, savePendingTrial, clearPendingTrial } from './billing/trialStore'
 import { checkAdminRole } from './admin/adminStore'
 import { applyPendingInvite } from './invites/inviteStore'
@@ -2113,6 +2113,8 @@ export default function App() {
   useEffect(() => {
     if (authUser?.id) recordAccountPlatform(authUser.id)
   }, [authUser?.id])
+  // …e, com o app na frente, um sinal a cada 2 min: é o "online agora" do painel.
+  useAtualizarSozinho(() => recordPresence(authUser?.id), { intervalMs: PRESENCE_INTERVAL_MS, enabled: !!authUser?.id })
 
   // Gamificação — na primeira abertura depois da atualização, a migração
   // retroativa silenciosa (tudo que a pessoa já tem vira ganho e já

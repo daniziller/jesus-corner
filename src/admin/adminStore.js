@@ -37,6 +37,11 @@ export async function getAdminRecent() {
   return authorizedPost('/api/admin/recent')
 }
 
+// "Agora": quantas pessoas estão online e os últimos cadastros.
+export async function getAdminLive() {
+  return authorizedPost('/api/admin/live')
+}
+
 // Quem usou o app: hoje (1), em 7 ou em 30 dias.
 export async function getAdminActivity({ days = 7 } = {}) {
   return authorizedPost('/api/admin/activity', { days })
