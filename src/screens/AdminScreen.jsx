@@ -31,6 +31,7 @@ import { downloadCsvRows } from '../admin/csv'
 import AccountsCard from '../admin/AccountsCard'
 import CampaignsSection from '../admin/CampaignsSection'
 import RecentSection from '../admin/RecentSection'
+import LiveCard from '../admin/LiveCard'
 import ActivitySection from '../admin/ActivitySection'
 import OnboardingSection from '../admin/OnboardingSection'
 import AiCostSection from '../admin/AiCostSection'
@@ -275,6 +276,9 @@ function OverviewSection({ lang, onNavigate }) {
       />
 
       <div style={styles.grid12}>
+        <div style={{ gridColumn: 'span 12' }}>
+          <LiveCard lang={lang} />
+        </div>
         <div style={{ gridColumn: 'span 3' }}>
           <div style={styles.darkStatCard}>
             <p style={styles.darkStatLabel}>{t('admin.overview.activeSubscribers', undefined, lang)}</p>
