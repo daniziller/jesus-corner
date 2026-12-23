@@ -24,7 +24,7 @@ import {
   Highlighter, Share2, Pencil, SlidersHorizontal, Plus, Minus,
   Play, Pause, AudioLines, MoreVertical, MoreHorizontal, Copy, AlignLeft, Ticket,
   Bookmark, Upload, FileText, Info, List, Mic, ArrowDown, CircleAlert, Square, Clock, GripVertical, Camera, UserMinus,
-  SkipForward, SkipBack, RotateCcw, RotateCw, Headphones, Ban,
+  SkipForward, SkipBack, RotateCcw, RotateCw, Headphones, Ban, Smartphone,
 } from 'lucide-react'
 
 // A versão de lucide-react instalada (1.23.0) não inclui o ícone do
@@ -64,7 +64,7 @@ const REGISTRY = {
   Highlighter, Share2, Pencil, SlidersHorizontal, Plus, Minus,
   Play, Pause, AudioLines, MoreVertical, MoreHorizontal, Copy, AlignLeft, Ticket,
   Bookmark, Upload, FileText, Info, List, Mic, ArrowDown, CircleAlert, Square, Clock, GripVertical, Camera, UserMinus,
-  SkipForward, SkipBack, RotateCcw, RotateCw, Headphones, Ban,
+  SkipForward, SkipBack, RotateCcw, RotateCw, Headphones, Ban, Smartphone,
   Instagram,
 }
 
