@@ -139,13 +139,13 @@ export async function getCampaignContacts() {
   return authorizedPost('/api/admin/campaigns', { op: 'contacts' })
 }
 
-export async function createCampaignLink({ name, code }) {
+export async function createCampaignLink({ name, code, channels = false }) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('not_authenticated')
   const res = await fetch(apiUrl('/api/admin/campaigns'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ op: 'create', name, code }),
+    body: JSON.stringify({ op: 'create', name, code, channels }),
   })
   const body = await res.json().catch(() => ({}))
   // 400 traz o motivo (invalid_name | invalid_code | invalid_taken) para a tela.

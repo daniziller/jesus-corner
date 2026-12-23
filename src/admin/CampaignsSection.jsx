@@ -18,7 +18,7 @@ import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { downloadCsvRows } from './csv'
 import { getCampaignReport, createCampaignLink, archiveCampaignLink, getCampaignContacts } from './adminStore'
-import { PERIODS, NAME_MAX, UNKNOWN_CODE, normalizeCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, storeLink, reportCsvRows, dailyCsvRows, contactsCsvRows, revenuePlans } from './campaignMath'
+import { PERIODS, NAME_MAX, UNKNOWN_CODE, normalizeCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, storeLink, channelCodes, CHANNEL_CODE_MAX, reportCsvRows, dailyCsvRows, contactsCsvRows, revenuePlans } from './campaignMath'
 
 const FONT = 'var(--font-bento)'
 const DEFAULT_API = { getCampaignReport, createCampaignLink, archiveCampaignLink, getCampaignContacts }
@@ -51,6 +51,9 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   const [view, setView] = useState('ads')
   const [currencyPick, setCurrencyPick] = useState('')
   const [dayLimit, setDayLimit] = useState(DAY_PAGE)
+  // Anúncios por rede começam abertos (com uma linha por rede embaixo).
+  const [closed, setClosed] = useState(() => new Set())
+  const toggleOpen = code => setClosed(prev => { const next = new Set(prev); if (next.has(code)) next.delete(code); else next.add(code); return next })
 
   // Só a resposta do último pedido vale (trocar de período rápido deixava
   // o botão em "7 d" com os números de 90 d).
@@ -69,7 +72,8 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   const unknown = report?.unknown
   const currencies = report?.currencies?.length ? report.currencies : ['brl']
   const currency = currencies.includes(currencyPick) ? currencyPick : currencies[0]
-  const names = useMemo(() => new Map((report?.rows ?? []).map(r => [r.code, r])), [report])
+  // Inclui os códigos das redes (para a vista por dia e para não repetir código ao criar).
+  const names = useMemo(() => new Map((report?.rows ?? []).flatMap(r => [r, ...(r.channels ?? []).map(ch => ({ ...ch, archived: r.archived }))]).map(r => [r.code, r])), [report])
   const dayRows = useMemo(() => (report?.daily ?? []).filter(d => d.code === UNKNOWN_CODE || (names.has(d.code) && (showArchived || !names.get(d.code).archived))), [report, names, showArchived])
 
   const activeGroup = GROUPS.find(g => g.key === group)
@@ -91,6 +95,7 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   // Os rótulos das planilhas (todas as colunas, não só o bloco aberto).
   const csvLabels = () => ({
     code: C('csvCode'), name: C('csvName'), link: C('csvLink'), day: C('csvDay'), unknown: C('unknownName'),
+    channel: C('csvChannel'), allChannels: C('allChannels'), channelName: ch => C(`channel.${ch}`),
     ...Object.fromEntries(['visits', 'signupStarts', 'signups', 'firstOpens', 'day3', 'day7', 'trials', 'subsMonthly', 'subsAnnual', 'renewals', 'cancels', 'refunds', 'linked', 'trialToPaid', 'paid'].map(k => [k, C(`col.${k}`)])),
     received: (plan, cur) => `${C('money.received', { plan: C(`plan.${plan}`) })} (${cur})`,
     refunded: (plan, cur) => `${C('money.refunded', { plan: C(`plan.${plan}`) })} (${cur})`,
@@ -123,9 +128,15 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   const tableRows = view === 'days'
     ? dayRows.slice(0, dayLimit).map(d => ({ id: `${d.day}|${d.code}`, row: d, day: d.day, ad: d.code === UNKNOWN_CODE ? null : names.get(d.code) }))
     : [
-      ...rows.map(r => ({ id: r.code, row: r, ad: r })),
+      ...rows.flatMap(r => [
+        { id: r.code, row: r, ad: r },
+        ...(r.channels && !closed.has(r.code) ? r.channels.map(ch => ({ id: `${r.code}|${ch.code}`, row: ch, ad: ch, sub: true })) : []),
+      ]),
       ...(hasUnknown ? [{ id: 'unknown', row: unknown, ad: null }] : []),
     ]
+  const adCell = (ad, sub) => (sub
+    ? <ChannelCell row={ad} C={C} copied={copied === ad.code} onCopy={() => copy(ad.link, ad.code)} copiedStore={copied === `${ad.code}-lojas`} onCopyStore={() => copy(storeLink(ad.code), `${ad.code}-lojas`)} />
+    : <AdCell row={ad} C={C} copied={copied === ad.code} onCopy={() => copy(ad.link, ad.code)} copiedStore={copied === `${ad.code}-lojas`} onCopyStore={() => copy(storeLink(ad.code), `${ad.code}-lojas`)} onArchive={() => toggleArchive(ad)} open={!closed.has(ad.code)} onToggle={() => toggleOpen(ad.code)} />)
   const grid = { gridTemplateColumns: `${view === 'days' ? '84px ' : ''}minmax(0, 1fr) repeat(${columns.length}, ${columns.length > 4 ? 84 : 104}px)` }
 
   return (
@@ -212,12 +223,12 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
               <p style={s.hint}>{C('emptyDays')}</p>
             ) : compact ? (
               <div style={{ display: 'flex', flexDirection: 'column' }} data-celular="">
-                {tableRows.map(({ id, row, ad, day }, i) => (
-                  <div key={id} style={{ ...s.mRow, ...(i === 0 ? { borderTop: 'none', paddingTop: 8 } : null), ...(ad?.archived ? { opacity: 0.55 } : null) }}>
+                {tableRows.map(({ id, row, ad, day, sub }, i) => (
+                  <div key={id} style={{ ...s.mRow, ...(i === 0 ? { borderTop: 'none', paddingTop: 8 } : null), ...(sub ? s.subRow : null), ...(ad?.archived ? { opacity: 0.55 } : null) }}>
                     {day && <p style={s.dayTag}>{df(day)}</p>}
                     {!ad ? <UnknownCell C={C} /> : view === 'days'
-                      ? <div style={s.adTop}><span style={s.code}>{ad.code}</span><span style={s.adName}>{ad.name}</span></div>
-                      : <AdCell row={ad} C={C} copied={copied === ad.code} onCopy={() => copy(ad.link, ad.code)} copiedStore={copied === `${ad.code}-lojas`} onCopyStore={() => copy(storeLink(ad.code), `${ad.code}-lojas`)} onArchive={() => toggleArchive(ad)} />}
+                      ? <div style={s.adTop}><span style={s.code}>{ad.code}</span><span style={s.adName}>{ad.name}</span>{ad.channel && <span style={s.channelTag}>{C(`channel.${ad.channel}`)}</span>}</div>
+                      : adCell(ad, sub)}
                     <div style={{ ...s.mNums, gridTemplateColumns: `repeat(${columns.length > 4 ? 3 : columns.length === 3 ? 3 : 2}, minmax(0, 1fr))` }}>
                       {columns.map(col => (
                         <div key={col.key} style={s.mNum}>
@@ -236,13 +247,13 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
                   <span role="columnheader" style={s.th}>{C('colAd')}</span>
                   {columns.map(col => <span key={col.key} role="columnheader" style={{ ...s.th, textAlign: 'right' }}>{col.label}</span>)}
                 </div>
-                {tableRows.map(({ id, row, ad, day }) => (
-                  <div key={id} role="row" style={{ ...s.tRow, ...grid, ...(ad?.archived ? { opacity: 0.55 } : null) }} data-linha={id}>
+                {tableRows.map(({ id, row, ad, day, sub }) => (
+                  <div key={id} role="row" style={{ ...s.tRow, ...grid, ...(sub ? s.subRow : null), ...(ad?.archived ? { opacity: 0.55 } : null) }} data-linha={id}>
                     {day && <span role="cell" style={s.dayCell}>{df(day)}</span>}
                     <span role="cell" style={{ minWidth: 0 }}>
                       {!ad ? <UnknownCell C={C} /> : view === 'days'
-                        ? <div style={s.adTop}><span style={s.code}>{ad.code}</span><span style={s.adName}>{ad.name}</span></div>
-                        : <AdCell row={ad} C={C} copied={copied === ad.code} onCopy={() => copy(ad.link, ad.code)} copiedStore={copied === `${ad.code}-lojas`} onCopyStore={() => copy(storeLink(ad.code), `${ad.code}-lojas`)} onArchive={() => toggleArchive(ad)} />}
+                        ? <div style={s.adTop}><span style={s.code}>{ad.code}</span><span style={s.adName}>{ad.name}</span>{ad.channel && <span style={s.channelTag}>{C(`channel.${ad.channel}`)}</span>}</div>
+                        : adCell(ad, sub)}
                     </span>
                     {columns.map(col => (
                       <span key={col.key} role="cell" style={{ ...s.td, ...(col.strong?.(row) ? { color: 'var(--bento-accent)' } : null) }}>
@@ -280,7 +291,7 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
       {creating && (
         <CreateLinkDialog
           C={C}
-          existingCodes={(report?.rows ?? []).map(r => r.code)}
+          existingCodes={[...names.keys()]}
           create={api.createCampaignLink}
           onCopy={copy}
           copied={copied}
@@ -358,7 +369,29 @@ function ContactsCard({ C, api, compact, canSee }) {
   )
 }
 
-function AdCell({ row, C, copied, onCopy, copiedStore, onCopyStore, onArchive }) {
+function AdCell({ row, C, copied, onCopy, copiedStore, onCopyStore, onArchive, open, onToggle }) {
+  if (row.channels) {
+    // Anúncio por rede: os links ficam em cada rede (linhas de baixo).
+    return (
+      <div style={{ minWidth: 0 }}>
+        <div style={s.adTop}>
+          <span style={s.code}>{row.code}</span>
+          <span style={s.adName}>{row.name}</span>
+          {row.archived && <span style={s.archivedTag}>{C('archivedTag')}</span>}
+        </div>
+        <div style={s.adLinkRow}>
+          <button type="button" style={s.miniBtn} onClick={onToggle} aria-expanded={open} aria-label={C(open ? 'channelsHideAria' : 'channelsShowAria', { code: row.code })}>
+            <AppIcon name={open ? 'ChevronUp' : 'ChevronDown'} size={12} color="var(--bento-t3)" />
+            {C('channelsCount', { n: row.channels.filter(ch => ch.channel !== 'other').length })}
+          </button>
+          <button type="button" style={s.miniBtn} onClick={onArchive} aria-label={C(row.archived ? 'restoreAria' : 'archiveAria', { code: row.code })}>
+            <AppIcon name={row.archived ? 'ArchiveRestore' : 'Archive'} size={12} color="var(--bento-t3)" />
+            {row.archived ? C('restore') : C('archive')}
+          </button>
+        </div>
+      </div>
+    )
+  }
   return (
     <div style={{ minWidth: 0 }}>
       <div style={s.adTop}>
@@ -385,18 +418,45 @@ function AdCell({ row, C, copied, onCopy, copiedStore, onCopyStore, onArchive })
   )
 }
 
+// Uma rede de um anúncio por rede: o link do site e o das lojas dela.
+// 'other' = alguém usou o código do anúncio em si (sem rede).
+function ChannelCell({ row, C, copied, onCopy, copiedStore, onCopyStore }) {
+  return (
+    <div style={{ minWidth: 0, paddingLeft: 14, borderLeft: '2px solid var(--bento-line)' }}>
+      <div style={s.adTop}>
+        <span style={s.channelTag}>{C(`channel.${row.channel}`)}</span>
+        <span style={{ ...s.code, background: 'var(--bento-line)', color: 'var(--bento-t2)' }}>{row.code}</span>
+      </div>
+      {row.channel !== 'other' && (
+        <div style={s.adLinkRow}>
+          <button type="button" style={s.miniBtn} onClick={onCopy} aria-label={C('copyAria', { code: row.code })}>
+            <AppIcon name={copied ? 'Check' : 'Copy'} size={12} color={copied ? '#2E8B57' : 'var(--bento-t3)'} />
+            {copied ? C('copied') : C('copySite')}
+          </button>
+          <button type="button" style={s.miniBtn} onClick={onCopyStore} aria-label={C('copyStoreAria', { code: row.code })}>
+            <AppIcon name={copiedStore ? 'Check' : 'Smartphone'} size={12} color={copiedStore ? '#2E8B57' : 'var(--bento-t3)'} />
+            {copiedStore ? C('copied') : C('copyStore')}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // "Criar link": nome do anúncio + código (sugerido pelo nome até a pessoa
 // mexer nele). Depois de criado, mostra o link pronto para copiar.
 function CreateLinkDialog({ C, existingCodes, create, onCopy, copied, onClose }) {
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [touched, setTouched] = useState(false)
+  const [byChannel, setByChannel] = useState(true)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [done, setDone] = useState(null)
 
-  const effectiveCode = touched ? code : suggestCode(name, existingCodes)
-  const check = validateLink({ name, code: effectiveCode }, existingCodes)
+  const suggested = suggestCode(name, existingCodes.flatMap(c => [c, ...channelCodes(c).map(k => k.code)]))
+  const effectiveCode = (touched ? code : suggested).slice(0, byChannel ? CHANNEL_CODE_MAX : 12)
+  const check = validateLink({ name, code: effectiveCode, channels: byChannel }, existingCodes)
   const preview = campaignLink(effectiveCode || 'CODIGO')
 
   async function submit(e) {
@@ -404,7 +464,7 @@ function CreateLinkDialog({ C, existingCodes, create, onCopy, copied, onClose })
     if (check !== 'ok') { setProblem(check); return }
     setBusy(true); setProblem('')
     try {
-      const link = await create({ name: cleanName(name), code: effectiveCode })
+      const link = await create({ name: cleanName(name), code: effectiveCode, channels: byChannel })
       setDone(link)
     } catch (err) {
       const reason = String(err?.message ?? '').replace('invalid_', '')
@@ -420,7 +480,29 @@ function CreateLinkDialog({ C, existingCodes, create, onCopy, copied, onClose })
           <button type="button" style={s.closeBtn} onClick={() => onClose(Boolean(done))} aria-label={C('close')}><AppIcon name="X" size={16} color="var(--bento-t2)" /></button>
         </div>
 
-        {done ? (
+        {done?.channels ? (
+          <>
+            <p style={s.dialogText}>{C('createdChannelsText', { name: done.name })}</p>
+            {done.channels.map(ch => (
+              <div key={ch.code} style={{ ...s.linkBox, background: 'var(--bento-line)' }} data-rede={ch.channel}>
+                <span style={{ ...s.linkBoxLabel, color: 'var(--bento-t4)' }}>{C(`channel.${ch.channel}`)}</span>
+                <span style={{ ...s.linkBoxText, color: 'var(--bento-ink)', fontSize: 11.5 }}>{ch.url}</span>
+                <span style={{ ...s.linkBoxText, color: 'var(--bento-ink)', fontSize: 11.5 }}>{storeLink(ch.code)}</span>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button type="button" style={{ ...s.miniBtn, background: 'var(--bento-card)' }} onClick={() => onCopy(ch.url, ch.code)}>
+                    <AppIcon name={copied === ch.code ? 'Check' : 'Copy'} size={12} color={copied === ch.code ? '#2E8B57' : 'var(--bento-t3)'} />
+                    {copied === ch.code ? C('copied') : C('copySite')}
+                  </button>
+                  <button type="button" style={{ ...s.miniBtn, background: 'var(--bento-card)' }} onClick={() => onCopy(storeLink(ch.code), `${ch.code}-lojas`)}>
+                    <AppIcon name={copied === `${ch.code}-lojas` ? 'Check' : 'Smartphone'} size={12} color={copied === `${ch.code}-lojas` ? '#2E8B57' : 'var(--bento-t3)'} />
+                    {copied === `${ch.code}-lojas` ? C('copied') : C('copyStore')}
+                  </button>
+                </div>
+              </div>
+            ))}
+            <p style={s.dialogHint}>{C('createdChannelsHint')}</p>
+          </>
+        ) : done ? (
           <>
             <p style={s.dialogText}>{C('createdText', { name: done.name })}</p>
             <div style={s.linkBox}>
@@ -459,12 +541,21 @@ function CreateLinkDialog({ C, existingCodes, create, onCopy, copied, onClose })
             </label>
             <label style={s.field}>
               <span style={s.fieldLabel}>{C('codeLabel')}</span>
-              <input style={{ ...s.input, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: 1 }} value={effectiveCode} maxLength={12} placeholder="VD01" onChange={e => { setTouched(true); setCode(normalizeCode(e.target.value)); setProblem('') }} />
-              <span style={s.fieldHint}>{C('codeHint')}</span>
+              <input style={{ ...s.input, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: 1 }} value={effectiveCode} maxLength={byChannel ? CHANNEL_CODE_MAX : 12} placeholder="VD01" onChange={e => { setTouched(true); setCode(normalizeCode(e.target.value)); setProblem('') }} />
+              <span style={s.fieldHint}>{byChannel ? C('codeHintChannels') : C('codeHint')}</span>
+            </label>
+            <label style={s.checkRow}>
+              <input type="checkbox" checked={byChannel} onChange={e => { setByChannel(e.target.checked); setProblem('') }} />
+              <span>
+                <span style={s.fieldLabel}>{C('byChannelLabel')}</span>
+                <span style={{ ...s.fieldHint, display: 'block' }}>{C('byChannelHint')}</span>
+              </span>
             </label>
             <div style={s.linkBox}>
               <span style={s.linkBoxLabel}>{C('previewLabel')}</span>
-              <span style={s.linkBoxText}>{preview}</span>
+              {byChannel
+                ? channelCodes(effectiveCode || 'CODIGO').map(k => <span key={k.channel} style={s.linkBoxText}>{C(`channel.${k.channel}`)}: {campaignLink(k.code)}</span>)
+                : <span style={s.linkBoxText}>{preview}</span>}
             </div>
             {problem && <p style={s.error}>{C(`problem.${problem}`)}</p>}
             <div style={s.dialogActions}>
@@ -522,6 +613,9 @@ const s = {
   td:          { font: `800 15px/1 ${FONT}`, color: 'var(--bento-ink)', textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 },
   tdSub:       { font: `600 10.5px/1 ${FONT}`, color: 'var(--bento-t4)' },
   adTop:       { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 },
+  subRow:      { borderTop: '1px dashed var(--bento-line)', padding: '9px 0' },
+  channelTag:  { flexShrink: 0, borderRadius: 7, background: 'rgba(212,160,23,.16)', padding: '4px 8px', font: `800 10.5px/1 ${FONT}`, color: 'var(--bento-ink)' },
+  checkRow:    { display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' },
   code:        { flexShrink: 0, borderRadius: 7, background: 'var(--bento-ink)', padding: '4px 7px', font: '700 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: '.5px', color: '#fff' },
   adName:      { font: `700 13.5px/1.2 ${FONT}`, color: 'var(--bento-ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   archivedTag: { flexShrink: 0, borderRadius: 999, background: 'var(--bento-line)', padding: '3px 8px', font: `700 9.5px/1 ${FONT}`, textTransform: 'uppercase', letterSpacing: '.4px', color: 'var(--bento-t3)' },

@@ -12,8 +12,9 @@
 //   'report'  { days: 7|30|90|0 }      -> { rows, totals, unknown, daily, currencies, days, role }
 //             rows/totals: por anúncio; unknown: origem não identificada;
 //             daily: uma linha por dia e por anúncio
-//   'create'  { name, code }           -> { link }
-//   'archive' { code, archived: bool } -> { ok }
+//   'create'  { name, code, channels } -> { link } — com channels: true, cria
+//             também um código por rede (Meta, TikTok, Web; migração 0126)
+//   'archive' { code, archived: bool } -> { ok } — arquiva as redes junto
 //   'contacts'                         -> { contacts } — contato publicitário:
 //             nome, e-mail e telefone SÓ de quem autorizou esse contato; só
 //             admin e CAMPAIGN_CONTACT_VIEWER_EMAILS (canSeeAdContacts)
@@ -22,7 +23,7 @@ import { requireCampaignAccess, canSeeAdContacts } from '../_lib/adminAuth.js'
 import { listAllUsers } from '../_lib/adminUsers.js'
 import { fetchAllPaged } from '../_lib/paged.js'
 import { brazilToday } from '../_lib/brazilDay.js'
-import { TRACK_DAYS, daysBetween, PERIODS, normalizeCode, cleanName, validateLink, campaignLink, sinceDay, buildReport, brazilDay, buildContacts, AD_CONTACT_PURPOSES } from '../../src/admin/campaignMath.js'
+import { TRACK_DAYS, daysBetween, PERIODS, normalizeCode, isValidCode, cleanName, validateLink, campaignLink, channelCodes, sinceDay, buildReport, brazilDay, buildContacts, AD_CONTACT_PURPOSES } from '../../src/admin/campaignMath.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
@@ -32,7 +33,7 @@ async function report(days) {
   const sinceIso = since ? `${since}T03:00:00Z` : null // meia-noite de Brasília
 
   const [linksRes, dailyRes, originsRes, eventsRes, signupsRes, trialsRes] = await Promise.all([
-    supabaseAdmin.from('campaign_links').select('code, name, created_at, archived_at').order('created_at', { ascending: false }).limit(500),
+    supabaseAdmin.from('campaign_links').select('code, name, created_at, archived_at, parent_code, channel').order('created_at', { ascending: false }).limit(2000),
     fetchAllPaged(supabaseAdmin, 'campaign_daily', 'code, day, visits, signups, signup_starts, first_opens, day3, day7, trials, subs_monthly, subs_annual', { apply: q => (since ? q.gte('day', since) : q), order: ['code', 'day'] }),
     // Todas as contas com código (quem autorizou), não só as do período:
     // uma renovação de hoje pode ser de quem se cadastrou meses atrás.
@@ -143,20 +144,33 @@ export default async function handler(req, res) {
     if (op === 'create') {
       const name = cleanName(body.name)
       const code = normalizeCode(body.code)
-      const { data: existing, error: listErr } = await supabaseAdmin.from('campaign_links').select('code').limit(1000)
+      const channels = body.channels === true
+      const { data: existing, error: listErr } = await supabaseAdmin.from('campaign_links').select('code').limit(5000)
       if (listErr) throw new Error(listErr.message)
-      const problem = validateLink({ name, code }, (existing ?? []).map(l => l.code))
+      const problem = validateLink({ name, code, channels }, (existing ?? []).map(l => l.code))
       if (problem !== 'ok') return res.status(400).json({ error: `invalid_${problem}` })
       const { error } = await supabaseAdmin.from('campaign_links').insert({ code, name, created_by: caller.id })
       // Duas pessoas criando o mesmo código ao mesmo tempo: a chave primária decide.
       if (error?.code === '23505') return res.status(400).json({ error: 'invalid_taken' })
       if (error) throw new Error(error.message)
-      return res.status(200).json({ link: { code, name, url: campaignLink(code) } })
+      if (!channels) return res.status(200).json({ link: { code, name, url: campaignLink(code) } })
+      // As redes num único insert (entram as três ou nenhuma). Se falhar, o
+      // anúncio sem as redes não fica pela metade: sai também.
+      const kids = channelCodes(code)
+      const { error: kidsErr } = await supabaseAdmin.from('campaign_links').insert(kids.map(k => ({ code: k.code, name, created_by: caller.id, parent_code: code, channel: k.channel })))
+      if (kidsErr) {
+        await supabaseAdmin.from('campaign_links').delete().eq('code', code)
+        if (kidsErr.code === '23505') return res.status(400).json({ error: 'invalid_taken' })
+        throw new Error(kidsErr.message)
+      }
+      return res.status(200).json({ link: { code, name, url: campaignLink(code), channels: kids.map(k => ({ ...k, url: campaignLink(k.code) })) } })
     }
 
     if (op === 'archive') {
       const code = normalizeCode(body.code)
-      const { error } = await supabaseAdmin.from('campaign_links').update({ archived_at: body.archived === false ? null : new Date().toISOString() }).eq('code', code)
+      if (!isValidCode(code)) return res.status(400).json({ error: 'invalid_code' })
+      // O anúncio e as redes dele, juntos.
+      const { error } = await supabaseAdmin.from('campaign_links').update({ archived_at: body.archived === false ? null : new Date().toISOString() }).or(`code.eq.${code},parent_code.eq.${code}`)
       if (error) throw new Error(error.message)
       return res.status(200).json({ ok: true })
     }
