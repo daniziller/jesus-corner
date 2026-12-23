@@ -1,7 +1,8 @@
 // dev/marketingExemplo.js — números de exemplo da aba Marketing, montados
 // pela mesma regra do servidor (api/_lib/marketingView.js). Usado por
 // dev/marketing.jsx e dev/painel-agencia.jsx (só desenvolvimento).
-import { buildMarketing } from '../api/_lib/marketingView.js'
+import { buildMarketing, brDay, MARKETING_PERIODS } from '../api/_lib/marketingView.js'
+import { resolvePeriod } from '../src/admin/periodMath.js'
 
 const estado = new URLSearchParams(window.location.search).get('estado') ?? 'exemplo'
 const now = new Date()
@@ -9,7 +10,7 @@ const DAY = 86400000
 
 // Base de exemplo, sempre a mesma (sem Math.random): ~6 contas por dia em
 // 120 dias, metade volta no dia seguinte, menos com o tempo.
-function exemplo(days) {
+function exemplo(period) {
   const users = [], origins = [], activity = [], trials = [], subs = [], funnelEvents = []
   let n = 0
   for (let d = 120; d >= 0; d--) {
@@ -33,9 +34,13 @@ function exemplo(days) {
       if (n % 10 < 1) funnelEvents.push({ session_id: `s${n}`, step: 'checkout_started', created_at: created.toISOString() })
     }
   }
-  return buildMarketing({ users, origins, activity, funnelEvents, trials, subs, now, days })
+  return buildMarketing({ users, origins, activity, funnelEvents, trials, subs, now, period })
 }
 
-export const fetchMarketing = ({ days }) => (estado === 'erro' ? Promise.reject(new Error('x'))
-  : Promise.resolve(estado === 'vazio' ? buildMarketing({ now, days }) : exemplo(days)))
+// body: { days } | { period: 'month' } | { from, to } — como o servidor (api/admin/marketing.js).
+export const fetchMarketing = body => {
+  const period = resolvePeriod(body, brDay(now.getTime()), { presets: MARKETING_PERIODS })
+  return estado === 'erro' ? Promise.reject(new Error('x'))
+    : Promise.resolve(estado === 'vazio' ? buildMarketing({ now, period }) : exemplo(period))
+}
 

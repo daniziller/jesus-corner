@@ -9,7 +9,9 @@
 // tem regra de acesso própria.
 //
 // POST { op }
-//   'report'  { days: 7|30|90|0 }      -> { rows, totals, unknown, daily, currencies, days, role }
+//   'report'  { days: 7|30|90|0 } | { period: 'month' } | { from, to }
+//             -> { rows, totals, unknown, daily, currencies, days, period, role }
+//             (período: src/admin/periodMath.js)
 //             só contagens: os valores em dinheiro saem (withoutMoney)
 //             rows/totals: por anúncio; unknown: origem não identificada;
 //             daily: uma linha por dia e por anúncio
@@ -24,22 +26,23 @@ import { requireCampaignAccess, canSeeAdContacts } from '../_lib/adminAuth.js'
 import { listAllUsers } from '../_lib/adminUsers.js'
 import { fetchAllPaged } from '../_lib/paged.js'
 import { brazilToday } from '../_lib/brazilDay.js'
-import { TRACK_DAYS, daysBetween, PERIODS, normalizeCode, isValidCode, cleanName, validateLink, campaignLink, channelCodes, sinceDay, buildReport, withoutMoney, brazilDay, buildContacts, AD_CONTACT_PURPOSES } from '../../src/admin/campaignMath.js'
+import { resolvePeriod, addDays } from '../../src/admin/periodMath.js'
+import { TRACK_DAYS, daysBetween, PERIODS, normalizeCode, isValidCode, cleanName, validateLink, campaignLink, channelCodes, buildReport, withoutMoney, brazilDay, buildContacts, AD_CONTACT_PURPOSES } from '../../src/admin/campaignMath.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
-async function report(days) {
-  const { dateKey: todayKey } = brazilToday()
-  const since = sinceDay(days, todayKey)
+// period: { since, until } (dias de Brasília, inclusive; null = sem limite).
+async function report({ since, until }) {
   const sinceIso = since ? `${since}T03:00:00Z` : null // meia-noite de Brasília
+  const untilIso = until ? `${addDays(until, 1)}T03:00:00Z` : null // fim do último dia
 
   const [linksRes, dailyRes, originsRes, eventsRes, signupsRes, trialsRes] = await Promise.all([
     supabaseAdmin.from('campaign_links').select('code, name, created_at, archived_at, parent_code, channel').order('created_at', { ascending: false }).limit(2000),
-    fetchAllPaged(supabaseAdmin, 'campaign_daily', 'code, day, visits, signups, signup_starts, first_opens, day3, day7, trials, subs_monthly, subs_annual', { apply: q => (since ? q.gte('day', since) : q), order: ['code', 'day'] }),
+    fetchAllPaged(supabaseAdmin, 'campaign_daily', 'code, day, visits, signups, signup_starts, first_opens, day3, day7, trials, subs_monthly, subs_annual', { apply: q => { let r = since ? q.gte('day', since) : q; if (until) r = r.lte('day', until); return r }, order: ['code', 'day'] }),
     // Todas as contas com código (quem autorizou), não só as do período:
     // uma renovação de hoje pode ser de quem se cadastrou meses atrás.
     fetchAllPaged(supabaseAdmin, 'account_origin', 'user_id, campaign_code, created_at', { apply: q => q.not('campaign_code', 'is', null), order: ['user_id'] }),
-    fetchAllPaged(supabaseAdmin, 'billing_events', 'id, user_id, kind, plan, amount_cents, currency, occurred_at', { apply: q => (sinceIso ? q.gte('occurred_at', sinceIso) : q), order: ['id'] }),
+    fetchAllPaged(supabaseAdmin, 'billing_events', 'id, user_id, kind, plan, amount_cents, currency, occurred_at', { apply: q => { let r = sinceIso ? q.gte('occurred_at', sinceIso) : q; if (untilIso) r = r.lt('occurred_at', untilIso); return r }, order: ['id'] }),
     supabaseAdmin.rpc('admin_signups_by_day', { p_since: since }),
     supabaseAdmin.rpc('admin_trials_by_day', { p_since: since }),
   ])
@@ -71,7 +74,7 @@ async function report(days) {
   }
 
   // Daqui para fora, só o código, datas e sim/não por conta — sem id.
-  const inPeriod = day => (day && (!since || day >= since) ? day : null)
+  const inPeriod = day => (day && (!since || day >= since) && (!until || day <= until) ? day : null)
   const accounts = origins.map(o => {
     const started = trialStart.get(o.user_id)
     const paid = paidIds.has(o.user_id)
@@ -93,7 +96,8 @@ async function report(days) {
     kind: e.kind, plan: e.plan, amountCents: e.amount_cents, currency: e.currency,
     late: e.kind === 'new' && isLate(e.user_id, e.occurred_at),
   }))
-  const byDay = res => Object.fromEntries((res.data ?? []).map(r => [String(r.day).slice(0, 10), Number(r.count) || 0]))
+  // As funções do banco só cortam o começo; o fim do período é cortado aqui.
+  const byDay = res => Object.fromEntries((res.data ?? []).map(r => [String(r.day).slice(0, 10), Number(r.count) || 0]).filter(([d]) => !until || d <= until))
   // Sem valores em dinheiro: a área Campanhas não mostra receita.
   return withoutMoney(buildReport({ links: linksRes.data ?? [], daily: dailyRes.data ?? [], accounts, events, totalsByDay: { signups: byDay(signupsRes), trials: byDay(trialsRes) } }))
 }
@@ -133,9 +137,10 @@ export default async function handler(req, res) {
 
   try {
     if (op === 'report') {
-      const days = PERIODS.includes(Number(body.days)) ? Number(body.days) : 30
-      const { rows, totals, unknown, days: daily, currencies } = await report(days)
-      return res.status(200).json({ rows, totals, unknown, daily, currencies, days, role: caller.role, contacts: canSeeAdContacts(caller.email) })
+      const period = resolvePeriod(body, brazilToday().dateKey, { presets: PERIODS })
+      const { rows, totals, unknown, days: daily, currencies } = await report(period)
+      const days = period.kind === 'all' ? 0 : period.days
+      return res.status(200).json({ rows, totals, unknown, daily, currencies, days, period, role: caller.role, contacts: canSeeAdContacts(caller.email) })
     }
 
     if (op === 'contacts') {

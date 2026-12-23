@@ -47,10 +47,15 @@ export function cleanPeriod(raw) {
 // activity: [{ user_id, day }] (dia em que leu, orou ou refletiu);
 // funnelEvents: [{ session_id, step, created_at }]; trials: [{ user_id, started_at, ends_at }];
 // subs: [{ user_id, access_type, status, created_at }].
-export function buildMarketing({ users = [], origins = [], activity = [], funnelEvents = [], trials = [], subs = [], now = new Date(), days = 30 }) {
+// period (opcional): { kind, since, until, days } de src/admin/periodMath.js
+// — "Este mês" e datas escolhidas. Sem ele, os últimos `days` dias.
+// O período anterior (para comparar cadastros) tem o mesmo tamanho.
+export function buildMarketing({ users = [], origins = [], activity = [], funnelEvents = [], trials = [], subs = [], now = new Date(), days: lastDays = 30, period = null }) {
   const nowMs = now.getTime()
   const today = brDay(nowMs)
-  const periodStart = addDays(today, -(days - 1))
+  const periodEnd = period?.until ?? today
+  const periodStart = period?.since ?? addDays(today, -(lastDays - 1))
+  const days = daysBetween(periodStart, periodEnd) + 1
   const prevStart = addDays(periodStart, -days)
 
   // ── Cadastros e origem ──────────────────────────────────────────────
@@ -63,7 +68,7 @@ export function buildMarketing({ users = [], origins = [], activity = [], funnel
   const byPlatform = { web: 0, google_play: 0, app_store: 0, unknown: 0 }
   let inPeriod = 0, prevPeriod = 0
   for (const [id, d] of signupDay) {
-    if (d >= periodStart && d <= today) {
+    if (d >= periodStart && d <= periodEnd) {
       inPeriod++
       byDayCount.set(d, (byDayCount.get(d) ?? 0) + 1)
       const p = platformOf.get(id)
@@ -127,13 +132,13 @@ export function buildMarketing({ users = [], origins = [], activity = [], funnel
   const sessions = Object.fromEntries(FUNNEL_STEPS.map(s => [s, new Set()]))
   for (const e of funnelEvents) {
     const d = brDay(e.created_at)
-    if (sessions[e.step] && d && d >= periodStart && d <= today) sessions[e.step].add(e.session_id)
+    if (sessions[e.step] && d && d >= periodStart && d <= periodEnd) sessions[e.step].add(e.session_id)
   }
   const first = sessions[FUNNEL_STEPS[0]].size
   const funnel = FUNNEL_STEPS.map(step => ({ step, count: sessions[step].size, pct: pct(sessions[step].size, first) }))
 
   // ── Testes grátis e assinantes (só contagem, sem valores) ───────────
-  const inP = iso => { const d = brDay(iso); return d && d >= periodStart && d <= today }
+  const inP = iso => { const d = brDay(iso); return d && d >= periodStart && d <= periodEnd }
   const recurring = subs.filter(s => s.access_type === 'recurring')
   const subscriberSince = new Map(recurring.filter(s => s.created_at).map(s => [s.user_id, s.created_at]))
   const trialsStarted = trials.filter(t => inP(t.started_at)).length
@@ -155,6 +160,7 @@ export function buildMarketing({ users = [], origins = [], activity = [], funnel
   return {
     generatedAt: now.toISOString(),
     days,
+    period: { kind: period?.kind ?? 'days', since: periodStart, until: periodEnd, days },
     signups: { total: signupDay.size, inPeriod, prevPeriod, changePct: prevPeriod > 0 ? Math.round(((inPeriod - prevPeriod) / prevPeriod) * 100) : null, byDay, byPlatform },
     usage: { onlineNow, activeToday, active7d, active30d, stickinessPct: pct(activeToday, active30d) },
     retention: { windowDays: RETENTION_DAYS, d1: returnedOn(1), d3: returnedOn(3), d7: returnedOn(7), cohorts },
