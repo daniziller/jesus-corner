@@ -11,7 +11,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import '../src/index.css'
 import CampaignsSection from '../src/admin/CampaignsSection'
-import { buildReport, campaignLink } from '../src/admin/campaignMath'
+import { buildReport, campaignLink, channelCodes } from '../src/admin/campaignMath'
 
 const q = new URLSearchParams(window.location.search)
 const estado = q.get('estado') ?? 'exemplo'
@@ -21,6 +21,8 @@ const papel = q.get('papel') === 'agencia' ? 'campaigns' : 'admin'
 
 const links = estado === 'vazio' ? [] : [
   { code: 'VD01', name: 'Vídeo de demonstração · Reels', created_at: '2026-12-10T10:00:00Z', archived_at: null },
+  // VD01 é um anúncio por rede (migração 0126): os números vêm das redes.
+  ...channelCodes('VD01').map(k => ({ code: k.code, name: 'Vídeo de demonstração · Reels', created_at: '2026-12-10T10:00:00Z', archived_at: null, parent_code: 'VD01', channel: k.channel })),
   { code: 'CR02', name: 'Carrossel Grátis × Premium', created_at: '2026-12-11T10:00:00Z', archived_at: null },
   { code: 'ST03', name: 'Story 20/01 · Ver os planos', created_at: '2026-12-12T10:00:00Z', archived_at: null },
   { code: 'BIO', name: 'Link da bio do Instagram', created_at: '2026-12-01T10:00:00Z', archived_at: null },
@@ -29,7 +31,7 @@ const links = estado === 'vazio' ? [] : [
 // Dados de exemplo por dia: os últimos 30 dias, com mais movimento perto de hoje.
 const hoje = new Date()
 const dia = n => { const d = new Date(hoje); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10) }
-const peso = { VD01: 1, CR02: 0.55, ST03: 0.22, BIO: 0.35, NT01: 0.12 }
+const peso = { VD01ME: 0.62, VD01TK: 0.3, VD01WB: 0.12, CR02: 0.55, ST03: 0.22, BIO: 0.35, NT01: 0.12 }
 const daily = [], accounts = [], events = []
 const totalsByDay = { signups: {}, trials: {} }
 for (let n = 0; n < 30; n++) {
@@ -48,7 +50,7 @@ for (let n = 0; n < 30; n++) {
     if (n % 3 === 0 && w > 0.3) events.push({ code, day: d, kind: 'new', plan: 'monthly', amountCents: 1990, currency: 'brl' })
     if (n % 7 === 0 && w > 0.5) events.push({ code, day: d, kind: 'new', plan: 'annual', amountCents: 14990, currency: 'brl' })
     if (n % 6 === 1 && w > 0.3) events.push({ code, day: d, kind: 'renewal', plan: 'monthly', amountCents: 1990, currency: 'brl' })
-    if (n === 9 && code === 'VD01') events.push({ code, day: d, kind: 'cancel', plan: 'monthly', amountCents: 0, currency: 'brl' }, { code, day: d, kind: 'refund', plan: 'monthly', amountCents: 1990, currency: 'brl' })
+    if (n === 9 && code === 'VD01ME') events.push({ code, day: d, kind: 'cancel', plan: 'monthly', amountCents: 0, currency: 'brl' }, { code, day: d, kind: 'refund', plan: 'monthly', amountCents: 1990, currency: 'brl' })
   }
   // Contas que não vieram de anúncio (ou perderam o código): origem não identificada.
   totalsByDay.signups[d] = cadastrosDoDia + Math.round(6 * onda)
@@ -78,14 +80,17 @@ const api = {
     return { ...resto, daily: porDia, days, role: papel, contacts: papel === 'admin' || q.get('contatos') === 'sim' }
   },
   getCampaignContacts: async () => ({ contacts: q.get('contatos') === 'vazio' ? [] : contatos }),
-  createCampaignLink: async ({ name, code }) => {
+  createCampaignLink: async ({ name, code, channels }) => {
     if (code === 'ERRO') throw new Error('request_failed_500')
-    links.unshift({ code, name, created_at: new Date().toISOString(), archived_at: null })
-    return { code, name, url: campaignLink(code) }
+    const at = new Date().toISOString()
+    links.unshift({ code, name, created_at: at, archived_at: null })
+    if (!channels) return { code, name, url: campaignLink(code) }
+    const kids = channelCodes(code)
+    links.unshift(...kids.map(k => ({ code: k.code, name, created_at: at, archived_at: null, parent_code: code, channel: k.channel })))
+    return { code, name, url: campaignLink(code), channels: kids.map(k => ({ ...k, url: campaignLink(k.code) })) }
   },
   archiveCampaignLink: async ({ code, archived }) => {
-    const l = links.find(x => x.code === code)
-    if (l) l.archived_at = archived ? new Date().toISOString() : null
+    for (const l of links.filter(x => x.code === code || x.parent_code === code)) l.archived_at = archived ? new Date().toISOString() : null
     return { ok: true }
   },
 }

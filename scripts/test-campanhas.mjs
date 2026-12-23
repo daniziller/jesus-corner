@@ -141,7 +141,7 @@ const rotulos = {
 }
 const csv = reportCsvRows(relDia, rotulos)
 check('CSV por anúncio: cabeçalho, uma linha por código e a origem não identificada', [csv.length, csv[0].slice(-8), csv.at(-1)[1]], [5, ['Recebido monthly (BRL)', 'Reembolsado monthly (BRL)', 'Recebido annual (BRL)', 'Reembolsado annual (BRL)', 'Recebido monthly (USD)', 'Reembolsado monthly (USD)', 'Recebido annual (USD)', 'Reembolsado annual (USD)'], 'Origem não identificada'])
-check('CSV por anúncio: a linha do VD01', csv.find(l => l[0] === 'VD01'), ['VD01', 'Vídeo de demonstração', 'https://jesuscorner.app/?c=VD01', 150, 28, 16, 14, 4, 2, 4, 1, 1, 1, 1, 1, 2, 1, 1, 19.9, 0, 149.9, 149.9, 0, 0, 0, 0])
+check('CSV por anúncio: a linha do VD01', csv.find(l => l[0] === 'VD01'), ['VD01', 'Vídeo de demonstração', '', 'https://jesuscorner.app/?c=VD01', 150, 28, 16, 14, 4, 2, 4, 1, 1, 1, 1, 1, 2, 1, 1, 19.9, 0, 149.9, 149.9, 0, 0, 0, 0])
 const csvDia = dailyCsvRows(relDia, rotulos)
 check('CSV por dia: uma linha por dia e por anúncio, valores em reais', [csvDia.length, csvDia[0].slice(0, 4), csvDia.find(l => l[0] === dia2 && l[1] === 'VD01').slice(0, 6), csvDia.find(l => l[0] === dia2 && l[1] === '').slice(2, 6)],
   [6, ['Dia', 'Código', 'Anúncio', 'Visitas'], [dia2, 'VD01', 'Vídeo de demonstração', 50, 8, 6], ['Origem não identificada', '', '', 0]])

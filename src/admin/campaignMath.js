@@ -30,11 +30,30 @@ export function cleanName(input) {
   return String(input ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX)
 }
 
-// 'ok' ou o motivo: 'name' (sem nome), 'code' (formato), 'taken' (já existe).
-export function validateLink({ name, code }, existingCodes = []) {
+// Redes (migração 0126): o mesmo anúncio com um código por rede — o código
+// do anúncio + 2 letras (VD01 → VD01ME, VD01TK, VD01WB). Cada um é um código
+// de campanha normal; o relatório junta os três debaixo do anúncio.
+export const CHANNELS = [
+  { id: 'meta', suffix: 'ME' },
+  { id: 'tiktok', suffix: 'TK' },
+  { id: 'web', suffix: 'WB' },
+]
+export const CHANNEL_CODE_MAX = 10 // 12 do código menos as 2 letras da rede
+export function channelCode(code, channel) {
+  const c = CHANNELS.find(x => x.id === channel)
+  return c ? `${code}${c.suffix}` : ''
+}
+export function channelCodes(code) {
+  return CHANNELS.map(c => ({ channel: c.id, code: `${code}${c.suffix}` }))
+}
+
+// 'ok' ou o motivo: 'name' (sem nome), 'code' (formato; com redes, até 10
+// caracteres), 'taken' (o código, ou o de alguma rede, já existe).
+export function validateLink({ name, code, channels = false }, existingCodes = []) {
   if (!cleanName(name)) return 'name'
-  if (!isValidCode(code)) return 'code'
+  if (!isValidCode(code) || (channels && code.length > CHANNEL_CODE_MAX)) return 'code'
   if (existingCodes.includes(code)) return 'taken'
+  if (channels && channelCodes(code).some(c => existingCodes.includes(c.code))) return 'taken'
   return 'ok'
 }
 
@@ -338,6 +357,7 @@ export function buildReport({ links = [], daily = [], accounts = [], events = []
     const signups = Math.max(sums.signups, agg.linked)
     return {
       code: l.code, name: l.name, createdAt: l.created_at ?? null, archived: Boolean(l.archived_at), link: campaignLink(l.code),
+      parentCode: l.parent_code ?? null, channel: l.channel ?? null, trialsLinked: agg.trialsLinked,
       ...sums, signups,
       subs: sums.subsMonthly + sums.subsAnnual,
       linked: agg.linked, paid: agg.paid, trialToPaid: agg.trialToPaid,
@@ -346,18 +366,35 @@ export function buildReport({ links = [], daily = [], accounts = [], events = []
       trialToPaidRate: pct(agg.trialToPaid, agg.trialsLinked),
     }
   })
-  rows.sort((a, b) => Number(a.archived) - Number(b.archived) || b.signups - a.signups || b.visits - a.visits || a.code.localeCompare(b.code))
-
   const sumRows = list => {
-    const t = { ...zeroMetrics(), subs: 0, linked: 0, paid: 0, trialToPaid: 0, revenue: {} }
-    let trialsLinked = 0
+    const t = { ...zeroMetrics(), subs: 0, linked: 0, paid: 0, trialToPaid: 0, trialsLinked: 0, revenue: {} }
     for (const r of list) {
-      for (const k of [...METRICS, 'subs', 'linked', 'paid', 'trialToPaid']) t[k] += r[k]
+      for (const k of [...METRICS, 'subs', 'linked', 'paid', 'trialToPaid', 'trialsLinked']) t[k] += r[k] ?? 0
       mergeMoney(t.revenue, r.revenue)
-      trialsLinked += perCode.get(r.code)?.trialsLinked ?? 0
     }
-    return { ...t, signupRate: pct(t.signups, t.visits), paidRate: pct(t.paid, t.linked), trialToPaidRate: pct(t.trialToPaid, trialsLinked) }
+    return { ...t, signupRate: pct(t.signups, t.visits), paidRate: pct(t.paid, t.linked), trialToPaidRate: pct(t.trialToPaid, t.trialsLinked) }
   }
+
+  // Anúncio por rede: os códigos das redes saem da lista e entram no
+  // anúncio — os números dele passam a ser a soma (o próprio código do
+  // anúncio, se alguém usou, mais as redes) e `channels` traz cada rede.
+  const byCode = new Map(rows.map(r => [r.code, r]))
+  const kids = new Map()
+  for (const r of rows) {
+    if (!r.parentCode || !byCode.has(r.parentCode)) continue
+    if (!kids.has(r.parentCode)) kids.set(r.parentCode, [])
+    kids.get(r.parentCode).push(r)
+  }
+  const order = id => CHANNELS.findIndex(c => c.id === id)
+  const grouped = rows.filter(r => !(r.parentCode && byCode.has(r.parentCode))).map(r => {
+    const list = kids.get(r.code)
+    if (!list) return r
+    const channels = list.sort((a, b) => order(a.channel) - order(b.channel)).map(k => ({ ...k, name: r.name }))
+    const own = METRICS.some(k => r[k]) || r.linked > 0 || Object.keys(r.revenue).length > 0
+    if (own) channels.push({ ...r, channel: 'other' })
+    return { ...r, ...sumRows([r, ...list]), channels }
+  })
+  grouped.sort((a, b) => Number(a.archived) - Number(b.archived) || b.signups - a.signups || b.visits - a.visits || a.code.localeCompare(b.code))
 
   const unknownSums = sumCells(UNKNOWN_CODE)
   const unknown = { code: UNKNOWN_CODE, ...unknownSums, subs: unknownSums.subsMonthly + unknownSums.subsAnnual }
@@ -371,7 +408,7 @@ export function buildReport({ links = [], daily = [], accounts = [], events = []
   const currencies = [...new Set([...rows, unknown].flatMap(r => Object.keys(r.revenue)))].sort((a, b) => Number(b === 'brl') - Number(a === 'brl') || a.localeCompare(b))
   // totalsActive: o total só dos anúncios à vista (sem os arquivados), para
   // a linha "Total" bater com as linhas da tabela quando eles estão ocultos.
-  return { rows, unknown, totals: sumRows(rows), totalsActive: sumRows(rows.filter(r => !r.archived)), days, currencies }
+  return { rows: grouped, unknown, totals: sumRows(grouped), totalsActive: sumRows(grouped.filter(r => !r.archived)), days, currencies }
 }
 
 // ── Planilhas ───────────────────────────────────────────────────────────
@@ -403,9 +440,9 @@ export function reportCsvRows(report, L) {
   const currencies = report.currencies ?? []
   const plans = revenuePlans(report)
   return [
-    [L.code, L.name, L.link, ...CSV_METRICS.map(k => L[k]), L.linked, L.trialToPaid, L.paid, ...moneyHead(currencies, plans, L)],
-    ...report.rows.map(r => [r.code, r.name, r.link, ...CSV_METRICS.map(k => blank(r[k])), r.linked, r.trialToPaid, r.paid, ...moneyCells(r.revenue, currencies, plans)]),
-    ...(report.unknown ? [['', L.unknown, '', ...CSV_METRICS.map(k => blank(report.unknown[k])), '', '', '', ...moneyCells(report.unknown.revenue, currencies, plans)]] : []),
+    [L.code, L.name, L.channel ?? '', L.link, ...CSV_METRICS.map(k => L[k]), L.linked, L.trialToPaid, L.paid, ...moneyHead(currencies, plans, L)],
+    ...report.rows.flatMap(r => [r, ...(r.channels ?? [])].map(x => [x.code, x.name, x === r ? (r.channels ? (L.allChannels ?? '') : '') : (L.channelName?.(x.channel) ?? x.channel), x.link, ...CSV_METRICS.map(k => blank(x[k])), x.linked, x.trialToPaid, x.paid, ...moneyCells(x.revenue, currencies, plans)])),
+    ...(report.unknown ? [['', L.unknown, '', '', ...CSV_METRICS.map(k => blank(report.unknown[k])), '', '', '', ...moneyCells(report.unknown.revenue, currencies, plans)]] : []),
   ]
 }
 
@@ -413,7 +450,7 @@ export function reportCsvRows(report, L) {
 export function dailyCsvRows(report, L) {
   const currencies = report.currencies ?? []
   const plans = revenuePlans(report)
-  const names = new Map(report.rows.map(r => [r.code, r.name]))
+  const names = new Map(report.rows.flatMap(r => [r, ...(r.channels ?? [])]).map(r => [r.code, r.name]))
   return [
     [L.day, L.code, L.name, ...CSV_METRICS.map(k => L[k]), ...moneyHead(currencies, plans, L)],
     ...(report.days ?? []).map(d => [d.day, d.code, d.code === UNKNOWN_CODE ? L.unknown : (names.get(d.code) ?? ''), ...CSV_METRICS.map(k => blank(d[k])), ...moneyCells(d.revenue, currencies, plans)]),
