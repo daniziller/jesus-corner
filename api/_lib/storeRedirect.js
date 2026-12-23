@@ -6,8 +6,15 @@
 // ela entende: na Play, como UTM no `referrer` (aparece em Aquisição de
 // usuários do Play Console); na App Store, como `ct` (campanha). No site
 // ele segue como ?c=, igual ao link normal da área Campanhas.
+//
+// iPhone com o app ainda fora da App Store (`appleLive` falso — quem
+// confere é api/baixar.js, perguntando à Apple): vai para o app na web,
+// onde já dá para criar a conta, com o ?c= (que o app guarda para o
+// relatório de cadastros). Quando o app sair na loja, o link passa a
+// levar à App Store sozinho.
 export const PLAY_PACKAGE = 'com.jesuscorner.app'
 export const SITE = 'https://jesuscorner.app'
+export const WEB_APP = 'https://app.jesuscorner.app'
 const CODE = /^[A-Z0-9]{2,12}$/
 
 export function cleanCode(raw) {
@@ -24,7 +31,13 @@ export function deviceFromUserAgent(ua) {
   return 'other'
 }
 
-export function storeUrl({ userAgent, code: rawCode, appleId }) {
+// Resposta da busca da Apple (itunes.apple.com/lookup): o app está na loja?
+export function appleLookupLive(json, appleId) {
+  const results = Array.isArray(json?.results) ? json.results : []
+  return results.some(r => String(r?.trackId) === String(appleId))
+}
+
+export function storeUrl({ userAgent, code: rawCode, appleId, appleLive = true }) {
   const code = cleanCode(rawCode)
   const device = deviceFromUserAgent(userAgent)
   if (device === 'android') {
@@ -32,9 +45,13 @@ export function storeUrl({ userAgent, code: rawCode, appleId }) {
     return { device, url: `https://play.google.com/store/apps/details?id=${PLAY_PACKAGE}&referrer=${encodeURIComponent(referrer)}` }
   }
   const id = String(appleId ?? '').trim()
-  if (device === 'ios' && /^\d{6,12}$/.test(id)) {
-    return { device, url: `https://apps.apple.com/app/id${id}${code ? `?ct=${code}` : ''}` }
+  if (device === 'ios') {
+    if (appleLive && /^\d{6,12}$/.test(id)) {
+      return { device, url: `https://apps.apple.com/app/id${id}${code ? `?ct=${code}` : ''}` }
+    }
+    // Ainda não está na App Store (ou sem o ID): o app na web.
+    return { device, url: code ? `${WEB_APP}/?c=${code}` : `${WEB_APP}/` }
   }
-  // Computador, ou iPhone sem o ID do app configurado: o site.
+  // Computador: o site.
   return { device, url: code ? `${SITE}/?c=${code}` : `${SITE}/` }
 }

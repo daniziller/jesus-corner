@@ -3,7 +3,7 @@
 // seguindo junto (api/_lib/storeRedirect.js), e a ligação no servidor e na
 // área Campanhas do painel.
 import { readFileSync } from 'node:fs'
-import { storeUrl, deviceFromUserAgent, cleanCode } from '../api/_lib/storeRedirect.js'
+import { storeUrl, deviceFromUserAgent, cleanCode, appleLookupLive } from '../api/_lib/storeRedirect.js'
 import { storeLink } from '../src/admin/campaignMath.js'
 import { STRINGS } from '../src/i18n/translations.js'
 
@@ -25,7 +25,13 @@ const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (K
 check('aparelho pelo navegador (inclusive dentro do Instagram e do Facebook)', [IPHONE, IPHONE_FB, ANDROID, MAC, WINDOWS, ''].map(deviceFromUserAgent), ['ios', 'ios', 'android', 'other', 'other', 'other'])
 check('iPhone → App Store com a campanha', storeUrl({ userAgent: IPHONE, code: 'vd01', appleId: '6741234567' }).url, 'https://apps.apple.com/app/id6741234567?ct=VD01')
 check('iPhone sem código', storeUrl({ userAgent: IPHONE, code: '', appleId: '6741234567' }).url, 'https://apps.apple.com/app/id6741234567')
-check('iPhone sem o ID do app configurado → site', storeUrl({ userAgent: IPHONE, code: 'VD01', appleId: '' }).url, 'https://jesuscorner.app/?c=VD01')
+check('iPhone sem o ID do app configurado → app na web', storeUrl({ userAgent: IPHONE, code: 'VD01', appleId: '' }).url, 'https://app.jesuscorner.app/?c=VD01')
+check('iPhone com o app ainda fora da App Store → app na web, com o código', storeUrl({ userAgent: IPHONE, code: 'VD01', appleId: '6741234567', appleLive: false }).url, 'https://app.jesuscorner.app/?c=VD01')
+check('…e o link genérico', storeUrl({ userAgent: IPHONE, code: '', appleId: '6741234567', appleLive: false }).url, 'https://app.jesuscorner.app/')
+check('Android não depende da Apple', storeUrl({ userAgent: ANDROID, code: '', appleLive: false }).url.startsWith('https://play.google.com/'), true)
+check('busca da Apple: fora da loja', appleLookupLive({ resultCount: 0, results: [] }, '6741234567'), false)
+check('busca da Apple: na loja', appleLookupLive({ resultCount: 1, results: [{ trackId: 6741234567 }] }, '6741234567'), true)
+check('busca da Apple: outro app ou resposta estranha', [appleLookupLive({ results: [{ trackId: 1 }] }, '6741234567'), appleLookupLive(null, '6741234567')], [false, false])
 check('Android → Google Play com UTM no referrer',
   storeUrl({ userAgent: ANDROID, code: 'VD01' }).url,
   'https://play.google.com/store/apps/details?id=com.jesuscorner.app&referrer=utm_source%3Danuncio%26utm_medium%3Dpaid%26utm_campaign%3DVD01%26utm_content%3DVD01')
@@ -39,6 +45,7 @@ check('/baixar vai para a função', vercel.rewrites.some(r => r.source === '/ba
 const api = src('api/baixar.js')
 check('a função conta a visita, sem guardar o redirecionamento em cache, e lê o ID do app do servidor',
   [/record_campaign_visit/.test(api), /no-store/.test(api), /Vary', 'User-Agent'/.test(api), /process\.env\.APPLE_APP_APPLE_ID/.test(api), /redirect\(302/.test(api)], [true, true, true, true, true])
+check('confere na Apple se o app está publicado, com limite de tempo e por 10 min', [/itunes\.apple\.com\/lookup/.test(api), /abort\(\), 1500/.test(api), /APPLE_CHECK_MS = 10 \* 60 \* 1000/.test(api)], [true, true, true])
 const painel = src('src/admin/CampaignsSection.jsx')
 check('botão "Lojas" em cada anúncio e no link recém-criado', [(painel.match(/storeLink\(ad\.code\)/g) ?? []).length, /storeLink\(done\.code\)/.test(painel)], [2, true])
 for (const lang of ['pt', 'en']) {
