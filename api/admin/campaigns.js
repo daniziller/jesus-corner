@@ -10,6 +10,7 @@
 //
 // POST { op }
 //   'report'  { days: 7|30|90|0 }      -> { rows, totals, unknown, daily, currencies, days, role }
+//             só contagens: os valores em dinheiro saem (withoutMoney)
 //             rows/totals: por anúncio; unknown: origem não identificada;
 //             daily: uma linha por dia e por anúncio
 //   'create'  { name, code, channels } -> { link } — com channels: true, cria
@@ -23,7 +24,7 @@ import { requireCampaignAccess, canSeeAdContacts } from '../_lib/adminAuth.js'
 import { listAllUsers } from '../_lib/adminUsers.js'
 import { fetchAllPaged } from '../_lib/paged.js'
 import { brazilToday } from '../_lib/brazilDay.js'
-import { TRACK_DAYS, daysBetween, PERIODS, normalizeCode, isValidCode, cleanName, validateLink, campaignLink, channelCodes, sinceDay, buildReport, brazilDay, buildContacts, AD_CONTACT_PURPOSES } from '../../src/admin/campaignMath.js'
+import { TRACK_DAYS, daysBetween, PERIODS, normalizeCode, isValidCode, cleanName, validateLink, campaignLink, channelCodes, sinceDay, buildReport, withoutMoney, brazilDay, buildContacts, AD_CONTACT_PURPOSES } from '../../src/admin/campaignMath.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
@@ -93,7 +94,8 @@ async function report(days) {
     late: e.kind === 'new' && isLate(e.user_id, e.occurred_at),
   }))
   const byDay = res => Object.fromEntries((res.data ?? []).map(r => [String(r.day).slice(0, 10), Number(r.count) || 0]))
-  return buildReport({ links: linksRes.data ?? [], daily: dailyRes.data ?? [], accounts, events, totalsByDay: { signups: byDay(signupsRes), trials: byDay(trialsRes) } })
+  // Sem valores em dinheiro: a área Campanhas não mostra receita.
+  return withoutMoney(buildReport({ links: linksRes.data ?? [], daily: dailyRes.data ?? [], accounts, events, totalsByDay: { signups: byDay(signupsRes), trials: byDay(trialsRes) } }))
 }
 
 // A lista de contato publicitário: só quem autorizou, com o canal escolhido.

@@ -4224,7 +4224,8 @@ export const STRINGS = {
       },
       campaigns: {
         title: 'Campanhas',
-        subtitle: 'O caminho de quem chega por cada anúncio, por dia: visitas, cadastros, uso do app, Premium e receita.',
+        subtitle: 'O caminho de quem chega por cada anúncio, por dia: visitas, cadastros, uso do app e Premium.',
+        statLinkedSub: 'contas ligadas ao anúncio',
         createBtn: 'Criar link',
         downloadBtn: 'Planilha por anúncio',
         downloadDaysBtn: 'Planilha por dia',
@@ -8721,7 +8722,8 @@ export const STRINGS = {
       },
       campaigns: {
         title: 'Campaigns',
-        subtitle: 'What people do after each ad, day by day: visits, sign-ups, app use, Premium and revenue.',
+        subtitle: 'What people do after each ad, day by day: visits, sign-ups, app use and Premium.',
+        statLinkedSub: 'accounts linked to the ad',
         createBtn: 'Create link',
         downloadBtn: 'Spreadsheet by ad',
         downloadDaysBtn: 'Spreadsheet by day',

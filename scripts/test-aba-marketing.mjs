@@ -91,7 +91,7 @@ check('endpoint aberto ao admin e à agência, sem ler e-mail nem valores', [/re
 check('aba no painel do admin (computador e celular) e no da agência', [
   /section === 'marketing' && <MarketingSection lang=\{lang\} \/>/.test(src('src/screens/AdminScreen.jsx')),
   /<MarketingSection lang=\{lang\} compact \/>/.test(src('src/screens/AdminMobileShell.jsx')),
-  /<MarketingSection lang=\{lang\} compact=\{!isDesktop\} \/>/.test(src('src/screens/CampaignsPanelScreen.jsx')),
+  /<MarketingSection lang=\{lang\} compact=\{!isDesktop\} fetchMarketing=\{fetchMarketing\} \/>/.test(src('src/screens/CampaignsPanelScreen.jsx')),
 ], [true, true, true])
 for (const lang of ['pt', 'en']) {
   const mk = STRINGS[lang].admin.marketing
