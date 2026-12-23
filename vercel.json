@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/baixar",
+      "destination": "/api/baixar"
+    },
+    {
       "source": "/d/:username",
       "destination": "/index.html"
     },

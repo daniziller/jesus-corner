@@ -18,7 +18,7 @@ import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { downloadCsvRows } from './csv'
 import { getCampaignReport, createCampaignLink, archiveCampaignLink, getCampaignContacts } from './adminStore'
-import { PERIODS, NAME_MAX, UNKNOWN_CODE, normalizeCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, reportCsvRows, dailyCsvRows, contactsCsvRows, revenuePlans } from './campaignMath'
+import { PERIODS, NAME_MAX, UNKNOWN_CODE, normalizeCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, storeLink, reportCsvRows, dailyCsvRows, contactsCsvRows, revenuePlans } from './campaignMath'
 
 const FONT = 'var(--font-bento)'
 const DEFAULT_API = { getCampaignReport, createCampaignLink, archiveCampaignLink, getCampaignContacts }
@@ -217,7 +217,7 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
                     {day && <p style={s.dayTag}>{df(day)}</p>}
                     {!ad ? <UnknownCell C={C} /> : view === 'days'
                       ? <div style={s.adTop}><span style={s.code}>{ad.code}</span><span style={s.adName}>{ad.name}</span></div>
-                      : <AdCell row={ad} C={C} copied={copied === ad.code} onCopy={() => copy(ad.link, ad.code)} onArchive={() => toggleArchive(ad)} />}
+                      : <AdCell row={ad} C={C} copied={copied === ad.code} onCopy={() => copy(ad.link, ad.code)} copiedStore={copied === `${ad.code}-lojas`} onCopyStore={() => copy(storeLink(ad.code), `${ad.code}-lojas`)} onArchive={() => toggleArchive(ad)} />}
                     <div style={{ ...s.mNums, gridTemplateColumns: `repeat(${columns.length > 4 ? 3 : columns.length === 3 ? 3 : 2}, minmax(0, 1fr))` }}>
                       {columns.map(col => (
                         <div key={col.key} style={s.mNum}>
@@ -242,7 +242,7 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
                     <span role="cell" style={{ minWidth: 0 }}>
                       {!ad ? <UnknownCell C={C} /> : view === 'days'
                         ? <div style={s.adTop}><span style={s.code}>{ad.code}</span><span style={s.adName}>{ad.name}</span></div>
-                        : <AdCell row={ad} C={C} copied={copied === ad.code} onCopy={() => copy(ad.link, ad.code)} onArchive={() => toggleArchive(ad)} />}
+                        : <AdCell row={ad} C={C} copied={copied === ad.code} onCopy={() => copy(ad.link, ad.code)} copiedStore={copied === `${ad.code}-lojas`} onCopyStore={() => copy(storeLink(ad.code), `${ad.code}-lojas`)} onArchive={() => toggleArchive(ad)} />}
                     </span>
                     {columns.map(col => (
                       <span key={col.key} role="cell" style={{ ...s.td, ...(col.strong?.(row) ? { color: 'var(--bento-accent)' } : null) }}>
@@ -358,7 +358,7 @@ function ContactsCard({ C, api, compact, canSee }) {
   )
 }
 
-function AdCell({ row, C, copied, onCopy, onArchive }) {
+function AdCell({ row, C, copied, onCopy, copiedStore, onCopyStore, onArchive }) {
   return (
     <div style={{ minWidth: 0 }}>
       <div style={s.adTop}>
@@ -371,6 +371,10 @@ function AdCell({ row, C, copied, onCopy, onArchive }) {
         <button type="button" style={s.miniBtn} onClick={onCopy} aria-label={C('copyAria', { code: row.code })}>
           <AppIcon name={copied ? 'Check' : 'Copy'} size={12} color={copied ? '#2E8B57' : 'var(--bento-t3)'} />
           {copied ? C('copied') : C('copy')}
+        </button>
+        <button type="button" style={s.miniBtn} onClick={onCopyStore} aria-label={C('copyStoreAria', { code: row.code })}>
+          <AppIcon name={copiedStore ? 'Check' : 'Smartphone'} size={12} color={copiedStore ? '#2E8B57' : 'var(--bento-t3)'} />
+          {copiedStore ? C('copied') : C('copyStore')}
         </button>
         <button type="button" style={s.miniBtn} onClick={onArchive} aria-label={C(row.archived ? 'restoreAria' : 'archiveAria', { code: row.code })}>
           <AppIcon name={row.archived ? 'ArchiveRestore' : 'Archive'} size={12} color="var(--bento-t3)" />
@@ -434,6 +438,15 @@ function CreateLinkDialog({ C, existingCodes, create, onCopy, copied, onClose })
                 {copied === `${done.code}-utm` ? C('copied') : C('copy')}
               </button>
               <span style={s.fieldHint}>{C('utmHint')}</span>
+            </div>
+            <div style={{ ...s.linkBox, background: 'var(--bento-line)' }}>
+              <span style={{ ...s.linkBoxLabel, color: 'var(--bento-t4)' }}>{C('storeLabel')}</span>
+              <span style={{ ...s.linkBoxText, color: 'var(--bento-ink)', fontSize: 11.5 }}>{storeLink(done.code)}</span>
+              <button type="button" style={{ ...s.miniBtn, alignSelf: 'flex-start', background: 'var(--bento-card)' }} onClick={() => onCopy(storeLink(done.code), `${done.code}-lojas`)}>
+                <AppIcon name={copied === `${done.code}-lojas` ? 'Check' : 'Copy'} size={12} color={copied === `${done.code}-lojas` ? '#2E8B57' : 'var(--bento-t3)'} />
+                {copied === `${done.code}-lojas` ? C('copied') : C('copy')}
+              </button>
+              <span style={s.fieldHint}>{C('storeHint')}</span>
             </div>
             <p style={s.dialogHint}>{C('createdHint')}</p>
           </>
