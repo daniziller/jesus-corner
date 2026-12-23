@@ -35,9 +35,9 @@ check('busca da Apple: outro app ou resposta estranha', [appleLookupLive({ resul
 check('Android → Google Play com UTM no referrer',
   storeUrl({ userAgent: ANDROID, code: 'VD01' }).url,
   'https://play.google.com/store/apps/details?id=com.jesuscorner.app&referrer=utm_source%3Danuncio%26utm_medium%3Dpaid%26utm_campaign%3DVD01%26utm_content%3DVD01')
-check('computador → site com o código', storeUrl({ userAgent: WINDOWS, code: 'VD01', appleId: '6741234567' }).url, 'https://jesuscorner.app/?c=VD01')
+check('computador → app na web com o código', storeUrl({ userAgent: WINDOWS, code: 'VD01', appleId: '6741234567' }).url, 'https://app.jesuscorner.app/?c=VD01')
 check('código inválido não vai junto', [cleanCode('<script>'), cleanCode('a'), cleanCode(' st03 ')], ['', '', 'ST03'])
-check('código inválido: site sem ?c=', storeUrl({ userAgent: MAC, code: 'x y' }).url, 'https://jesuscorner.app/')
+check('código inválido: app na web sem ?c=', storeUrl({ userAgent: MAC, code: 'x y' }).url, 'https://app.jesuscorner.app/')
 
 check('link copiado no painel', storeLink('VD01'), 'https://app.jesuscorner.app/baixar?c=VD01')
 const vercel = JSON.parse(src('vercel.json'))

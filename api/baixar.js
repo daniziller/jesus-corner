@@ -1,6 +1,6 @@
 // GET /baixar (vercel.json reescreve para cá) — o link dos anúncios que
 // leva cada pessoa à loja do aparelho dela: App Store no iPhone, Google
-// Play no Android, o site no computador. Com ?c=CÓDIGO (área Campanhas do
+// Play no Android, o app na web no computador. Com ?c=CÓDIGO (área Campanhas do
 // painel) o clique conta como visita do anúncio, sem identificar ninguém.
 // A regra está em api/_lib/storeRedirect.js.
 import { createClient } from '@supabase/supabase-js'

@@ -1,11 +1,11 @@
 // storeRedirect.js — para onde manda o link das lojas (api/baixar.js):
 // iPhone/iPad → App Store, Android → Google Play, o resto (computador) →
-// o site. Só contas, sem I/O — testado em scripts/test-link-das-lojas.mjs.
+// o app na web (app.jesuscorner.app). Só contas, sem I/O — testado em scripts/test-link-das-lojas.mjs.
 //
 // O código do anúncio (?c=VD01) segue junto para cada loja, no formato que
 // ela entende: na Play, como UTM no `referrer` (aparece em Aquisição de
-// usuários do Play Console); na App Store, como `ct` (campanha). No site
-// ele segue como ?c=, igual ao link normal da área Campanhas.
+// usuários do Play Console); na App Store, como `ct` (campanha). No app na
+// web ele segue como ?c=, que o app guarda para o relatório de cadastros.
 //
 // iPhone com o app ainda fora da App Store (`appleLive` falso — quem
 // confere é api/baixar.js, perguntando à Apple): vai para o app na web,
@@ -13,7 +13,6 @@
 // relatório de cadastros). Quando o app sair na loja, o link passa a
 // levar à App Store sozinho.
 export const PLAY_PACKAGE = 'com.jesuscorner.app'
-export const SITE = 'https://jesuscorner.app'
 export const WEB_APP = 'https://app.jesuscorner.app'
 const CODE = /^[A-Z0-9]{2,12}$/
 
@@ -52,6 +51,6 @@ export function storeUrl({ userAgent, code: rawCode, appleId, appleLive = true }
     // Ainda não está na App Store (ou sem o ID): o app na web.
     return { device, url: code ? `${WEB_APP}/?c=${code}` : `${WEB_APP}/` }
   }
-  // Computador: o site.
-  return { device, url: code ? `${SITE}/?c=${code}` : `${SITE}/` }
+  // Computador: o app na web, onde já dá para criar a conta.
+  return { device, url: code ? `${WEB_APP}/?c=${code}` : `${WEB_APP}/` }
 }
