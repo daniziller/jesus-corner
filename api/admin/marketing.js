@@ -1,4 +1,5 @@
-// POST /api/admin/marketing { days: 7 | 30 | 90 } — a aba Marketing do
+// POST /api/admin/marketing { days: 7 | 30 | 90 } | { period: 'month' } | { from, to }
+// (período: src/admin/periodMath.js) — a aba Marketing do
 // painel: cadastros e origem, uso e retenção, funil do começo do app e
 // testes grátis/assinantes. Só totais e porcentagens, sem dados de pessoas
 // e sem dinheiro (as contas estão em api/_lib/marketingView.js).
@@ -7,7 +8,8 @@ import { createClient } from '@supabase/supabase-js'
 import { requireCampaignAccess } from '../_lib/adminAuth.js'
 import { listAllUsers } from '../_lib/adminUsers.js'
 import { fetchAllPaged } from '../_lib/paged.js'
-import { buildMarketing, cleanPeriod, brDay, addDays, ACTIVITY_DAYS } from '../_lib/marketingView.js'
+import { buildMarketing, MARKETING_PERIODS, brDay, addDays, ACTIVITY_DAYS } from '../_lib/marketingView.js'
+import { resolvePeriod } from '../../src/admin/periodMath.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
@@ -16,11 +18,13 @@ export default async function handler(req, res) {
   const caller = await requireCampaignAccess(req, res)
   if (!caller) return
 
-  const days = cleanPeriod(req.body?.days)
   const now = new Date()
   const today = brDay(now.getTime())
+  const period = resolvePeriod(req.body, today, { presets: MARKETING_PERIODS })
   const activitySince = addDays(today, -ACTIVITY_DAYS)
-  const funnelSinceIso = new Date(now.getTime() - (days + 1) * 86400000).toISOString()
+  // Um dia de folga antes do começo: o corte exato (dia de Brasília) é feito em buildMarketing.
+  const funnelSinceIso = `${addDays(period.since, -1)}T00:00:00Z`
+  const funnelUntilIso = `${addDays(period.until, 2)}T00:00:00Z`
 
   try {
     const [users, origins, sessions, chapters, funnel, trials, subs] = await Promise.all([
@@ -28,7 +32,7 @@ export default async function handler(req, res) {
       fetchAllPaged(supabaseAdmin, 'account_origin', 'user_id, signup_platform, last_seen_at', { order: ['user_id'] }),
       fetchAllPaged(supabaseAdmin, 'session_seconds', 'user_id, data', { apply: q => q.gte('data', activitySince) }),
       fetchAllPaged(supabaseAdmin, 'chapters_read', 'user_id, created_at', { apply: q => q.gte('created_at', `${activitySince}T03:00:00Z`) }),
-      fetchAllPaged(supabaseAdmin, 'onboarding_events', 'session_id, step, created_at', { apply: q => q.gte('created_at', funnelSinceIso) }),
+      fetchAllPaged(supabaseAdmin, 'onboarding_events', 'session_id, step, created_at', { apply: q => q.gte('created_at', funnelSinceIso).lt('created_at', funnelUntilIso) }),
       fetchAllPaged(supabaseAdmin, 'premium_trials', 'user_id, started_at, ends_at', { order: ['user_id'] }),
       fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id, access_type, status, created_at', { order: ['user_id'] }),
     ])
@@ -49,7 +53,7 @@ export default async function handler(req, res) {
       trials: trials.error ? [] : trials.data ?? [],
       subs: subs.data ?? [],
       now,
-      days,
+      period,
     }))
   } catch (err) {
     console.error('admin/marketing failed:', err?.message)

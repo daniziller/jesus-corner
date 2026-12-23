@@ -1,7 +1,8 @@
 // dev/campanhasExemplo.js — dados de exemplo da área Campanhas, na memória,
 // no lugar do servidor. Usado por dev/campanhas.jsx e dev/painel-agencia.jsx
 // (só desenvolvimento; não vai para produção).
-import { buildReport, withoutMoney, campaignLink, channelCodes } from '../src/admin/campaignMath'
+import { buildReport, withoutMoney, campaignLink, channelCodes, PERIODS } from '../src/admin/campaignMath'
+import { resolvePeriod } from '../src/admin/periodMath'
 
 export const q = new URLSearchParams(window.location.search)
 const estado = q.get('estado') ?? 'exemplo'
@@ -56,18 +57,22 @@ const contatos = [
 ]
 
 export const api = {
-  getCampaignReport: async ({ days }) => {
+  // body: { days } | { period: 'month' } | { from, to } — como o servidor.
+  getCampaignReport: async body => {
     if (estado === 'erro') throw new Error('falha')
-    const since = days ? dia(days - 1) : '0000-00-00'
-    const noPeriodo = x => (x.day ?? '') >= since
+    const period = resolvePeriod(body, dia(0), { presets: PERIODS })
+    const days = period.kind === 'all' ? 0 : period.days
+    const since = period.since ?? '0000-00-00'
+    const until = period.until ?? '9999-12-31'
+    const noPeriodo = x => (x.day ?? '') >= since && (x.day ?? '') <= until
     const { days: porDia, ...resto } = withoutMoney(buildReport({
       links,
       daily: estado === 'vazio' ? [] : daily.filter(noPeriodo),
       accounts: estado === 'vazio' ? [] : accounts.map(a => (noPeriodo(a) ? a : { ...a, day: null, trialDay: null })),
       events: estado === 'vazio' ? [] : events.filter(noPeriodo),
-      totalsByDay: estado === 'vazio' ? null : { signups: Object.fromEntries(Object.entries(totalsByDay.signups).filter(([d]) => d >= since)), trials: Object.fromEntries(Object.entries(totalsByDay.trials).filter(([d]) => d >= since)) },
+      totalsByDay: estado === 'vazio' ? null : { signups: Object.fromEntries(Object.entries(totalsByDay.signups).filter(([d]) => d >= since && d <= until)), trials: Object.fromEntries(Object.entries(totalsByDay.trials).filter(([d]) => d >= since && d <= until)) },
     }))
-    return { ...resto, daily: porDia, days, role: papel, contacts: papel === 'admin' || q.get('contatos') === 'sim' }
+    return { ...resto, daily: porDia, days, period, role: papel, contacts: papel === 'admin' || q.get('contatos') === 'sim' }
   },
   getCampaignContacts: async () => ({ contacts: q.get('contatos') === 'vazio' ? [] : contatos }),
   createCampaignLink: async ({ name, code, channels }) => {

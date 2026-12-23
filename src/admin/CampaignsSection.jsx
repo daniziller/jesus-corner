@@ -18,6 +18,8 @@ import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { downloadCsvRows } from './csv'
 import { getCampaignReport, createCampaignLink, archiveCampaignLink, getCampaignContacts } from './adminStore'
+import PeriodPicker from './PeriodPicker'
+import { periodBody, periodFileTag } from './periodMath'
 import { PERIODS, NAME_MAX, UNKNOWN_CODE, normalizeCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, storeLink, channelCodes, CHANNEL_CODE_MAX, reportCsvRows, dailyCsvRows, contactsCsvRows } from './campaignMath'
 
 const FONT = 'var(--font-bento)'
@@ -39,7 +41,8 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   const pf = n => (n == null ? '–' : `${Number(n).toLocaleString(locale, { maximumFractionDigits: 1 })}%`)
   const df = day => { const [y, m, d] = String(day).split('-'); return lang === 'en' ? `${m}/${d}/${y}` : `${d}/${m}/${y}` }
 
-  const [days, setDays] = useState(30)
+  // Período: { days } | { month: true } | { from, to } (periodMath.js).
+  const [period, setPeriod] = useState({ days: 30 })
   const [report, setReport] = useState(null)
   const [error, setError] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -58,10 +61,10 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   const load = useCallback(() => {
     const seq = ++loadSeq.current
     setError(false)
-    return api.getCampaignReport({ days }).then(r => { if (seq === loadSeq.current) setReport(r) }).catch(() => { if (seq === loadSeq.current) setError(true) })
-  }, [api, days])
+    return api.getCampaignReport(periodBody(period)).then(r => { if (seq === loadSeq.current) setReport(r) }).catch(() => { if (seq === loadSeq.current) setError(true) })
+  }, [api, period])
   useEffect(() => { load() }, [load])
-  useEffect(() => { setDayLimit(DAY_PAGE) }, [days, view, showArchived])
+  useEffect(() => { setDayLimit(DAY_PAGE) }, [period, view, showArchived])
 
   const rows = useMemo(() => (report?.rows ?? []).filter(r => showArchived || !r.archived), [report, showArchived])
   const archivedCount = (report?.rows ?? []).filter(r => r.archived).length
@@ -90,8 +93,8 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   function download(kind) {
     if (!report) return
     const scoped = { ...report, rows, days: dayRows }
-    if (kind === 'days') downloadCsvRows(`campanhas-por-dia-${days || 'tudo'}.csv`, dailyCsvRows(scoped, csvLabels()))
-    else downloadCsvRows(`campanhas-${days || 'tudo'}.csv`, reportCsvRows(scoped, csvLabels()))
+    if (kind === 'days') downloadCsvRows(`campanhas-por-dia-${periodFileTag(report?.period)}.csv`, dailyCsvRows(scoped, csvLabels()))
+    else downloadCsvRows(`campanhas-${periodFileTag(report?.period)}.csv`, reportCsvRows(scoped, csvLabels()))
   }
 
   async function toggleArchive(row) {
@@ -140,11 +143,7 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
       </div>
 
       <div style={s.toolbar}>
-        <div style={s.chips} role="group" aria-label={C('periodLabel')}>
-          {PERIODS.map(p => (
-            <button key={p} type="button" aria-pressed={days === p} style={{ ...s.chip, ...(days === p ? s.chipOn : null) }} onClick={() => setDays(p)}>{C(`period.${p}`)}</button>
-          ))}
-        </div>
+        <PeriodPicker lang={lang} presets={PERIODS} presetLabel={p => C(`period.${p}`)} value={period} onChange={setPeriod} resolved={report?.period} />
         <div style={s.chips}>
           <button type="button" style={s.ghostBtn} onClick={() => download('ads')} disabled={!rows.length}>
             <AppIcon name="Download" size={14} color="var(--bento-t2)" />
@@ -560,7 +559,7 @@ const s = {
   headerCompact: { flexDirection: 'column', alignItems: 'stretch' },
   title:       { font: `800 24px/1.1 ${FONT}`, letterSpacing: '-.9px', color: 'var(--bento-ink)', margin: 0 },
   subtitle:    { font: `500 12.5px/1.4 ${FONT}`, color: 'var(--bento-t3)', margin: '5px 0 0' },
-  toolbar:     { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
+  toolbar:     { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
   chips:       { display: 'flex', gap: 6, flexWrap: 'wrap' },
   chip:        { border: 'none', background: 'var(--bento-card)', borderRadius: 10, padding: '8px 14px', font: `700 12px/1 ${FONT}`, color: 'var(--bento-t3)', cursor: 'pointer' },
   chipOn:      { background: 'var(--bento-ink)', color: '#fff' },

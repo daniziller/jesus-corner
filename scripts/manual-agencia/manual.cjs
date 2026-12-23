@@ -76,7 +76,7 @@ const TIPS = [
   if (await dlg.count()) { await dlg.getByRole('button').first().click(); await p.waitForTimeout(400) }
 
   // 3. Resultados
-  await shot(2, 'Período e resumo', 'Escolha o período (7, 30, 90 dias ou desde o começo). Os cartões somam todas as campanhas: visitas, cadastros, primeira abertura do app, testes grátis e assinaturas.', [main.getByRole('group', { name: 'Período' }), main.locator('[data-stat="linked"]')])
+  await shot(2, 'Período e resumo', 'Escolha o período: 7, 30 ou 90 dias, desde o começo, <b>Este mês</b> ou <b>Escolher datas</b> (de… até…). Os cartões somam todas as campanhas: visitas, cadastros, primeira abertura do app, testes grátis e assinaturas.', [main.getByRole('group', { name: 'Período' }), main.locator('[data-stat="linked"]')])
   const vd = main.locator('[data-linha="VD01"]')
   await shot(2, 'Resultado de cada campanha e de cada rede', 'Cada campanha mostra o <b>total</b> e, embaixo, uma linha por rede (Meta, TikTok, Web). O botão <b>3 redes</b> abre e fecha essas linhas; <b>Site</b> e <b>Lojas</b> copiam o link de novo.', [vd, main.locator('[data-linha="VD01|VD01WB"]')])
   await shot(2, 'Escolha o que ver na tabela', '<b>Visitas e cadastros</b>: quem abriu o link e criou conta. <b>Uso do app</b>: quem abriu o app e voltou no 3º e no 7º dia. <b>Premium</b>: testes grátis e assinaturas. <b>Por dia</b> mostra o dia a dia.', [main.getByRole('group', { name: 'Como ver' }), main.getByRole('group', { name: 'O que ver' })])
@@ -88,7 +88,7 @@ const TIPS = [
   // 5. Marketing
   await p.getByRole('tab', { name: 'Marketing' }).click(); await p.waitForTimeout(800)
   const sec = i => main.locator('section').nth(i)
-  await shot(4, 'Cadastros e de onde vieram', 'Contas novas no período, comparação com o período anterior e de onde vieram: site, Google Play ou App Store.', [sec(0)])
+  await shot(4, 'Cadastros e de onde vieram', 'O período também pode ser <b>Este mês</b> ou datas escolhidas. Contas novas no período, comparação com o período anterior e de onde vieram: site, Google Play ou App Store.', [sec(0)])
   await shot(4, 'Uso do app e quem volta', 'Quantos usam o app hoje, em 7 e em 30 dias, e quantos voltam no dia seguinte, no 3º e no 7º dia depois de criar a conta.', [sec(1), sec(2)])
   await shot(4, 'Começo do app e assinantes', 'Quantas pessoas passam por cada passo do começo do app (mostra onde desistem), testes grátis e assinantes. Só contagens.', [sec(3), sec(4)])
   await b.close()

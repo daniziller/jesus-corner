@@ -7,6 +7,8 @@
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { getAdminMarketing } from './adminStore'
+import PeriodPicker from './PeriodPicker'
+import { periodBody } from './periodMath'
 
 const FONT = 'var(--font-bento)'
 const PERIODS = [7, 30, 90]
@@ -17,20 +19,27 @@ export default function MarketingSection({ lang, compact = false, fetchMarketing
   const M = (key, vars) => t(`admin.marketing.${key}`, vars, lang)
   const nf = n => (n == null ? '—' : Number(n).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR'))
   const pf = p => (p == null ? '—' : `${p}%`)
-  const [days, setDays] = useState(30)
+  // Período: { days } | { month: true } | { from, to } (periodMath.js).
+  const [period, setPeriod] = useState({ days: 30 })
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     setError(false)
-    fetchMarketing({ days })
+    fetchMarketing(periodBody(period))
       .then(d => { if (!cancelled) setData(d) })
       .catch(() => { if (!cancelled) setError(true) })
     return () => { cancelled = true }
-  }, [days])
+  }, [period])
 
   const grid = compact ? s.gridCompact : s.grid
+  // O período por extenso nos títulos: "últimos 30 dias", "este mês", "01/12/2026 a 15/12/2026".
+  const df = day => { const [y, m, d] = String(day).split('-'); return lang === 'en' ? `${m}/${d}/${y}` : `${d}/${m}/${y}` }
+  const pd = data?.period
+  const periodText = !pd ? '' : pd.kind === 'month' ? t('admin.period.thisMonth', null, lang)
+    : pd.kind === 'range' ? t('admin.period.rangeShort', { from: df(pd.since), to: df(pd.until) }, lang)
+      : t('admin.period.lastDays', { n: data.days }, lang)
   const sg = data?.signups
   const maxDay = sg ? Math.max(1, ...sg.byDay.map(d => d.count)) : 1
   const platformTotal = sg ? PLATFORMS.reduce((n, p) => n + (sg.byPlatform[p] ?? 0), 0) : 0
@@ -41,13 +50,7 @@ export default function MarketingSection({ lang, compact = false, fetchMarketing
         <h1 style={s.title}>{M('title')}</h1>
         <p style={s.subtitle}>{M('subtitle')}</p>
       </div>
-      <div style={s.chips} role="group" aria-label={M('periodLabel')}>
-        {PERIODS.map(p => (
-          <button key={p} type="button" style={{ ...s.chip, ...(days === p ? s.chipOn : null) }} aria-pressed={days === p} onClick={() => setDays(p)}>
-            {M(`period.${p}`)}
-          </button>
-        ))}
-      </div>
+      <PeriodPicker lang={lang} presets={PERIODS} presetLabel={p => M(`period.${p}`)} value={period} onChange={setPeriod} resolved={data?.period} />
 
       {error && <p style={s.note}>{M('loadError')}</p>}
       {!data && !error && <p style={s.note}>{M('loading')}</p>}
@@ -60,7 +63,7 @@ export default function MarketingSection({ lang, compact = false, fetchMarketing
             <div style={grid}>
               <div>
                 <p style={s.big}>{nf(sg.inPeriod)}</p>
-                <p style={s.sub}>{M('signupsInPeriod', { days: data.days })}</p>
+                <p style={s.sub}>{M('signupsInPeriod', { period: periodText })}</p>
                 <p style={s.subMuted}>
                   {sg.changePct == null ? M('signupsNoCompare')
                     : M(sg.changePct >= 0 ? 'signupsUp' : 'signupsDown', { pct: Math.abs(sg.changePct), prev: nf(sg.prevPeriod) })}
@@ -136,7 +139,7 @@ export default function MarketingSection({ lang, compact = false, fetchMarketing
 
           {/* Funil do começo */}
           <section style={s.card}>
-            <p style={s.kicker}>{M('funnelTitle', { days: data.days })}</p>
+            <p style={s.kicker}>{M('funnelTitle', { period: periodText })}</p>
             {data.funnel.map(f => (
               <div key={f.step} style={s.funnelRow}>
                 <span style={s.funnelLabel}>{M(`funnel.${f.step}`)}</span>
@@ -149,7 +152,7 @@ export default function MarketingSection({ lang, compact = false, fetchMarketing
 
           {/* Testes grátis e assinantes */}
           <section style={s.card}>
-            <p style={s.kicker}>{M('premiumTitle', { days: data.days })}</p>
+            <p style={s.kicker}>{M('premiumTitle', { period: periodText })}</p>
             <div style={s.tiles}>
               <Tile label={M('trialsStarted')} value={nf(data.premium.trialsStarted)} />
               <Tile label={M('trialsActive')} value={nf(data.premium.trialsActive)} />
