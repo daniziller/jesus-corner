@@ -14,7 +14,7 @@ const URL = 'http://localhost:5179/dev/painel-agencia.html?papel=agencia'
 
 // Partes do manual; cada passo ganha a tela capturada abaixo.
 const PARTS = [
-  { title: 'Entrar no painel', intro: 'No computador, abra app.jesuscorner.app, clique em Entrar e use o e-mail e a senha da conta da Aurora. O painel abre sozinho.', steps: [] },
+  { title: 'Entrar no painel', intro: 'No computador, abra app.jesuscorner.app, clique em Entrar e entre com a conta vanessa@somosaurora.com.br (só ela tem acesso a esta parte). O painel abre sozinho.', steps: [] },
   { title: 'Criar o link de uma campanha', intro: 'Cada campanha tem um link próprio, criado antes de publicar o anúncio.', steps: [] },
   { title: 'Acompanhar os resultados', intro: 'Tudo na aba Campanhas.', steps: [] },
   { title: 'Encerrar uma campanha', intro: '', steps: [] },
