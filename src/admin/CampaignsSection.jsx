@@ -3,8 +3,8 @@
 // anúncios enxerga (CAMPAIGN_VIEWER_EMAILS — api/_lib/adminAuth.js), então
 // vive num arquivo próprio, sem nada do resto do AdminScreen.
 //
-// O relatório segue os quatro blocos que a agência pediu, por anúncio e por
-// dia: visitas e cadastros · uso do app · Premium · receita. São só somas —
+// O relatório segue os blocos que a agência pediu, por anúncio e por
+// dia: visitas e cadastros · uso do app · Premium. São só somas —
 // nenhum nome, e-mail ou conta chega aqui; o servidor
 // (api/admin/campaigns.js) já devolve somado. A única lista com pessoas é a
 // de contato publicitário, no fim da tela: só quem autorizou esse contato,
@@ -18,18 +18,17 @@ import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { downloadCsvRows } from './csv'
 import { getCampaignReport, createCampaignLink, archiveCampaignLink, getCampaignContacts } from './adminStore'
-import { PERIODS, NAME_MAX, UNKNOWN_CODE, normalizeCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, storeLink, channelCodes, CHANNEL_CODE_MAX, reportCsvRows, dailyCsvRows, contactsCsvRows, revenuePlans } from './campaignMath'
+import { PERIODS, NAME_MAX, UNKNOWN_CODE, normalizeCode, cleanName, validateLink, suggestCode, campaignLink, campaignLinkWithUtm, storeLink, channelCodes, CHANNEL_CODE_MAX, reportCsvRows, dailyCsvRows, contactsCsvRows } from './campaignMath'
 
 const FONT = 'var(--font-bento)'
 const DEFAULT_API = { getCampaignReport, createCampaignLink, archiveCampaignLink, getCampaignContacts }
 
-// Os quatro blocos do relatório e as colunas de cada um. `money`: colunas de
-// receita ([plano, lado]); as outras são campos da linha.
+// Os três blocos do relatório e as colunas de cada um (campos da linha).
+// Sem receita: a área Campanhas não mostra valores em dinheiro.
 export const GROUPS = [
   { key: 'acquisition', cols: ['visits', 'signupStarts', 'signups', 'linked'] },
   { key: 'usage', cols: ['firstOpens', 'day3', 'day7'] },
   { key: 'premium', cols: ['trials', 'subsMonthly', 'subsAnnual', 'renewals', 'cancels', 'trialToPaid'] },
-  { key: 'revenue', money: [['monthly', 'received'], ['monthly', 'refunded'], ['annual', 'received'], ['annual', 'refunded']] },
 ]
 const DAY_PAGE = 60
 
@@ -38,7 +37,6 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   const locale = lang === 'en' ? 'en-US' : 'pt-BR'
   const nf = n => (n == null ? '–' : Number(n).toLocaleString(locale))
   const pf = n => (n == null ? '–' : `${Number(n).toLocaleString(locale, { maximumFractionDigits: 1 })}%`)
-  const mf = (cents, cur) => (Number(cents) || 0) === 0 ? '–' : (Number(cents) / 100).toLocaleString(locale, { style: 'currency', currency: (cur || 'brl').toUpperCase() })
   const df = day => { const [y, m, d] = String(day).split('-'); return lang === 'en' ? `${m}/${d}/${y}` : `${d}/${m}/${y}` }
 
   const [days, setDays] = useState(30)
@@ -49,7 +47,6 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   const [showArchived, setShowArchived] = useState(false)
   const [group, setGroup] = useState('acquisition')
   const [view, setView] = useState('ads')
-  const [currencyPick, setCurrencyPick] = useState('')
   const [dayLimit, setDayLimit] = useState(DAY_PAGE)
   // Anúncios por rede começam abertos (com uma linha por rede embaixo).
   const [closed, setClosed] = useState(() => new Set())
@@ -70,21 +67,13 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
   const archivedCount = (report?.rows ?? []).filter(r => r.archived).length
   const totals = showArchived ? report?.totals : (report?.totalsActive ?? report?.totals)
   const unknown = report?.unknown
-  const currencies = report?.currencies?.length ? report.currencies : ['brl']
-  const currency = currencies.includes(currencyPick) ? currencyPick : currencies[0]
   // Inclui os códigos das redes (para a vista por dia e para não repetir código ao criar).
   const names = useMemo(() => new Map((report?.rows ?? []).flatMap(r => [r, ...(r.channels ?? []).map(ch => ({ ...ch, archived: r.archived }))]).map(r => [r.code, r])), [report])
   const dayRows = useMemo(() => (report?.daily ?? []).filter(d => d.code === UNKNOWN_CODE || (names.has(d.code) && (showArchived || !names.get(d.code).archived))), [report, names, showArchived])
 
   const activeGroup = GROUPS.find(g => g.key === group)
-  // Cobrança sem plano identificado ganha as próprias colunas quando existe,
-  // para a tabela fechar com o cartão de receita.
-  const moneyCols = revenuePlans(report).includes('other') ? [...(activeGroup.money ?? []), ['other', 'received'], ['other', 'refunded']] : activeGroup.money
-  const columns = activeGroup.money
-    ? moneyCols.map(([plan, side]) => ({ key: `${side}-${plan}`, label: C(`money.${side}`, { plan: C(`plan.${plan}`) }), value: r => mf(r.revenue?.[currency]?.[plan]?.[side], currency), strong: r => (r.revenue?.[currency]?.[plan]?.[side] ?? 0) > 0 && side === 'received' }))
-    : activeGroup.cols.map(k => ({ key: k, label: C(`col.${k}`), value: r => nf(r[k]), sub: k === 'signups' ? r => (r.signupRate == null ? null : pf(r.signupRate)) : k === 'trialToPaid' ? r => (r.trialToPaidRate == null ? null : pf(r.trialToPaidRate)) : null }))
-  const money = (r, side) => ['monthly', 'annual', 'other'].reduce((sum, plan) => sum + (r?.revenue?.[currency]?.[plan]?.[side] ?? 0), 0)
-  const hasUnknown = unknown && (['signups', 'trials', 'subsMonthly', 'subsAnnual', 'renewals', 'cancels', 'refunds'].some(k => unknown[k]) || Object.keys(unknown.revenue ?? {}).length > 0)
+  const columns = activeGroup.cols.map(k => ({ key: k, label: C(`col.${k}`), value: r => nf(r[k]), sub: k === 'signups' ? r => (r.signupRate == null ? null : pf(r.signupRate)) : k === 'trialToPaid' ? r => (r.trialToPaidRate == null ? null : pf(r.trialToPaidRate)) : null }))
+  const hasUnknown = unknown && ['signups', 'trials', 'subsMonthly', 'subsAnnual', 'renewals', 'cancels', 'refunds'].some(k => unknown[k])
 
   function copy(url, code) {
     const done = () => { setCopied(code); setTimeout(() => setCopied(c => (c === code ? '' : c)), 1800) }
@@ -97,8 +86,6 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
     code: C('csvCode'), name: C('csvName'), link: C('csvLink'), day: C('csvDay'), unknown: C('unknownName'),
     channel: C('csvChannel'), allChannels: C('allChannels'), channelName: ch => C(`channel.${ch}`),
     ...Object.fromEntries(['visits', 'signupStarts', 'signups', 'firstOpens', 'day3', 'day7', 'trials', 'subsMonthly', 'subsAnnual', 'renewals', 'cancels', 'refunds', 'linked', 'trialToPaid', 'paid'].map(k => [k, C(`col.${k}`)])),
-    received: (plan, cur) => `${C('money.received', { plan: C(`plan.${plan}`) })} (${cur})`,
-    refunded: (plan, cur) => `${C('money.refunded', { plan: C(`plan.${plan}`) })} (${cur})`,
   })
   function download(kind) {
     if (!report) return
@@ -122,7 +109,7 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
     { key: 'trials', label: C('col.trials'), value: nf(totals?.trials), sub: C('statTrialToPaid', { n: nf(totals?.trialToPaid) }) },
     { key: 'subs', label: C('statNewSubs'), value: nf(totals?.subs), sub: C('statPlans', { m: nf(totals?.subsMonthly), a: nf(totals?.subsAnnual) }) },
     { key: 'renewals', label: C('col.renewals'), value: nf(totals?.renewals), sub: C('statCancels', { n: nf(totals?.cancels) }) },
-    { key: 'revenue', label: C('statRevenue'), value: mf(money(totals, 'received'), currency), sub: C('statRefunded', { v: mf(money(totals, 'refunded'), currency) }), accent: true },
+    { key: 'linked', label: C('col.linked'), value: nf(totals?.linked), sub: C('statLinkedSub') },
   ]
 
   const tableRows = view === 'days'
@@ -203,9 +190,6 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
               {GROUPS.map(g => (
                 <button key={g.key} type="button" aria-pressed={group === g.key} style={{ ...s.chipSmall, ...(group === g.key ? s.chipOn : null) }} onClick={() => setGroup(g.key)}>{C(`group.${g.key}`)}</button>
               ))}
-              {group === 'revenue' && currencies.length > 1 && currencies.map(cur => (
-                <button key={cur} type="button" aria-pressed={currency === cur} style={{ ...s.chipSmall, ...(currency === cur ? s.chipOn : null) }} onClick={() => setCurrencyPick(cur)}>{cur.toUpperCase()}</button>
-              ))}
             </div>
             <p style={s.groupNote}>{C(`groupNote.${group}`)}</p>
 
@@ -278,7 +262,7 @@ export default function CampaignsSection({ lang, compact = false, api = DEFAULT_
 
           <div style={s.legend}>
             <p style={s.kicker}>{C('legendTitle')}</p>
-            {['visits', 'signupStarts', 'signups', 'linked', 'firstOpens', 'day3', 'trials', 'subsMonthly', 'renewals', 'cancels', 'trialToPaid', 'revenue', 'unknown', 'installs'].map(k => (
+            {['visits', 'signupStarts', 'signups', 'linked', 'firstOpens', 'day3', 'trials', 'subsMonthly', 'renewals', 'cancels', 'trialToPaid', 'unknown', 'installs'].map(k => (
               <p key={k} style={s.legendRow}><strong style={s.legendTerm}>{C(`legendTerm.${k}`)}</strong> {C(`legend.${k}`)}</p>
             ))}
             <p style={s.legendNote}>{C('legendPrivacy')}</p>

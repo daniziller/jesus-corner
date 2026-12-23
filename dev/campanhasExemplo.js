@@ -1,7 +1,7 @@
 // dev/campanhasExemplo.js — dados de exemplo da área Campanhas, na memória,
 // no lugar do servidor. Usado por dev/campanhas.jsx e dev/painel-agencia.jsx
 // (só desenvolvimento; não vai para produção).
-import { buildReport, campaignLink, channelCodes } from '../src/admin/campaignMath'
+import { buildReport, withoutMoney, campaignLink, channelCodes } from '../src/admin/campaignMath'
 
 export const q = new URLSearchParams(window.location.search)
 const estado = q.get('estado') ?? 'exemplo'
@@ -60,13 +60,13 @@ export const api = {
     if (estado === 'erro') throw new Error('falha')
     const since = days ? dia(days - 1) : '0000-00-00'
     const noPeriodo = x => (x.day ?? '') >= since
-    const { days: porDia, ...resto } = buildReport({
+    const { days: porDia, ...resto } = withoutMoney(buildReport({
       links,
       daily: estado === 'vazio' ? [] : daily.filter(noPeriodo),
       accounts: estado === 'vazio' ? [] : accounts.map(a => (noPeriodo(a) ? a : { ...a, day: null, trialDay: null })),
       events: estado === 'vazio' ? [] : events.filter(noPeriodo),
       totalsByDay: estado === 'vazio' ? null : { signups: Object.fromEntries(Object.entries(totalsByDay.signups).filter(([d]) => d >= since)), trials: Object.fromEntries(Object.entries(totalsByDay.trials).filter(([d]) => d >= since)) },
-    })
+    }))
     return { ...resto, daily: porDia, days, role: papel, contacts: papel === 'admin' || q.get('contatos') === 'sim' }
   },
   getCampaignContacts: async () => ({ contacts: q.get('contatos') === 'vazio' ? [] : contatos }),

@@ -80,7 +80,7 @@ let n = 0
 
   // ── Campanhas: visão geral ─────────────────────────────────────────────
   await frame({ title: 'Escolha o período', text: 'Todos os números da página seguem o período escolhido: últimos 7, 30 ou 90 dias, ou desde o começo.', locs: [main.getByRole('group', { name: 'Período' })] })
-  await frame({ title: 'O resumo de todos os anúncios', text: 'Somando todos os links no período: visitas ao site, cadastros, primeira abertura do app, volta no 3º e 7º dia, testes grátis, assinaturas e renovações.', locs: [main.locator('[data-stat="visits"]'), main.locator('[data-stat="revenue"]')] })
+  await frame({ title: 'O resumo de todos os anúncios', text: 'Somando todos os links no período: visitas ao site, cadastros, primeira abertura do app, volta no 3º e 7º dia, testes grátis, assinaturas e renovações. Valores em dinheiro não aparecem no painel.', locs: [main.locator('[data-stat="visits"]'), main.locator('[data-stat="linked"]')] })
 
   // ── Criar link ─────────────────────────────────────────────────────────
   await frame({ title: 'Criar o link de um anúncio novo', text: 'Para cada anúncio novo, clique em <b>Criar link</b>. Faça isso antes de publicar o anúncio, para já usar o link certo.', locs: [main.getByRole('button', { name: 'Criar link' }).first()] })
@@ -101,7 +101,7 @@ let n = 0
   await frame({ title: 'O resultado de cada anúncio', text: 'Cada anúncio aparece com o <b>total</b> e, embaixo, uma linha por <b>rede</b>: aqui dá para ver quantas visitas e cadastros vieram do Meta, do TikTok e da Web.', locs: [vd, main.locator('[data-linha="VD01|VD01WB"]')] })
   await frame({ title: 'Abrir, fechar e copiar de novo', text: 'O botão <b>3 redes</b> mostra ou esconde as linhas das redes. Em cada rede, <b>Site</b> e <b>Lojas</b> copiam o link de novo quando precisar.', locs: [vd.getByRole('button', { name: /redes/ }), main.locator('[data-linha="VD01|VD01ME"]')] })
   const grupo = main.getByRole('group', { name: 'O que ver' })
-  await frame({ title: 'O que ver na tabela', text: '<b>Visitas e cadastros</b>: quem abriu o site e criou conta. <b>Uso do app</b>: quem abriu o app e voltou no 3º e no 7º dia. <b>Premium</b>: testes grátis e assinaturas. <b>Receita</b>: valores das assinaturas.', locs: [grupo] })
+  await frame({ title: 'O que ver na tabela', text: '<b>Visitas e cadastros</b>: quem abriu o site e criou conta. <b>Uso do app</b>: quem abriu o app e voltou no 3º e no 7º dia. <b>Premium</b>: testes grátis e assinaturas.', locs: [grupo] })
   await grupo.getByRole('button', { name: 'Uso do app' }).click(); await p.waitForTimeout(300)
   await frame({ title: 'Exemplo: Uso do app', text: 'Mostra quantas pessoas de cada anúncio e de cada rede abriram o app depois do cadastro e quantas voltaram no 3º e no 7º dia: um bom sinal da qualidade de quem o anúncio trouxe.', locs: [vd, main.locator('[data-linha="VD01|VD01WB"]')] })
   await grupo.getByRole('button', { name: 'Premium' }).click(); await p.waitForTimeout(300)

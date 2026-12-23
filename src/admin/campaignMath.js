@@ -411,6 +411,26 @@ export function buildReport({ links = [], daily = [], accounts = [], events = []
   return { rows: grouped, unknown, totals: sumRows(grouped), totalsActive: sumRows(grouped.filter(r => !r.archived)), days, currencies }
 }
 
+// O relatório como sai do servidor: sem valores em dinheiro (2026-12-23 — a
+// área Campanhas não mostra receita para ninguém). As contagens ficam
+// (assinaturas, renovações, cancelamentos, reembolsos); só os valores saem.
+export function withoutMoney(report) {
+  const strip = r => {
+    if (!r) return r
+    const { revenue, ...rest } = r
+    return rest.channels ? { ...rest, channels: rest.channels.map(strip) } : rest
+  }
+  return {
+    ...report,
+    rows: (report.rows ?? []).map(strip),
+    totals: strip(report.totals),
+    totalsActive: strip(report.totalsActive),
+    unknown: strip(report.unknown),
+    days: (report.days ?? []).map(strip),
+    currencies: [],
+  }
+}
+
 // ── Planilhas ───────────────────────────────────────────────────────────
 // `L`: os rótulos ({ code, name, link, unknown, visits, ..., received:
 // (plano, moeda) => texto, refunded: (plano, moeda) => texto }).
