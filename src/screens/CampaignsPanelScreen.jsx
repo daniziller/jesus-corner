@@ -1,14 +1,17 @@
-// Painel de quem só vê Campanhas (a agência dos anúncios): a mesma área
-// Campanhas do painel do admin, sozinha — sem menu, sem as outras seções.
+// Painel de quem só vê Campanhas (a agência dos anúncios): as áreas
+// Campanhas e Marketing do painel do admin, em duas abas — sem as outras
+// seções. Marketing só tem totais (sem pessoas e sem dinheiro).
 //
 // Quem entra aqui está na lista CAMPAIGN_VIEWER_EMAILS do servidor
 // (api/_lib/adminAuth.js). Esconder o resto do painel nesta tela é só
 // arrumação: o que protege é o servidor, que recusa essa conta em todo
 // endpoint do painel que não seja o de Campanhas.
+import { useState } from 'react'
 import { t } from '../i18n'
 import BrandMark from '../components/BrandMark'
 import BrandLogo from '../components/BrandLogo'
 import CampaignsSection from '../admin/CampaignsSection'
+import MarketingSection from '../admin/MarketingSection'
 import { useIsDesktop } from '../utils/useIsDesktop'
 
 const FONT = 'var(--font-bento)'
@@ -17,6 +20,7 @@ export default function CampaignsPanelScreen({ session, onOpenApp, onLogout }) {
   const { lang } = session
   const L = k => t(`admin.campaignsPanel.${k}`, undefined, lang)
   const isDesktop = useIsDesktop()
+  const [tab, setTab] = useState('campaigns')
   return (
     <div style={styles.shell} data-painel="campanhas">
       <header style={{ ...styles.bar, padding: isDesktop ? '14px 28px' : 'calc(12px + var(--safe-top, 0px)) 16px 12px' }}>
@@ -33,8 +37,15 @@ export default function CampaignsPanelScreen({ session, onOpenApp, onLogout }) {
           <button type="button" style={styles.exit} onClick={onLogout}>{L('logout')}</button>
         </div>
       </header>
+      <nav style={{ ...styles.tabs, padding: isDesktop ? '10px 28px 0' : '10px 16px 0' }} role="tablist">
+        {['campaigns', 'marketing'].map(id => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} style={{ ...styles.tab, ...(tab === id ? styles.tabOn : null) }} onClick={() => setTab(id)}>
+            {L(`tab_${id}`)}
+          </button>
+        ))}
+      </nav>
       <main style={styles.main}>
-        <CampaignsSection lang={lang} compact={!isDesktop} />
+        {tab === 'campaigns' ? <CampaignsSection lang={lang} compact={!isDesktop} /> : <MarketingSection lang={lang} compact={!isDesktop} />}
       </main>
     </div>
   )
@@ -49,5 +60,8 @@ const styles = {
   who: { font: `600 12.5px/1 ${FONT}`, color: 'var(--bento-t3)', marginRight: 8 },
   ghost: { height: 36, padding: '0 12px', border: 'none', borderRadius: 12, background: 'transparent', font: `700 12.5px/1 ${FONT}`, color: 'var(--bento-t2)', cursor: 'pointer' },
   exit: { height: 36, padding: '0 14px', border: 'none', borderRadius: 12, background: 'var(--bento-card)', font: `700 12.5px/1 ${FONT}`, color: 'var(--bento-ink)', cursor: 'pointer' },
+  tabs: { display: 'flex', gap: 6, flexShrink: 0 },
+  tab: { height: 34, padding: '0 14px', border: 'none', borderRadius: 10, background: 'var(--bento-card)', font: `700 12.5px/1 ${FONT}`, color: 'var(--bento-t3)', cursor: 'pointer' },
+  tabOn: { background: 'var(--bento-ink)', color: '#fff' },
   main: { flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto' },
 }

@@ -1,7 +1,8 @@
-// LiveCard.jsx — "Agora", no topo da Visão geral do painel (computador e
-// celular, com `compact`): quantas pessoas estão com o app aberto e os
-// últimos e-mails que criaram conta. Atualiza sozinho a cada minuto com o
-// painel na frente. Dados de /api/admin/live (api/_lib/liveView.js).
+// LiveCard.jsx — "Agora" (computador e celular, com `compact`): quantas
+// pessoas estão com o app aberto (`show="online"`, no topo da Visão geral)
+// e os últimos e-mails que criaram conta (`show="signups"`, na aba
+// Usuários). Atualiza sozinho a cada minuto com o painel na frente. Dados
+// de /api/admin/live (api/_lib/liveView.js).
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { getAdminLive } from './adminStore'
@@ -22,7 +23,7 @@ export function signupWhen(iso, now, lang) {
 }
 
 // `fetchLive`: a pré-visualização em dev/agora.jsx passa dados de exemplo.
-export default function LiveCard({ lang, compact = false, fetchLive = getAdminLive }) {
+export default function LiveCard({ lang, compact = false, show = 'all', fetchLive = getAdminLive }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
 
@@ -36,8 +37,8 @@ export default function LiveCard({ lang, compact = false, fetchLive = getAdminLi
 
   return (
     <div style={{ ...s.card, ...(compact ? s.cardCompact : null) }}>
-      <div style={{ ...s.grid, ...(compact ? s.gridCompact : null) }}>
-        <div style={s.onlineBox}>
+      <div style={{ ...s.grid, ...(compact || show !== 'all' ? s.gridCompact : null) }}>
+        {show !== 'signups' && <div style={s.onlineBox}>
           <p style={s.kickerWhite}><span style={s.dot} />{L('onlineTitle', undefined, lang)}</p>
           <p style={s.bigValue}>{online ? online.total : '—'}</p>
           <p style={s.subWhite}>
@@ -49,9 +50,9 @@ export default function LiveCard({ lang, compact = false, fetchLive = getAdminLi
             <p style={s.subWhiteMuted}>{platforms.map(p => `${t(`admin.recent.platform_${p}`, undefined, lang)} ${online.byPlatform[p]}`).join(' · ')}</p>
           )}
           <p style={s.subWhiteMuted}>{L('onlineHint', { min: data?.windowMin ?? 5 }, lang)}</p>
-        </div>
+        </div>}
 
-        <div style={{ minWidth: 0 }}>
+        {show !== 'online' && <div style={{ minWidth: 0 }}>
           <p style={s.kicker}>{L('signupsTitle', undefined, lang)}</p>
           {!data ? <p style={s.empty}>{error ? L('loadError', undefined, lang) : L('loading', undefined, lang)}</p>
             : data.signups.length === 0 ? <p style={s.empty}>{L('empty', undefined, lang)}</p>
@@ -75,7 +76,7 @@ export default function LiveCard({ lang, compact = false, fetchLive = getAdminLi
                 ))}
               </ul>
             )}
-        </div>
+        </div>}
       </div>
     </div>
   )

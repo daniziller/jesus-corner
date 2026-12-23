@@ -42,6 +42,11 @@ export async function getAdminLive() {
   return authorizedPost('/api/admin/live')
 }
 
+// Aba Marketing (admin e agência): só totais, sem pessoas e sem dinheiro.
+export async function getAdminMarketing({ days = 30 } = {}) {
+  return authorizedPost('/api/admin/marketing', { days })
+}
+
 // Quem usou o app: hoje (1), em 7 ou em 30 dias.
 export async function getAdminActivity({ days = 7 } = {}) {
   return authorizedPost('/api/admin/activity', { days })

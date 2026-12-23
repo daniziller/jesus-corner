@@ -30,6 +30,7 @@ import AdminMobileShell from './AdminMobileShell'
 import { downloadCsvRows } from '../admin/csv'
 import AccountsCard from '../admin/AccountsCard'
 import CampaignsSection from '../admin/CampaignsSection'
+import MarketingSection from '../admin/MarketingSection'
 import RecentSection from '../admin/RecentSection'
 import LiveCard from '../admin/LiveCard'
 import ActivitySection from '../admin/ActivitySection'
@@ -65,6 +66,7 @@ const NAV_SECTIONS = [
   { id: 'access', icon: 'Ticket', built: true },
   { id: 'messages', icon: 'Megaphone', built: true },
   { id: 'campaigns', icon: 'TrendingUp', built: true },
+  { id: 'marketing', icon: 'Rocket', built: true },
   { id: 'health', icon: 'Wrench', built: false },
   { id: 'invites', icon: 'Gift', built: true },
 ]
@@ -140,6 +142,7 @@ export default function AdminScreen({ session, onExitAdmin }) {
               {section === 'moderation' && <ModerationSection lang={lang} onDecided={() => getModerationQueue().then(d => setModerationCount(d.queue?.length ?? 0)).catch(() => {})} />}
               {section === 'access' && <AccessSection lang={lang} />}
               {section === 'campaigns' && <CampaignsSection lang={lang} />}
+              {section === 'marketing' && <MarketingSection lang={lang} />}
             </>
           ) : (
             <NotBuiltSection lang={lang} sectionId={section} />
@@ -277,7 +280,7 @@ function OverviewSection({ lang, onNavigate }) {
 
       <div style={styles.grid12}>
         <div style={{ gridColumn: 'span 12' }}>
-          <LiveCard lang={lang} />
+          <LiveCard lang={lang} show="online" />
         </div>
         <div style={{ gridColumn: 'span 3' }}>
           <div style={styles.darkStatCard}>
@@ -551,6 +554,7 @@ function UsersSection({ lang, onNavigate }) {
             </div>
           )}
           {!query.trim() && !detail && <p style={styles.hint}>{t('admin.users.searchPlaceholder', undefined, lang)}</p>}
+          {!query.trim() && <LiveCard lang={lang} show="signups" />}
         </div>
 
         <div style={{ width: 340, flexShrink: 0 }}>
