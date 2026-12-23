@@ -16,7 +16,9 @@ import { useIsDesktop } from '../utils/useIsDesktop'
 
 const FONT = 'var(--font-bento)'
 
-export default function CampaignsPanelScreen({ session, onOpenApp, onLogout }) {
+// `campaignsApi`/`fetchMarketing`: só a pré-visualização (dev/painel-agencia.jsx)
+// passa dados de exemplo; no app ficam vazios e cada área fala com o servidor.
+export default function CampaignsPanelScreen({ session, onOpenApp, onLogout, campaignsApi, fetchMarketing }) {
   const { lang } = session
   const L = k => t(`admin.campaignsPanel.${k}`, undefined, lang)
   const isDesktop = useIsDesktop()
@@ -45,7 +47,7 @@ export default function CampaignsPanelScreen({ session, onOpenApp, onLogout }) {
         ))}
       </nav>
       <main style={styles.main}>
-        {tab === 'campaigns' ? <CampaignsSection lang={lang} compact={!isDesktop} /> : <MarketingSection lang={lang} compact={!isDesktop} />}
+        {tab === 'campaigns' ? <CampaignsSection lang={lang} compact={!isDesktop} api={campaignsApi} /> : <MarketingSection lang={lang} compact={!isDesktop} fetchMarketing={fetchMarketing} />}
       </main>
     </div>
   )
