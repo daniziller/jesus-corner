@@ -89,7 +89,7 @@ export function codeFromSearch(search) {
 // O mesmo link, já com as UTMs que a Meta e o Google Ads leem (o código vai
 // em utm_content, que é o campo "por anúncio").
 // Link das lojas: leva direto à App Store (iPhone) ou à Google Play
-// (Android); no computador abre o site. Conta o clique como visita do
+// (Android); no computador abre o app na web. Conta o clique como visita do
 // anúncio (api/baixar.js). Para posts e anúncios que querem a instalação.
 export const STORE_LINK_BASE = 'https://app.jesuscorner.app/baixar'
 export function storeLink(code) {

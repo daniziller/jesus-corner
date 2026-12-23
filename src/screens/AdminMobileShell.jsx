@@ -18,6 +18,7 @@ import { formatAmount } from '../billing/formatAmount'
 import { downloadCsvRows } from '../admin/csv'
 import AccountsCard from '../admin/AccountsCard'
 import CampaignsSection from '../admin/CampaignsSection'
+import MarketingSection from '../admin/MarketingSection'
 import RecentSection from '../admin/RecentSection'
 import LiveCard from '../admin/LiveCard'
 import ActivitySection from '../admin/ActivitySection'
@@ -289,7 +290,7 @@ function OverviewMobile({ lang, session, onOpenAlerts }) {
           <p style={styles.chipSubMuted}>{M('totalSuffix', undefined, lang)}</p>
         </div>
 
-        <LiveCard lang={lang} compact />
+        <LiveCard lang={lang} compact show="online" />
 
         <AccountsCard lang={lang} accounts={metrics.accounts} paid={metrics.paid} origin={metrics.origin} compact />
 
@@ -577,6 +578,7 @@ function PeopleMobile({ lang }) {
           </div>
         )}
         {!query.trim() && <p style={styles.hint}>{M('peopleSearchHint', undefined, lang)}</p>}
+        {!query.trim() && <LiveCard lang={lang} compact show="signups" />}
       </div>
     </div>
   )
@@ -1017,6 +1019,7 @@ const MORE_ITEMS = [
   { id: 'access', icon: 'Ticket', built: true },
   { id: 'messages', icon: 'Megaphone', built: true },
   { id: 'campaigns', icon: 'TrendingUp', built: true },
+  { id: 'marketing', icon: 'Rocket', built: true },
   { id: 'export', icon: 'Download', built: true },
   { id: 'health', icon: 'Wrench', built: false },
 ]
@@ -1064,6 +1067,14 @@ function MoreMobile({ lang, onOpenAlertCase, onExitAdmin }) {
       <div style={styles.scrollBody}>
         <BackHeader title={M('nav2.campaigns', undefined, lang)} onBack={() => setSection(null)} />
         <CampaignsSection lang={lang} compact />
+      </div>
+    )
+  }
+  if (section === 'marketing') {
+    return (
+      <div style={styles.scrollBody}>
+        <BackHeader title={M('nav2.marketing', undefined, lang)} onBack={() => setSection(null)} />
+        <MarketingSection lang={lang} compact />
       </div>
     )
   }

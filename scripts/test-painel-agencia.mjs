@@ -45,7 +45,7 @@ async function call(file, token, body = {}) {
 }
 
 const files = readdirSync(new URL('../api/admin/', import.meta.url)).filter(f => f.endsWith('.js'))
-const outros = files.filter(f => !['check.js', 'campaigns.js'].includes(f))
+const outros = files.filter(f => !['check.js', 'campaigns.js', 'marketing.js'].includes(f))
 
 // O resto do painel: fechado para a agência, com ou sem a segunda etapa.
 const negados = []
@@ -73,6 +73,12 @@ const comMfa = await call('campaigns.js', agencia.aal2, { op: 'report', days: 30
 check('Campanhas com a segunda etapa: passa do portão e responde como "campaigns"', [comMfa.code, comMfa.body?.role, Array.isArray(comMfa.body?.rows)], [200, 'campaigns', true])
 const comumCamp = await call('campaigns.js', comum.aal2, { op: 'report', days: 30 })
 check('conta comum em Campanhas: 403', [comumCamp.code, comumCamp.body], [403, { error: 'forbidden' }])
+
+// Marketing: a agência passa com a segunda etapa; conta comum não.
+const mkSemMfa = await call('marketing.js', agencia.aal1, { days: 30 })
+const mkComum = await call('marketing.js', comum.aal2, { days: 30 })
+const mk = await call('marketing.js', agencia.aal2, { days: 30 })
+check('Marketing: sem a segunda etapa 403, conta comum 403, agência passa do portão', [mkSemMfa.body?.error, mkComum.body?.error, mk.body?.error !== 'forbidden' && mk.body?.error !== 'mfa_required'], ['mfa_required', 'forbidden', true])
 
 // Contato publicitário: a única lista com pessoas. Estar em Campanhas não
 // basta — precisa estar também em CAMPAIGN_CONTACT_VIEWER_EMAILS.
