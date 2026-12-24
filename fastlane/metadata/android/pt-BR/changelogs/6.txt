@@ -1,0 +1,4 @@
+• Logo da marca igual em todo o app, com as três linhas nas páginas.
+• Leitura em grupo, meta de leitura por tempo e o botão "Tempo de hoje".
+• Tutorial de primeiro uso e perfil reorganizado.
+• Melhorias de estabilidade.
