@@ -23,7 +23,7 @@ const PARTS = [
 const TIPS = [
   'Uma campanha nova = um link novo, criado antes de publicar.',
   'Deixe <b>Separar por rede</b> marcado e use cada link só na sua rede.',
-  '<b>Use sempre o link “Lojas”</b>, em todas as redes. Ele descobre se o celular é iPhone ou Android e leva para a loja certa (enquanto o app não estiver na App Store, no iPhone abre o app na web).',
+  '<b>Use sempre o link “Lojas”</b>, em todas as redes. Ele descobre se o celular é iPhone ou Android e leva para a loja certa.',
   'Quando a campanha acabar, <b>Arquivar</b>. Nada se perde.',
   'Dúvida sobre um número? Veja <b>Como ler os números</b>, no fim da aba Campanhas.',
 ]

@@ -45,7 +45,7 @@ check('/baixar vai para a função', vercel.rewrites.some(r => r.source === '/ba
 const api = src('api/baixar.js')
 check('a função conta a visita, sem guardar o redirecionamento em cache, e lê o ID do app do servidor',
   [/record_campaign_visit/.test(api), /no-store/.test(api), /Vary', 'User-Agent'/.test(api), /process\.env\.APPLE_APP_APPLE_ID/.test(api), /redirect\(302/.test(api)], [true, true, true, true, true])
-check('confere na Apple se o app está publicado, com limite de tempo e por 10 min', [/itunes\.apple\.com\/lookup/.test(api), /abort\(\), 1500/.test(api), /APPLE_CHECK_MS = 10 \* 60 \* 1000/.test(api)], [true, true, true])
+check('app na App Store: o iPhone vai direto para a loja, sem consultar a Apple', [/itunes\.apple\.com\/lookup/.test(api), /storeUrl\(\{ userAgent, code, appleId \}\)/.test(api)], [false, true])
 const painel = src('src/admin/CampaignsSection.jsx')
 check('botão "Lojas" em cada anúncio e no link recém-criado', [(painel.match(/storeLink\(ad\.code\)/g) ?? []).length, /storeLink\(done\.code\)/.test(painel)], [2, true])
 for (const lang of ['pt', 'en']) {
