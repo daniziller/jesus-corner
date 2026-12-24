@@ -1,0 +1,4 @@
+• The same brand logo everywhere in the app, with the three lines on the pages.
+• Group reading, reading goal by time, and the "Today's time" button.
+• First-use tutorial and a reorganized profile.
+• Stability improvements.
