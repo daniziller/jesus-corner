@@ -96,7 +96,20 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
       },
     })
   })
-  const readingMin = useMemo(() => readingEstimateMinutes(todaySession), [todaySession])
+  // A leitura é EXATAMENTE a da leitura do dia (pedido dela, 2026-12-24):
+  // só os capítulos que faltam do trecho de hoje e os minutos do Meu Plano
+  // (session.todayPassage, montado em App.jsx com readingTimes.js) — não o
+  // trecho inteiro nem o tempo pela velocidade da narração. Sem o título
+  // do trecho inteiro: a voz diz os capítulos que vai ler (readingRef).
+  const todayPassage = session.todayPassage ?? null
+  const readingSession = useMemo(
+    () => (todayPassage && todaySession ? { ...todaySession, chStart: todayPassage.chStart, chEnd: todayPassage.chEnd, title: null, titleEn: null } : todaySession),
+    [todaySession, todayPassage],
+  )
+  const readingMin = useMemo(
+    () => (todayPassage ? todayPassage.minutes : readingEstimateMinutes(todaySession)),
+    [todayPassage, todaySession],
+  )
   const steps = useMemo(() => handsFreeSteps(choices, readingMin), [choices, readingMin])
   function updateChoices(next) {
     setChoices(next)
@@ -145,7 +158,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   function stepDetail(step) {
     if (step === 'prayer') return minutesLabel(prayerMinutes(), lang)
     if (step === 'reflection') return minutesLabel(reflectionMinutes(), lang)
-    const rs = todaySession
+    const rs = readingSession
     if (!rs || rs.needsThemePick || rs.type === 'reflection' || rs.chStart == null) return ''
     return readingRef(rs, lang)
   }
@@ -349,7 +362,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     setReadProgress(0)
     setRecorded(false)
 
-    const rs = todaySession
+    const rs = readingSession
     // Sem sessão de leitura de hoje (plano por tema sem escolha, ou dia de
     // reflexão de livro) — anuncia e segue.
     if (!rs || rs.needsThemePick || rs.type === 'reflection' || rs.chStart == null) {
@@ -408,7 +421,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   // O texto da leitura pela voz, do capítulo fromCh até o fim. `base`: a
   // parte da barra que a gravação já cobriu.
   async function readSpoken(runId, fromCh, base, onDone) {
-    const rs = todaySession
+    const rs = readingSession
     const bookName = lang === 'en' ? (rs.bookEn || rs.book) : rs.book
     const chunks = []
     try {
@@ -552,7 +565,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   if (screen === 'intro') {
     const total = handsFreeTotal(choices, readingMin)
     const stepWord = n => (n === 1 ? L('stepsOne') : L('stepsMany').replace('{n}', n))
-    const readingRefText = readingMin != null ? readingRef(todaySession, lang) : ''
+    const readingRefText = readingMin != null ? readingRef(readingSession, lang) : ''
     return (
       <div style={styles.wrap}>
         <button style={styles.closeBtn} onClick={handleExit} aria-label={L('back')} data-voltar="">

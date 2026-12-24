@@ -44,6 +44,34 @@ export function unreadPassageMinutes(session, completedSet = null) {
   return Math.max(1, Math.round(left / WORDS_PER_MINUTE))
 }
 
+// Os capítulos que FALTAM ler de um trecho: do primeiro ao último por ler
+// (o par do título e do tempo abaixo/acima). Com o trecho inteiro por ler,
+// todo lido, ou sem capítulos para conferir, é o trecho inteiro.
+export function unreadPassageRange(session, completedSet = null) {
+  if (!session || session.chStart == null) return null
+  const whole = { chStart: session.chStart, chEnd: session.chEnd ?? session.chStart }
+  if (!completedSet || !session.book || session.type === 'reflection') return whole
+  let first = null
+  let last = null
+  for (let ch = whole.chStart; ch <= whole.chEnd; ch++) {
+    if (completedSet.has(`${session.book}:${ch}`)) continue
+    if (first == null) first = ch
+    last = ch
+  }
+  return first == null ? whole : { chStart: first, chEnd: last }
+}
+
+// A leitura de HOJE como a leitura do dia mostra (pedido dela, 2026-12-24:
+// "no mãos-livres a leitura precisa ser exatamente igual à leitura do
+// dia"): o trecho com só os capítulos que faltam e os minutos dele, na
+// mesma conta do Meu Plano (WORDS_PER_MINUTE). null quando hoje não há
+// trecho para ler (escolher o tema, reflexão de fim de livro).
+export function todayPassage(session, completedSet = null) {
+  if (!session || session.needsThemePick || session.type === 'reflection' || session.chStart == null) return null
+  const range = unreadPassageRange(session, completedSet)
+  return { ...range, minutes: unreadPassageMinutes(session, completedSet) }
+}
+
 // O título do que FALTA ler de um trecho: "Gênesis 12–18" quando o trecho
 // é 10–18 e os capítulos 10 e 11 já foram lidos — o par do tempo acima
 // (do primeiro ao último capítulo por ler). Com o trecho inteiro por ler,

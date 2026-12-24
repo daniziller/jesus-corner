@@ -153,7 +153,7 @@ import { readTutorial, writeTutorial, startTutorial, clearTutorial } from './tut
 import { TAB_TO_ITEM, withItemDone, checklistVisible, tipFor, withTipSeen, shouldAskReminder, reminderDaysFrom } from './tutorial/tutorialMath'
 import { takeLegacyReadingGoal, clearLegacyReadingGoal } from './plan/readingGoalStore'
 import { todayOverride, DAILY_MINUTES_MAX } from './plan/readingGoalMath'
-import { todayReadingMinutes, nextReadingMinutes, unreadPassageTitle, passageMinutes } from './plan/readingTimes'
+import { todayReadingMinutes, nextReadingMinutes, unreadPassageTitle, passageMinutes, todayPassage } from './plan/readingTimes'
 import AjustarPlanoScreen from './screens/AjustarPlanoScreen'
 import { getGroupMessagesSummary } from './groups/messagesStore'
 import { totalUnreadMessages } from './groups/messagesBadge'
@@ -4268,6 +4268,9 @@ export default function App() {
     // O título do trecho de hoje, só com o que falta ler.
     session.todayReadingTitle = session.todaySession && !session.todaySession.needsThemePick && session.todaySession.type !== 'reflection'
       ? unreadPassageTitle(session.todaySession, planCompletedSet, session.lang) : ''
+    // O trecho de hoje como a leitura do dia mostra (só os capítulos que
+    // faltam, com os minutos do Meu Plano) — o mãos-livres lê exatamente ele.
+    session.todayPassage = todayPassage(session.todaySession, planCompletedSet)
     session.nextReadingMinutes = nextReadingMinutes({ upcoming: goalIgnoresPlan || planId === 'none' ? null : upcomingReadingSessions, readingDoneToday: !!entry?.reading, readingDayToday: stepDays?.reading?.[(new Date().getDay() + 6) % 7] !== false, fallback: session.plan?.readingMinutes ?? null, completedSet: planCompletedSet })
   }
   session.guided = guidedFlow
