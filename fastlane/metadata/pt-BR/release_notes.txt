@@ -1,1 +1,6 @@
-Primeira versão do Jesus' Corner — bem-vindo(a)!
+Novidades nesta versão:
+• Leitura em grupo: o moderador define a meta e o que ler, e cada pessoa acompanha o próprio progresso.
+• Meta de leitura por tempo: escolha quantos minutos por dia e em quais dias, e o app mostra quando você termina.
+• Botão "Tempo de hoje" para começar a leitura do dia mais rápido.
+• Tutorial de primeiro uso e um começo mais simples.
+• Perfil reorganizado e várias melhorias de estabilidade.
