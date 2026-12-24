@@ -25,11 +25,14 @@ async function countVisit(code) {
 // (Antes o servidor perguntava à Apple se o app já estava publicado e, se
 // não, mandava para o app na web — storeUrl ainda aceita appleLive=false.)
 
+// ?site=1: o clique veio do botão "Baixar o app" do site (jesuscorner.app),
+// que já contou a visita desse anúncio ao abrir — aqui não conta de novo,
+// só leva o código para a loja.
 export default async function handler(req, res) {
   const code = cleanCode(req.query?.c)
   const userAgent = req.headers['user-agent']
   const appleId = process.env.APPLE_APP_APPLE_ID
-  await countVisit(code)
+  if (req.query?.site !== '1') await countVisit(code)
   const { url } = storeUrl({ userAgent, code, appleId })
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader('Vary', 'User-Agent')
