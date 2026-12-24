@@ -14,7 +14,7 @@ const URL = 'http://localhost:5179/dev/painel-agencia.html?papel=agencia'
 
 // Partes do manual; cada passo ganha a tela capturada abaixo.
 const PARTS = [
-  { title: 'Entrar no painel', intro: 'No computador, abra app.jesuscorner.app, clique em Entrar e use o e-mail e a senha da conta da Aurora. O painel abre sozinho.', steps: [] },
+  { title: 'Entrar no painel', intro: 'No computador, abra app.jesuscorner.app, clique em Entrar e entre com a conta vanessa@somosaurora.com.br (só ela tem acesso a esta parte). O painel abre sozinho.', steps: [] },
   { title: 'Criar o link de uma campanha', intro: 'Cada campanha tem um link próprio, criado antes de publicar o anúncio.', steps: [] },
   { title: 'Acompanhar os resultados', intro: 'Tudo na aba Campanhas.', steps: [] },
   { title: 'Encerrar uma campanha', intro: '', steps: [] },
@@ -23,7 +23,7 @@ const PARTS = [
 const TIPS = [
   'Uma campanha nova = um link novo, criado antes de publicar.',
   'Deixe <b>Separar por rede</b> marcado e use cada link só na sua rede.',
-  '<b>Campanhas da Meta: use sempre o link “Lojas”.</b> Ele leva direto à loja do celular (Google Play no Android, App Store no iPhone; enquanto o app não estiver na App Store, abre o app na web).',
+  '<b>Use sempre o link “Lojas”</b>, em todas as redes. Ele descobre se o celular é iPhone ou Android e leva para a loja certa.',
   'Quando a campanha acabar, <b>Arquivar</b>. Nada se perde.',
   'Dúvida sobre um número? Veja <b>Como ler os números</b>, no fim da aba Campanhas.',
 ]
@@ -71,14 +71,14 @@ const TIPS = [
   await dlg.locator('input').first().fill('Carrossel de Natal'); await p.waitForTimeout(200)
   await shot(1, 'Nome, código e “Separar por rede”', 'Dê um nome que vocês reconheçam (ex.: “Carrossel de Natal”). O código é sugerido sozinho. Deixe <b>Separar por rede</b> marcado: o painel cria um link para o <b>Meta</b>, um para o <b>TikTok</b> e um para a <b>Web</b>. Depois clique em <b>Criar link</b>.', [dlg.locator('label').nth(0), dlg.locator('label').nth(2)], { scroll: false })
   await dlg.locator('button[type="submit"]').click(); await p.waitForTimeout(500)
-  await shot(1, 'Copie o link certo para cada rede', 'Cada rede tem dois botões: <b>Site</b> (leva ao site) e <b>Lojas</b> (leva direto à loja do celular). <b>Nas campanhas da Meta, use sempre “Lojas”.</b> Clique no botão para copiar e cole no anúncio. Nunca use o link de uma rede na outra.', [dlg.locator('[data-rede="meta"]')], { scroll: false })
+  await shot(1, 'Copie o link certo para cada rede', '<b>Use sempre o botão “Lojas”</b>, em todas as redes: o link descobre se o celular é iPhone ou Android e leva para a loja certa. Clique em <b>Lojas</b> para copiar e cole no anúncio daquela rede. Nunca use o link de uma rede na outra.', [dlg.locator('[data-rede="meta"]')], { scroll: false })
   await p.keyboard.press('Escape'); await p.waitForTimeout(300)
   if (await dlg.count()) { await dlg.getByRole('button').first().click(); await p.waitForTimeout(400) }
 
   // 3. Resultados
   await shot(2, 'Período e resumo', 'Escolha o período: 7, 30 ou 90 dias, desde o começo, <b>Este mês</b> ou <b>Escolher datas</b> (de… até…). Os cartões somam todas as campanhas: visitas, cadastros, primeira abertura do app, testes grátis e assinaturas.', [main.getByRole('group', { name: 'Período' }), main.locator('[data-stat="linked"]')])
   const vd = main.locator('[data-linha="VD01"]')
-  await shot(2, 'Resultado de cada campanha e de cada rede', 'Cada campanha mostra o <b>total</b> e, embaixo, uma linha por rede (Meta, TikTok, Web). O botão <b>3 redes</b> abre e fecha essas linhas; <b>Site</b> e <b>Lojas</b> copiam o link de novo.', [vd, main.locator('[data-linha="VD01|VD01WB"]')])
+  await shot(2, 'Resultado de cada campanha e de cada rede', 'Cada campanha mostra o <b>total</b> e, embaixo, uma linha por rede (Meta, TikTok, Web). O botão <b>3 redes</b> abre e fecha essas linhas; <b>Lojas</b> copia o link de novo.', [vd, main.locator('[data-linha="VD01|VD01WB"]')])
   await shot(2, 'Escolha o que ver na tabela', '<b>Visitas e cadastros</b>: quem abriu o link e criou conta. <b>Uso do app</b>: quem abriu o app e voltou no 3º e no 7º dia. <b>Premium</b>: testes grátis e assinaturas. <b>Por dia</b> mostra o dia a dia.', [main.getByRole('group', { name: 'Como ver' }), main.getByRole('group', { name: 'O que ver' })])
   await shot(2, 'Baixar em planilha', '<b>Planilha por anúncio</b> (total de cada campanha e rede) ou <b>Planilha por dia</b>. Abrem no Excel e no Google Planilhas.', [main.getByRole('button', { name: 'Planilha por anúncio' }), main.getByRole('button', { name: 'Planilha por dia' })])
 
