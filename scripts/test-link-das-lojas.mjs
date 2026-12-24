@@ -52,5 +52,6 @@ for (const lang of ['pt', 'en']) {
   check(`textos (${lang})`, ['storeLabel', 'storeHint', 'copyStore', 'copyStoreAria'].filter(k => typeof STRINGS[lang].admin.campaigns[k] !== 'string'), [])
 }
 
+check('/baixar?site=1 não conta a visita de novo (o site já contou)', /if \(req\.query\?\.site !== '1'\) await countVisit\(code\)/.test(readFileSync(new URL('../api/baixar.js', import.meta.url), 'utf8')), true)
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')
