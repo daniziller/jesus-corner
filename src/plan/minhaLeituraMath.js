@@ -7,6 +7,9 @@ import { tr } from '../i18n/tr.js'
 import { formatDailyMinutes, todayOverride, todayOnlyPause, pauseOn } from './readingGoalMath.js'
 
 const tx = (lang, key, vars) => tr(lang, `planoTx.${key}`, vars)
+// A partir de quantos minutos de diferença entre o trecho de hoje e a média o
+// cartão explica que o tempo de cada dia varia.
+export const TODAY_VARIES_MIN = 3
 const weekdayIdx = date => (date.getDay() + 6) % 7
 
 // Como está a leitura de HOJE:
@@ -42,11 +45,17 @@ export function minhaLeituraRows({ minutes = null, finishLabel = null, todayTitl
   })
   // ── Hoje ──
   const passage = [todayTitle, todayMinutes ? formatDailyMinutes(todayMinutes) : null].filter(Boolean).join(' · ')
+  // O tempo escolhido é uma MÉDIA (pedido dela, 2026-12-24): a leitura não
+  // corta capítulo e cada livro termina num dia só dele, então o trecho de
+  // hoje pode sair bem acima ou abaixo (o fim de Êxodo dá 23 min com 30 por
+  // dia). Quando a diferença aparece (3 min ou mais), o cartão explica.
+  const varies = (state === 'plan' || state === 'goal') && minutes > 0 && todayMinutes > 0 && Math.abs(todayMinutes - minutes) >= TODAY_VARIES_MIN
   const today = {
     done: { value: [tx(lang, 'mlTodayDone'), todayMinutes ? formatDailyMinutes(todayMinutes) : null].filter(Boolean).join(' · '), sub: '' },
     rest: { value: tx(lang, 'mlTodayRest'), sub: '' },
     plan: { value: passage, sub: tx(lang, 'mlTodayPlan') },
   }[state] ?? { value: passage, sub: '' }
+  if (varies) today.sub = tx(lang, 'mlTodayVaries')
   rows.push({ key: 'today', label: tx(lang, 'mlHoje'), ...today, action: null })
   return rows.filter(r => r.value)
 }
