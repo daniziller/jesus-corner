@@ -28,10 +28,14 @@ for (const l of LOCALES) {
 }
 check('áudio da NAA na ficha em português', /Nova Almeida Atualizada/.test(ler('metadata/pt-BR/description.txt')), true)
 
-const ios = l => readdirSync(new URL(`../fastlane/screenshots/${l}`, import.meta.url)).filter(f => f.endsWith('.png')).sort()
+// iPhone: as capturas de 6,9" (1290×2796) e, com o sufixo _6.3, as mesmas
+// telas em 1206×2622 para a tela média — o fastlane separa pelo tamanho.
+const iosAll = l => readdirSync(new URL(`../fastlane/screenshots/${l}`, import.meta.url)).filter(f => f.endsWith('.png')).sort()
+const ios = l => iosAll(l).filter(f => !f.endsWith('_6.3.png'))
 const play = l => readdirSync(new URL(`../fastlane/metadata/android/${l}/images/phoneScreenshots`, import.meta.url)).filter(f => f.endsWith('.png')).sort()
 check('oito capturas por idioma, nas duas lojas', LOCALES.map(l => [ios(l).length, play(l).length]), [[8, 8], [8, 8]])
 check('mesma ordem no iPhone e no Android', LOCALES.map(l => JSON.stringify(ios(l)) === JSON.stringify(play(l))), [true, true])
+check('iPhone: as mesmas oito telas também em 6,3"', LOCALES.map(l => JSON.stringify(iosAll(l).filter(f => f.endsWith('_6.3.png')).map(f => f.replace('_6.3', ''))) === JSON.stringify(ios(l))), [true, true])
 
 // Métricas com vírgula e ponto de milhar (a captura 04 mostrou "4.2%").
 const met = readFileSync(new URL('../src/screens/MetricsScreen.jsx', import.meta.url), 'utf8')

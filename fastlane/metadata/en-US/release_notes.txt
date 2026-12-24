@@ -1,1 +1,6 @@
-First release of Jesus' Corner — welcome!
+What's new:
+• Group reading: the moderator sets the goal and the passages, and everyone tracks their own progress.
+• Reading goal by time: choose how many minutes a day and which days, and the app shows when you'll finish.
+• "Today's time" button to start your daily reading faster.
+• First-use tutorial and a simpler start.
+• Reorganized profile and several stability improvements.

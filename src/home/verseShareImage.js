@@ -1,3 +1,4 @@
+import { drawBrandSymbol } from '../brand/brandCanvas.js'
 // verseShareImage.js — cartão do "Versículo do dia" (Home, 34a) desenhado
 // num canvas no formato do Instagram Stories (1080×1920, 9:16), com a marca
 // Jesus' Corner e o @ do Instagram — pra quem compartilhar já sair com a
@@ -62,11 +63,7 @@ export async function renderVerseShareImage({ text, ref, version, brandText }) {
   roundRect(ctx, PAD, y, markSize, markSize, 36); ctx.fillStyle = INK; ctx.fill()
   ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 5; roundRect(ctx, PAD, y, markSize, markSize, 36); ctx.stroke()
   const cx = PAD + markSize / 2, cy = y + markSize / 2
-  ctx.fillStyle = '#A29A91'
-  roundRect(ctx, cx - 4.5 - 9 - 27, cy - 29, 27, 58, 7); ctx.fill()
-  roundRect(ctx, cx + 4.5 + 9, cy - 29, 27, 58, 7); ctx.fill()
-  ctx.fillStyle = ACCENT
-  roundRect(ctx, cx - 4.5, cy - 22, 9, 44, 5); ctx.fill()
+  drawBrandSymbol(ctx, PAD, y, markSize) // símbolo da marca, com as três linhas
   ctx.font = font(800, 46); ctx.textBaseline = 'middle'
   const brandA = brandText.split(' ')[0]
   ctx.fillStyle = '#fff'; ctx.fillText(brandA, PAD + markSize + 30, cy)
