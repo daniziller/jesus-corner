@@ -1,3 +1,4 @@
+import { drawBrandSymbol } from '../brand/brandCanvas.js'
 // verseCardImage.js — a imagem de marca de 39i (Compartilhar), pacote 39.
 // Mesmo espírito de home/verseShareImage.js e routine/dayCompleteImage.js
 // (canvas → blob PNG 2x → navigator.share com arquivo, ou download): "o
@@ -60,11 +61,10 @@ function drawSignature(ctx, x, bottomY, style, font) {
   ctx.fillStyle = style === 'dark' ? '#1A1714' : 'rgba(0,0,0,.06)'
   ctx.fill()
   const cx = x + markSize / 2, cy = markY + markSize / 2
-  ctx.fillStyle = s.pages
-  roundRect(ctx, cx - 3 - 5 - 16, cy - 17, 16, 34, 4); ctx.fill()
-  roundRect(ctx, cx + 3 + 5, cy - 17, 16, 34, 4); ctx.fill()
-  ctx.fillStyle = s.accent
-  roundRect(ctx, cx - 3, cy - 13, 6, 26, 3); ctx.fill()
+  // Símbolo da marca, com as três linhas (brandCanvas.js). As linhas têm a
+  // cor que contrasta com as páginas de cada estilo.
+  const line = style === 'orange' ? s.bg : style === 'dark' ? '#1A1714' : s.ink
+  drawBrandSymbol(ctx, cx - markSize / 2, cy - markSize / 2, markSize, { page: s.pages, line, spine: s.accent })
 
   ctx.textBaseline = 'middle'
   ctx.font = font(800, 27)

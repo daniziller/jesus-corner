@@ -9,6 +9,7 @@
 import { saveBlobAsFile } from '../utils/saveFile'
 import { computeSlices, fillPath, markerAngle, point, MARKER_RADIUS, CENTER } from '../gamification/wheelGeometry.js'
 import { blockById } from '../data/gamificationBlocks.js'
+import { drawBrandSymbol } from '../brand/brandCanvas.js'
 
 const W = 1080
 const H = 1920
@@ -222,11 +223,8 @@ export async function renderDayCompleteImage(data, include) {
   roundRect(ctx, PAD, markY, markSize, markSize, 24); ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fill()
   ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 4; roundRect(ctx, PAD, markY, markSize, markSize, 24); ctx.stroke()
   const cx = PAD + markSize / 2, cy = markY + markSize / 2
-  ctx.fillStyle = '#A29A91'
-  roundRect(ctx, cx - 3 - 6 - 18, cy - 20, 18, 40, 5); ctx.fill()
-  roundRect(ctx, cx + 3 + 6, cy - 20, 18, 40, 5); ctx.fill()
-  ctx.fillStyle = ACCENT
-  roundRect(ctx, cx - 3, cy - 15, 6, 30, 3); ctx.fill()
+  // Símbolo da marca, com as três linhas (brandCanvas.js).
+  drawBrandSymbol(ctx, cx - markSize / 2, cy - markSize / 2, markSize)
   ctx.textBaseline = 'top'
   ctx.font = font(800, 36)
   ctx.fillStyle = '#fff'; ctx.fillText("Jesus'", PAD + markSize + 22, markY + 2)

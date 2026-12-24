@@ -5,27 +5,25 @@
 // pelo componente BrandMark.jsx quanto pelo gerador de ícones em
 // brand/render-icons.mjs — uma fonte só, os PNGs nunca divergem da UI.
 //
-// Medidas exatas de cada tamanho desenhado no quadro; tamanhos entre eles
-// são interpolados linearmente, acima de 112 escalam proporcionalmente.
+// Medidas exatas de cada tamanho desenhado no quadro (só os de três linhas);
+// tamanhos entre eles são interpolados linearmente, abaixo de 52 e acima de
+// 112 escalam proporcionalmente — o desenho é o mesmo em qualquer tamanho.
 //   size: [tileR, pageW, pageH, pageR, spineW, spineH, gap, lineW, lineShortW, lineH, lineGap]
 const SPECS = [
-  [16,  5,   4,   8,  1,   2,   11,  1.5, 0,  0,  0,   0],
-  [28,  9,   7.5, 14, 2,   2.5, 18,  2.5, 0,  0,  0,   0],
-  [44,  14,  12,  22, 3,   3.5, 28,  4,   7,  7,  2,   3],
   [52,  17,  14,  26, 3,   4,   33,  5,   8,  5,  2,   4],
   [72,  22,  20,  36, 4,   5,   44,  6,   11, 7,  2.5, 5],
   [112, 32,  31,  56, 6,   7,   68,  8,   18, 12, 3.5, 7],
 ]
 const KEYS = ['tileR', 'pageW', 'pageH', 'pageR', 'spineW', 'spineH', 'gap', 'lineW', 'lineShortW', 'lineH', 'lineGap']
 
-// Regra de redução do quadro 16b: 72px com três linhas, 44px com duas,
-// 28px e 16px sem nenhuma. O tile de 52px da placa do quadro 13a já tem
-// três linhas, então o corte pra três fica em 52; o de 34px do cabeçalho
-// do site (16b) ainda tem duas, então o corte pra duas fica em 34.
-export function defaultLineCount(size) {
-  if (size >= 52) return 3
-  if (size >= 34) return 2
-  return 0
+// Marca unificada (24/12/2026, pedido da Daniela): o símbolo tem sempre as
+// três linhas nas páginas, em qualquer tamanho — ícone do app, favicon,
+// cabeçalhos e imagens de compartilhar. (O quadro 16b tirava linhas nos
+// tamanhos pequenos e o app mostrava o logo com três, duas ou nenhuma.)
+// `lines` explícito ainda vale para casos à parte, como a silhueta branca
+// do ícone de notificação do Android.
+export function defaultLineCount() {
+  return 3
 }
 
 export function brandSymbolSpec(size) {
@@ -87,5 +85,12 @@ export function brandSymbolShapes(size, { lines = defaultLineCount(size), tileRa
     }
   }
   shapes.push({ kind: 'spine', x: x0 + s.pageW + s.gap, y: cy - s.spineH / 2, w: s.spineW, h: s.spineH, r: 99 })
+  // Tamanhos pequenos (favicon, cabeçalhos): cada retângulo encaixado nos
+  // pixels inteiros, para as três linhas não saírem borradas entre dois pixels.
+  if (size < 52) {
+    return shapes.map(sh => sh.kind === 'tile' ? sh : {
+      ...sh, x: Math.round(sh.x), y: Math.round(sh.y), w: Math.max(1, Math.round(sh.w)), h: Math.max(1, Math.round(sh.h)),
+    })
+  }
   return shapes
 }

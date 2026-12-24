@@ -1,3 +1,4 @@
+import { drawBrandSymbol } from '../brand/brandCanvas.js'
 // Imagem do cartão da retrospectiva (quadro 17b) — desenhada num canvas
 // (3× o cartão de 350px) pra sair no compartilhamento como imagem, com a
 // marca discreta no canto. navigator.share com arquivo quando o aparelho
@@ -61,9 +62,7 @@ export async function renderRecapImage({ month, title, tiles, verse, next, brand
   let y = PAD
   roundRect(ctx, PAD, y, 90, 90, 30); ctx.fillStyle = INK; ctx.fill()
   ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 4.5; roundRect(ctx, PAD, y, 90, 90, 30); ctx.stroke()
-  ctx.fillStyle = '#A29A91'; roundRect(ctx, PAD + 45 - 3.75 - 7.5 - 22.5, y + 24, 22.5, 42, 6); ctx.fill()
-  roundRect(ctx, PAD + 45 + 3.75 + 7.5, y + 24, 22.5, 42, 6); ctx.fill()
-  ctx.fillStyle = ACCENT; roundRect(ctx, PAD + 45 - 3.75, y + 18, 7.5, 54, 4); ctx.fill()
+  drawBrandSymbol(ctx, PAD, y, 90) // símbolo da marca, com as três linhas
   ctx.font = font(800, 39); ctx.textBaseline = 'middle'
   const brandA = brandText.split(' ')[0]
   ctx.fillStyle = '#fff'; ctx.fillText(brandA, PAD + 90 + 30, y + 45)
