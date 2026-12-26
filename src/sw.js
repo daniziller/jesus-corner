@@ -24,15 +24,17 @@ registerRoute(
     plugins: [new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 365 })],
   })
 )
-// Folha "No original": palavras em hebraico/grego, léxico e versículos
-// ligados (public/bible-original/, public/bible-xrefs/). Cache próprio:
+// Folha "No original" e estudo do capítulo: palavras em hebraico/grego,
+// léxico, versículos ligados e o estudo de cada capítulo
+// (public/bible-original/, public/bible-xrefs/, public/bible-context/;
+// até 66 + 4 + 66 + 66 arquivos). Cache próprio:
 // trocar o número quando esses arquivos forem gerados de novo.
 const BIBLE_STUDY_CACHE = 'bible-study-cache-v1'
 registerRoute(
-  ({ url }) => /\/bible-(original|xrefs)\/.*\.json$/.test(url.pathname),
+  ({ url }) => /\/bible-(original|xrefs|context)\/.*\.json$/.test(url.pathname),
   new CacheFirst({
     cacheName: BIBLE_STUDY_CACHE,
-    plugins: [new ExpirationPlugin({ maxEntries: 140, maxAgeSeconds: 60 * 60 * 24 * 365 })],
+    plugins: [new ExpirationPlugin({ maxEntries: 220, maxAgeSeconds: 60 * 60 * 24 * 365 })],
   })
 )
 
