@@ -1161,8 +1161,9 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
         </div>
       )}
       {/* Estudo do capítulo — contexto, o que observar, ligações e leituras
-          diferentes (conteúdo fixo de public/bible-context/, sem IA). */}
-      {heroSession.type !== 'reflection' && (
+          diferentes (conteúdo fixo de public/bible-context/, sem IA). Recurso
+          Premium (decisão dela, 2026-12-26). */}
+      {heroSession.type !== 'reflection' && hasPremium && (
         <div style={{ padding: '0 20px 4px' }}>
           <button type="button" style={styles.recallBtn} onClick={() => setStudyOpen(true)}>
             <AppIcon name="BookOpen" size={15} strokeWidth={2} color="var(--bento-accent)" />
@@ -1483,7 +1484,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             onConfirm={movePlanTo}
           />
         )}
-        {studyOpen && (
+        {studyOpen && hasPremium && (
           <ChapterStudySheet
             lang={lang}
             book={heroSession.book}

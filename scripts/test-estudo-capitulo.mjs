@@ -66,6 +66,7 @@ if (existsSync(dir)) {
 
 // Ligação na leitura e textos
 const leitura = ler('src/screens/ReadingBlockView.jsx')
+check('o estudo do capítulo é Premium', [leitura.includes("heroSession.type !== 'reflection' && hasPremium && ("), leitura.includes('studyOpen && hasPremium && ('), readFileSync(new URL('../src/billing/planFeatures.js', import.meta.url), 'utf8').includes("'chapterStudy'")], [true, true, true])
 check('leitura tem o botão e a folha do estudo', [leitura.includes("t('reading.studyButton'"), leitura.includes('<ChapterStudySheet')], [true, true])
 const folha = ler('src/screens/ChapterStudySheet.jsx')
 check('folha abre referências na camada de passagem', [folha.includes('<PassageLayer'), (folha.match(/openPassage\(/g) ?? []).length >= 3], [true, true])
