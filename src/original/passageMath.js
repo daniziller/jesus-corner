@@ -8,6 +8,8 @@
 // acumula uma pilha sem fim (os passos mais antigos saem primeiro).
 export const MAX_PASSAGE_STACK = 20
 
+import { bookNameAt } from './originalMath.js'
+
 export function samePassage(a, b) {
   if (!a || !b || a.length !== b.length) return false
   return a.every((x, i) => x === b[i])
@@ -38,4 +40,14 @@ export function highlightRange(ref) {
 // `spanEnd`) está no trecho destacado?
 export function inHighlight(range, verse, spanEnd = verse) {
   return verse <= range.to && spanEnd >= range.from
+}
+
+// "Ler este capítulo": para onde a leitura abre a partir da passagem
+// [livro, cap, v, cap2?, v2?] — o nome do livro em português (é como o App
+// acha o bloco e a sessão), o capítulo e o primeiro versículo em foco.
+export function passageReadTarget(ref) {
+  if (!Array.isArray(ref) || ref.length < 3) return null
+  const book = bookNameAt(ref[0], 'pt')
+  if (!book) return null
+  return { book, chapter: ref[1], verse: ref[2] }
 }

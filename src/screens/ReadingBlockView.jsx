@@ -30,6 +30,8 @@ import { getGroupMarks, getGroupMarksVisible, setGroupMarksVisible } from '../gr
 import NotaDeVersiculoScreen from './NotaDeVersiculoScreen'
 import OriginalWordsSheet from './OriginalWordsSheet'
 import ChapterStudySheet from './ChapterStudySheet'
+import { usePassageNav } from '../original/PassageNavContext'
+import { passageReadTarget } from '../original/passageMath'
 import { ROUTINE_STEP_COLORS } from '../utils/routineColors'
 import { avatarPaletteFor } from './ChapterRoomScreen'
 import { dateKey } from '../utils/dateKey'
@@ -780,6 +782,17 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const [recallOpen, setRecallOpen] = useState(false)
   // Estudo do capítulo (ChapterStudySheet): conteúdo fixo, para todos.
   const [studyOpen, setStudyOpen] = useState(false)
+  // "Ler este capítulo" na passagem aberta pelo estudo ou pelo "No
+  // original": fecha a folha e abre a leitura naquele capítulo, com o
+  // versículo em foco (openBiblePassage do App, via PassageNavContext).
+  const passageNav = usePassageNav()
+  const readPassageChapter = passageNav ? ref => {
+    const target = passageReadTarget(ref)
+    if (!target) return
+    setStudyOpen(false)
+    handleSheetClose()
+    passageNav.openPassage(target.book, target.chapter, target.verse)
+  } : undefined
   const [recallData, setRecallData] = useState(null) // null = carregando | false = erro | objeto pronto
   useEffect(() => {
     if (!recallOpen) return
@@ -1320,6 +1333,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
           verses={[...((highlightEditingId ? highlights?.find(h => h.id === highlightEditingId && !h.hidden)?.verses : highlightSelection?.verses) ?? [])].sort((a, b) => a - b)}
           versionId={versionId}
           onClose={handleSheetClose}
+          onReadChapter={readPassageChapter}
         />
       ) : copySheetOpen ? (
         <VerseCopySheet
@@ -1492,6 +1506,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             chEnd={heroSession.chEnd}
             versionId={versionId}
             onClose={() => setStudyOpen(false)}
+            onReadChapter={readPassageChapter}
           />
         )}
         {recallOpen && (

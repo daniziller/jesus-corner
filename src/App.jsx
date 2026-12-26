@@ -37,6 +37,7 @@ import FloatingTimerPill from './components/timer/FloatingTimerPill'
 import PlanClockBar from './components/timer/PlanClockBar'
 import { usePlanClock } from './timer/usePlanClock'
 import { PlanClockContext } from './timer/PlanClockContext'
+import { PassageNavContext } from './original/PassageNavContext'
 import ReadingOrganizeScreen from './screens/ReadingOrganizeScreen'
 import StudyOrganizeScreen from './screens/StudyOrganizeScreen'
 import AiSettingsScreen from './screens/AiSettingsScreen'
@@ -776,6 +777,9 @@ export default function App() {
     else planClock.pause()
   }, [inPlan]) // eslint-disable-line react-hooks/exhaustive-deps
   const planLink = useMemo(() => ({ inPlan, running: planClock.running, toggle: planClock.toggle }), [inPlan, planClock.running, planClock.toggle])
+  // Ver openBiblePassage e original/PassageNavContext.js.
+  const openBiblePassageRef = useRef(null)
+  const passageNav = useMemo(() => ({ openPassage: (...args) => openBiblePassageRef.current?.(...args) }), [])
   // Snapshot pra tela de fechamento do dia (37c, DayCompleteScreen) —
   // { steps, readingSession }, montado no fim da rotina guiada (ver
   // advanceGuided abaixo) e limpo ao voltar pra Hoje. steps é a mesma lista
@@ -2539,6 +2543,11 @@ export default function App() {
     setBrowseJumpTarget({ blockId: block.id, sessionId: targetSession.id, ...(verse != null ? { focus: { book, chapter, verse, noteId: extra?.noteId ?? null } } : null) })
     goToTab('journey')
   }
+
+  // "Ler este capítulo" na passagem aberta por cima da leitura
+  // (PassageLayer.jsx): chega às folhas por PassageNavContext. Função
+  // estável que chama sempre a openBiblePassage mais recente.
+  openBiblePassageRef.current = openBiblePassage
 
   // Abre um LIVRO na aba Bíblia (grade de capítulos, BookChapterScreen),
   // não um capítulo — toque numa fatia da roda (G2) e, nas etapas
@@ -4915,6 +4924,7 @@ export default function App() {
 
   return (
     <PlanClockContext.Provider value={planLink}>
+    <PassageNavContext.Provider value={passageNav}>
     {/* Bíblia em áudio: um player só pro app inteiro (BibleListenProvider.jsx). */}
     <BibleListenProvider lang={session.lang} hasPremium={hasPremium}>
     <div className="app-shell">
@@ -5089,6 +5099,7 @@ export default function App() {
       <Analytics />
     </div>
     </BibleListenProvider>
+    </PassageNavContext.Provider>
     </PlanClockContext.Provider>
   )
 }

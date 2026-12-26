@@ -18,7 +18,7 @@ import { pushPassage, popPassage } from '../original/passageMath'
 import { VERSES_PER_CHAPTER } from '../data/versiculosPorCapitulo'
 import PassageLayer from './PassageLayer'
 
-export default function ChapterStudySheet({ lang, book, chStart, chEnd, versionId, onClose }) {
+export default function ChapterStudySheet({ lang, book, chStart, chEnd, versionId, onClose, onReadChapter }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
   const bookIndex = bookIndexFor(book)
   const [state, setState] = useState({ loading: true })
@@ -150,7 +150,7 @@ export default function ChapterStudySheet({ lang, book, chStart, chEnd, versionI
       </div>
       {passages.length > 0 && (
         <PassageLayer lang={lang} versionId={versionId} stack={passages}
-          onBack={() => setPassages(popPassage)} onClose={() => setPassages([])} onOpen={openPassage} />
+          onBack={() => setPassages(popPassage)} onClose={() => setPassages([])} onOpen={openPassage} onReadChapter={onReadChapter} />
       )}
     </div>,
     document.body,
