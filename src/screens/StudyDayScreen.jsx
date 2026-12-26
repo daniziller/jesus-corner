@@ -302,7 +302,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   async function handleShareHeldVerse() {
     if (!heldVerse) return
     try {
-      const blob = await renderVerseShareImage({ text: heldVerse.text, ref: `${bookName} ${heldVerse.chapter}:${heldVerse.verse}`, brandText: "Jesus' Corner" })
+      const blob = await renderVerseShareImage({ text: heldVerse.text, ref: `${bookName} ${heldVerse.chapter}:${heldVerse.verse}` })
       await shareVerseImage(blob, { title: L('verseTitle'), text: `"${heldVerse.text}"` })
     } catch (err) {
       console.error('Failed to share verse from study day', err)
@@ -329,7 +329,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     if (sharingAnchor || !anchorVerse) return
     setSharingAnchor(true)
     try {
-      const blob = await renderVerseShareImage({ text: anchorVerse.text, ref: `${bookName} ${anchorVerse.chapter}:${anchorVerse.verse}`, brandText: "Jesus' Corner" }).catch(() => null)
+      const blob = await renderVerseShareImage({ text: anchorVerse.text, ref: `${bookName} ${anchorVerse.chapter}:${anchorVerse.verse}` }).catch(() => null)
       await shareVerseImage(blob, { title: L('verseTitle'), text: `"${anchorVerse.text}"` })
     } finally {
       setSharingAnchor(false)
