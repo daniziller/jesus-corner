@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { fetchBookText } from '../bible-text/bibleTextStore'
-import { bookIndexFor, bookNameAt, languagePrefix, refLabel, refText, wordEntries, formatCount } from '../original/originalMath'
+import { bookIndexFor, bookNameAt, languagePrefix, refLabel, refText, wordEntries, formatCount, glossLabel, keyWords, visibleWords, hiddenWordCount } from '../original/originalMath'
 import { fetchOriginalWords, fetchLexicon, fetchCrossRefs } from '../original/originalStore'
 
 export default function OriginalWordsSheet({ lang, book, chapter, verses, versionId, onClose }) {
@@ -18,11 +18,13 @@ export default function OriginalWordsSheet({ lang, book, chapter, verses, versio
   const [tab, setTab] = useState('words')
   const [state, setState] = useState({ loading: true })
   const [open, setOpen] = useState(null)
+  const [showAll, setShowAll] = useState(false)
 
   useEffect(() => {
     let alive = true
     setState({ loading: true })
     setOpen(null)
+    setShowAll(false)
     Promise.all([
       fetchOriginalWords(bookIndex, chapter, verse),
       fetchLexicon(bookIndex, lang),
@@ -76,12 +78,8 @@ export default function OriginalWordsSheet({ lang, book, chapter, verses, versio
         {!state.loading && !state.error && tab === 'words' && (
           state.entries.length === 0
             ? <p style={styles.muted}>{L('originalEmpty')}</p>
-            : <div style={styles.list}>
-                {state.entries.map((e, i) => (
-                  <WordRow key={i} entry={e} lang={lang} rtl={rtl} versionId={versionId}
-                    open={open === i} onToggle={() => setOpen(open === i ? null : i)} L={L} />
-                ))}
-              </div>
+            : <WordsTab entries={state.entries} lang={lang} rtl={rtl} versionId={versionId}
+                open={open} setOpen={setOpen} showAll={showAll} setShowAll={setShowAll} L={L} />
         )}
 
         {!state.loading && !state.error && tab === 'links' && (
@@ -103,17 +101,57 @@ export default function OriginalWordsSheet({ lang, book, chapter, verses, versio
   )
 }
 
-function WordRow({ entry, lang, rtl, versionId, open, onToggle, L }) {
+// Primeiro as palavras-chave explicadas; depois palavra por palavra, sem
+// as palavras de função (que aparecem se a pessoa pedir).
+function WordsTab({ entries, lang, rtl, versionId, open, setOpen, showAll, setShowAll, L }) {
+  const keys = keyWords(entries)
+  const words = visibleWords(entries, showAll)
+  const hidden = hiddenWordCount(entries)
+  const toggle = id => setOpen(open === id ? null : id)
+  return (
+    <>
+      {keys.length > 0 && (
+        <>
+          <p style={styles.sectionLabel}>{L('originalKeyWords')}</p>
+          <div style={{ ...styles.list, marginBottom: 18 }}>
+            {keys.map(e => (
+              <WordRow key={`k${e.strong}`} entry={e} lang={lang} rtl={rtl} versionId={versionId} highlight
+                open={open === `k${e.strong}`} onToggle={() => toggle(`k${e.strong}`)} L={L} />
+            ))}
+          </div>
+        </>
+      )}
+      <p style={styles.sectionLabel}>{L('originalWordByWord')}</p>
+      <div style={styles.list}>
+        {words.map(e => {
+          const i = entries.indexOf(e)
+          return (
+            <WordRow key={`w${i}`} entry={e} lang={lang} rtl={rtl} versionId={versionId}
+              open={open === `w${i}`} onToggle={() => toggle(`w${i}`)} L={L} />
+          )
+        })}
+      </div>
+      {hidden > 0 && (
+        <button type="button" style={styles.showAll} onClick={() => setShowAll(!showAll)}>
+          {showAll ? L('originalHideSmall') : L('originalShowSmall', { n: hidden })}
+        </button>
+      )}
+    </>
+  )
+}
+
+function WordRow({ entry, lang, rtl, versionId, open, onToggle, L, highlight = false }) {
   return (
     <div style={styles.word}>
       <button type="button" style={styles.wordBtn} onClick={onToggle} aria-expanded={open}>
         <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-          <span style={styles.gloss}>{entry.gloss ?? '—'}</span>
+          <span style={styles.gloss}>{glossLabel(entry.gloss) ?? '—'}</span>
           <span style={styles.translit}>{entry.translit}</span>
         </span>
         <span dir={rtl ? 'rtl' : 'ltr'} lang={rtl ? 'he' : 'grc'} style={styles.orig}>{entry.word}</span>
         <AppIcon name={open ? 'ChevronUp' : 'ChevronDown'} size={16} color="var(--bento-t3)" />
       </button>
+      {highlight && entry.explanation && <p style={styles.explanation}>{entry.explanation}</p>}
       {open && (
         <div style={styles.wordMore}>
           {entry.lemma && (
@@ -186,6 +224,9 @@ const styles = {
   muted: { fontSize: 13.5, color: 'var(--bento-t3)', margin: '18px 0', textAlign: 'center' },
   list: { display: 'flex', flexDirection: 'column', gap: 8 },
   word: { background: 'var(--bento-card)', borderRadius: 16, overflow: 'hidden' },
+  sectionLabel: { fontSize: 10.5, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 0 8px' },
+  explanation: { fontSize: 13.5, lineHeight: 1.55, color: 'var(--bento-t2)', margin: '-4px 14px 0', paddingBottom: 14 },
+  showAll: { display: 'block', margin: '12px auto 0', border: 'none', background: 'transparent', color: 'var(--bento-accent)', fontFamily: font, fontSize: 13, fontWeight: 700, cursor: 'pointer', padding: 8 },
   wordBtn: { display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: font },
   gloss: { display: 'block', fontSize: 14.5, fontWeight: 700, color: 'var(--bento-ink)' },
   translit: { display: 'block', fontSize: 12, fontWeight: 500, fontStyle: 'italic', color: 'var(--bento-t3)', marginTop: 2 },

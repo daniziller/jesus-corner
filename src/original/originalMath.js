@@ -48,8 +48,35 @@ export function wordEntries(words, lexicon, here) {
       gloss: e?.[2] ?? null,
       count: e?.[3] ?? 0,
       refs: (e?.[4] ?? []).filter(r => !here || !sameVerse(r, here)),
+      // 'v' verbo, 'n' substantivo, 'a' adjetivo, 'p' nome próprio, 'f' palavra de função
+      kind: e?.[5] ?? 'f',
+      explanation: e?.[6] ?? null,
     }
   })
+}
+
+// Palavras-chave do versículo: as que têm explicação, na ordem do texto,
+// sem repetir o mesmo verbete.
+export function keyWords(entries, max = 3) {
+  const seen = new Set()
+  const out = []
+  for (const e of entries) {
+    if (!e.explanation || seen.has(e.strong)) continue
+    seen.add(e.strong)
+    out.push(e)
+    if (out.length >= max) break
+  }
+  return out
+}
+
+// Palavra por palavra: sem as palavras de função (artigo, preposição,
+// partícula do objeto…), a menos que a pessoa peça todas.
+export function visibleWords(entries, showAll) {
+  return showAll ? entries : entries.filter(e => e.kind !== 'f')
+}
+
+export function hiddenWordCount(entries) {
+  return entries.filter(e => e.kind === 'f').length
 }
 
 // Os versos que um trecho cobre dentro de um capítulo (para buscar o
@@ -83,6 +110,19 @@ export function refText(chapters, ref, max = 3) {
   }
   if (!parts.length) return null
   return parts.join(' ') + (truncated ? ' …' : '')
+}
+
+// O léxico escreve alguns sentidos como "base: sentido aqui" ("terra:
+// país/planeta", "face: diante de"). Na folha vira "terra (país/planeta)";
+// quando os dois são iguais ("ver: ver"), fica um só.
+export function glossLabel(gloss) {
+  if (!gloss) return null
+  const i = gloss.indexOf(': ')
+  if (i < 0) return gloss
+  const base = gloss.slice(0, i).trim()
+  const here = gloss.slice(i + 2).trim()
+  if (!here || here === base) return base
+  return `${base} (${here})`
 }
 
 export function formatCount(n, lang) {
