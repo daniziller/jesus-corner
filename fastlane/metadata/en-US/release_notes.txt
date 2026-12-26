@@ -1,6 +1,6 @@
 What's new:
-• Group reading: the moderator sets the goal and the passages, and everyone tracks their own progress.
-• Reading goal by time: choose how many minutes a day and which days, and the app shows when you'll finish.
-• "Today's time" button to start your daily reading faster.
-• First-use tutorial and a simpler start.
-• Reorganized profile and several stability improvements.
+• A quicker start: fewer questions before you begin reading.
+• Clearer reading time: your plan's minutes are an average, since each day ends at the end of a chapter or a book.
+• Hands-free mode now reads exactly today's reading.
+• Updated logo throughout the app.
+• Stability improvements.
