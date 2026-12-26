@@ -51,6 +51,9 @@ const lexGr = json('public/bible-original/lexico-grego-pt.json')
 const realCands = keyWordCandidates(fil, lexGr, 4, 4)
 check('Filipenses 4: merimnaō está entre as candidatas', realCands.some(c => c.strong === 'G3309'), true)
 check('Filipenses 4: no máximo 70 candidatas', realCands.length <= 70, true)
+const isa = json('public/bible-original/isaias.json')
+const lexHe = json('public/bible-original/lexico-hebraico-pt.json')
+check('Isaías 41 (hebraico): há candidatas — o H3372G não é mais recusado', keyWordCandidates(isa, lexHe, 41, 41).some(c => c.strong === 'H3372G'), true)
 
 // Tela
 const und = studyDayUnderstanding(ctx, 3, 4, 'pt', { studyFor, chaptersWithStudy })

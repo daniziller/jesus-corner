@@ -2,7 +2,8 @@
 // conheceu e os comentários clássicos (e os pontos com leituras
 // diferentes) que acompanharam os dias.
 import { readFileSync } from 'node:fs'
-import { dayWord, summaryWords, summaryVoices, studyBooks } from '../src/studies/studySummaryMath.js'
+import { dayWord, summaryWords, summaryVoices, studyBooks, passageWord, passageReadings, rootOf } from '../src/studies/studySummaryMath.js'
+import { normStrong } from '../src/studies/strongNumber.js'
 
 let falhas = 0
 function check(label, actual, expected) {
@@ -52,6 +53,29 @@ const fil = json('public/bible-original/filipenses.json')
 const lexGr = json('public/bible-original/lexico-grego-pt.json')
 const real = summaryWords([{ book: 'Filipenses', chStart: 4, chEnd: 4, anchorVerse: { chapter: 4, verse: 7 } }], () => ({ original: fil, lexicon: lexGr }))
 check('Filipenses 4:7 (dia antigo): sai uma palavra explicada do versículo', real.length === 1 && real[0].chapter === 4 && real[0].verse === 7 && !!real[0].explanation, true)
+
+// Número Strong: o hebraico tem uma letra no fim (H3372G) — antes era
+// recusado, e o Antigo Testamento ficava sem palavra.
+check('strong: aceita a letra do hebraico', [normStrong('H3372G'), normStrong('h3372g'), normStrong('G25')], ['H3372G', 'H3372G', 'G0025'])
+
+// Proposta: a palavra para observar e as leituras diferentes
+check('raiz: preocupar-se e preocupar batem', [rootOf('preocupar-se'), rootOf('preocupar')], ['preocup', 'preocup'])
+check('raiz: temer e tema batem', [rootOf('temer'), rootOf('tema')], ['tem', 'tem'])
+const mt = json('public/bible-original/mateus.json')
+check('Mateus 6 com o tema "não se preocupar": merimnaō', passageWord(mt, lexGr, 6, 6, 'Ansiedade Jesus fala de não se preocupar com o amanhã')?.translit, 'merimnaō')
+check('Mateus 6 sem tema: a que mais se repete', passageWord(mt, lexGr, 6, 6)?.timesHere > 1, true)
+const isa = json('public/bible-original/isaias.json')
+const lexHe = json('public/bible-original/lexico-hebraico-pt.json')
+check('Isaías 41 com "Não tema": temer (hebraico)', passageWord(isa, lexHe, 41, 41, 'Não tema, eu estou com você')?.gloss, 'temer')
+check('palavra: sem arquivos, nada', passageWord(null, null, 1, 1), null)
+const fp4 = passageWord(fil, lexGr, 4, 4, 'Ansiedade e confiança em Deus. Oração no lugar da ansiedade e a paz de Deus.')
+check('Filipenses 4: "Deus" no tema não puxa kyrios', fp4?.strong !== 'G2962G' && fp4?.strong !== 'G2962', true)
+check('Filipenses 4: sai oração ou paz', ['oração', 'paz'].includes(fp4?.gloss), true)
+check('leituras: a primeira do trecho', passageReadings(ctx, 3, 4, 'pt'), { chapter: 3, question: 'Nascer da água?', views: ['A', 'B'] })
+check('leituras: sem ponto, nada', passageReadings(ctx, 4, 4, 'pt'), null)
+const prop = src('src/screens/StudyProposalNewScreen.jsx')
+check('proposta: palavra e leituras por dia, buscando só quando aparece', [prop.includes('passageWord('), prop.includes('passageReadings('), prop.includes('IntersectionObserver')], [true, true, true])
+check('proposta: textos nos dois idiomas', ['wordToWatch', 'wordTimesHere', 'readingsToWatch'].map(k => (src('src/i18n/translations.js').match(new RegExp(`${k}:`, 'g')) || []).length), [2, 2, 2])
 
 const tela = src('src/screens/StudyCompleteScreen.jsx')
 check('tela: palavras, vozes e as folhas', [tela.includes("L('wordsLabel')"), tela.includes("L('voicesLabel')"), tela.includes('<OriginalWordsSheet'), tela.includes('<ChapterStudySheet')], [true, true, true, true])
