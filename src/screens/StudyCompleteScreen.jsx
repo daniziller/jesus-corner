@@ -19,6 +19,13 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { generateStudySynthesisFor, cardinalWord } from '../studies/estudosStore'
 import { naturalDayListSentence, WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
+import { fetchChapterStudy, fetchOriginalBook, fetchLexicon } from '../original/originalStore'
+import { bookIndexFor, languagePrefix, glossLabel } from '../original/originalMath'
+import { summaryWords, summaryVoices, studyBooks } from '../studies/studySummaryMath'
+import { studyBookName } from '../studies/studyBookName'
+import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
+import OriginalWordsSheet from './OriginalWordsSheet'
+import ChapterStudySheet from './ChapterStudySheet'
 
 const FONT = 'var(--font-bento)'
 const MONTH_NAMES_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -56,6 +63,29 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
   const answered = sessions.filter(s => s.answer)
   const totalSeconds = sessions.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0)
 
+  // O que o estudo trouxe do original e dos comentários clássicos —
+  // arquivos fixos (sem custo), buscados uma vez por livro do estudo.
+  const [files, setFiles] = useState(null) // { [book]: { original, lexicon, context } }
+  const [originalOpen, setOriginalOpen] = useState(null) // { book, chapter, verse }
+  const [studyOpen, setStudyOpen] = useState(null) // { book, chapter }
+  useEffect(() => {
+    let alive = true
+    const books = studyBooks(sessions).filter(b => bookIndexFor(b) >= 0)
+    Promise.all(books.map(book => {
+      const idx = bookIndexFor(book)
+      return Promise.all([
+        fetchOriginalBook(idx).catch(() => null),
+        fetchLexicon(idx, lang).catch(() => null),
+        fetchChapterStudy(idx).catch(() => null),
+      ]).then(([original, lexicon, context]) => [book, { original, lexicon, context }])
+    })).then(entries => { if (alive) setFiles(Object.fromEntries(entries)) })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [study.id, lang])
+  const words = files ? summaryWords(sessions, b => files[b]) : []
+  const voices = files ? summaryVoices(sessions, b => files[b]?.context, lang) : { names: [], points: [] }
+  const refLabel = (day, chapter, verse) => `${studyBookName(day, lang)} ${chapter}${verse ? `:${verse}` : ''}`
+
   const titleMain = study.title?.includes(':') ? study.title.split(':')[0].trim() : study.title
   const tema = (titleMain ?? '').toLowerCase()
   const firstName = (userName ?? '').split(' ')[0] || ''
@@ -81,7 +111,8 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
   const highlightDayIndex = synthesis?.highlightDayIndex ?? (localHighlight ? sessions.indexOf(localHighlight) : null)
 
   async function handleShare() {
-    const text = L('shareText', { n: cardinalWord(total, lang), theme: tema, time: formatTotal(totalSeconds, lang) })
+    const base = L('shareText', { n: cardinalWord(total, lang), theme: tema, time: formatTotal(totalSeconds, lang) })
+    const text = words.length ? `${base}\n${L('shareWords', { list: words.map(w => `${w.translit} (${glossLabel(w.gloss) ?? ''})`).join(', ') })}` : base
     if (typeof navigator !== 'undefined' && navigator.share) {
       try { await navigator.share({ title: study.title, text }); setShared(true); return } catch { /* cancelou */ }
     }
@@ -114,6 +145,63 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
                 <p style={s.highlightLabel}>{L('highlightLabel', { n: highlightDayIndex != null ? highlightDayIndex + 1 : '' })}</p>
                 <p style={s.highlightQuote}>&ldquo;{highlightQuote}&rdquo;</p>
               </div>
+            )}
+          </div>
+        )}
+
+        {/* Palavras que você conheceu — uma por dia, do original. */}
+        {words.length > 0 && (
+          <div style={s.whiteCard}>
+            <p style={s.cardLabel}>{L('wordsLabel')}</p>
+            <p style={s.cardText}>{L('wordsIntro', { n: words.length })}</p>
+            <div style={s.wordList}>
+              {words.map(w => {
+                const hebrew = languagePrefix(bookIndexFor(w.book)) === 'H'
+                return (
+                  <button key={w.strong} type="button" style={s.wordRow} onClick={() => setOriginalOpen({ book: w.book, chapter: w.chapter, verse: w.verse })}>
+                    <span style={s.wordLemma} dir={hebrew ? 'rtl' : 'ltr'} lang={hebrew ? 'he' : 'grc'}>{w.lemma}</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={s.wordTop}><em style={s.wordTranslit}>{w.translit}</em>{w.gloss ? ` · ${glossLabel(w.gloss)}` : ''}</span>
+                      <span style={s.wordSub}>{L('wordDay', { n: w.dayIndex + 1, ref: refLabel(w, w.chapter, w.verse) })}</span>
+                    </span>
+                    <AppIcon name="ChevronRight" size={15} color="var(--bento-t4)" />
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Quem acompanhou o estudo — os comentários clássicos por trás dos
+            dias e os pontos com leituras diferentes. */}
+        {(voices.names.length > 0 || voices.points.length > 0) && (
+          <div style={s.whiteCard}>
+            <p style={s.cardLabel}>{L('voicesLabel')}</p>
+            {voices.names.length > 0 && (
+              <>
+                <p style={s.cardText}>{L('voicesIntro')}</p>
+                <div style={s.chips}>
+                  {voices.names.map(v => (
+                    <span key={v.name} style={s.chip}>{v.name}<span style={s.chipDays}>{L(v.days === 1 ? 'voiceDaysOne' : 'voiceDays', { n: v.days })}</span></span>
+                  ))}
+                </div>
+              </>
+            )}
+            {voices.points.length > 0 && (
+              <>
+                <p style={{ ...s.cardText, marginTop: voices.names.length ? 14 : 0 }}>{L(voices.points.length === 1 ? 'pointsIntroOne' : 'pointsIntro', { n: voices.points.length })}</p>
+                <div style={s.wordList}>
+                  {voices.points.map(p => (
+                    <button key={`${p.book}:${p.chapter}`} type="button" style={s.wordRow} onClick={() => setStudyOpen({ book: p.book, chapter: p.chapter })}>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={s.pointQ}>{p.question}</span>
+                        <span style={s.wordSub}>{L('pointSub', { n: p.dayIndex + 1, ref: refLabel(p, p.chapter), views: p.views.length })}</span>
+                      </span>
+                      <AppIcon name="ChevronRight" size={15} color="var(--bento-t4)" />
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
           </div>
         )}
@@ -160,6 +248,21 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
         </button>
         <button style={s.backBtn} onClick={onBackToPlan}>{L('backToPlanBtn')}</button>
       </div>
+
+      {originalOpen && (
+        <OriginalWordsSheet
+          lang={lang} book={originalOpen.book} chapter={originalOpen.chapter} verses={[originalOpen.verse]}
+          versionId={getSelectedVersionId(lang)}
+          onClose={() => setOriginalOpen(null)}
+        />
+      )}
+      {studyOpen && (
+        <ChapterStudySheet
+          lang={lang} book={studyOpen.book} chStart={studyOpen.chapter} chEnd={studyOpen.chapter}
+          versionId={getSelectedVersionId(lang)}
+          onClose={() => setStudyOpen(null)}
+        />
+      )}
     </div>
   )
 }
@@ -196,6 +299,17 @@ const s = {
   sandText: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-sand-ink)', margin: 0 },
 
   card: { borderRadius: 20, background: 'rgba(255,255,255,.6)', padding: '18px 20px' },
+  whiteCard: { borderRadius: 22, background: 'var(--bento-card)', padding: '18px 18px 10px' },
+  wordList: { display: 'flex', flexDirection: 'column', marginTop: 8 },
+  wordRow: { display: 'flex', alignItems: 'center', gap: 12, width: '100%', border: 'none', borderTop: '1px solid var(--bento-line)', background: 'none', padding: '12px 0', textAlign: 'left', cursor: 'pointer' },
+  wordLemma: { flexShrink: 0, minWidth: 64, fontFamily: "'Times New Roman', Georgia, serif", fontSize: 22, color: 'var(--bento-ink)' },
+  wordTop: { display: 'block', fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: 'var(--bento-ink)' },
+  wordTranslit: { fontStyle: 'italic', color: 'var(--bento-accent)' },
+  wordSub: { display: 'block', fontFamily: FONT, fontSize: 11.5, fontWeight: 500, color: 'var(--bento-t4)', marginTop: 2 },
+  pointQ: { display: 'block', fontFamily: FONT, fontSize: 13.5, fontWeight: 700, lineHeight: 1.4, color: 'var(--bento-ink)' },
+  chips: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10, marginBottom: 6 },
+  chip: { display: 'inline-flex', alignItems: 'baseline', gap: 6, borderRadius: 999, background: 'var(--bento-bg)', padding: '7px 12px', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'var(--bento-ink)' },
+  chipDays: { fontSize: 11, fontWeight: 600, color: 'var(--bento-t4)' },
   cardLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 0 8px' },
   cardText: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t3)', margin: 0 },
   chooseBtn: { flex: 1, height: 44, borderRadius: 15, border: 'none', background: '#fff', fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
