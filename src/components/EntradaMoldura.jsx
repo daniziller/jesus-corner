@@ -22,6 +22,7 @@ import { t } from '../i18n'
 import { getAppLanguage } from '../i18n/appLanguageStore'
 import { useIsDesktop, useHasEntryPanel } from '../utils/useIsDesktop'
 import BrandMark from './BrandMark'
+import TodayPreview from './TodayPreview'
 import BrandLogo from './BrandLogo'
 
 const EntradaContext = createContext({ painel: false })
@@ -53,6 +54,7 @@ export default function EntradaMoldura({ capa = false, children }) {
             <div>
               <p style={s.title}>{L('title')}</p>
               <p style={s.subtitle}>{L('subtitle')}</p>
+              <TodayPreview L={L} lang={lang} style={{ maxWidth: 380 }} />
               <div style={s.promises}>
                 {['promise1', 'promise2', 'promise3'].map(k => (
                   <div key={k} style={s.promiseRow}>

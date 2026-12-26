@@ -7,12 +7,15 @@
 // do meio tenha se perdido. Passos de versões antigas do onboarding são
 // encaixados na etapa equivalente de hoje (OLD_STEP_STAGE).
 import { brazilDayKey, brazilDayStart } from './activityView.js'
+import { PLATFORMS } from './onboardingTracking.js'
 
 // Telas do fluxo de hoje, na ordem (WelcomeScreen → OnboardingFlow STEPS
-// → SignupScreen).
-export const STAGES = ['welcome', 'pains', 'demo', 'time', 'chooseStart', 'plans', 'signup', 'signup_completed']
+// → SignupScreen). 'start' = tocou em "Começar grátis" (2026-12-26).
+export const STAGES = ['welcome', 'start', 'time', 'chooseStart', 'plans', 'signup', 'signup_completed']
 const OLD_STEP_STAGE = {
-  history: 'pains', // 1ª pergunta do fluxo anterior
+  // Perguntas que saíram em 2026-12-26: quem chegou nelas já tinha tocado
+  // em começar.
+  history: 'start', pains: 'start', demo: 'start',
   minutes: 'time', days: 'time', reminder: 'time',
   result: 'plans', // gravado ao sair da tela de planos
 }
@@ -76,9 +79,10 @@ export function buildOnboardingView({ events = [], now = new Date(), days = 30 }
     const at = Date.parse(e.created_at)
     if (!Number.isFinite(at)) continue
     let s = bySession.get(e.session_id)
-    if (!s) { s = { firstAt: at, furthest: -1, quiz: false, login: false, checkout: false, lang: null }; bySession.set(e.session_id, s) }
+    if (!s) { s = { firstAt: at, furthest: -1, quiz: false, login: false, checkout: false, lang: null, platform: null }; bySession.set(e.session_id, s) }
     if (at < s.firstAt) s.firstAt = at
     if (!s.lang && e.language) s.lang = e.language === 'en' ? 'en' : 'pt'
+    if (!s.platform && PLATFORMS.includes(e.platform)) s.platform = e.platform
     if (e.step === 'login') { s.login = true; continue }
     if (e.step === 'checkout_started') { s.checkout = true; continue }
     const idx = stageOf(e.step)
@@ -109,13 +113,26 @@ export function buildOnboardingView({ events = [], now = new Date(), days = 30 }
     if (s.furthest > 0) d.advanced++
   }
 
+  // Idioma × plataforma (2026-12-26): `all`/`pt`/`en` continuam sendo o
+  // funil de todas as plataformas; `byPlatform[plataforma][idioma]` filtra
+  // também por onde a pessoa abriu. Eventos de antes da migration 0127 não
+  // dizem a plataforma: só entram em "todas".
+  const byLang = {
+    all: inFunnel,
+    pt: inFunnel.filter(s => s.lang !== 'en'),
+    en: inFunnel.filter(s => s.lang === 'en'),
+  }
+  const byPlatform = Object.fromEntries(PLATFORMS.map(p => [p, Object.fromEntries(
+    Object.entries(byLang).map(([lang, list]) => [lang, funnelFor(list.filter(s => s.platform === p))])
+  )]))
   return {
     generatedAt: now.toISOString(),
     days,
     directSignup,
-    all: funnelFor(inFunnel),
-    pt: funnelFor(inFunnel.filter(s => s.lang !== 'en')),
-    en: funnelFor(inFunnel.filter(s => s.lang === 'en')),
+    all: funnelFor(byLang.all),
+    pt: funnelFor(byLang.pt),
+    en: funnelFor(byLang.en),
+    byPlatform,
     byDay: [...dayMap].map(([day, v]) => ({ day, ...v })),
   }
 }

@@ -45,7 +45,7 @@ check('Voltar no cadastro guarda as respostas', /onBack=\{\(\) => \{ setOnboardi
 check('o questionário recebe as respostas; voltar às boas-vindas descarta', [/initialAnswers=\{onboardingDraft\}/.test(app), /onBack=\{\(\) => \{ setOnboardingDraft\(null\); setWelcomeDone\(false\) \}\}/.test(app)], [true, true])
 const flow = ler('src/screens/OnboardingFlow.jsx')
 check('com respostas, abre direto na última parada (planos)', /useState\(initial\.restored \? STEPS\.indexOf\('plans'\) : 0\)/.test(flow), true)
-check('cada pergunta começa com a resposta guardada', ['pains', 'readingMinutes', 'weeklyDays', 'startChoice'].filter(k => !flow.includes(`useState(initial.${k})`)), [])
+check('cada pergunta começa com a resposta guardada', ['readingMinutes', 'weeklyDays', 'startChoice'].filter(k => !flow.includes(`useState(initial.${k})`)), [])
 check('oração e reflexão guardadas não se perdem', [flow.includes('const prayerMinutes = initial.prayerMinutes'), flow.includes('const reflectionMinutes = initial.reflectionMinutes')], [true, true])
 check('a tela de planos tem Voltar para rever as respostas', /<OnboardingPlans .*onBack=\{back\} \/>/.test(flow), true)
 check('voltando do cadastro, a parada não é contada de novo no funil', /const skipFirstTrack = useRef\(initial\.restored\)/.test(flow), true)
