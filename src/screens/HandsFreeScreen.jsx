@@ -106,10 +106,23 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     () => (todayPassage && todaySession ? { ...todaySession, chStart: todayPassage.chStart, chEnd: todayPassage.chEnd, title: null, titleEn: null } : todaySession),
     [todaySession, todayPassage],
   )
-  const readingMin = useMemo(
-    () => (todayPassage ? todayPassage.minutes : readingEstimateMinutes(todaySession)),
-    [todayPassage, todaySession],
+  // Leitura de hoje já feita, ou dia sem leitura: a etapa fica de fora
+  // (antes lia e marcava o trecho de amanhã sem a pessoa perceber).
+  const readingOff = session.readingDoneToday ? 'done' : session.readingDayToday === false ? 'rest' : null
+  // Plano por tema com vários textos hoje: lê todos, na ordem
+  // (session.todayPassages, App.jsx); senão, o trecho de hoje.
+  const multiPassages = session.todayPassages?.length ? session.todayPassages : null
+  const readingQueue = useMemo(
+    () => (readingOff ? [] : multiPassages ? multiPassages.map(p => ({ ...p, title: null, titleEn: null })) : readingSession ? [readingSession] : []),
+    [readingOff, multiPassages, readingSession],
   )
+  const readingMin = useMemo(() => {
+    if (readingOff) return null
+    if (multiPassages) return multiPassages.reduce((sum, p) => sum + (p.minutes ?? 0), 0) || null
+    return todayPassage ? todayPassage.minutes : readingEstimateMinutes(todaySession)
+  }, [readingOff, multiPassages, todayPassage, todaySession])
+  const playableQueue = readingQueue.filter(rs => rs && !rs.needsThemePick && rs.type !== 'reflection' && rs.chStart != null)
+  const queueRef = () => playableQueue.map(rs => readingRef(rs, lang)).join(', ')
   const steps = useMemo(() => handsFreeSteps(choices, readingMin), [choices, readingMin])
   function updateChoices(next) {
     setChoices(next)
@@ -158,9 +171,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   function stepDetail(step) {
     if (step === 'prayer') return minutesLabel(prayerMinutes(), lang)
     if (step === 'reflection') return minutesLabel(reflectionMinutes(), lang)
-    const rs = readingSession
-    if (!rs || rs.needsThemePick || rs.type === 'reflection' || rs.chStart == null) return ''
-    return readingRef(rs, lang)
+    return queueRef()
   }
   function stepAnnouncement(key, step) {
     const detail = stepDetail(step)
@@ -356,13 +367,14 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   // ── passo de leitura ──
   // Em português, a gravação da NAA; em inglês (ou se a gravação falhar),
   // o texto lido pela voz.
-  async function runReadingStep() {
+  // `qIdx`: qual texto da fila de hoje (plano por tema com vários textos).
+  async function runReadingStep(qIdx = 0) {
     const runId = runIdRef.current
     setStatusLine(L('step_reading'))
     setReadProgress(0)
     setRecorded(false)
 
-    const rs = readingSession
+    const rs = readingQueue[qIdx]
     // Sem sessão de leitura de hoje (plano por tema sem escolha, ou dia de
     // reflexão de livro) — anuncia e segue.
     if (!rs || rs.needsThemePick || rs.type === 'reflection' || rs.chStart == null) {
@@ -383,7 +395,13 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
       // Marca o texto ouvido; a leitura do dia só fica feita quando o trecho
       // de hoje inteiro foi lido (toggleSession → guidedReadingComplete) —
       // no plano por tema, um texto dos vários do dia não fecha o dia.
-      onFinishReading?.()
+      onFinishReading?.(rs)
+      // Ainda há texto de hoje na fila: um sinal e o próximo.
+      if (qIdx + 1 < readingQueue.length) {
+        playChime()
+        runReadingStep(qIdx + 1)
+        return
+      }
       const ctl = announce(L('readingDone'))
       speakCtlRef.current = ctl
       afterAnnounce(ctl, advance, 400)
@@ -403,7 +421,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
           onError: (_err, i) => {
             if (runId !== runIdRef.current) return
             setRecorded(false)
-            readSpoken(runId, rs.chStart + i, i / ids.length, finishReading)
+            readSpoken(runId, rs, rs.chStart + i, i / ids.length, finishReading)
           },
         })
       })
@@ -415,13 +433,12 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     // espera o intro terminar, então lê (o `done` também resolve num
     // stop() — Sair/Pular —, por isso confere a rodada)
     await intro.done
-    whenRunning(runId, () => readSpoken(runId, rs.chStart, 0, finishReading))
+    whenRunning(runId, () => readSpoken(runId, rs, rs.chStart, 0, finishReading))
   }
 
   // O texto da leitura pela voz, do capítulo fromCh até o fim. `base`: a
   // parte da barra que a gravação já cobriu.
-  async function readSpoken(runId, fromCh, base, onDone) {
-    const rs = readingSession
+  async function readSpoken(runId, rs, fromCh, base, onDone) {
     const bookName = lang === 'en' ? (rs.bookEn || rs.book) : rs.book
     const chunks = []
     try {
@@ -565,7 +582,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   if (screen === 'intro') {
     const total = handsFreeTotal(choices, readingMin)
     const stepWord = n => (n === 1 ? L('stepsOne') : L('stepsMany').replace('{n}', n))
-    const readingRefText = readingMin != null ? readingRef(readingSession, lang) : ''
+    const readingRefText = readingMin != null ? queueRef() : ''
     return (
       <div style={styles.wrap}>
         <button style={styles.closeBtn} onClick={handleExit} aria-label={L('back')} data-voltar="">
@@ -604,7 +621,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
                         <AppIcon name={STEP_ICON[s]} size={15} color="white" /> {name}
                       </span>
                       <span style={styles.pickDetail}>
-                        {s === 'reading' ? (available ? `${readingRefText} · ${L('readingAuto')}` : L('readingNone')) : null}
+                        {s === 'reading' ? (available ? `${readingRefText} · ${L('readingAuto')}` : readingOff === 'done' ? L('readingOffDone') : readingOff === 'rest' ? L('readingOffRest') : L('readingNone')) : null}
                       </span>
                     </span>
                   </button>

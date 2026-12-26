@@ -2,7 +2,7 @@
 // tema SÓ em desenvolvimento (http://localhost:5173/dev/estudo-proposta.html):
 // a tela REAL (StudyProposalNewScreen) com 7 dias sobre ansiedade — a
 // palavra para observar e as leituras diferentes de cada dia.
-// Uso: &modo=preview (estudo pronto, só "Começar") · &lang=en
+// Uso: &modo=preview (estudo pronto, só "Começar") · &lang=en · &gratis=1 (toques levam à assinatura)
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import '../src/index.css'
@@ -26,7 +26,7 @@ const plan = {
 }
 createRoot(document.getElementById('root')).render(
   <StudyProposalNewScreen
-    session={{ lang, hasNoPlan: false }} plan={plan} mode={q.get('modo') === 'preview' ? 'preview' : 'generate'}
+    session={{ lang, hasNoPlan: false }} plan={plan} hasPremium={q.get('gratis') !== '1'} onUpgrade={() => alert('Tela de assinatura')} mode={q.get('modo') === 'preview' ? 'preview' : 'generate'}
     onBack={() => {}} onRefazer={async () => {}} onSwapDay={async () => {}} onSaveForLater={async () => {}} onStart={async () => {}}
   />
 )

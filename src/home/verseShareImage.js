@@ -1,4 +1,5 @@
 import { drawBrandSymbol } from '../brand/brandCanvas.js'
+import { shareImageBlob } from '../utils/shareImage'
 // verseShareImage.js — cartão do "Versículo do dia" (Home) e dos versículos
 // do estudo, desenhado num canvas no formato do Instagram Stories
 // (1080×1920, 9:16). Segue a identidade visual do Instagram do Jesus' Corner
@@ -127,16 +128,8 @@ export async function renderVerseShareImage({ text, ref, version, label }) {
 // compartilhamento é de um arquivo, não de texto solto); sem suporte,
 // abre a imagem numa aba nova pra salvar manualmente.
 export async function shareVerseImage(blob, { title, text }) {
-  if (!blob) return false
-  const file = new File([blob], 'versiculo-do-dia.png', { type: 'image/png' })
-  if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title, text }); return true } catch { return false }
-  }
-  if (typeof navigator !== 'undefined' && navigator.share) {
-    try { await navigator.share({ title, text }); return true } catch { /* cai no fallback */ }
-  }
-  const url = URL.createObjectURL(blob)
-  window.open(url, '_blank', 'noopener')
-  setTimeout(() => URL.revokeObjectURL(url), 60000)
-  return true
+  // Ver src/utils/shareImage.js: só o cancelamento conta como desistência;
+  // outro erro salva o arquivo. Devolve false só se a pessoa cancelou.
+  const status = await shareImageBlob(blob, 'versiculo-do-dia.png', { title, text })
+  return status !== 'cancelled'
 }

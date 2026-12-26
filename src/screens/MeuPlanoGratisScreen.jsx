@@ -137,8 +137,13 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
     () => (stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books }).finishDateLabel : null),
     [stepDays, hasNoPlan, completedSet, minutes.reading, lang, books],
   )
+  // A média de verdade dos trechos que faltam (o tempo escolhido é o máximo).
+  const leituraPace = useMemo(
+    () => (hasNoPlan ? null : planPace({ cap: minutes.reading, goal, completedSet, books })),
+    [hasNoPlan, minutes.reading, goal, completedSet, books],
+  )
   const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({
-    minutes: minutes.reading, finishLabel, lang,
+    minutes: minutes.reading, average: leituraPace?.average ?? null, finishLabel, lang,
     todayTitle, todayMinutes: session.todayReadingMinutes ?? null,
     state: todayReadingState({ weeklyDays: stepDays.reading, dayEntry }),
   }) : []

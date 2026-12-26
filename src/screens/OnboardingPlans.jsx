@@ -24,10 +24,11 @@ import { paidPlanCents, annualFreeMonths, currencyForCountry } from '../billing/
 import { formatAmount } from '../billing/formatAmount'
 import { apiUrl } from '../lib/apiUrl'
 import { TRIAL_DAYS } from '../billing/trialMath'
+import OnboardingStepBar from '../components/OnboardingStepBar'
 
 const FONT = 'var(--font-bento)'
 
-export default function OnboardingPlans({ lang, onContinue, onBack, trial = false, busy = false }) {
+export default function OnboardingPlans({ lang, onContinue, onBack, trial = false, busy = false, stepBar = null }) {
   const L = (k, vars) => t(`onb.${k}`, vars, lang)
   const B = (k, vars) => t(`billing.${k}`, vars, lang)
   // Brasil paga em reais; o resto do mundo, em dólar. Até o país chegar,
@@ -59,6 +60,7 @@ export default function OnboardingPlans({ lang, onContinue, onBack, trial = fals
           </button>
         </div>
         <div style={s.body}>
+          {stepBar && <OnboardingStepBar n={stepBar.n} total={stepBar.total} lang={lang} />}
           <p style={s.kicker}>{L('trialKicker')}</p>
           <p style={s.title}>{L('trialTitle', { n: TRIAL_DAYS })}</p>
           <p style={s.sub}>{L('trialSub')}</p>
@@ -129,6 +131,7 @@ export default function OnboardingPlans({ lang, onContinue, onBack, trial = fals
         </button>
       </div>
       <div style={s.body}>
+        {stepBar && <OnboardingStepBar n={stepBar.n} total={stepBar.total} lang={lang} />}
         <p style={s.kicker}>{L('plansKicker')}</p>
         <p style={s.title}>{L('plansTitle')}</p>
         <p style={s.sub}>{L('plansSub')}</p>

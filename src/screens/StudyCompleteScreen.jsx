@@ -46,7 +46,7 @@ function formatTotal(totalSeconds, lang) {
   return `${h}h${String(m).padStart(2, '0')}`
 }
 
-export default function StudyCompleteScreen({ session, authUser, study, returnedDays, onChooseAnother, onOnlyReadingForNow, onBackToPlan }) {
+export default function StudyCompleteScreen({ session, authUser, study, returnedDays, onChooseAnother, onOnlyReadingForNow, onBackToPlan, nextStep, onContinueDay }) {
   const { lang, userName } = session
   const L = (k, vars) => t(`studyComplete.${k}`, vars, lang)
 
@@ -246,7 +246,9 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
           <AppIcon name="Share2" size={16} color="var(--bento-ink)" />
           {shared ? L('sharedBtn') : L('shareBtn')}
         </button>
-        <button style={s.backBtn} onClick={onBackToPlan}>{L('backToPlanBtn')}</button>
+        {nextStep && onContinueDay
+          ? <button style={s.backBtn} onClick={onContinueDay}>{L('continueDayBtn', { step: nextStep.label, min: nextStep.minutes })}</button>
+          : <button style={s.backBtn} onClick={onBackToPlan}>{L('backToPlanBtn')}</button>}
       </div>
 
       {originalOpen && (

@@ -27,7 +27,7 @@ export default async function handler(req, res) {
   const funnelUntilIso = `${addDays(period.until, 2)}T00:00:00Z`
 
   try {
-    const [users, origins, sessions, chapters, funnel, trials, subs] = await Promise.all([
+    const [users, origins, sessions, chapters, funnel, trials, subs, newSubs] = await Promise.all([
       listAllUsers(),
       fetchAllPaged(supabaseAdmin, 'account_origin', 'user_id, signup_platform, last_seen_at', { order: ['user_id'] }),
       fetchAllPaged(supabaseAdmin, 'session_seconds', 'user_id, data', { apply: q => q.gte('data', activitySince) }),
@@ -35,6 +35,8 @@ export default async function handler(req, res) {
       fetchAllPaged(supabaseAdmin, 'onboarding_events', 'session_id, step, created_at', { apply: q => q.gte('created_at', funnelSinceIso).lt('created_at', funnelUntilIso) }),
       fetchAllPaged(supabaseAdmin, 'premium_trials', 'user_id, started_at, ends_at', { order: ['user_id'] }),
       fetchAllPaged(supabaseAdmin, 'subscriptions', 'user_id, access_type, status, created_at', { order: ['user_id'] }),
+      // Assinaturas novas de verdade (ver buildMarketing): só a data, sem valores.
+      fetchAllPaged(supabaseAdmin, 'billing_events', 'id, user_id, occurred_at', { apply: q => q.eq('kind', 'new'), order: ['id'] }),
     ])
     const failed = [sessions, chapters, funnel, subs].find(r => r.error)
     if (failed) {
@@ -52,6 +54,7 @@ export default async function handler(req, res) {
       funnelEvents: funnel.data ?? [],
       trials: trials.error ? [] : trials.data ?? [],
       subs: subs.data ?? [],
+      newSubs: newSubs.error ? null : newSubs.data ?? [],
       now,
       period,
     }))

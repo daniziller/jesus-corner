@@ -11,6 +11,8 @@ import { computeSlices, fillPath, markerAngle, point, MARKER_RADIUS, CENTER } fr
 import { blockById } from '../data/gamificationBlocks.js'
 import { drawBrandSymbol } from '../brand/brandCanvas.js'
 import { INSTAGRAM_HANDLE } from '../home/verseShareImage.js'
+import { shareImageBlob } from '../utils/shareImage'
+import { stepBarWidths } from '../recap/stepBarMath.js'
 
 const W = 1080
 const H = 1920
@@ -229,10 +231,16 @@ export async function renderDayCompleteImage(data, include) {
       const barW = inner - pad * 2
       const gap = 8
       const weights = steps.map(st => Math.max(1, Math.round(st.secs / 60)))
-      const sum = weights.reduce((a, b) => a + b, 0)
       let bx = PAD + pad
+      // Largura mínima de cada segmento: o nome ou os minutos, o maior.
+      const minWidths = steps.map((st, i) => {
+        ctx.font = font(800, 27); const a = ctx.measureText(st.label).width
+        ctx.font = font(600, 25); const b = ctx.measureText(`${weights[i]} ${L.min}`).width
+        return Math.ceil(Math.max(a, b)) + 18
+      })
+      const widths = stepBarWidths(weights, minWidths, barW, gap)
       steps.forEach((st, i) => {
-        const w = (barW - gap * (steps.length - 1)) * (weights[i] / sum)
+        const w = widths[i]
         roundRect(ctx, bx, y + 30, w, 12, 6); ctx.fillStyle = ACCENT; ctx.fill()
         ctx.font = font(800, 27); ctx.fillStyle = INK; ctx.fillText(st.label, bx, y + 64)
         ctx.font = font(600, 25); ctx.fillStyle = SOFT; ctx.fillText(`${weights[i]} ${L.min}`, bx, y + 102)
@@ -271,18 +279,10 @@ export async function renderDayCompleteImage(data, include) {
 // primeiro (Instagram/WhatsApp etc. só aparecem no seletor nativo com um
 // arquivo, não com texto solto).
 export async function shareDayCompleteImage(blob, { title, text }) {
-  if (!blob) return false
-  const file = new File([blob], 'meu-dia.png', { type: 'image/png' })
-  if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title, text }); return true } catch { return false }
-  }
-  if (typeof navigator !== 'undefined' && navigator.share) {
-    try { await navigator.share({ title, text }); return true } catch { /* cai no fallback */ }
-  }
-  const url = URL.createObjectURL(blob)
-  window.open(url, '_blank', 'noopener')
-  setTimeout(() => URL.revokeObjectURL(url), 60000)
-  return true
+  // Ver src/utils/shareImage.js: só o cancelamento conta como desistência;
+  // outro erro salva o arquivo. Devolve false só se a pessoa cancelou.
+  const status = await shareImageBlob(blob, 'meu-dia.png', { title, text })
+  return status !== 'cancelled'
 }
 
 // "Salvar imagem" (37c) — download direto; no iPhone/iPad, pela folha de

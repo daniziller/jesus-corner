@@ -44,9 +44,18 @@ export function fetchBookChapters(folder, bookName, timeoutMs = BIBLE_TEXT_TIMEO
 // palavras no original em bible-original/) — mesmo cache e mesmo prazo.
 // Falhou, devolve null: quem chama segue sem esse apoio (nunca derruba o
 // pedido por causa dele).
+// O cache guarda no máximo APP_JSON_CACHE_MAX arquivos (o léxico hebraico
+// tem 1,1 MB, Jeremias 825 KB): passou disso, sai o mais antigo.
+const APP_JSON_CACHE_MAX = 12
 const appJsonCache = new Map()
 export function fetchAppJson(path, timeoutMs = BIBLE_TEXT_TIMEOUT_MS) {
-  if (appJsonCache.has(path)) return appJsonCache.get(path)
+  if (appJsonCache.has(path)) {
+    const hit = appJsonCache.get(path)
+    appJsonCache.delete(path)
+    appJsonCache.set(path, hit) // vai para o fim: usado por último
+    return hit
+  }
+  while (appJsonCache.size >= APP_JSON_CACHE_MAX) appJsonCache.delete(appJsonCache.keys().next().value)
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   const promise = fetch(`${APP_URL}${path}`, { signal: controller.signal })

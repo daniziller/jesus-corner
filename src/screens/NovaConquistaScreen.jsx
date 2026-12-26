@@ -37,6 +37,7 @@ export default function NovaConquistaScreen({ celebration, data, userName, onCon
         shareMedal: <Medalha bloco={parsed.blocoId} size={420} ganha />,
         nome: blockLabel(parsed.blocoId, lang),
         phrase: blockCelebrationPhrase(parsed.blocoId, { nome: userName, ultimoLivro: dates[ultimo] ? ultimo : null }, lang),
+        sharePhrase: blockCelebrationPhrase(parsed.blocoId, { nome: null, ultimoLivro: dates[ultimo] ? ultimo : null }, lang),
         cardLabel: C('blocksCard', { n: earnedBlocks }),
         nextIn: null,
         ladder: GAMIFICATION_BLOCKS.map(b => ({ key: b.id, medal: <Medalha bloco={b.id} size={40} ganha={!!store[blockAchievementId(b.id)]} sobreEscuro />, label: null, state: store[blockAchievementId(b.id)] ? 'ganha' : 'depois' })),
@@ -58,6 +59,7 @@ export default function NovaConquistaScreen({ celebration, data, userName, onCon
       shareMedal: <Medalha familia={fam.id} degrau={parsed.degrau} size={420} ganha />,
       nome: degrauName(fam.id, degrau.degrau, lang),
       phrase: familyCelebrationPhrase(fam.id, { nome: userName, value, sinceMonth }, lang),
+      sharePhrase: familyCelebrationPhrase(fam.id, { nome: null, value, sinceMonth }, lang),
       cardLabel: degrauCount(fam.id, parsed.degrau, lang),
       nextIn,
       ladder: fam.degraus.map(d => {
@@ -82,10 +84,12 @@ export default function NovaConquistaScreen({ celebration, data, userName, onCon
     setSharing(true)
     try {
       const blob = await renderAchievementImage({
-        kicker: C('newAchievement'), title: view.nome, phrase: view.phrase, highlight: view.cardLabel,
+        // O cartão vai para o story: sem "Parabéns, {nome}" (é o app
+        // parabenizando a própria pessoa) — só o fato.
+        kicker: C('newAchievement'), title: view.nome, phrase: view.sharePhrase ?? view.phrase, highlight: view.cardLabel,
         medalSvg: shareMedalRef.current?.querySelector('svg') ?? null,
       }).catch(() => null)
-      await shareAchievementImage(blob, { title: view.nome, text: `${view.nome} — ${view.phrase}` })
+      await shareAchievementImage(blob, { title: view.nome, text: `${view.nome} — ${view.sharePhrase ?? view.phrase}` })
     } finally {
       setSharing(false)
     }

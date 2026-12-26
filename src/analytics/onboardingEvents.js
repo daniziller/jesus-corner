@@ -6,21 +6,22 @@ import { getAppLanguage } from '../i18n/appLanguageStore'
 import { supabase } from '../lib/supabaseClient'
 import { apiUrl } from '../lib/apiUrl'
 import { currentPlatform } from './accountPlatform'
-import { isAutomatedClient } from '../../api/_lib/onboardingTracking.js'
+import { isAutomatedClient, freshDeviceId } from '../../api/_lib/onboardingTracking.js'
 
 // Um id por aparelho (localStorage), não por abertura: antes era
 // sessionStorage, e cada vez que a pessoa fechava e abria o app contava
 // como alguém novo na boas-vindas (análise de 2026-12-26).
 const DEVICE_KEY = 'jc_onboarding_device'
 
+// O id vale 90 dias (freshDeviceId): depois disso o aparelho ganha outro,
+// para não guardar um identificador fixo para sempre.
 function getSessionId() {
   try {
-    let id = localStorage.getItem(DEVICE_KEY)
-    if (!id) {
-      id = crypto.randomUUID()
-      localStorage.setItem(DEVICE_KEY, id)
-    }
-    return id
+    const now = Date.now()
+    let entry = freshDeviceId(localStorage.getItem(DEVICE_KEY), now)
+    if (!entry) entry = { id: crypto.randomUUID(), at: now }
+    localStorage.setItem(DEVICE_KEY, JSON.stringify(entry))
+    return entry.id
   } catch {
     return null
   }

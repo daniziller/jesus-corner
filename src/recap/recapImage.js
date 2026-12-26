@@ -1,5 +1,7 @@
 import { drawBrandSymbol } from '../brand/brandCanvas.js'
 import { INSTAGRAM_HANDLE } from '../home/verseShareImage.js'
+import { shareImageBlob } from '../utils/shareImage'
+import { stepBarWidths } from './stepBarMath.js'
 // recapImage.js — a imagem do resumo do mês, para compartilhar. Formato
 // dos Stories (1080×1920) na identidade visual do Instagram do Jesus'
 // Corner (feita pela Aurora), versão clara: papel com grão, o mês como
@@ -134,10 +136,16 @@ export async function renderRecapImage({ month, title, tiles, verse, next, days 
     roundRect(ctx, PAD, y, inner, h, 36); ctx.fillStyle = '#FFFFFF'; ctx.fill()
     ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(26,23,20,.07)'; ctx.stroke()
     const barW = inner - pad * 2, gap = 8
-    const sum = steps.reduce((a, b) => a + b.minutes, 0)
     let bx = PAD + pad
-    steps.forEach(stp => {
-      const w = (barW - gap * (steps.length - 1)) * (stp.minutes / sum)
+    // Largura mínima de cada segmento: o nome ou os minutos (ver stepBarMath.js).
+    const minWidths = steps.map(stp => {
+      ctx.font = font(800, 27); const a = ctx.measureText(stp.label).width
+      ctx.font = font(600, 25); const b = ctx.measureText(`${stp.minutes} min`).width
+      return Math.ceil(Math.max(a, b)) + 18
+    })
+    const widths = stepBarWidths(steps.map(stp => stp.minutes), minWidths, barW, gap)
+    steps.forEach((stp, i) => {
+      const w = widths[i]
       roundRect(ctx, bx, y + 30, w, 12, 6); ctx.fillStyle = ACCENT; ctx.fill()
       ctx.font = font(800, 27); ctx.fillStyle = INK; ctx.fillText(stp.label, bx, y + 64)
       ctx.font = font(600, 25); ctx.fillStyle = SOFT; ctx.fillText(`${stp.minutes} min`, bx, y + 102)
@@ -201,16 +209,8 @@ export async function renderRecapImage({ month, title, tiles, verse, next, days 
 }
 
 export async function shareRecapImage(blob, { title, text, fileName = 'seu-mes.png' }) {
-  if (!blob) return false
-  const file = new File([blob], fileName, { type: 'image/png' })
-  if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title, text }); return true } catch { return false }
-  }
-  if (typeof navigator !== 'undefined' && navigator.share) {
-    try { await navigator.share({ title, text }); return true } catch { /* cai no fallback */ }
-  }
-  const url = URL.createObjectURL(blob)
-  window.open(url, '_blank', 'noopener')
-  setTimeout(() => URL.revokeObjectURL(url), 60000)
-  return true
+  // Ver src/utils/shareImage.js: só o cancelamento conta como desistência;
+  // outro erro salva o arquivo. Devolve false só se a pessoa cancelou.
+  const status = await shareImageBlob(blob, fileName, { title, text })
+  return status !== 'cancelled'
 }

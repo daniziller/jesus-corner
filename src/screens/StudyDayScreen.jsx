@@ -15,6 +15,7 @@
 // nem "Perguntar à IA": aqui é só o texto de apoio do estudo, a leitura
 // funda com IA já mora na Bíblia de verdade (39e) — decisão de escopo pra
 // não duplicar ~200 linhas de mecanismo por uma tela secundária.
+import { passageReadTarget } from '../original/passageMath'
 import { useState, useEffect, useRef } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
@@ -574,15 +575,15 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
           lang={lang} book={day.book} chapter={originalVerse.chapter} verses={[originalVerse.verse]}
           versionId={getSelectedVersionId(lang)}
           onClose={() => setOriginalVerse(null)}
-          onReadChapter={ref => { setOriginalVerse(null); onOpenBiblePassage?.(day.book, ref?.[1] ?? originalVerse.chapter) }}
+          onReadChapter={ref => { const t = passageReadTarget(ref); if (!t) return; setOriginalVerse(null); onOpenBiblePassage?.(t.book, t.chapter, t.verse) }}
         />
       )}
       {chapterStudyOpen && (
-        <ChapterStudySheet
+        <ChapterStudySheet countsAsStudied
           lang={lang} book={day.book} chStart={day.chStart} chEnd={day.chEnd}
           versionId={getSelectedVersionId(lang)}
           onClose={() => setChapterStudyOpen(false)}
-          onReadChapter={ref => { setChapterStudyOpen(false); onOpenBiblePassage?.(day.book, ref?.[1] ?? day.chStart) }}
+          onReadChapter={ref => { const t = passageReadTarget(ref); if (!t) return; setChapterStudyOpen(false); onOpenBiblePassage?.(t.book, t.chapter, t.verse) }}
         />
       )}
     </div>

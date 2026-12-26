@@ -137,12 +137,26 @@ export function rootOf(word) {
 }
 
 // As raízes das palavras do tema (título, assunto, motivo do dia), sem as
-// palavras curtas.
+// palavras comuns. Palavras de 3 letras contam ("paz").
 // Nomes de Deus no tema ("confiança em Deus") não contam: casariam com
 // "senhor (Deus)" em quase todo trecho.
 const DIVINE_ROOTS = new Set(['deu', 'deus', 'god', 'senhor', 'lord', 'jesu', 'jesus', 'crist', 'christ', 'pai', 'father', 'biblia', 'bibl'].map(rootOf))
+// Palavras comuns que não dizem nada do tema ("como", "para", "with"…):
+// sem elas, "como" (raiz "com") casava com "participar com".
+const THEME_STOPWORDS = new Set([
+  'que', 'não', 'nao', 'com', 'sem', 'uma', 'uns', 'dos', 'das', 'nos', 'nas', 'pelo', 'pela', 'seu', 'sua', 'ser', 'ter', 'tem',
+  'como', 'para', 'sobre', 'quando', 'porque', 'entre', 'depois', 'antes', 'mais', 'muito', 'muita', 'isso', 'esse', 'essa',
+  'este', 'esta', 'você', 'voce', 'nós', 'nossa', 'nosso', 'minha', 'meus', 'minhas', 'seus', 'suas', 'onde', 'qual', 'quem',
+  'cada', 'todo', 'toda', 'todos', 'todas', 'ainda', 'também', 'tambem', 'dia', 'dias', 'estudo', 'plano', 'diz', 'dizer',
+  'the', 'and', 'for', 'how', 'why', 'you', 'your', 'our', 'are', 'was', 'has', 'its', 'who', 'all', 'can', 'not', 'but',
+  'with', 'from', 'about', 'what', 'when', 'this', 'that', 'have', 'more', 'into', 'like', 'over', 'than', 'them', 'they',
+  'will', 'does', 'each', 'every', 'day', 'days', 'study', 'plan', 'says',
+])
+
 export function themeRoots(text) {
-  return new Set(String(text ?? '').split(/[^\p{L}-]+/u).filter(w => w.length >= 4).map(rootOf).filter(r => r.length >= 3 && !DIVINE_ROOTS.has(r)))
+  return new Set(String(text ?? '').toLowerCase().split(/[^\p{L}-]+/u)
+    .filter(w => w.length >= 3 && !THEME_STOPWORDS.has(w))
+    .map(rootOf).filter(r => r.length >= 3 && !DIVINE_ROOTS.has(r)))
 }
 
 function glossMatches(gloss, roots) {

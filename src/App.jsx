@@ -1960,6 +1960,15 @@ export default function App() {
     setGuidedFlow(null)
   }
 
+  // Próximo passo do modo guiado ainda não feito hoje (o passo atual
+  // acabou de ser concluído). Usado por advanceGuided, finishPrayerStep e
+  // goToReflectionFrom, para que nenhum leve de volta a um passo já feito.
+  function nextUndoneGuidedIdx(gf, todayDone) {
+    let nextIdx = gf.idx + 1
+    while (nextIdx < gf.steps.length && todayDone?.[gf.steps[nextIdx]]) nextIdx++
+    return nextIdx
+  }
+
   // Um passo da rotina guiada foi concluído — agenda (com um respiro de
   // GUIDED_ADVANCE_MS, pra pessoa ver o "concluído") a abertura do próximo
   // passo, ou o fim da rotina. Ignora se o modo guiado não está ativo, se
@@ -1972,7 +1981,9 @@ export default function App() {
     const gf = guidedFlowRef.current
     if (!gf || guidedAdvancingRef.current || gf.steps[gf.idx] !== fromStep) return
     guidedAdvancingRef.current = true
-    const nextIdx = gf.idx + 1
+    // Pula os passos já feitos hoje (ex.: o estudo feito avulso de manhã):
+    // senão o dia do estudo de amanhã abria no mesmo dia.
+    const nextIdx = nextUndoneGuidedIdx(gf, dailyRoutine[dateKey()])
     // Último passo: o relógio do plano para no toque de "Terminar o dia",
     // não depois da pausa até o Dia concluído.
     if (nextIdx >= gf.steps.length) planClock.pause()
@@ -2026,9 +2037,7 @@ export default function App() {
       // Bênção faz a mesma conta (BlessingScreen/nextStepKey). Estudo
       // encerra o modo guiado, igual a advanceGuided (não há sinal de
       // conclusão do Estudo — o fluxo ficaria preso apontando pra ele).
-      const today = dailyRoutine[dateKey()] ?? {}
-      let nextIdx = gf.idx + 1
-      while (nextIdx < gf.steps.length && today[gf.steps[nextIdx]]) nextIdx++
+      const nextIdx = nextUndoneGuidedIdx(gf, dailyRoutine[dateKey()])
       const nextStep = gf.steps[nextIdx]
       setGuidedFlow(nextIdx >= gf.steps.length || (nextStep === 'study' && !studyStepChains()) ? null : { steps: gf.steps, idx: nextIdx })
     }
@@ -3055,8 +3064,11 @@ export default function App() {
       clearTimeout(guidedAdvanceTimerRef.current)
       guidedAdvanceTimerRef.current = null
       guidedAdvancingRef.current = false
-      const nextIdx = gf.idx + 1
-      setGuidedFlow(nextIdx >= gf.steps.length || gf.steps[nextIdx] === 'study' ? null : { steps: gf.steps, idx: nextIdx })
+      // Estudo em seguida: segue no modo guiado quando o dia do estudo
+      // avisa a conclusão (studyStepChains) — 37e oferece "Começar o
+      // estudo" no lugar de "Começar a reflexão".
+      const nextIdx = nextUndoneGuidedIdx(gf, dailyRoutine[dateKey()])
+      setGuidedFlow(nextIdx >= gf.steps.length || (gf.steps[nextIdx] === 'study' && !studyStepChains()) ? null : { steps: gf.steps, idx: nextIdx })
     }
     goToTab('readingSummary')
   }
@@ -3065,6 +3077,12 @@ export default function App() {
   // direto antes desta tela existir.
   function beginReflectionFromSummary() {
     goToTab('reflection')
+  }
+  // "Começar o estudo" de 37e, quando o estudo é o próximo passo do modo
+  // guiado (ver goToReflectionFrom).
+  function beginStudyFromSummary() {
+    markStepOpened('study')
+    openActiveStudy()
   }
 
   // Botão "Voltar à sessão de leitura" na Reflexão — reabre a sessão que
@@ -4051,12 +4069,14 @@ export default function App() {
 
   // Modo mãos-livres terminou de ler a leitura do dia em voz alta — marca
   // essa sessão como concluída, igual a marcar pelo fluxo guiado normal.
-  function finishReadingFromHandsFree() {
+  function finishReadingFromHandsFree(passage = null) {
     // A MESMA sessão que o mãos-livres leu em voz alta (session.todaySession,
     // que já resolve plano por tema/cronológico/grupo) — não a do plano fixo
     // (varredura 2026-10-25: com plano alternativo ativo, marcava capítulos
     // que a pessoa nunca ouviu e deixava a sessão de hoje pendente).
-    const ts = sessionRef.current?.todaySession
+    // Plano por tema com vários textos: o mãos-livres avisa cada texto que
+    // terminou de ler (`passage`), e é ele que se marca.
+    const ts = passage ?? sessionRef.current?.todaySession
     if (!ts || ts.needsThemePick || ts.type === 'reflection' || ts.chStart == null) return
     toggleSession({ book: ts.book, chStart: ts.chStart, chEnd: ts.chEnd, type: ts.type }, true)
   }
@@ -4331,6 +4351,30 @@ export default function App() {
     // O trecho de hoje como a leitura do dia mostra (só os capítulos que
     // faltam, com os minutos do Meu Plano) — o mãos-livres lê exatamente ele.
     session.todayPassage = todayPassage(session.todaySession, planCompletedSet)
+    // Mãos-livres: com a leitura de hoje já feita, ou num dia sem leitura,
+    // a etapa fica de fora (antes lia e marcava o trecho de amanhã).
+    session.readingDoneToday = !!entry?.reading
+    session.readingDayToday = stepDays?.reading?.[(new Date().getDay() + 6) % 7] !== false
+    // Plano por tema com vários textos hoje: o mãos-livres lê todos, na
+    // ordem, só os capítulos que faltam (antes lia um só e o dia ficava
+    // por fazer).
+    session.todayPassages = null
+    const themeKeys = session.activePlan?.kind === 'theme' ? session.activePlan.todayKeys : null
+    if (!entry?.reading && (themeKeys?.length ?? 0) > 1) {
+      const list = themeKeys.map(k => {
+        const i = k.lastIndexOf(':')
+        const book = k.slice(0, i)
+        const [a, b] = k.slice(i + 1).split('-').map(Number)
+        if (!book || !Number.isFinite(a)) return null
+        const passage = { book, bookEn: bookNameFor(book, 'en'), chStart: a, chEnd: Number.isFinite(b) ? b : a, type: 'reading' }
+        let unread = false
+        for (let ch = passage.chStart; ch <= passage.chEnd; ch++) if (!planCompletedSet?.has(`${book}:${ch}`)) unread = true
+        if (!unread) return null
+        const range = todayPassage(passage, planCompletedSet)
+        return range ? { ...passage, chStart: range.chStart, chEnd: range.chEnd, minutes: range.minutes } : null
+      }).filter(Boolean)
+      session.todayPassages = list.length ? list : null
+    }
     session.nextReadingMinutes = nextReadingMinutes({ upcoming: goalIgnoresPlan || planId === 'none' ? null : upcomingReadingSessions, readingDoneToday: !!entry?.reading, readingDayToday: stepDays?.reading?.[(new Date().getDay() + 6) % 7] !== false, fallback: session.plan?.readingMinutes ?? null, completedSet: planCompletedSet })
   }
   session.guided = guidedFlow
@@ -4631,6 +4675,7 @@ export default function App() {
       ? null
       : <StudyProposalNewScreen
           session={session} plan={aiStudyDraft} mode={aiStudyDraft.mode}
+          hasPremium={hasPremium} onUpgrade={() => navigateTo('upgrade')}
           onBack={goBack} onRefazer={handleRefazeAiStudyDraft} onSwapDay={handleSwapAiStudyDay}
           onSaveForLater={handleSaveAiStudyForLater}
           onStart={aiStudyDraft.mode === 'preview' ? handleStartPreviewStudy : handleStartAiStudy}
@@ -4679,6 +4724,11 @@ export default function App() {
           onChooseAnother={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); exitGuidedRoutine(); goToTab('addStudy') }}
           onOnlyReadingForNow={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); exitGuidedRoutine(); goToTab('routine') }}
           onBackToPlan={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); exitGuidedRoutine(); goToTab('routine') }}
+          // Ainda há passos hoje (ex.: a reflexão): "Continuar meu dia"
+          // segue para eles, no modo guiado ou não — antes a tela só
+          // levava ao plano e desfazia o modo guiado.
+          nextStep={nextRoutineStepInfo}
+          onContinueDay={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); continueStudyDayToNextStep() }}
         />,
     // 41f "O estudo por dentro" — só o Estudo do formato novo chega aqui
     // (o antigo continua no "Ver os 7 dias" inline de StudyOrganizeScreen
@@ -4832,7 +4882,7 @@ export default function App() {
     // Pacote 36-37, 37e — fecho da leitura, sempre entre "Concluir"/
     // "Finalizar por aqui" (ReadingBlockView.jsx) e a Reflexão (ver
     // goToReflectionFrom/beginReflectionFromSummary acima).
-    readingSummary: <ReadingSummaryScreen session={session} authUser={authUser} descriptor={lastReadSession} onBeginReflection={beginReflectionFromSummary} onBackToReading={backToLastReadSession} />,
+    readingSummary: <ReadingSummaryScreen session={session} authUser={authUser} descriptor={lastReadSession} onBeginReflection={beginReflectionFromSummary} onBeginStudy={guidedFlow?.steps[guidedFlow.idx] === 'study' ? beginStudyFromSummary : null} onBackToReading={backToLastReadSession} />,
     handsFree: hasPremium
       ? <HandsFreeScreen session={session} stepMinutes={stepMinutes} onExit={goBack} onNavigate={navigateTo} onMarkRoutineStep={markRoutineStep} onFinishReading={finishReadingFromHandsFree} />
       : <PremiumRequired feature="handsFree" lang={session.lang} onNavigate={navigateTo} />,

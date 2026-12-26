@@ -101,3 +101,17 @@ for (const lang of ['pt', 'en']) {
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')
+
+// Varredura 26/12: assinaturas novas pelos eventos 'new' (billing_events),
+// não pela data da linha de subscriptions (nasce na cortesia).
+{
+  const nowV = new Date('2026-12-26T15:00:00Z')
+  const subsV = [{ user_id: 'u1', access_type: 'recurring', status: 'active', created_at: '2026-10-01T12:00:00Z' }]
+  const trialsV = [{ user_id: 'u1', started_at: '2026-12-10T12:00:00Z', ends_at: '2026-12-17T12:00:00Z' }]
+  const newSubsV = [{ user_id: 'u1', occurred_at: '2026-12-17T13:00:00Z' }]
+  const sem = buildMarketing({ subs: subsV, trials: trialsV, now: nowV, days: 30 }).premium
+  const com = buildMarketing({ subs: subsV, trials: trialsV, newSubs: newSubsV, now: nowV, days: 30 }).premium
+  check('cortesia em outubro, assinou em dezembro: conta como nova pelos eventos', [sem.newSubscribers, com.newSubscribers], [0, 1])
+  check('e conta como teste convertido', [sem.trialsConverted, com.trialsConverted], [0, 1])
+}
+

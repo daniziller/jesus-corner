@@ -1,8 +1,9 @@
 // POST /api/admin/live — "agora": quantas pessoas estão com o app aberto
 // (deram sinal nos últimos 5 min) e os últimos e-mails que criaram conta.
 // As contas estão em api/_lib/liveView.js. Só admin, com a segunda etapa
-// quando ela estiver ligada (requireAdmin). O painel chama a cada minuto,
-// por isso não registra cada chamada no log de acesso.
+// quando ela estiver ligada (requireAdmin). Devolve e-mails e nomes, então
+// cada chamada fica no registro de acesso do admin (o painel carrega uma
+// vez ao abrir, não a cada minuto).
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../_lib/adminAuth.js'
 import { listAllUsers } from '../_lib/adminUsers.js'
@@ -12,7 +13,7 @@ const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SU
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' })
-  const caller = await requireAdmin(req, res, { log: false })
+  const caller = await requireAdmin(req, res)
   if (!caller) return
 
   const now = new Date()

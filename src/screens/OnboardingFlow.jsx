@@ -25,6 +25,7 @@ import { getAppLanguage } from '../i18n/appLanguageStore'
 import AppIcon from '../icons/AppIcon'
 import ChooseStartScreen from './ChooseStartScreen'
 import OnboardingPlans from './OnboardingPlans'
+import OnboardingStepBar from '../components/OnboardingStepBar'
 import { trialOffered } from '../billing/trialStore'
 import WeeklyDaysPicker from '../components/WeeklyDaysPicker'
 import { deriveProgress, computeBookChapterCounts } from '../utils/progress'
@@ -147,8 +148,7 @@ export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null
     }
   }
 
-  // 28d — "onde começar", pergunta extra no fim do onboarding (não conta
-  // na barra de passos). completedSet vazio de propósito: um convidado
+  // 28d — "onde começar", o passo 2 de 3 (mostra a barra, como os outros). completedSet vazio de propósito: um convidado
   // recém-chegado nunca tem progresso ainda, então a tela nem mostra o
   // cartão bege de "você já tem capítulos marcados" — só as opções.
   if (step === 'chooseStart') {
@@ -159,6 +159,7 @@ export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null
         bookChapterCounts={bookChapterCounts}
         blocks={blocks}
         initialChoice={startChoice}
+        stepBar={{ n: STEPS.indexOf('chooseStart') + 1, total: TOTAL_QUESTIONS }}
         onContinue={(book, order) => { setStartChoice({ book, order }); next() }}
         onBack={back}
       />
@@ -166,7 +167,7 @@ export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null
   }
 
   if (step === 'plans') {
-    return <OnboardingPlans lang={lang} trial={offerTrial} busy={starting} onContinue={wantsTrial => finish(!!wantsTrial)} onBack={back} />
+    return <OnboardingPlans lang={lang} trial={offerTrial} busy={starting} stepBar={{ n: STEPS.indexOf('plans') + 1, total: TOTAL_QUESTIONS }} onContinue={wantsTrial => finish(!!wantsTrial)} onBack={back} />
   }
 
   // Tempo e dias numa tela só, com a previsão recalculada a cada toque
@@ -213,12 +214,7 @@ function QuestionShell({ L, n, onBack, onSkip, title, sub, subMargin, why, btnLa
         <button type="button" style={s.skip} onClick={onSkip}>{L('skip')}</button>
       </div>
       <div style={s.body}>
-        <div style={s.progress}>
-          {Array.from({ length: TOTAL_QUESTIONS }, (_, i) => (
-            <div key={i} style={{ ...s.segment, background: i < n ? 'var(--bento-accent)' : 'var(--bento-divider)' }} />
-          ))}
-        </div>
-        <p style={s.qLabel}>{L('questionOf', { n, total: TOTAL_QUESTIONS })}</p>
+        <OnboardingStepBar n={n} total={TOTAL_QUESTIONS} />
         <p style={s.title}>{title}</p>
         <p style={{ ...s.sub, margin: `0 0 ${subMargin}px` }}>{sub}</p>
         {children}
@@ -266,9 +262,6 @@ const s = {
   backBtn: { width: 44, height: 44, borderRadius: 14, background: 'var(--bento-card)', border: 'none', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   skip: { border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, lineHeight: 1, color: 'var(--bento-t4)' },
   body: { flex: 1, minHeight: 0, overflowY: 'auto', padding: '30px 22px 0', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' },
-  progress: { display: 'flex', gap: 5, margin: '0 0 22px', flex: 'none' },
-  segment: { flex: 1, height: 5, borderRadius: 99 },
-  qLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, lineHeight: 1, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--bento-accent)', margin: '0 0 14px' },
   title: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-1.3px', color: 'var(--bento-ink)', margin: '0 0 10px', textWrap: 'pretty' },
   sub: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.55, color: 'var(--bento-t3)', textWrap: 'pretty' },
   footer: { flex: 'none', padding: '16px 22px calc(30px + var(--safe-bottom))' },

@@ -9,10 +9,10 @@
 // A medalha é o próprio SVG da tela (Medalha.jsx): a tela passa o
 // elemento <svg>, as variáveis de cor (var(--…)) são trocadas pelos
 // valores atuais e o desenho vira imagem — sem redesenhar a medalha aqui.
-import { saveBlobAsFile } from '../utils/saveFile'
 import { drawBrandSymbol } from '../brand/brandCanvas.js'
 import { INSTAGRAM_HANDLE } from '../home/verseShareImage.js'
 import { resolveCssVars } from './cssVars.js'
+import { shareImageBlob } from '../utils/shareImage'
 
 const W = 1080
 const H = 1920
@@ -91,7 +91,16 @@ function drawSeal(ctx, cx, top, seal, font) {
   ctx.shadowColor = 'transparent'
   ctx.textBaseline = 'top'; ctx.textAlign = 'left'
   ctx.font = font(800, 22); ctx.letterSpacing = '4px'; ctx.fillStyle = 'rgba(255,255,255,.7)'
-  ctx.fillText(seal.kicker.toUpperCase(), 46, 50)
+  // O nome do bloco ocupa o espaço até a posição ("66/66"): em inglês,
+  // "GENERAL LETTERS AND REVELATION" passava por cima dela e saía do selo.
+  // Diminui a letra e, se ainda não couber, corta com "…".
+  const posW = ctx.measureText(seal.pos).width
+  const kickerRoom = w - 92 - posW - 24
+  let kicker = seal.kicker.toUpperCase(), ks = 22
+  while (ks > 15 && ctx.measureText(kicker).width > kickerRoom) { ks -= 1; ctx.font = font(800, ks) }
+  while (kicker.length > 1 && ctx.measureText(kicker).width > kickerRoom) kicker = `${kicker.slice(0, -2).trimEnd()}\u2026`
+  ctx.fillText(kicker, 46, 50 + (22 - ks) / 2)
+  ctx.font = font(800, 22)
   ctx.textAlign = 'right'; ctx.fillText(seal.pos, w - 46, 50); ctx.textAlign = 'left'
   ctx.letterSpacing = '-7px'; ctx.font = font(800, 150); ctx.fillStyle = '#FFFFFF'
   ctx.fillText(seal.sigla, 40, 130)
@@ -214,10 +223,8 @@ export async function renderAchievementImage(data) {
 // Arquivo primeiro (Instagram/WhatsApp só aparecem no seletor com um
 // arquivo); sem suporte, salva a imagem.
 export async function shareAchievementImage(blob, { title, text }) {
-  if (!blob) return false
-  const file = new File([blob], 'conquista.png', { type: 'image/png' })
-  if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title, text }); return true } catch { return false }
-  }
-  return saveBlobAsFile(blob, 'conquista.png', { title })
+  // Ver src/utils/shareImage.js: só o cancelamento conta como desistência;
+  // outro erro salva o arquivo. Devolve false só se a pessoa cancelou.
+  const status = await shareImageBlob(blob, 'conquista.png', { title, text })
+  return status !== 'cancelled'
 }
