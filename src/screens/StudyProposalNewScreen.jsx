@@ -13,9 +13,15 @@
 // mode: 'generate' (estudo fresco, saído da IA — Refazer + trocar dia por
 // dia disponíveis) | 'preview' (cartão de 35h: Jesus Corner/grupo/banco
 // público — só "Começar", sem editar nada).
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
+import { fetchChapterStudy, fetchOriginalBook, fetchLexicon } from '../original/originalStore'
+import { bookIndexFor, languagePrefix, glossLabel } from '../original/originalMath'
+import { passageWord, passageReadings } from '../studies/studySummaryMath'
+import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
+import OriginalWordsSheet from './OriginalWordsSheet'
+import ChapterStudySheet from './ChapterStudySheet'
 
 const FONT = 'var(--font-bento)'
 
@@ -27,6 +33,8 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
   const [starting, setStarting] = useState(false)
   const [savingForLater, setSavingForLater] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [originalOpen, setOriginalOpen] = useState(null) // { book, chapter, verse }
+  const [chapterStudyOpen, setChapterStudyOpen] = useState(null) // { book, chapter }
 
   const passages = plan.passages ?? plan.sessions ?? []
   const totalMinutes = passages.reduce((sum, p) => sum + (p.minutes ?? 0), 0)
@@ -134,6 +142,7 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
             <div style={{ flex: 1, minWidth: 0 }}>
               <p style={s.dayTitle}>{lang === 'en' ? (p.titleEn ?? p.title) : p.title}</p>
               {p.reason && <p style={s.daySub}>{p.reason}</p>}
+              <DayExtras passage={p} themeText={[plan.title, plan.scope, p.reason].filter(Boolean).join(' ')} lang={lang} L={L} onOpenWord={setOriginalOpen} onOpenReadings={setChapterStudyOpen} />
             </div>
             {canRegenerate && (
               <button style={s.swapBtn} onClick={() => handleSwap(i)} disabled={swappingIndex != null} aria-label={L('swapAction')}>
@@ -172,6 +181,74 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
           </>
         )}
       </div>
+      {originalOpen && (
+        <OriginalWordsSheet
+          lang={lang} book={originalOpen.book} chapter={originalOpen.chapter} verses={[originalOpen.verse]}
+          versionId={getSelectedVersionId(lang)}
+          onClose={() => setOriginalOpen(null)}
+        />
+      )}
+      {chapterStudyOpen && (
+        <ChapterStudySheet
+          lang={lang} book={chapterStudyOpen.book} chStart={chapterStudyOpen.chapter} chEnd={chapterStudyOpen.chapter}
+          versionId={getSelectedVersionId(lang)}
+          onClose={() => setChapterStudyOpen(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+// A palavra para observar e as leituras diferentes de um dia da proposta
+// (conteúdo fixo, sem IA). Cada linha só busca os arquivos do seu livro
+// quando aparece na tela — uma proposta de 30 dias pode ter muitos livros,
+// e o arquivo do original de um livro pesa centenas de KB.
+function DayExtras({ passage, themeText, lang, L, onOpenWord, onOpenReadings }) {
+  const ref = useRef(null)
+  const [visible, setVisible] = useState(false)
+  const [extras, setExtras] = useState(null)
+  const idx = bookIndexFor(passage.book)
+  useEffect(() => {
+    if (visible || !ref.current) return undefined
+    if (typeof IntersectionObserver === 'undefined') { setVisible(true); return undefined }
+    const io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) setVisible(true) }, { rootMargin: '200px' })
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [visible])
+  useEffect(() => {
+    if (!visible || idx < 0) return undefined
+    let alive = true
+    Promise.all([
+      fetchOriginalBook(idx).catch(() => null),
+      fetchLexicon(idx, lang).catch(() => null),
+      fetchChapterStudy(idx).catch(() => null),
+    ]).then(([original, lexicon, context]) => {
+      if (!alive) return
+      setExtras({
+        word: passageWord(original, lexicon, passage.chStart, passage.chEnd, themeText),
+        readings: passageReadings(context, passage.chStart, passage.chEnd, lang),
+      })
+    })
+    return () => { alive = false }
+  }, [visible, idx, passage.chStart, passage.chEnd, lang, themeText])
+  const hebrew = idx >= 0 && languagePrefix(idx) === 'H'
+  const w = extras?.word
+  const r = extras?.readings
+  return (
+    <div ref={ref} style={s.extras}>
+      {w && (
+        <button type="button" style={s.extraBtn} onClick={() => onOpenWord({ book: passage.book, chapter: w.chapter, verse: w.verse })}>
+          <span style={s.extraLabel}>{L('wordToWatch')}</span>
+          <span style={s.extraLemma} dir={hebrew ? 'rtl' : 'ltr'} lang={hebrew ? 'he' : 'grc'}>{w.lemma}</span>
+          <span style={s.extraText}><em style={s.extraTranslit}>{w.translit}</em>{w.gloss ? ` · ${glossLabel(w.gloss)}` : ''}{w.timesHere > 1 ? ` · ${L('wordTimesHere', { n: w.timesHere })}` : ''}</span>
+        </button>
+      )}
+      {r && (
+        <button type="button" style={s.extraBtn} onClick={() => onOpenReadings({ book: passage.book, chapter: r.chapter })}>
+          <span style={{ ...s.extraLabel, color: 'var(--bento-accent)' }}>{L('readingsToWatch', { n: r.views.length })}</span>
+          <span style={s.extraText}>{r.question}</span>
+        </button>
+      )}
     </div>
   )
 }
@@ -193,8 +270,14 @@ const s = {
   planOverview: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.5, color: 'rgba(255,255,255,.5)', margin: 0 },
   errorText: { fontFamily: FONT, fontSize: 12, fontWeight: 600, color: 'var(--bento-accent)', margin: 0, textAlign: 'center' },
 
-  dayRow: { borderRadius: 20, background: 'var(--bento-card)', padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12 },
+  dayRow: { borderRadius: 20, background: 'var(--bento-card)', padding: '14px 16px', display: 'flex', alignItems: 'flex-start', gap: 12 },
   dayNum: { width: 34, height: 34, flexShrink: 0, borderRadius: 12, background: 'var(--bento-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontSize: 13, fontWeight: 800, color: '#fff' },
+  extras: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 },
+  extraBtn: { display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 6px', width: '100%', border: 'none', borderRadius: 12, background: 'var(--bento-bg)', padding: '8px 10px', textAlign: 'left', cursor: 'pointer' },
+  extraLabel: { flexBasis: '100%', fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-t4)' },
+  extraLemma: { fontFamily: "'Times New Roman', Georgia, serif", fontSize: 17, color: 'var(--bento-ink)' },
+  extraText: { fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-t2)' },
+  extraTranslit: { fontStyle: 'italic', color: 'var(--bento-accent)' },
   dayTitle: { fontFamily: FONT, fontSize: 14, fontWeight: 700, color: 'var(--bento-ink)', margin: '0 0 2px' },
   daySub: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, color: 'var(--bento-t3)', margin: 0 },
   swapBtn: { width: 44, height: 44, flexShrink: 0, borderRadius: 11, border: 'none', background: 'var(--bento-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },

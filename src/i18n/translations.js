@@ -3150,6 +3150,9 @@ export const STRINGS = {
     // Bento 22b/26f — Proposta: revisar dia a dia, ajustar quantos dias,
     // decidir quem vê e com quem fazer, antes de começar.
     studyProposal: {
+      wordToWatch: 'Palavra para observar',
+      wordTimesHere: '{n} vezes no trecho',
+      readingsToWatch: 'Leituras diferentes · {n}',
       pageTitle: 'Proposta',
       pageSub: 'revise antes de começar',
       refazerBtn: 'Refazer',
@@ -7822,6 +7825,9 @@ export const STRINGS = {
       finishHereBtn: 'Finish the day here',
     },
     studyProposal: {
+      wordToWatch: 'A word to watch',
+      wordTimesHere: '{n} times in the passage',
+      readingsToWatch: 'Different readings · {n}',
       pageTitle: 'Proposal',
       pageSub: 'review before starting',
       refazerBtn: 'Redo',
