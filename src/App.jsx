@@ -4719,7 +4719,7 @@ export default function App() {
       onOpenLibrary={() => navigateTo('notes')}
     />,
     weeklySummaryPrayerGroup: <WeeklySummaryPrayerGroupScreen
-      session={session} summaries={weeklySummaries} selectedIndex={weekSummaryIndex} onBack={goBack}
+      session={session} weeklyDays={weeklyDays} summaries={weeklySummaries} selectedIndex={weekSummaryIndex} onBack={goBack}
     />,
     // Rotina concluída (21c) — fecha o ciclo diário guiado (ver
     // advanceGuided). routineCompleteInfo só existe entre o fim da rotina e

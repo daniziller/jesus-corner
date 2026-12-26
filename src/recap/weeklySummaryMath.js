@@ -95,3 +95,52 @@ export function longestDayOf(dayTotals, monday) {
   }
   return best
 }
+
+// Os dados do cartão de compartilhar a semana (mesmo desenho do resumo do
+// mês, recap/recapImage.js). Só o que a nota de privacidade promete: o
+// tema, os capítulos e os números da semana — nada do que a pessoa
+// escreveu nas notas e nos pedidos, nenhum nome. `L` é o t() de
+// weeklySummary; `theme` é o parágrafo de abertura do resumo escrito
+// (Premium), do qual vale só a primeira frase, e só se for curta o
+// bastante para virar título. `dayLabels`: as 7 abreviações, de segunda a
+// domingo, no idioma da pessoa.
+export function weekShareCard({ summary, weeklyDays, chaptersLabel, theme, rangeLabel, dayLabels, L }) {
+  const tiles = []
+  const daysMet = summary.daysMet ?? []
+  const marked = daysMet.filter((_, i) => weeklyDays?.[i])
+  if (marked.length) tiles.push({ num: String(marked.filter(Boolean).length), unit: `/${marked.length}`, label: L('daysMetSuffix'), accent: true })
+  const st = summary.stepSeconds ?? {}
+  const minutes = Math.round(((st.prayer ?? 0) + (st.reading ?? 0) + (st.reflection ?? 0)) / 60)
+  if (minutes > 0) tiles.push({ num: String(minutes), unit: 'min', label: L('cardWithGod') })
+  const n = summary.chapters?.length ?? 0
+  if (n > 0) tiles.push({ num: String(n), label: L(n === 1 ? 'chaptersLabelOne' : 'chaptersLabel') })
+  const notes = summary.notesCount ?? 0
+  if (notes > 0) tiles.push({ num: String(notes), label: L(notes === 1 ? 'notesLabelOne' : 'notesLabel') })
+  const prayed = summary.prayer?.prayedForCount ?? 0
+  if (prayed > 0) tiles.push({ num: String(prayed), label: L(prayed === 1 ? 'cardPrayedForOne' : 'cardPrayedFor') })
+  const apps = summary.applicationsFulfilled ?? 0
+  if (apps > 0) tiles.push({ num: String(apps), unit: summary.applicationsTotal ? `/${summary.applicationsTotal}` : undefined, label: L('applicationsLabel').replace(/\n/g, ' ') })
+
+  // Os 7 dias: cumprido, marcado e não cumprido, ou fora da meta.
+  const days = dayLabels && daysMet.length === 7
+    ? { labels: dayLabels, state: daysMet.map((done, i) => (done ? 'done' : weeklyDays?.[i] ? 'missed' : 'off')) }
+    : null
+  // Minutos de cada passo, para a barra.
+  const steps = ['prayer', 'reading', 'reflection']
+    .map(k => ({ label: L(`step_${k}`), minutes: Math.round((st[k] ?? 0) / 60) }))
+    .filter(x => x.minutes > 0)
+
+  const first = theme ? theme.split('.')[0].trim() : ''
+  const readLine = chaptersLabel ? L('cardReadLine', { chapters: chaptersLabel }) : null
+  const useTheme = first && first.length <= 90
+  const streak = summary.weeksMetStreak?.of > 1 ? L('streakLine', { met: summary.weeksMetStreak.met, of: summary.weeksMetStreak.of }) : null
+  return {
+    month: `${L('pageTitle')} · ${rangeLabel}`,
+    title: useTheme ? `${first}.` : (readLine ?? L('pageTitle')),
+    tiles,
+    days,
+    steps: steps.length > 1 ? steps : [],
+    verse: null,
+    next: [useTheme ? readLine : null, streak].filter(Boolean),
+  }
+}
