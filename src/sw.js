@@ -24,6 +24,17 @@ registerRoute(
     plugins: [new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 365 })],
   })
 )
+// Folha "No original": palavras em hebraico/grego, léxico e versículos
+// ligados (public/bible-original/, public/bible-xrefs/). Cache próprio:
+// trocar o número quando esses arquivos forem gerados de novo.
+const BIBLE_STUDY_CACHE = 'bible-study-cache-v1'
+registerRoute(
+  ({ url }) => /\/bible-(original|xrefs)\/.*\.json$/.test(url.pathname),
+  new CacheFirst({
+    cacheName: BIBLE_STUDY_CACHE,
+    plugins: [new ExpirationPlugin({ maxEntries: 140, maxAgeSeconds: 60 * 60 * 24 * 365 })],
+  })
+)
 
 self.addEventListener('install', () => self.skipWaiting())
 // Apaga o cache da antiga rota do Google Fonts e as versões antigas do
@@ -31,7 +42,7 @@ self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', event => event.waitUntil(
   caches.keys()
     .then(keys => Promise.all(keys
-      .filter(k => k === 'google-fonts-cache' || (k.startsWith('bible-text-cache') && k !== BIBLE_TEXT_CACHE))
+      .filter(k => k === 'google-fonts-cache' || (k.startsWith('bible-text-cache') && k !== BIBLE_TEXT_CACHE) || (k.startsWith('bible-study-cache') && k !== BIBLE_STUDY_CACHE))
       .map(k => caches.delete(k))))
     .catch(() => {})
     .then(() => self.clients.claim())

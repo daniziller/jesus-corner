@@ -28,6 +28,7 @@ import { getReadingClockPrefs } from '../reading/readingClockPrefsStore'
 import { addReadingPaceSession } from '../reading/readingPaceStore'
 import { getGroupMarks, getGroupMarksVisible, setGroupMarksVisible } from '../groups/chapterRoomStore'
 import NotaDeVersiculoScreen from './NotaDeVersiculoScreen'
+import OriginalWordsSheet from './OriginalWordsSheet'
 import { ROUTINE_STEP_COLORS } from '../utils/routineColors'
 import { avatarPaletteFor } from './ChapterRoomScreen'
 import { dateKey } from '../utils/dateKey'
@@ -724,6 +725,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // da mesma folha (mesmo padrão do estado "asking" dentro de
   // VerseActionsSheet), sem empilhar uma segunda folha por cima.
   const [copySheetOpen, setCopySheetOpen] = useState(false)
+  // "No original" troca a folha do versículo pela OriginalWordsSheet.
+  const [originalSheetOpen, setOriginalSheetOpen] = useState(false)
   // Resposta da IA sobre o trecho selecionado (10b) — null | {status:
   // 'loading'|'ready'|'error', ...}. Guarda a referência (book/chapter/
   // verses) separada da resposta em si, pra "Perguntar outra coisa" poder
@@ -979,6 +982,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     else cancelHighlightCompose()
     setSelectionMenuOpen(false)
     setCopySheetOpen(false)
+    setOriginalSheetOpen(false)
   }
   function handleSheetClose() {
     cancelHighlightCompose()
@@ -1294,7 +1298,16 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
         (39d). "Copiar" troca pra 39g (VerseCopySheet) dentro da mesma
         folha — mutuamente exclusivas, nunca as duas montadas juntas. */}
     {selectionMenuOpen && (
-      copySheetOpen ? (
+      originalSheetOpen ? (
+        <OriginalWordsSheet
+          lang={lang}
+          book={heroSession.book}
+          chapter={(highlightEditingId ? highlights?.find(h => h.id === highlightEditingId && !h.hidden) : highlightSelection)?.chapter}
+          verses={[...((highlightEditingId ? highlights?.find(h => h.id === highlightEditingId && !h.hidden)?.verses : highlightSelection?.verses) ?? [])].sort((a, b) => a - b)}
+          versionId={versionId}
+          onClose={handleSheetClose}
+        />
+      ) : copySheetOpen ? (
         <VerseCopySheet
           lang={lang}
           heroBook={heroSession.book}
@@ -1318,6 +1331,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
           onAnnotate={startAnnotatingFromSheet}
           onCopy={openCopySheet}
           onShare={openShareImageScreen}
+          onOriginal={() => setOriginalSheetOpen(true)}
           onAsk={openAskScreen}
         />
       )
@@ -2437,7 +2451,7 @@ function ChapterRecallSheet({ lang, book, chapter, data, onClose }) {
 // verdade (ver VersePerguntarScreen).
 function VerseActionsSheet({
   lang, hasAI, heroBook, heroBookEn, selection, editingHighlight,
-  onClose, onChooseColor, onRemove, onAnnotate, onCopy, onShare, onAsk,
+  onClose, onChooseColor, onRemove, onAnnotate, onCopy, onShare, onOriginal, onAsk,
 }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
 
@@ -2483,10 +2497,17 @@ function VerseActionsSheet({
             <span>{L('verseCopy')}</span>
           </button>
         </div>
-        <button type="button" style={styles.verseSheetActionCardWide} onClick={onShare}>
-          <AppIcon name="Upload" size={17} strokeWidth={1.9} color="var(--bento-ink)" />
-          <span>{L('verseShare')}</span>
-        </button>
+        <div style={{ ...styles.verseSheetActionsGrid, marginBottom: 14 }}>
+          <button type="button" style={styles.verseSheetActionCard} onClick={onShare}>
+            <AppIcon name="Upload" size={17} strokeWidth={1.9} color="var(--bento-ink)" />
+            <span>{L('verseShare')}</span>
+          </button>
+          {/* Palavras em hebraico/grego e versículos ligados — sem IA, para todos. */}
+          <button type="button" style={styles.verseSheetActionCard} onClick={onOriginal}>
+            <AppIcon name="Languages" size={17} strokeWidth={1.9} color="var(--bento-ink)" />
+            <span>{L('verseOriginal')}</span>
+          </button>
+        </div>
 
         {hasAI && (
           <button type="button" style={styles.verseSheetAskCard} onClick={onAsk}>
@@ -3035,10 +3056,6 @@ const styles = {
   verseSheetActionCard: {
     display: 'flex', alignItems: 'center', gap: 10, height: 58, borderRadius: 18, border: 'none', background: '#fff',
     padding: '0 16px', cursor: 'pointer', fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 700, color: 'var(--bento-ink)',
-  },
-  verseSheetActionCardWide: {
-    display: 'flex', alignItems: 'center', gap: 10, width: '100%', height: 58, borderRadius: 18, border: 'none', background: '#fff',
-    padding: '0 16px', cursor: 'pointer', fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 700, color: 'var(--bento-ink)', marginBottom: 14,
   },
   // "Perguntar sobre este versículo" — o único item colorido da folha.
   verseSheetAskCard: {
