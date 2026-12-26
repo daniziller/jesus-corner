@@ -1,12 +1,18 @@
 import { drawBrandSymbol } from '../brand/brandCanvas.js'
-// Imagem do cartão da retrospectiva (quadro 17b) — desenhada num canvas
-// (3× o cartão de 350px) pra sair no compartilhamento como imagem, com a
-// marca discreta no canto. navigator.share com arquivo quando o aparelho
-// deixa; senão, abre a imagem numa aba nova.
-const W = 1050
-const PAD = 72
+import { INSTAGRAM_HANDLE } from '../home/verseShareImage.js'
+// recapImage.js — a imagem do resumo do mês, para compartilhar. Formato
+// dos Stories (1080×1920) na identidade visual do Instagram do Jesus'
+// Corner (feita pela Aurora), versão clara: papel com grão, o mês como
+// rótulo espaçado, o título centrado, os números em cartões brancos (o das
+// semanas em destaque laranja), o versículo mais marcado com a referência
+// em caixa laranja e, no pé, o símbolo com o @ do perfil. O conteúdo é
+// centrado na altura e, se passar do espaço, é reduzido inteiro.
+const W = 1080
+const H = 1920
+const PAD = 84
 const INK = '#1A1714'
 const ACCENT = '#F0662B'
+const SOFT = 'rgba(26,23,20,.55)'
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath()
@@ -30,93 +36,120 @@ function wrap(ctx, text, maxWidth) {
   return lines
 }
 
-export async function renderRecapImage({ month, title, tiles, verse, next, brandText }) {
+function paintPaper(ctx) {
+  ctx.fillStyle = '#F2F0ED'; ctx.fillRect(0, 0, W, H)
+  try {
+    const img = ctx.getImageData(0, 0, W, H)
+    const d = img.data
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (Math.random() - 0.5) * 12
+      d[i] += n; d[i + 1] += n; d[i + 2] += n
+    }
+    ctx.putImageData(img, 0, 0)
+  } catch { /* sem grão */ }
+}
+
+// tiles: [{ num, unit?, label, accent? }]; verse: { label, text, ref } | null;
+// next: frase do próximo livro | null. Tudo já traduzido por quem chama.
+export async function renderRecapImage({ month, title, tiles, verse, next }) {
   if (typeof document === 'undefined') return null
-  try { await document.fonts?.load?.('800 100px Manrope') } catch { /* segue com fallback */ }
-  const font = (weight, size, italic = false) => `${italic ? 'italic ' : ''}${weight} ${size}px Manrope, system-ui, sans-serif`
+  try { await Promise.all([document.fonts?.load?.('500 60px Manrope'), document.fonts?.load?.('800 60px Manrope')]) } catch { /* segue com fallback */ }
+  const font = (weight, size) => `${weight} ${size}px Manrope, system-ui, sans-serif`
 
-  const canvas = document.createElement('canvas')
-  const ctx = canvas.getContext('2d')
-  // Altura calculada depois do conteúdo — desenha duas vezes: mede, depois pinta.
-  const measure = () => {
-    ctx.font = font(800, 102)
-    const titleLines = wrap(ctx, title, W - PAD * 2)
-    let h = PAD + 90 + 78 + 30 + titleLines.length * 108 + 78
-    if (tiles.length) h += Math.ceil(tiles.length / 2) * (228 + 24) + 6
-    let verseLines = []
-    if (verse?.text) { ctx.font = font(500, 40, true); verseLines = wrap(ctx, `"${verse.text}"`, W - PAD * 2 - 96); h += 48 + 28 + verseLines.length * 60 + 18 + 33 + 48 + 30 }
-    if (next) h += 60
-    h += PAD
-    return { h: Math.max(h, 1200), titleLines, verseLines }
-  }
-  const { h: H, titleLines, verseLines } = measure()
-  canvas.width = W; canvas.height = H
-
-  ctx.fillStyle = '#EDE8E2'; ctx.fillRect(0, 0, W, H)
-  roundRect(ctx, 0, 0, W, H, 84); ctx.fillStyle = INK; ctx.fill()
-  ctx.save(); roundRect(ctx, 0, 0, W, H, 84); ctx.clip()
-  ctx.beginPath(); ctx.arc(W + 90 - 240, -90 + 240, 240, 0, Math.PI * 2); ctx.fillStyle = 'rgba(240,102,43,.16)'; ctx.fill()
-  ctx.restore()
-
-  // Marca: tile 90 (30×3) com duas páginas e a lombada laranja + logotipo.
-  let y = PAD
-  roundRect(ctx, PAD, y, 90, 90, 30); ctx.fillStyle = INK; ctx.fill()
-  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 4.5; roundRect(ctx, PAD, y, 90, 90, 30); ctx.stroke()
-  drawBrandSymbol(ctx, PAD, y, 90) // símbolo da marca, com as três linhas
-  ctx.font = font(800, 39); ctx.textBaseline = 'middle'
-  const brandA = brandText.split(' ')[0]
-  ctx.fillStyle = '#fff'; ctx.fillText(brandA, PAD + 90 + 30, y + 45)
-  const wA = ctx.measureText(`${brandA} `).width
-  ctx.fillStyle = ACCENT; ctx.fillText(brandText.slice(brandA.length + 1), PAD + 90 + 30 + wA, y + 45)
-  y += 90 + 78
-
+  // Camada do conteúdo, alta o bastante para qualquer mês; depois é
+  // centrada (e reduzida, se precisar) no cartão final.
+  const layer = document.createElement('canvas')
+  layer.width = W; layer.height = 2600
+  const ctx = layer.getContext('2d')
   ctx.textBaseline = 'top'
-  ctx.font = font(800, 31.5); ctx.fillStyle = ACCENT
-  ctx.letterSpacing = '4px'
-  ctx.fillText(month.toUpperCase(), PAD, y)
-  ctx.letterSpacing = '0px'
-  y += 30 + 30
-  ctx.font = font(800, 102); ctx.fillStyle = '#fff'
-  ctx.letterSpacing = '-4.8px'
-  for (const line of titleLines) { ctx.fillText(line, PAD, y); y += 108 }
-  ctx.letterSpacing = '0px'
-  y += 78 - 30
+  const inner = W - PAD * 2
+  let y = 0
 
+  // O mês, como o rótulo dos posts.
+  ctx.font = font(700, 28); ctx.letterSpacing = '8px'; ctx.fillStyle = SOFT; ctx.textAlign = 'center'
+  ctx.fillText(month.toUpperCase(), W / 2 + 4, y)
+  ctx.letterSpacing = '0px'
+  y += 28 + 50
+
+  ctx.font = font(800, 80); ctx.letterSpacing = '-2.5px'; ctx.fillStyle = INK
+  for (const line of wrap(ctx, title, inner - 20)) { ctx.fillText(line, W / 2, y); y += 90 }
+  ctx.letterSpacing = '0px'
+  ctx.textAlign = 'left'
+  y += 50
+
+  // Os números, dois por linha; o último sozinho ocupa a linha inteira.
   if (tiles.length) {
-    const tw = (W - PAD * 2 - 24) / 2
+    const gap = 22, th = 210
+    const tw = (inner - gap) / 2
     tiles.forEach((tile, i) => {
-      const x = PAD + (i % 2) * (tw + 24)
-      const ty = y + Math.floor(i / 2) * (228 + 24)
-      roundRect(ctx, x, ty, tw, 228, 54); ctx.fillStyle = tile.accent ? 'rgba(240,102,43,.16)' : 'rgba(255,255,255,.06)'; ctx.fill()
-      ctx.font = font(800, 90); ctx.fillStyle = tile.accent ? ACCENT : '#fff'; ctx.letterSpacing = '-4.2px'
-      ctx.fillText(tile.num, x + 48, ty + 48)
+      const alone = i === tiles.length - 1 && tiles.length % 2 === 1
+      const x = PAD + (i % 2) * (tw + gap)
+      const ty = y + Math.floor(i / 2) * (th + gap)
+      const w = alone ? inner : tw
+      roundRect(ctx, x, ty, w, th, 36)
+      ctx.fillStyle = tile.accent ? ACCENT : '#FFFFFF'; ctx.fill()
+      if (!tile.accent) { ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(26,23,20,.07)'; ctx.stroke() }
+      const ink = tile.accent ? '#FFFFFF' : INK
+      ctx.font = font(800, 88); ctx.letterSpacing = '-3px'; ctx.fillStyle = ink
+      ctx.fillText(tile.num, x + 42, ty + 36)
       const numW = ctx.measureText(tile.num).width
-      if (tile.unit) { ctx.font = font(800, 51); ctx.fillStyle = tile.accent ? 'rgba(240,102,43,.6)' : '#fff'; ctx.fillText(tile.unit, x + 48 + numW + 2, ty + 48 + 34) }
+      if (tile.unit) { ctx.font = font(800, 46); ctx.fillStyle = tile.accent ? 'rgba(255,255,255,.75)' : SOFT; ctx.fillText(tile.unit, x + 42 + numW + 4, ty + 36 + 34) }
       ctx.letterSpacing = '0px'
-      ctx.font = font(600, 33); ctx.fillStyle = 'rgba(255,255,255,.5)'
-      ctx.fillText(tile.label, x + 48, ty + 48 + 90 + 18)
+      ctx.font = font(600, 30); ctx.fillStyle = tile.accent ? 'rgba(255,255,255,.9)' : SOFT
+      ctx.fillText(tile.label, x + 42, ty + 36 + 88 + 20)
     })
-    y += Math.ceil(tiles.length / 2) * (228 + 24) + 6
+    y += Math.ceil(tiles.length / 2) * (th + gap) + 40
   }
 
+  // O versículo mais marcado: rótulo, texto centrado entre aspas e a
+  // referência na caixa laranja.
   if (verse?.text) {
-    const vh = 48 + 28 + verseLines.length * 60 + 18 + 33 + 48
-    roundRect(ctx, PAD, y, W - PAD * 2, vh, 54); ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fill()
-    ctx.font = font(800, 28.5); ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.letterSpacing = '3.4px'
-    ctx.fillText(verse.label.toUpperCase(), PAD + 48, y + 48)
+    ctx.textAlign = 'center'
+    ctx.font = font(700, 24); ctx.letterSpacing = '6px'; ctx.fillStyle = SOFT
+    ctx.fillText(verse.label.toUpperCase(), W / 2 + 3, y)
     ctx.letterSpacing = '0px'
-    let vy = y + 48 + 28 + 24
-    ctx.font = font(500, 40, true); ctx.fillStyle = 'rgba(255,255,255,.85)'
-    for (const line of verseLines) { ctx.fillText(line, PAD + 48, vy); vy += 60 }
-    ctx.font = font(800, 33); ctx.fillStyle = ACCENT
-    ctx.fillText(verse.ref, PAD + 48, vy + 18)
-    y += vh + 30
+    y += 24 + 34
+    ctx.font = font(500, 44); ctx.fillStyle = INK
+    for (const line of wrap(ctx, `\u201C${verse.text}\u201D`, inner - 60)) { ctx.fillText(line, W / 2, y); y += 60 }
+    y += 26
+    ctx.font = font(800, 36)
+    const rw = ctx.measureText(verse.ref).width + 40
+    roundRect(ctx, (W - rw) / 2, y, rw, 62, 8); ctx.fillStyle = ACCENT; ctx.fill()
+    ctx.fillStyle = '#FFFFFF'; ctx.fillText(verse.ref, W / 2, y + 13)
+    y += 62 + 40
+    ctx.textAlign = 'left'
   }
 
   if (next) {
-    ctx.font = font(500, 34.5); ctx.fillStyle = 'rgba(255,255,255,.35)'
-    ctx.fillText(next, PAD, y + 12)
+    ctx.textAlign = 'center'; ctx.font = font(500, 32); ctx.fillStyle = SOFT
+    for (const line of wrap(ctx, next, inner)) { ctx.fillText(line, W / 2, y); y += 44 }
+    ctx.textAlign = 'left'
   }
+  const used = y
+
+  // Cartão final: papel, conteúdo centrado (e reduzido se não couber) e o pé.
+  const canvas = document.createElement('canvas')
+  canvas.width = W; canvas.height = H
+  const main = canvas.getContext('2d')
+  paintPaper(main)
+  const mark = 64
+  const footY = H * (1 - 0.09) - mark
+  const top = H * 0.1
+  const room = footY - 70 - top
+  const k = Math.min(1, room / used)
+  const dw = W * k, dh = used * k
+  main.drawImage(layer, 0, 0, W, used, (W - dw) / 2, top + (room - dh) / 2, dw, dh)
+
+  main.textBaseline = 'middle'
+  main.font = font(600, 27); main.letterSpacing = '4px'
+  const handle = INSTAGRAM_HANDLE.toUpperCase()
+  const hw = main.measureText(handle).width
+  const fx = (W - (mark + 22 + hw)) / 2
+  roundRect(main, fx, footY, mark, mark, 18); main.fillStyle = INK; main.fill()
+  drawBrandSymbol(main, fx, footY, mark)
+  main.fillStyle = INK
+  main.fillText(handle, fx + mark + 22, footY + mark / 2 + 1)
+  main.letterSpacing = '0px'
 
   return new Promise(resolve => canvas.toBlob(blob => resolve(blob), 'image/png'))
 }

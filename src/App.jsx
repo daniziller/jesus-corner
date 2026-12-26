@@ -4397,7 +4397,7 @@ export default function App() {
     const tv = monthRecap.topVerse
     const verse = tv && verseText ? { label: L('topVerse'), text: verseText, ref: `${lang === 'en' ? (tv.bookEn || tv.book) : tv.book} ${tv.chapter}:${tv.verse}` } : null
     const month = monthLabel(monthRecap.month, lang)
-    const blob = await renderRecapImage({ month, title, tiles, verse, next: nextBookLabel ? L('next', { book: nextBookLabel }) : null, brandText: "Jesus' Corner" }).catch(() => null)
+    const blob = await renderRecapImage({ month, title, tiles, verse, next: nextBookLabel ? L('next', { book: nextBookLabel }) : null }).catch(() => null)
     const summary = [title, ...tiles.map(x => `${x.num}${x.unit ?? ''} ${x.label}`)].join(' · ')
     await shareRecapImage(blob, { title: month, text: L('shareText', { month, summary }) })
   }
