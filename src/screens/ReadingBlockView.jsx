@@ -1548,7 +1548,7 @@ const annotateStyles = {
 // redesenha sozinho a cada troca de estilo/formato/nota.
 function VerseShareScreen({ lang, heroBook, heroBookEn, selection, editingHighlight, onBack }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
-  const [style, setStyle] = useState('dark')
+  const [style, setStyle] = useState('orange')
   const [format, setFormat] = useState('portrait')
   const [includeNote, setIncludeNote] = useState(false)
   const [quoteText, setQuoteText] = useState('')
@@ -1639,8 +1639,8 @@ function VerseShareScreen({ lang, heroBook, heroBookEn, selection, editingHighli
           <div style={shareStyles.swatchRow}>
             {VERSE_CARD_STYLES.map(id => (
               <button
-                key={id} type="button" aria-label={id} aria-pressed={style === id}
-                style={{ ...shareStyles.swatch, background: VERSE_CARD_STYLE_SWATCH[id], ...(style === id ? shareStyles.swatchActive : {}) }}
+                key={id} type="button" aria-label={L(`shareStyle_${id}`)} aria-pressed={style === id}
+                style={{ ...shareStyles.swatch, background: VERSE_CARD_STYLE_SWATCH[id], boxShadow: id === 'paper' ? 'inset 0 0 0 1.5px rgba(26,23,20,.15)' : undefined, ...(style === id ? shareStyles.swatchActive : {}) }}
                 onClick={() => setStyle(id)}
               />
             ))}
@@ -1686,7 +1686,7 @@ const VERSE_CARD_FORMATS_DIMS = {
   square: { w: 1080, h: 1080 },
   story: { w: 1080, h: 1920 },
 }
-const VERSE_CARD_STYLE_SWATCH = { dark: '#1A1714', sand: '#E6DACB', light: '#EDE8E2', orange: '#F0662B' }
+const VERSE_CARD_STYLE_SWATCH = { orange: '#F0662B', paper: '#F2F0ED', dark: '#1A1714' }
 
 const shareStyles = {
   imageWrap: { borderRadius: 24, overflow: 'hidden', background: '#1A1714', marginBottom: 14, maxHeight: '48vh', margin: '0 auto 14px' },

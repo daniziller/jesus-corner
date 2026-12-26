@@ -1,31 +1,30 @@
 import { drawBrandSymbol } from '../brand/brandCanvas.js'
-// verseCardImage.js — a imagem de marca de 39i (Compartilhar), pacote 39.
-// Mesmo espírito de home/verseShareImage.js e routine/dayCompleteImage.js
-// (canvas → blob PNG 2x → navigator.share com arquivo, ou download): "o
-// que se vê é a imagem, em escala — não um painel que depois vira
-// imagem". Três proporções (Retrato 1080×1350, Quadrado 1080×1080, Story
-// 1080×1920) × quatro estilos de paleta — a mesma assinatura da marca em
-// TODOS eles, redesenhada aqui em vez de reusar a de verseShareImage.js
-// porque o fundo muda de cor (ali é sempre escuro).
+import { INSTAGRAM_HANDLE } from '../home/verseShareImage.js'
+// verseCardImage.js — a imagem de compartilhar versículos da leitura
+// (Compartilhar, na seleção de versículos). Segue a identidade visual do
+// Instagram do Jesus' Corner (feita pela Aurora), como o post de João 1:14:
+// a referência pequena em caixa alta e espaçada no alto, o versículo claro
+// e direto, a nota da pessoa (se ela quiser) e, no pé, o símbolo com o @
+// do perfil. Três estilos — laranja e claro (os dois dos posts) e escuro —
+// em três proporções. O que se vê no editor é a própria imagem, reduzida.
 const FORMATS = {
   portrait: { w: 1080, h: 1350 },
   square: { w: 1080, h: 1080 },
   story: { w: 1080, h: 1920 },
 }
 
-// bg = fundo do cartão; ink = texto principal (versículo/nota); accent =
-// referência/losango/"Corner"/lombada — nos três estilos claros é o
-// laranja de sempre; no estilo laranja em si, vira ink (laranja sobre
-// laranja não se leria), o mesmo princípio já usado em botões/células
-// sobre --bento-accent no resto do app.
+const INK = '#1A1714'
+const ORANGE = '#F0662B'
+
+// text = versículo; label = referência no alto; strong = a parte forte do
+// rótulo; muted = nota; grain = força do grão do papel.
 const STYLES = {
-  dark:   { bg: '#1A1714', ink: '#FFFFFF', accent: '#F0662B', muted: 'rgba(255,255,255,.55)', pages: '#A29A91' },
-  sand:   { bg: '#E6DACB', ink: '#3A2A18', accent: '#F0662B', muted: 'rgba(58,42,24,.55)', pages: '#8B8279' },
-  light:  { bg: '#EDE8E2', ink: '#1A1714', accent: '#F0662B', muted: 'rgba(26,23,20,.5)', pages: '#A29A91' },
-  orange: { bg: '#F0662B', ink: '#1A1714', accent: '#1A1714', muted: 'rgba(26,23,20,.55)', pages: '#1A1714' },
+  orange: { text: '#FFFFFF', label: 'rgba(255,255,255,.82)', strong: '#FFFFFF', muted: 'rgba(255,255,255,.85)', handle: '#FFFFFF', grain: 14 },
+  paper:  { text: INK, label: 'rgba(26,23,20,.6)', strong: INK, muted: 'rgba(26,23,20,.62)', handle: INK, grain: 12 },
+  dark:   { text: '#FFFFFF', label: 'rgba(255,255,255,.6)', strong: ORANGE, muted: 'rgba(255,255,255,.62)', handle: 'rgba(255,255,255,.85)', grain: 8 },
 }
 
-export const VERSE_CARD_STYLES = ['dark', 'sand', 'light', 'orange']
+export const VERSE_CARD_STYLES = ['orange', 'paper', 'dark']
 export const VERSE_CARD_FORMATS = ['portrait', 'square', 'story']
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -50,107 +49,98 @@ function wrap(ctx, text, maxWidth) {
   return lines
 }
 
-// Assinatura da marca (páginas + lombada laranja + "Jesus' Corner" +
-// @jesuscorner) — mesma composição de verseShareImage.js/recapImage.js,
-// só com as cores vindas do estilo escolhido em vez de fixas.
-function drawSignature(ctx, x, bottomY, style, font) {
-  const s = STYLES[style]
-  const markSize = 64
-  const markY = bottomY - markSize
-  roundRect(ctx, x, markY, markSize, markSize, 20)
-  ctx.fillStyle = style === 'dark' ? '#1A1714' : 'rgba(0,0,0,.06)'
-  ctx.fill()
-  const cx = x + markSize / 2, cy = markY + markSize / 2
-  // Símbolo da marca, com as três linhas (brandCanvas.js). As linhas têm a
-  // cor que contrasta com as páginas de cada estilo.
-  const line = style === 'orange' ? s.bg : style === 'dark' ? '#1A1714' : s.ink
-  drawBrandSymbol(ctx, cx - markSize / 2, cy - markSize / 2, markSize, { page: s.pages, line, spine: s.accent })
-
-  ctx.textBaseline = 'middle'
-  ctx.font = font(800, 27)
-  const textX = x + markSize + 18
-  const textY = markY + markSize / 2 - 12
-  ctx.fillStyle = s.ink
-  ctx.fillText("Jesus'", textX, textY)
-  const w1 = ctx.measureText("Jesus' ").width
-  ctx.fillStyle = s.accent
-  ctx.fillText('Corner', textX + w1, textY)
-
-  ctx.font = font(600, 22)
-  ctx.fillStyle = s.muted
-  ctx.fillText('@jesuscorner', textX, textY + 34)
+function paintBackground(ctx, W, H, style) {
+  if (style === 'orange') {
+    const g = ctx.createLinearGradient(W, 0, 0, H)
+    g.addColorStop(0, '#FF9360'); g.addColorStop(0.45, '#F7783D'); g.addColorStop(1, ORANGE)
+    ctx.fillStyle = g
+  } else ctx.fillStyle = style === 'paper' ? '#F2F0ED' : INK
+  ctx.fillRect(0, 0, W, H)
+  try {
+    const amount = STYLES[style].grain
+    const img = ctx.getImageData(0, 0, W, H)
+    const d = img.data
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (Math.random() - 0.5) * amount
+      d[i] += n; d[i + 1] += n; d[i + 2] += n
+    }
+    ctx.putImageData(img, 0, 0)
+  } catch { /* sem grão */ }
 }
 
-export async function renderVerseCardImage({ text, ref, versionShort, note, style = 'dark', format = 'portrait' }) {
+export async function renderVerseCardImage({ text, ref, versionShort, note, style = 'orange', format = 'portrait' }) {
   if (typeof document === 'undefined') return null
-  try { await document.fonts?.load?.('800 100px Manrope') } catch { /* segue com fallback */ }
-  const font = (weight, size, italic = false) => `${italic ? 'italic ' : ''}${weight} ${size}px Manrope, system-ui, sans-serif`
+  try { await Promise.all([document.fonts?.load?.('500 60px Manrope'), document.fonts?.load?.('800 60px Manrope')]) } catch { /* segue com fallback */ }
+  const font = (weight, size) => `${weight} ${size}px Manrope, system-ui, sans-serif`
 
   const { w: W, h: H } = FORMATS[format] ?? FORMATS.portrait
-  const s = STYLES[style] ?? STYLES.dark
-  const PAD = 80
-
+  const st = STYLES[style] ?? STYLES.orange
   const canvas = document.createElement('canvas')
   canvas.width = W; canvas.height = H
   const ctx = canvas.getContext('2d')
-
-  ctx.fillStyle = s.bg
-  ctx.fillRect(0, 0, W, H)
-
-  // Formatos verticais (story) deixam ~9% da base livres de informação
-  // (mesma regra de dayCompleteImage.js) — a assinatura mora ali dentro,
-  // não além dele.
-  const bottomSafe = format === 'story' ? H * 0.09 : PAD * 0.7
-  const contentBottom = H - bottomSafe - 64 - 24 // acima da assinatura
-
-  // Losango — único elemento decorativo, sempre no topo.
-  const diamondSize = 26
-  ctx.save()
-  ctx.translate(PAD + diamondSize / 2, PAD + diamondSize / 2)
-  ctx.rotate(Math.PI / 4)
-  ctx.fillStyle = s.accent
-  const half = diamondSize / 2.6
-  roundRect(ctx, -half, -half, half * 2, half * 2, 5)
-  ctx.fill()
-  ctx.restore()
-
-  const maxTextWidth = W - PAD * 2
-  const quoted = `“${text}”`
-  const verseTop = PAD + diamondSize + 56
-
-  let verseFontSize = format === 'square' ? 52 : 58
-  let verseLines = []
-  let lineHeight = 0
-  const availableForVerse = contentBottom - verseTop - 120 // reserva pra referência (+ nota, se houver)
-  while (verseFontSize > 30) {
-    ctx.font = font(500, verseFontSize, true)
-    lineHeight = verseFontSize * 1.5
-    verseLines = wrap(ctx, quoted, maxTextWidth)
-    if (verseLines.length * lineHeight < availableForVerse) break
-    verseFontSize -= 3
-  }
-  ctx.font = font(500, verseFontSize, true)
-  ctx.fillStyle = s.ink
+  paintBackground(ctx, W, H, STYLES[style] ? style : 'orange')
   ctx.textBaseline = 'top'
-  let vy = verseTop
-  for (const line of verseLines) { ctx.fillText(line, PAD, vy); vy += lineHeight }
 
-  vy += 20
-  ctx.font = font(800, 30)
-  ctx.fillStyle = s.accent
-  ctx.fillText(versionShort ? `${ref} · ${versionShort}` : ref, PAD, vy)
-  vy += 44
+  const COL = format === 'square' ? 840 : 820
+  const left = (W - COL) / 2
+  const mark = format === 'square' ? 52 : 60
+  const footY = format === 'story' ? H - 210 : H - 64 - mark
+  const top = format === 'story' ? 230 : 96
+  const room = footY - 70 - top
 
-  // Nota (opcional, "Incluir minha nota") — abaixo da referência, em
-  // itálico mais discreto, só quando a pessoa liga o interruptor.
-  if (note && note.trim()) {
-    ctx.font = font(500, 26, true)
-    ctx.fillStyle = s.muted
-    const noteLines = wrap(ctx, `"${note.trim()}"`, maxTextWidth)
-    for (const line of noteLines.slice(0, 3)) { ctx.fillText(line, PAD, vy); vy += 34 }
+  // Medidas do bloco: rótulo + versículo + nota. A letra do versículo
+  // diminui até caber; o bloco fica centrado na altura.
+  const LABEL = format === 'square' ? 24 : 26
+  const labelGap = format === 'square' ? 50 : 70
+  ctx.font = font(500, 32)
+  const noteLines = note && note.trim() ? wrap(ctx, `\u201C${note.trim()}\u201D`, COL).slice(0, 3) : []
+  const noteH = noteLines.length ? 44 + noteLines.length * 44 : 0
+  let size = format === 'square' ? 56 : 64, lines = [], lh = 0
+  while (size > 30) {
+    ctx.font = font(500, size)
+    lh = Math.round(size * 1.32)
+    lines = wrap(ctx, `\u201C${text}\u201D`, COL)
+    if (LABEL + labelGap + lines.length * lh + noteH <= room) break
+    size -= 3
+  }
+  const block = LABEL + labelGap + lines.length * lh + noteH
+  let y = top + Math.max(0, Math.round((room - block) / 2))
+
+  // Rótulo: a referência forte e a versão leve, como "JOÃO 1:14 (NVT)".
+  ctx.letterSpacing = '8px'
+  const refPart = ref.toUpperCase()
+  const verPart = versionShort ? `  (${versionShort.toUpperCase()})` : ''
+  ctx.font = font(800, LABEL); const wR = ctx.measureText(refPart).width
+  ctx.font = font(500, LABEL); const wV = ctx.measureText(verPart).width
+  const lx = (W - wR - wV) / 2
+  ctx.font = font(800, LABEL); ctx.fillStyle = st.strong; ctx.fillText(refPart, lx, y)
+  ctx.font = font(500, LABEL); ctx.fillStyle = st.label; ctx.fillText(verPart, lx + wR, y)
+  ctx.letterSpacing = '0px'
+  y += LABEL + labelGap
+
+  ctx.font = font(500, size); ctx.fillStyle = st.text
+  for (const line of lines) { ctx.fillText(line, left, y); y += lh }
+
+  // Nota (opcional, "Incluir minha nota"), com um traço laranja ao lado.
+  if (noteLines.length) {
+    y += 44
+    ctx.fillStyle = style === 'orange' ? 'rgba(255,255,255,.7)' : ORANGE
+    roundRect(ctx, left, y + 2, 5, noteLines.length * 44 - 8, 3); ctx.fill()
+    ctx.font = font(500, 32); ctx.fillStyle = st.muted
+    for (const line of noteLines) { ctx.fillText(line, left + 24, y); y += 44 }
   }
 
-  drawSignature(ctx, PAD, H - bottomSafe, style, font)
+  // Pé: símbolo num quadradinho escuro + @ do perfil, centrados.
+  ctx.font = font(600, format === 'square' ? 23 : 26); ctx.letterSpacing = '4px'
+  const handle = INSTAGRAM_HANDLE.toUpperCase()
+  const hw = ctx.measureText(handle).width
+  const fx = (W - (mark + 20 + hw)) / 2
+  roundRect(ctx, fx, footY, mark, mark, 16); ctx.fillStyle = INK; ctx.fill()
+  if (style === 'dark') { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.stroke() }
+  drawBrandSymbol(ctx, fx, footY, mark)
+  ctx.fillStyle = st.handle; ctx.textBaseline = 'middle'
+  ctx.fillText(handle, fx + mark + 20, footY + mark / 2 + 1)
+  ctx.letterSpacing = '0px'
 
   return new Promise(resolve => canvas.toBlob(blob => resolve(blob), 'image/png'))
 }
