@@ -52,7 +52,7 @@ if (presenceDue) {
 
 // Servidor e painel.
 const api = src('api/admin/live.js')
-check('só admin (com a segunda etapa quando ligada)', /requireAdmin\(req, res, \{ log: false \}\)/.test(api) && !/allowCampaignViewer/.test(api), true)
+check('só admin (com a segunda etapa quando ligada), e cada chamada fica no registro de acesso (devolve e-mails)', /requireAdmin\(req, res\)/.test(api) && !/log: false/.test(api) && !/allowCampaignViewer/.test(api), true)
 check('lê só quem deu sinal na janela', /\.gte\('last_seen_at', sinceIso\)/.test(api), true)
 const desk = src('src/screens/AdminScreen.jsx'), mob = src('src/screens/AdminMobileShell.jsx')
 check('online agora na Visão geral (computador e celular)', [/<LiveCard lang=\{lang\} show="online" \/>/.test(desk), /<LiveCard lang=\{lang\} compact show="online" \/>/.test(mob)], [true, true])

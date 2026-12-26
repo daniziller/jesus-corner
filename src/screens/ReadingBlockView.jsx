@@ -1533,7 +1533,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
           />
         )}
         {studyOpen && hasPremium && (
-          <ChapterStudySheet
+          <ChapterStudySheet countsAsStudied
             lang={lang}
             book={heroSession.book}
             chStart={heroSession.chStart}
@@ -1645,7 +1645,7 @@ function VerseShareScreen({ lang, heroBook, heroBookEn, selection, editingHighli
     setBusy(true)
     try {
       const blob = await renderVerseCardImage(cardData)
-      downloadVerseCardImage(blob)
+      await downloadVerseCardImage(blob)
     } finally {
       setBusy(false)
     }

@@ -18,6 +18,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
+import OnboardingStepBar from '../components/OnboardingStepBar'
 
 function Radio({ on, dark }) {
   return (
@@ -32,7 +33,7 @@ function Radio({ on, dark }) {
   )
 }
 
-export default function ChooseStartScreen({ session, completedSet, bookChapterCounts, blocks, initialChoice, onContinue, onBack }) {
+export default function ChooseStartScreen({ session, completedSet, bookChapterCounts, blocks, initialChoice, stepBar = null, onContinue, onBack }) {
   const { lang } = session
   const L = (k, vars) => t(`chooseStart.${k}`, vars, lang)
 
@@ -71,6 +72,8 @@ export default function ChooseStartScreen({ session, completedSet, bookChapterCo
   return (
     <div style={s.screen}>
       <div style={s.header}>
+        {/* Na entrada no app: "Passo 2 de 3" (OnboardingFlow). */}
+        {stepBar && <OnboardingStepBar n={stepBar.n} total={stepBar.total} lang={lang} style={{ marginBottom: 6 }} />}
         <div style={s.headerTop}>
           <button style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
             <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />

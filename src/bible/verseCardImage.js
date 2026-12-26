@@ -1,5 +1,7 @@
 import { drawBrandSymbol } from '../brand/brandCanvas.js'
 import { INSTAGRAM_HANDLE } from '../home/verseShareImage.js'
+import { shareImageBlob } from '../utils/shareImage'
+import { saveBlobAsFile } from '../utils/saveFile'
 // verseCardImage.js — a imagem de compartilhar versículos da leitura
 // (Compartilhar, na seleção de versículos). Segue a identidade visual do
 // Instagram do Jesus' Corner (feita pela Aurora), como o post de João 1:14:
@@ -95,13 +97,26 @@ export async function renderVerseCardImage({ text, ref, versionShort, note, styl
   ctx.font = font(500, 32)
   const noteLines = note && note.trim() ? wrap(ctx, `\u201C${note.trim()}\u201D`, COL).slice(0, 3) : []
   const noteH = noteLines.length ? 44 + noteLines.length * 44 : 0
+  // Trecho muito longo (ex.: 1 Coríntios 13 inteiro): a letra desce até
+  // MIN_SIZE; se ainda não couber, as últimas linhas saem com "…" — antes o
+  // texto passava por cima do @ e saía pela borda de baixo. As linhas são
+  // sempre quebradas no mesmo tamanho em que são desenhadas.
+  const MIN_SIZE = 26
+  const fits = (n, h) => LABEL + labelGap + n * h + noteH <= room
   let size = format === 'square' ? 56 : 64, lines = [], lh = 0
-  while (size > 30) {
+  for (;;) {
     ctx.font = font(500, size)
     lh = Math.round(size * 1.32)
     lines = wrap(ctx, `\u201C${text}\u201D`, COL)
-    if (LABEL + labelGap + lines.length * lh + noteH <= room) break
-    size -= 3
+    if (fits(lines.length, lh) || size <= MIN_SIZE) break
+    size = Math.max(MIN_SIZE, size - 2)
+  }
+  if (!fits(lines.length, lh)) {
+    const maxLines = Math.max(1, Math.floor((room - LABEL - labelGap - noteH) / lh))
+    lines = lines.slice(0, maxLines)
+    let last = lines[maxLines - 1].replace(/[\s\u201D]+$/, '')
+    while (last.includes(' ') && ctx.measureText(`${last}\u2026\u201D`).width > COL) last = last.slice(0, last.lastIndexOf(' '))
+    lines[maxLines - 1] = `${last}\u2026\u201D`
   }
   const block = LABEL + labelGap + lines.length * lh + noteH
   let y = top + Math.max(0, Math.round((room - block) / 2))
@@ -146,28 +161,15 @@ export async function renderVerseCardImage({ text, ref, versionShort, note, styl
 }
 
 export async function shareVerseCardImage(blob, { title, text }) {
-  if (!blob) return false
-  const file = new File([blob], 'versiculo.png', { type: 'image/png' })
-  if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title, text }); return true } catch { return false }
-  }
-  if (typeof navigator !== 'undefined' && navigator.share) {
-    try { await navigator.share({ title, text }); return true } catch { /* cai no fallback */ }
-  }
-  const url = URL.createObjectURL(blob)
-  window.open(url, '_blank', 'noopener')
-  setTimeout(() => URL.revokeObjectURL(url), 60000)
-  return true
+  // Ver src/utils/shareImage.js: só o cancelamento conta como desistência;
+  // outro erro salva o arquivo. Devolve false só se a pessoa cancelou.
+  const status = await shareImageBlob(blob, 'versiculo.png', { title, text })
+  return status !== 'cancelled'
 }
 
+// "Salvar imagem": no iPhone/iPad o link com download é ignorado (T-x3) —
+// saveBlobAsFile usa a folha do sistema, que tem "Salvar imagem".
 export function downloadVerseCardImage(blob) {
-  if (!blob) return
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'versiculo.png'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60000)
+  if (!blob) return Promise.resolve('cancelled')
+  return saveBlobAsFile(blob, 'versiculo.png')
 }

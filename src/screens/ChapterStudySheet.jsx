@@ -19,7 +19,7 @@ import { VERSES_PER_CHAPTER } from '../data/versiculosPorCapitulo'
 import PassageLayer from './PassageLayer'
 import { markChapterStudied } from '../original/chapterStudyToday'
 
-export default function ChapterStudySheet({ lang, book, chStart, chEnd, versionId, onClose, onReadChapter }) {
+export default function ChapterStudySheet({ lang, book, chStart, chEnd, versionId, onClose, onReadChapter, countsAsStudied = false }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
   const bookIndex = bookIndexFor(book)
   const [state, setState] = useState({ loading: true })
@@ -43,8 +43,11 @@ export default function ChapterStudySheet({ lang, book, chStart, chEnd, versionI
   // dia traz a pergunta dele (ver chapterStudyToday.js).
   const hasStudy = !!study
   useEffect(() => {
-    if (hasStudy) markChapterStudied(bookNameAt(bookIndex, 'pt'), chapter)
-  }, [hasStudy, bookIndex, chapter])
+    // Só conta como "estudou hoje" (a 2ª pergunta da Reflexão vira a do
+    // estudo) quando aberta na leitura ou no dia do estudo — não quando a
+    // pessoa só espia na proposta ou no resumo final.
+    if (hasStudy && countsAsStudied) markChapterStudied(bookNameAt(bookIndex, 'pt'), chapter)
+  }, [hasStudy, countsAsStudied, bookIndex, chapter])
 
   return createPortal(
     <div className="folha-veu" style={styles.backdrop} onClick={onClose}>

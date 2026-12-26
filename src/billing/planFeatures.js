@@ -29,4 +29,7 @@ export const FREE_FEATURES = ['read', 'goal', 'reflection', 'verse', 'progress']
 // métricas completas também (no grátis ficam as métricas básicas).
 // 'chapterStudy' (2026-12-26): o estudo de cada capítulo (contexto, o que
 // observar, ligações e leituras diferentes) é Premium, decisão dela.
-export const PREMIUM_FEATURES = ['guided', 'ask', 'chapterStudy', 'reflectionQs', 'studies', 'library', 'community', 'voice', 'chrono', 'metrics', 'trail']
+// 'original' (2026-12-26, varredura): o "No original" (palavras em hebraico
+// e grego) já só abria pela folha do versículo, que é Premium — agora a
+// lista diz isso, como um dos diferenciais.
+export const PREMIUM_FEATURES = ['guided', 'ask', 'chapterStudy', 'original', 'reflectionQs', 'studies', 'library', 'community', 'voice', 'chrono', 'metrics', 'trail']

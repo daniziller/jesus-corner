@@ -14,14 +14,16 @@ export function thresholdLabel(familyId, limiar, lang = 'pt') {
   return familyId === 'tempo' ? `${formatInt(limiar, lang)} h` : formatInt(limiar, lang)
 }
 
-// "Parabéns, {nome}. Desde {mês}, ..." — `sinceMonth` null omite o "desde".
+// "Parabéns, {nome}. Desde {mês}, ..." — `sinceMonth` null omite o "desde";
+// `nome` vazio omite o "Parabéns" (cartão de compartilhar).
 export function familyCelebrationPhrase(familyId, { nome, value, sinceMonth }, lang = 'pt') {
   const fato = ['constancia', 'leitura', 'tempo', 'oracao', 'livros'].includes(familyId)
     ? trN(lang, `conquistasTx.cel_${familyId}`, value, { n: formatInt(value, lang) })
     : ''
   const cap = text => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
   const body = sinceMonth ? `${tx(lang, 'sinceCap', { month: sinceMonth })} ${fato}` : cap(fato)
-  return `${tx(lang, 'congrats', { nome })} ${body}`.trim()
+  // Sem nome (cartão de compartilhar): só o fato, sem "Parabéns, {nome}.".
+  return nome ? `${tx(lang, 'congrats', { nome })} ${body}`.trim() : body.trim()
 }
 
 // Bloco completo: "Parabéns, {nome}. Com {último livro}, você completou
@@ -29,7 +31,8 @@ export function familyCelebrationPhrase(familyId, { nome, value, sinceMonth }, l
 export function blockCelebrationPhrase(blocoId, { nome, ultimoLivro }, lang = 'pt') {
   const bloco = blockById(blocoId)
   const vars = { nome, n: bloco.livros.length, block: blockLabel(blocoId, lang) }
-  return ultimoLivro ? tx(lang, 'celBlockWith', { ...vars, book: bookNameFor(ultimoLivro, lang) }) : tx(lang, 'celBlock', vars)
+  const plain = nome ? '' : 'Plain' // sem nome (cartão de compartilhar): sem "Parabéns, {nome}."
+  return ultimoLivro ? tx(lang, `celBlockWith${plain}`, { ...vars, book: bookNameFor(ultimoLivro, lang) }) : tx(lang, `celBlock${plain}`, vars)
 }
 
 // "{Nome} — faltam 8 semanas na meta" (A mais perto, G5).

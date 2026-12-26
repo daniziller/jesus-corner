@@ -25,7 +25,7 @@ import ChapterStudySheet from './ChapterStudySheet'
 
 const FONT = 'var(--font-bento)'
 
-export default function StudyProposalNewScreen({ session, plan, mode = 'generate', onBack, onRefazer, onSwapDay, onSaveForLater, onStart }) {
+export default function StudyProposalNewScreen({ session, plan, mode = 'generate', hasPremium = false, onUpgrade, onBack, onRefazer, onSwapDay, onSaveForLater, onStart }) {
   const lang = session.lang
   const L = (k, vars) => t(`studyProposal.${k}`, vars, lang)
   const [swappingIndex, setSwappingIndex] = useState(null)
@@ -142,7 +142,12 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
             <div style={{ flex: 1, minWidth: 0 }}>
               <p style={s.dayTitle}>{lang === 'en' ? (p.titleEn ?? p.title) : p.title}</p>
               {p.reason && <p style={s.daySub}>{p.reason}</p>}
-              <DayExtras passage={p} themeText={[plan.title, plan.scope, p.reason].filter(Boolean).join(' ')} lang={lang} L={L} onOpenWord={setOriginalOpen} onOpenReadings={setChapterStudyOpen} />
+              <DayExtras passage={p} themeText={[plan.title, plan.scope, p.reason].filter(Boolean).join(' ')} lang={lang} L={L}
+                // "No original" e estudo do capítulo são Premium: sem a
+                // assinatura (ex.: um estudo salvo aberto depois que ela
+                // venceu), o toque leva à tela de assinatura.
+                onOpenWord={hasPremium ? setOriginalOpen : () => onUpgrade?.()}
+                onOpenReadings={hasPremium ? setChapterStudyOpen : () => onUpgrade?.()} />
             </div>
             {canRegenerate && (
               <button style={s.swapBtn} onClick={() => handleSwap(i)} disabled={swappingIndex != null} aria-label={L('swapAction')}>

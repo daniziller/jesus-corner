@@ -31,7 +31,7 @@ function verseSpan(start, end) {
   return start === end ? `${start}` : `${start}-${end}`
 }
 
-export default function ReadingSummaryScreen({ session, authUser, descriptor, onBeginReflection, onBackToReading }) {
+export default function ReadingSummaryScreen({ session, authUser, descriptor, onBeginReflection, onBeginStudy, onBackToReading }) {
   const { lang } = session
   const L = (k, vars) => t(`readingSummary.${k}`, vars, lang)
   const email = authUser?.email
@@ -193,8 +193,8 @@ export default function ReadingSummaryScreen({ session, authUser, descriptor, on
       </div>
 
       <div style={styles.footer}>
-        <button style={styles.primaryBtn} onClick={onBeginReflection}>
-          <span>{L('beginReflectionBtn')}</span>
+        <button style={styles.primaryBtn} onClick={onBeginStudy ?? onBeginReflection}>
+          <span>{onBeginStudy ? L('beginStudyBtn') : L('beginReflectionBtn')}</span>
           <span><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
         </button>
         <button style={styles.backLink} onClick={onBackToReading}>{L('seeChapterAgainBtn')}</button>

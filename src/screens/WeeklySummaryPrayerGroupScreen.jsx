@@ -9,10 +9,12 @@
 // colar (a Reflexão livre, ou "Pergunta da semana" em Administração do
 // grupo, que já existe). Simplificação real, documentada — não um link
 // direto fingido.
+import { useRef } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { weekRangeLabel, chaptersRangeLabel, weekShareCard } from '../recap/weeklySummaryMath'
-import { renderRecapImage, shareRecapImage } from '../recap/recapImage'
+import { renderRecapImage } from '../recap/recapImage'
+import { shareImageBlob } from '../utils/shareImage'
 import { WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
 
 const FONT = 'var(--font-bento)'
@@ -27,6 +29,9 @@ async function copyText(text) {
 export default function WeeklySummaryPrayerGroupScreen({ session, weeklyDays, summaries, selectedIndex, onBack }) {
   const lang = session.lang
   const L = (k, vars) => t(`weeklySummary.${k}`, vars, lang)
+  // Trava contra toque duplo no "Compartilhar" (fica antes do `return`
+  // abaixo: hooks não podem vir depois de um retorno antecipado).
+  const sharingRef = useRef(false)
   const current = summaries[selectedIndex] ?? null
   if (!current) return null
 
@@ -44,9 +49,19 @@ export default function WeeklySummaryPrayerGroupScreen({ session, weeklyDays, su
     // O cartão (mesma identidade dos outros cartões de compartilhar): tema,
     // capítulos e os números da semana — sem notas, pedidos nem nomes.
     const card = weekShareCard({ summary: current, weeklyDays, chaptersLabel, theme: written?.openingParagraph, rangeLabel: weekRangeLabel(current.startKey, current.endKey, lang), dayLabels: WEEKDAY_ABBR3[lang] ?? WEEKDAY_ABBR3.pt, L })
-    const blob = await renderRecapImage(card).catch(() => null)
-    if (blob) await shareRecapImage(blob, { title: L('pageTitle'), text, fileName: 'minha-semana.png' })
-    else await copyText(text)
+    if (sharingRef.current) return
+    sharingRef.current = true
+    try {
+      const blob = await renderRecapImage(card).catch(() => null)
+      // Sem a folha de compartilhar com o texto (ex.: no computador, a
+      // imagem abre numa aba), o texto vai para a área de transferência.
+      const status = blob ? await shareImageBlob(blob, 'minha-semana.png', { title: L('pageTitle'), text }) : null
+      if (status !== 'shared' && status !== 'cancelled') {
+        try { await navigator.clipboard?.writeText(text) } catch { /* sem área de transferência */ }
+      }
+    } finally {
+      sharingRef.current = false
+    }
   }
 
   async function takeQuestionTo(destinationKey) {

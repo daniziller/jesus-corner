@@ -253,7 +253,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   )
   const goalPauseNow = goal ? pauseOn(goal.pauses) : null
   const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({
-    minutes: minutes.reading, finishLabel: proj?.finishDateLabel ?? null, lang,
+    minutes: minutes.reading, average: leituraPace?.average ?? null, finishLabel: proj?.finishDateLabel ?? null, lang,
     todayTitle: session.todayReadingTitle ?? '', todayMinutes: session.todayReadingMinutes ?? null,
     state: todayReadingState({ weeklyDays: stepDays.reading, dayEntry }),
   }) : []

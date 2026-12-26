@@ -80,23 +80,24 @@ export default async function handler(req, res) {
   const versions = BIBLE_VERSIONS[cleanLang] ?? BIBLE_VERSIONS.pt
   const folder = versions[0].folder
 
-  const chapters = await fetchBookChapters(folder, bookNameForFolder)
-  if (!chapters) return res.status(400).json({ error: 'invalid_passage' })
-  const chapterText = Array.from({ length: endNum - startNum + 1 }, (_, i) => chapterMarkedText(startNum + i, chapters[String(startNum + i)]))
-    .filter(Boolean).join(' ')
-  if (!chapterText) return res.status(400).json({ error: 'invalid_passage' })
-
-  // Apoio fixo (sem custo): o estudo do capítulo como base do ensino e as
-  // palavras do original para a palavra do dia. Faltou algum arquivo, o
-  // dia sai como antes, sem esse apoio.
+  // O texto bíblico e o apoio fixo (sem custo) — o estudo do capítulo como
+  // base do ensino e as palavras do original para a palavra do dia — são
+  // buscados juntos: em sequência, as esperas somavam até 20 s antes da
+  // chamada ao modelo. Faltou algum arquivo de apoio, o dia sai como
+  // antes, sem esse apoio.
   const slug = slugify(book)
   // Antigo Testamento → hebraico; Novo → grego.
   const isOT = languagePrefix(bookIndexFor(book)) === 'H'
-  const [contextBook, originalBook, lexicon] = await Promise.all([
+  const [chapters, contextBook, originalBook, lexicon] = await Promise.all([
+    fetchBookChapters(folder, bookNameForFolder),
     fetchAppJson(`/bible-context/${slug}.json`),
     fetchAppJson(`/bible-original/${slug}.json`),
     fetchAppJson(`/bible-original/lexico-${isOT ? 'hebraico' : 'grego'}-${cleanLang}.json`),
   ])
+  if (!chapters) return res.status(400).json({ error: 'invalid_passage' })
+  const chapterText = Array.from({ length: endNum - startNum + 1 }, (_, i) => chapterMarkedText(startNum + i, chapters[String(startNum + i)]))
+    .filter(Boolean).join(' ')
+  if (!chapterText) return res.status(400).json({ error: 'invalid_passage' })
   const { text: grounding, sources } = chapterGrounding(contextBook, startNum, endNum, cleanLang)
   const candidates = originalBook && lexicon ? keyWordCandidates(originalBook, lexicon, startNum, endNum) : []
 
@@ -128,7 +129,7 @@ export default async function handler(req, res) {
     question: raw.question,
   }
   if (grounding && sources.length) dayContent.teaching.sources = sources
-  const keyWord = candidates.length ? verifyKeyWord(raw, originalBook, candidates) : null
+  const keyWord = candidates.length ? verifyKeyWord(raw, originalBook, candidates, startNum, endNum) : null
   if (keyWord) dayContent.keyWord = keyWord
 
   return res.status(200).json({ ok: true, day: dayContent })

@@ -34,7 +34,13 @@ const tela = readFileSync(new URL('../src/screens/HandsFreeScreen.jsx', import.m
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
 check('App monta session.todayPassage', /session\.todayPassage = todayPassage\(session\.todaySession, planCompletedSet\)/.test(app), true)
 check('mãos-livres usa os minutos do trecho de hoje', /todayPassage \? todayPassage\.minutes/.test(tela), true)
-check('mãos-livres lê o trecho de hoje (não o todaySession inteiro)', (tela.match(/const rs = readingSession/g) ?? []).length, 3)
+check('mãos-livres lê o trecho de hoje (não o todaySession inteiro)', /readingSession \? \[readingSession\]/.test(tela) && !/todaySession\.chStart/.test(tela), true)
+// Varredura 26/12: leitura já feita ou dia sem leitura fica de fora; no
+// plano por tema com vários textos hoje, lê todos, na ordem.
+check('App avisa se a leitura de hoje já foi feita e se hoje é dia de leitura', [/session\.readingDoneToday = !!entry\?\.reading/.test(app), /session\.readingDayToday = /.test(app)], [true, true])
+check('mãos-livres tira a leitura quando já foi feita ou não é dia', /readingOff = session\.readingDoneToday \? 'done' : session\.readingDayToday === false \? 'rest' : null/.test(tela) && /if \(readingOff\) return null/.test(tela), true)
+check('plano por tema com vários textos: App monta a fila e o mãos-livres lê um depois do outro', [/session\.todayPassages = list\.length \? list : null/.test(app), /runReadingStep\(qIdx \+ 1\)/.test(tela), /onFinishReading\?\.\(rs\)/.test(tela)], [true, true, true])
+check('cada texto ouvido é o que se marca como lido', /const ts = passage \?\? sessionRef\.current\?\.todaySession/.test(app), true)
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')

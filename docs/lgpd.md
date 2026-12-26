@@ -95,7 +95,7 @@ família, vício, depressão, conflito conjugal. Isso é **dado de saúde e de v
 | cadastro (`AuthScreen.jsx:687`) | **data de nascimento** |
 | `subscriptions` | IDs de cliente Stripe/Apple/Google, status e valor pago |
 | `contact_messages` | nome, email, mensagem livre |
-| `onboarding_events` | `session_id`, etapa, `user_id` |
+| `onboarding_events` | `session_id`, etapa, `user_id`. O `session_id` é um id aleatório do aparelho, guardado no `localStorage` (`jc_onboarding_device`) antes de qualquer conta; vale 90 dias e depois é trocado por outro (`freshDeviceId`, `api/_lib/onboardingTracking.js`) |
 | `user_blocks` (0099) | quem a pessoa bloqueou e quando — só quem bloqueou vê; entra na exportação (só os que ela bloqueou) e some com a exclusão da conta |
 | `account_origin.campaign_code` (0103) | o código do anúncio pelo qual a pessoa chegou — **só de quem marcou a autorização no cadastro** (consentimento `campaign_measurement`, opcional e desmarcado). Entra na exportação, some com a exclusão da conta e é apagado quando a pessoa retira a autorização em Privacidade |
 | Vercel (edge) | IP de origem, país (`api/geo.js`, `invite-friend.js`) |

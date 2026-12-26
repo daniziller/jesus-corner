@@ -78,16 +78,18 @@ export function candidatesPromptList(candidates) {
 
 // Confere a escolha da IA: o número tem de estar na lista de candidatas e
 // a palavra, no versículo apontado (ou, se a IA errou o versículo, no
-// primeiro em que aparece no trecho). Devolve a palavra como está no texto
-// original, ou null.
-export function verifyKeyWord(raw, originalBook, candidates) {
+// primeiro em que aparece no trecho). Um capítulo fora do trecho do dia
+// (chStart–chEnd) conta como versículo errado. Devolve a palavra como está
+// no texto original, ou null.
+export function verifyKeyWord(raw, originalBook, candidates, chStart = null, chEnd = null) {
   const strong = normStrong(raw?.keyWordStrong)
   const cand = strong ? candidates.find(c => c.strong === strong) : null
   if (!cand) return null
   const inVerse = (c, v) => (originalBook?.[String(c)]?.[String(v)] ?? []).find(w => normStrong(w?.[2]) === strong)
   let chapter = Number(raw?.keyWordChapter)
   let verse = Number(raw?.keyWordVerse)
-  let word = Number.isInteger(chapter) && Number.isInteger(verse) ? inVerse(chapter, verse) : null
+  const inRange = c => chStart == null || (c >= chStart && c <= (chEnd ?? chStart))
+  let word = Number.isInteger(chapter) && Number.isInteger(verse) && inRange(chapter) ? inVerse(chapter, verse) : null
   if (!word) { chapter = cand.chapter; verse = cand.verse; word = inVerse(chapter, verse) }
   if (!word) return null
   const why = String(raw?.keyWordWhy ?? '').trim()

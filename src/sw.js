@@ -29,7 +29,7 @@ registerRoute(
 // (public/bible-original/, public/bible-xrefs/, public/bible-context/;
 // até 66 + 4 + 66 + 66 arquivos). Cache próprio:
 // trocar o número quando esses arquivos forem gerados de novo.
-const BIBLE_STUDY_CACHE = 'bible-study-cache-v1'
+const BIBLE_STUDY_CACHE = 'bible-study-cache-v2'
 registerRoute(
   ({ url }) => /\/bible-(original|xrefs|context)\/.*\.json$/.test(url.pathname),
   new CacheFirst({

@@ -44,6 +44,7 @@ check('versículo errado: corrige para onde a palavra está', verifyKeyWord({ ke
 check('palavra fora da lista: não entra', verifyKeyWord({ keyWordStrong: 'G3972', keyWordChapter: 4, keyWordVerse: 7 }, orig, cands), null)
 check('número inventado: não entra', verifyKeyWord({ keyWordStrong: 'G9999', keyWordChapter: 4, keyWordVerse: 6 }, orig, cands), null)
 check('sem escolha: não entra', verifyKeyWord({ keyWordStrong: '' }, orig, cands), null)
+check('capítulo fora do trecho do dia: corrige para dentro do trecho', verifyKeyWord({ keyWordStrong: 'G1515', keyWordChapter: 3, keyWordVerse: 7 }, orig, cands, 4, 4)?.chapter, 4)
 
 // Com os arquivos de verdade: Filipenses 4 tem a palavra de "andar ansioso".
 const fil = json('public/bible-original/filipenses.json')
@@ -67,6 +68,7 @@ const tela = src('src/screens/StudyDayScreen.jsx')
 check('tela: ver no original e estudo do capítulo', [tela.includes('<OriginalWordsSheet'), tela.includes('<ChapterStudySheet'), tela.includes("L('understandLabel')"), tela.includes('teaching?.sources')], [true, true, true, true])
 const endpoint = src('api/generate-study-day.js')
 check('servidor: usa a base e confere a palavra', [endpoint.includes('chapterGrounding('), endpoint.includes('verifyKeyWord(')], [true, true])
+check('servidor: o texto e o apoio são buscados juntos', /Promise\.all\(\[\s*fetchBookChapters/.test(endpoint), true)
 const tr = src('src/i18n/translations.js')
 check('textos nos dois idiomas', ['keyWordLabelGreek', 'seeOriginalHebrew', 'understandOpen', 'teachingSources'].map(k => (tr.match(new RegExp(`${k}:`, 'g')) || []).length), [2, 2, 2, 2])
 

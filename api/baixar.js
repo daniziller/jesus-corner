@@ -5,6 +5,7 @@
 // A regra está em api/_lib/storeRedirect.js.
 import { createClient } from '@supabase/supabase-js'
 import { storeUrl, cleanCode } from './_lib/storeRedirect.js'
+import { isAutomatedUserAgent, isPrefetchRequest } from './_lib/onboardingTracking.js'
 
 const supabase = createClient(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_ANON_KEY)
 
@@ -32,7 +33,11 @@ export default async function handler(req, res) {
   const code = cleanCode(req.query?.c)
   const userAgent = req.headers['user-agent']
   const appleId = process.env.APPLE_APP_APPLE_ID
-  if (req.query?.site !== '1') await countVisit(code)
+  // Só conta gente abrindo o link: robôs de revisão de anúncio (Meta,
+  // TikTok), prévias de link (WhatsApp, iMessage), pré-carregamento e HEAD
+  // não contam — mas sempre redirecionam.
+  const countable = req.method === 'GET' && !isAutomatedUserAgent(userAgent) && !isPrefetchRequest(req.headers)
+  if (req.query?.site !== '1' && countable) await countVisit(code)
   const { url } = storeUrl({ userAgent, code, appleId })
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader('Vary', 'User-Agent')

@@ -34,12 +34,19 @@ export function todayReadingState({ goal = null, weeklyDays = null, dayEntry = n
 //   minutes — o tempo de leitura por dia;  finishLabel — "março de 2029";
 //   todayTitle/todayMinutes — o trecho de hoje;  state — todayReadingState(...).
 // A única ação é 'goal' (Meu tempo de leitura — TempoLeituraScreen.jsx).
-export function minhaLeituraRows({ minutes = null, finishLabel = null, todayTitle = '', todayMinutes = null, state = 'plan', lang = 'pt' }) {
+// `average` (planPace(...).average): a média de verdade dos trechos que
+// faltam. O tempo escolhido é o MÁXIMO de cada dia — a leitura não corta
+// capítulo e cada livro fecha num dia só dele, então quase todo dia fica
+// abaixo (escolhe 30, a média dá 24). A linha mostra a média e o máximo
+// (varredura 2026-12-26; antes dizia "30 min por dia, em média").
+export function minhaLeituraRows({ minutes = null, average = null, finishLabel = null, todayTitle = '', todayMinutes = null, state = 'plan', lang = 'pt' }) {
   const rows = []
   // ── Tempo ──
   rows.push({
     key: 'time', label: tx(lang, 'mlTempo'),
-    value: minutes > 0 ? tx(lang, 'mlTimeValue', { min: formatDailyMinutes(minutes) }) : tx(lang, 'mlNoPace'),
+    value: !(minutes > 0) ? tx(lang, 'mlNoPace')
+      : average > 0 && average < minutes ? tx(lang, 'mlTimeValueMax', { min: formatDailyMinutes(average), max: formatDailyMinutes(minutes) })
+      : tx(lang, 'mlTimeValue', { min: formatDailyMinutes(minutes) }),
     sub: finishLabel ? tx(lang, 'mlNoGoalEnds', { date: finishLabel }) : '',
     action: { id: 'goal', label: tx(lang, 'mlChangeTime') },
   })

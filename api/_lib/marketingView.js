@@ -50,7 +50,7 @@ export function cleanPeriod(raw) {
 // period (opcional): { kind, since, until, days } de src/admin/periodMath.js
 // — "Este mês" e datas escolhidas. Sem ele, os últimos `days` dias.
 // O período anterior (para comparar cadastros) tem o mesmo tamanho.
-export function buildMarketing({ users = [], origins = [], activity = [], funnelEvents = [], trials = [], subs = [], now = new Date(), days: lastDays = 30, period = null }) {
+export function buildMarketing({ users = [], origins = [], activity = [], funnelEvents = [], trials = [], subs = [], newSubs = null, now = new Date(), days: lastDays = 30, period = null }) {
   const nowMs = now.getTime()
   const today = brDay(nowMs)
   const periodEnd = period?.until ?? today
@@ -140,13 +140,24 @@ export function buildMarketing({ users = [], origins = [], activity = [], funnel
   // ── Testes grátis e assinantes (só contagem, sem valores) ───────────
   const inP = iso => { const d = brDay(iso); return d && d >= periodStart && d <= periodEnd }
   const recurring = subs.filter(s => s.access_type === 'recurring')
-  const subscriberSince = new Map(recurring.filter(s => s.created_at).map(s => [s.user_id, s.created_at]))
+  // Assinaturas novas: os eventos 'new' de billing_events (`newSubs`,
+  // { user_id, occurred_at }), como em Campanhas. subscriptions.created_at
+  // não serve: a linha é uma por conta e nasce na primeira assinatura ou
+  // numa cortesia — quem teve cortesia antes, ou cancelou e voltou, não
+  // entrava como novo. Sem `newSubs`, usa a data da linha (como antes).
+  const newEvents = Array.isArray(newSubs) ? newSubs.filter(e => e?.user_id && e?.occurred_at) : null
+  const subscribedAt = new Map()
+  for (const e of newEvents ?? recurring.filter(s => s.created_at).map(s => ({ user_id: s.user_id, occurred_at: s.created_at }))) {
+    const list = subscribedAt.get(e.user_id) ?? []
+    list.push(e.occurred_at)
+    subscribedAt.set(e.user_id, list)
+  }
   const trialsStarted = trials.filter(t => inP(t.started_at)).length
   const trialsActive = trials.filter(t => t.ends_at && new Date(t.ends_at).getTime() > nowMs).length
   // Conversão: dos testes que terminaram no período, quantos assinaram
   // depois de começar o teste.
   const ended = trials.filter(t => t.ends_at && new Date(t.ends_at).getTime() <= nowMs && inP(t.ends_at))
-  const converted = ended.filter(t => { const at = subscriberSince.get(t.user_id); return at && at >= t.started_at }).length
+  const converted = ended.filter(t => (subscribedAt.get(t.user_id) ?? []).some(at => new Date(at).getTime() >= new Date(t.started_at).getTime())).length
   const premium = {
     trialsStarted,
     trialsActive,
@@ -154,7 +165,7 @@ export function buildMarketing({ users = [], origins = [], activity = [], funnel
     trialsConverted: converted,
     conversionPct: pct(converted, ended.length),
     subscribersActive: recurring.filter(s => ACTIVE_SUB.includes(s.status)).length,
-    newSubscribers: recurring.filter(s => inP(s.created_at)).length,
+    newSubscribers: newEvents ? newEvents.filter(e => inP(e.occurred_at)).length : recurring.filter(s => inP(s.created_at)).length,
   }
 
   return {
