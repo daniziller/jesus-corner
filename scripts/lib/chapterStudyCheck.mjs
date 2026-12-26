@@ -47,7 +47,7 @@ export function checkChapterStudy(d, verses) {
     }
   }
   // O leitor não sabe que o texto foi escrito a partir de um "pacote" de fontes.
-  if (/\b(pacote|package|pack)\b/i.test(JSON.stringify([d.pt, d.en]))) errs.push('o texto menciona o pacote de fontes')
+  if (/\b(pacote|package|pack|in the sources|nas fontes)\b/i.test(JSON.stringify([d.pt, d.en]))) errs.push('o texto menciona o pacote de fontes')
   const refs = x => (x?.ligacoes ?? []).map(l => JSON.stringify(l.ref)).join('|')
   if (refs(d.pt) !== refs(d.en)) errs.push('ligações diferentes entre pt e en')
   if ((d.pt?.leituras == null) !== (d.en?.leituras == null)) errs.push('leituras em um idioma só')
