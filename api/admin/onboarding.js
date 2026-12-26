@@ -23,7 +23,12 @@ export default async function handler(req, res) {
   const sinceIso = new Date(brazilDayStart(now.getTime()) - (Math.max(days, 14) - 1) * 86400000).toISOString()
 
   try {
-    const events = await fetchAllPaged(supabaseAdmin, 'onboarding_events', 'id, session_id, step, language, created_at', { apply: q => q.gte('created_at', sinceIso) })
+    const since = { apply: q => q.gte('created_at', sinceIso) }
+    let events = await fetchAllPaged(supabaseAdmin, 'onboarding_events', 'id, session_id, step, language, platform, created_at', since)
+    // Banco ainda sem a coluna platform (migration 0127): lê sem ela.
+    if (events.error && /platform/i.test(events.error.message ?? '')) {
+      events = await fetchAllPaged(supabaseAdmin, 'onboarding_events', 'id, session_id, step, language, created_at', since)
+    }
     if (events.error) {
       console.error('admin/onboarding query failed:', events.error.message)
       return res.status(500).json({ error: 'query_failed' })

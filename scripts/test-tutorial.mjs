@@ -69,7 +69,7 @@ for (const lang of ['pt', 'en']) {
 
 // ── Onboarding enxuto ───────────────────────────────────────────────────
 const flow = ler('src/screens/OnboardingFlow.jsx')
-check('cinco paradas, sem histórico, lembrete nem resultado', /const STEPS = \['pains', 'demo', 'time', 'chooseStart', 'plans'\]/.test(flow), true)
+check('três paradas: tempo e dias, onde começar, planos', /const STEPS = \['time', 'chooseStart', 'plans'\]/.test(flow), true)
 check('o onboarding não pede mais a permissão de aviso', flow.includes('requestReminderPermission'), false)
 const app = ler('src/App.jsx')
 check('fim do onboarding liga o tutorial', /savePendingReminder\(answers\.reminder \?\? null\)[\s\S]{0,160}startTutorial\(\)/.test(app), true)

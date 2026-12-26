@@ -1,11 +1,15 @@
-// OnboardingFlow.jsx — o onboarding enxuto (2026-12-20): uma pergunta
-// sobre o que faz a pessoa parar, a demonstração que responde a ela, o
-// tempo e os dias de leitura numa tela só (com a previsão de término ao
-// vivo, a mesma de "Meu tempo de leitura"), onde começar e os planos.
+// OnboardingFlow.jsx — o onboarding curto (2026-12-26): o tempo e os dias
+// de leitura numa tela só (com a previsão de término ao vivo, a mesma de
+// "Meu tempo de leitura"), onde começar e os planos.
 // Dali vai direto para o cadastro: a tela de "resultado" saiu, e o resumo
 // do que foi escolhido aparece no próprio cadastro.
 //
 // O que saiu e por quê:
+//  - "O que mais atrapalha" e a demonstração (2026-12-26): no funil, quase
+//    ninguém passava da boas-vindas, e cada tela antes de ler é mais um
+//    motivo para desistir. Não mudavam o plano — só escolhiam qual
+//    demonstração mostrar. OnboardingDemo.jsx e PAINS ficam no código para
+//    voltar, se um dia fizer sentido.
 //  - "Você já tentou ler a Bíblia?": só mudava uma linha de texto.
 //  - Tempo de oração e de reflexão: são passos do Premium; o total que a
 //    tela somava não era o que o grátis via no Hoje. Ficam no padrão e
@@ -19,7 +23,6 @@ import { useState, useMemo, useEffect, useRef } from 'react'
 import { t } from '../i18n'
 import { getAppLanguage } from '../i18n/appLanguageStore'
 import AppIcon from '../icons/AppIcon'
-import OnboardingDemo from './OnboardingDemo'
 import ChooseStartScreen from './ChooseStartScreen'
 import OnboardingPlans from './OnboardingPlans'
 import { trialOffered } from '../billing/trialStore'
@@ -31,16 +34,16 @@ import { countTrue, WEEKLY_DAYS_PRESETS } from '../routine/weeklyDaysStore'
 import { trackOnboardingEvent } from '../analytics/onboardingEvents'
 import { restoreOnboardingState } from '../onboarding/onboardingDraft'
 import {
-  PAINS, REMINDERS, demoFor, planIdFor,
+  REMINDERS, planIdFor,
   STEP_MINUTES_DEFAULT, STEP_MINUTES_STEP, STEP_MINUTES_MIN, STEP_MINUTES_MAX,
 } from '../onboarding/onboardingAnswers'
 
 const FONT = 'var(--font-bento)'
-// Duas perguntas numeradas (o que faz parar · tempo e dias), com a
-// demonstração entre elas; depois "onde começar" e os planos, que têm a
-// própria tela. O último passo chama finish() e abre o cadastro.
-const STEPS = ['pains', 'demo', 'time', 'chooseStart', 'plans']
-const TOTAL_QUESTIONS = 2
+// Uma pergunta (tempo e dias); depois "onde começar" e os planos, que têm
+// a própria tela. O último passo chama finish() e abre o cadastro. A barra
+// do alto mostra as três telas, para a pessoa ver que é rápido.
+const STEPS = ['time', 'chooseStart', 'plans']
+const TOTAL_QUESTIONS = STEPS.length
 const EMPTY_SET = new Set()
 
 // `initialAnswers`: as respostas de antes, quando a pessoa volta do
@@ -58,7 +61,7 @@ export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null
     weeklyDays: WEEKLY_DAYS_PRESETS.weekdays,
   }, REMINDERS))
   const [stepIdx, setStepIdx] = useState(initial.restored ? STEPS.indexOf('plans') : 0)
-  const [pains, setPains] = useState(initial.pains)
+  const pains = initial.pains
   // Só o tempo de leitura é perguntado. Oração e reflexão ficam no padrão
   // (ou no que a pessoa já tinha, voltando do cadastro).
   const prayerMinutes = initial.prayerMinutes
@@ -144,12 +147,8 @@ export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null
     }
   }
 
-  if (step === 'demo') {
-    return <OnboardingDemo kind={demoFor(pains)} onContinue={next} onSkip={next} />
-  }
-
   // 28d — "onde começar", pergunta extra no fim do onboarding (não conta
-  // nas 5 numeradas). completedSet vazio de propósito: um convidado
+  // na barra de passos). completedSet vazio de propósito: um convidado
   // recém-chegado nunca tem progresso ainda, então a tela nem mostra o
   // cartão bege de "você já tem capítulos marcados" — só as opções.
   if (step === 'chooseStart') {
@@ -170,37 +169,12 @@ export default function OnboardingFlow({ onFinish, onBack, initialAnswers = null
     return <OnboardingPlans lang={lang} trial={offerTrial} busy={starting} onContinue={wantsTrial => finish(!!wantsTrial)} onBack={back} />
   }
 
-  if (step === 'pains') {
-    const toggle = id => setPains(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
-    return (
-      <QuestionShell L={L} n={1} onBack={back} onSkip={() => { setPains([]); next() }}
-        title={L('painsTitle')} sub={L('painsSub')} subMargin={24}
-        why={L('painsWhy')} btnLabel={L('painsBtn')} onContinue={next}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-          {PAINS.map(id => {
-            const on = pains.includes(id)
-            const key = `pain${id[0].toUpperCase()}${id.slice(1)}`
-            return (
-              <button key={id} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(id)}
-                style={{ ...s.checkCard, background: on ? 'var(--bento-accent)' : 'var(--bento-card)' }}>
-                <span style={{ ...s.checkBox, ...(on ? s.checkBoxOn : s.checkBoxOff) }}>
-                  {on && <AppIcon name="Check" size={11} strokeWidth={3.4} color="var(--bento-accent)" />}
-                </span>
-                <span style={{ ...s.checkText, fontWeight: on ? 800 : 700 }}>{L(key)}</span>
-              </button>
-            )
-          })}
-        </div>
-      </QuestionShell>
-    )
-  }
-
   // Tempo e dias numa tela só, com a previsão recalculada a cada toque
   // (a mesma conta de "Meu tempo de leitura", readingProjection.js).
   if (step === 'time') {
     const daysCount = countTrue(weeklyDays)
     return (
-      <QuestionShell L={L} n={2} onBack={back} onSkip={next}
+      <QuestionShell L={L} n={1} onBack={back} onSkip={next}
         title={L('timeTitle')} sub={L('timeSub')} subMargin={18}
         why={L('timeWhy')} btnLabel={L('continueBtn')} onContinue={next}>
         <StepMinutesRow

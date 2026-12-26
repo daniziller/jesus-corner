@@ -1,6 +1,6 @@
 // OnboardingSection.jsx — "Onboarding": onde as pessoas param, tela a
 // tela, da boas-vindas até a conta criada. Período (7, 30 ou 90 dias) e
-// idioma (todos, português, inglês). No painel do computador
+// idioma (todos, português, inglês) e onde abriu (web, Android, iPhone). No painel do computador
 // (AdminScreen, seção "onboarding") e no do celular (Mais → Onboarding,
 // com `compact`). Dados de /api/admin/onboarding
 // (api/_lib/onboardingView.js) — sessões anônimas, sem nomes.
@@ -12,6 +12,9 @@ const O = (key, vars, lang) => t(`admin.onboardingView.${key}`, vars, lang)
 const FONT = 'var(--font-bento)'
 const PERIODS = [7, 30, 90]
 const LANGS = ['all', 'pt', 'en']
+// Onde a pessoa abriu (2026-12-26, migration 0127). Os eventos de antes não
+// dizem: só entram em "Todas".
+const PLATFORM_TABS = ['all', 'web', 'google_play', 'app_store']
 
 function weekdayShort(dayKey, lang) {
   return new Date(`${dayKey}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '').slice(0, 3)
@@ -20,6 +23,7 @@ function weekdayShort(dayKey, lang) {
 export default function OnboardingSection({ lang, compact = false }) {
   const [days, setDays] = useState(30)
   const [who, setWho] = useState('all')
+  const [platform, setPlatform] = useState('all')
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
@@ -33,7 +37,8 @@ export default function OnboardingSection({ lang, compact = false }) {
     return () => { alive = false }
   }, [days, reloadKey])
 
-  const f = data?.[who]
+  const funnelOf = (p, l) => (p === 'all' ? data?.[l] : data?.byPlatform?.[p]?.[l])
+  const f = funnelOf(platform, who)
   const stale = data && data.days !== days
   const stats = f ? [
     [O('statStarted', undefined, lang), f.started, f.wentToLogin ? O('statStartedSub', { n: f.wentToLogin }, lang) : null],
@@ -66,10 +71,19 @@ export default function OnboardingSection({ lang, compact = false }) {
       <div style={s.tabs} role="group" aria-label={O('langLabel', undefined, lang)}>
         {LANGS.map(l => (
           <button key={l} type="button" aria-pressed={who === l} style={{ ...s.tab, ...(who === l ? s.tabOn : null) }} onClick={() => setWho(l)}>
-            {O(`lang_${l}`, undefined, lang)}{data ? <span style={{ opacity: .6 }}> {data[l].started}</span> : null}
+            {O(`lang_${l}`, undefined, lang)}{funnelOf(platform, l) ? <span style={{ opacity: .6 }}> {funnelOf(platform, l).started}</span> : null}
           </button>
         ))}
       </div>
+      {data?.byPlatform && (
+        <div style={s.tabs} role="group" aria-label={O('platformLabel', undefined, lang)}>
+          {PLATFORM_TABS.map(p => (
+            <button key={p} type="button" aria-pressed={platform === p} style={{ ...s.tab, ...(platform === p ? s.tabOn : null) }} onClick={() => setPlatform(p)}>
+              {O(`platform_${p}`, undefined, lang)}{funnelOf(p, who) ? <span style={{ opacity: .6 }}> {funnelOf(p, who).started}</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div style={s.card}>
@@ -117,7 +131,7 @@ export default function OnboardingSection({ lang, compact = false }) {
               </ol>
             )}
             <p style={s.note}>{O('funnelNote', undefined, lang)}</p>
-            {who === 'all' && data.directSignup > 0 && <p style={s.note}>{O(data.directSignup === 1 ? 'directOne' : 'directMany', { n: data.directSignup }, lang)}</p>}
+            {who === 'all' && platform === 'all' && data.directSignup > 0 && <p style={s.note}>{O(data.directSignup === 1 ? 'directOne' : 'directMany', { n: data.directSignup }, lang)}</p>}
           </div>
 
           <div style={s.card}>
