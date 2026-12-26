@@ -10,8 +10,10 @@ import AppIcon from '../icons/AppIcon'
 import { fetchBookText } from '../bible-text/bibleTextStore'
 import { bookIndexFor, bookNameAt, languagePrefix, refLabel, refText, wordEntries, formatCount, glossLabel, keyWords, visibleWords, hiddenWordCount } from '../original/originalMath'
 import { fetchOriginalWords, fetchLexicon, fetchCrossRefs } from '../original/originalStore'
+import { pushPassage, popPassage } from '../original/passageMath'
+import PassageLayer from './PassageLayer'
 
-export default function OriginalWordsSheet({ lang, book, chapter, verses, versionId, onClose }) {
+export default function OriginalWordsSheet({ lang, book, chapter, verses, versionId, onClose, onReadChapter }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
   const bookIndex = bookIndexFor(book)
   const [verse, setVerse] = useState(verses[0])
@@ -19,6 +21,9 @@ export default function OriginalWordsSheet({ lang, book, chapter, verses, versio
   const [state, setState] = useState({ loading: true })
   const [open, setOpen] = useState(null)
   const [showAll, setShowAll] = useState(false)
+  // Caminho da camada de passagem (PassageLayer): vazio = fechada.
+  const [passages, setPassages] = useState([])
+  const openPassage = ref => setPassages(stack => pushPassage(stack, ref))
 
   useEffect(() => {
     let alive = true
@@ -79,13 +84,13 @@ export default function OriginalWordsSheet({ lang, book, chapter, verses, versio
           state.entries.length === 0
             ? <p style={styles.muted}>{L('originalEmpty')}</p>
             : <WordsTab entries={state.entries} lang={lang} rtl={rtl} versionId={versionId}
-                open={open} setOpen={setOpen} showAll={showAll} setShowAll={setShowAll} L={L} />
+                open={open} setOpen={setOpen} showAll={showAll} setShowAll={setShowAll} L={L} onOpen={openPassage} />
         )}
 
         {!state.loading && !state.error && tab === 'links' && (
           state.xrefs.length === 0
             ? <p style={styles.muted}>{L('originalNoLinks')}</p>
-            : <RefList refs={state.xrefs} lang={lang} versionId={versionId} />
+            : <RefList refs={state.xrefs} lang={lang} versionId={versionId} onOpen={openPassage} />
         )}
 
         {/* Crédito exigido pelas licenças CC BY (STEPBible pede o link para o repositório dos dados). */}
@@ -96,6 +101,11 @@ export default function OriginalWordsSheet({ lang, book, chapter, verses, versio
           <a href="https://www.openbible.info/labs/cross-references/" target="_blank" rel="noreferrer" style={styles.creditLink}>OpenBible.info</a>, CC BY.
         </p>
       </div>
+      {passages.length > 0 && (
+        <PassageLayer lang={lang} versionId={versionId} stack={passages}
+          onBack={() => setPassages(popPassage)} onClose={() => setPassages([])}
+          onOpen={openPassage} onReadChapter={onReadChapter} />
+      )}
     </div>,
     document.body,
   )
@@ -103,7 +113,7 @@ export default function OriginalWordsSheet({ lang, book, chapter, verses, versio
 
 // Primeiro as palavras-chave explicadas; depois palavra por palavra, sem
 // as palavras de função (que aparecem se a pessoa pedir).
-function WordsTab({ entries, lang, rtl, versionId, open, setOpen, showAll, setShowAll, L }) {
+function WordsTab({ entries, lang, rtl, versionId, open, setOpen, showAll, setShowAll, L, onOpen }) {
   const keys = keyWords(entries)
   const words = visibleWords(entries, showAll)
   const hidden = hiddenWordCount(entries)
@@ -115,7 +125,7 @@ function WordsTab({ entries, lang, rtl, versionId, open, setOpen, showAll, setSh
           <p style={styles.sectionLabel}>{L('originalKeyWords')}</p>
           <div style={{ ...styles.list, marginBottom: 18 }}>
             {keys.map(e => (
-              <WordRow key={`k${e.strong}`} entry={e} lang={lang} rtl={rtl} versionId={versionId} highlight
+              <WordRow key={`k${e.strong}`} entry={e} lang={lang} rtl={rtl} versionId={versionId} onOpen={onOpen} highlight
                 open={open === `k${e.strong}`} onToggle={() => toggle(`k${e.strong}`)} L={L} />
             ))}
           </div>
@@ -126,7 +136,7 @@ function WordsTab({ entries, lang, rtl, versionId, open, setOpen, showAll, setSh
         {words.map(e => {
           const i = entries.indexOf(e)
           return (
-            <WordRow key={`w${i}`} entry={e} lang={lang} rtl={rtl} versionId={versionId}
+            <WordRow key={`w${i}`} entry={e} lang={lang} rtl={rtl} versionId={versionId} onOpen={onOpen}
               open={open === `w${i}`} onToggle={() => toggle(`w${i}`)} L={L} />
           )
         })}
@@ -140,7 +150,7 @@ function WordsTab({ entries, lang, rtl, versionId, open, setOpen, showAll, setSh
   )
 }
 
-function WordRow({ entry, lang, rtl, versionId, open, onToggle, L, highlight = false }) {
+function WordRow({ entry, lang, rtl, versionId, open, onToggle, L, onOpen, highlight = false }) {
   return (
     <div style={styles.word}>
       <button type="button" style={styles.wordBtn} onClick={onToggle} aria-expanded={open}>
@@ -169,7 +179,7 @@ function WordRow({ entry, lang, rtl, versionId, open, onToggle, L, highlight = f
           {entry.refs.length > 0 && (
             <>
               <p style={styles.subLabel}>{L('originalAlsoIn')}</p>
-              <RefList refs={entry.refs} lang={lang} versionId={versionId} compact />
+              <RefList refs={entry.refs} lang={lang} versionId={versionId} onOpen={onOpen} compact />
             </>
           )}
         </div>
@@ -179,7 +189,7 @@ function WordRow({ entry, lang, rtl, versionId, open, onToggle, L, highlight = f
 }
 
 // Referências com o texto da versão que a pessoa está lendo.
-function RefList({ refs, lang, versionId, compact = false }) {
+function RefList({ refs, lang, versionId, onOpen, compact = false }) {
   const [texts, setTexts] = useState({})
   const key = useMemo(() => refs.map(r => r.join('.')).join('|'), [refs])
   useEffect(() => {
@@ -196,10 +206,13 @@ function RefList({ refs, lang, versionId, compact = false }) {
   return (
     <div style={compact ? styles.refsCompact : styles.list}>
       {refs.map(r => (
-        <div key={r.join('.')} style={compact ? styles.refCompact : styles.ref}>
-          <p style={styles.refLabel}>{refLabel(r, lang)}</p>
-          {texts[r.join('.')] && <p style={styles.refText}>{texts[r.join('.')]}</p>}
-        </div>
+        <button key={r.join('.')} type="button" style={compact ? styles.refCompact : styles.ref} onClick={() => onOpen(r)}>
+          <span style={styles.refHead}>
+            <span style={styles.refLabel}>{refLabel(r, lang)}</span>
+            <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t3)" />
+          </span>
+          {texts[r.join('.')] && <span style={styles.refText}>{texts[r.join('.')]}</span>}
+        </button>
       ))}
     </div>
   )
@@ -238,10 +251,11 @@ const styles = {
   count: { fontSize: 13, fontWeight: 700, color: 'var(--bento-accent)', margin: '0 0 10px' },
   subLabel: { fontSize: 10.5, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '6px 0 8px' },
   refsCompact: { display: 'flex', flexDirection: 'column', gap: 10 },
-  ref: { background: 'var(--bento-card)', borderRadius: 16, padding: '12px 14px' },
-  refCompact: {},
-  refLabel: { fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', margin: 0 },
-  refText: { fontSize: 13.5, lineHeight: 1.5, color: 'var(--bento-t2)', margin: '3px 0 0' },
+  ref: { display: 'block', width: '100%', border: 'none', background: 'var(--bento-card)', borderRadius: 16, padding: '12px 14px', textAlign: 'left', fontFamily: font, cursor: 'pointer' },
+  refCompact: { display: 'block', width: '100%', padding: 0, border: 'none', background: 'transparent', textAlign: 'left', fontFamily: font, cursor: 'pointer' },
+  refHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  refLabel: { fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)' },
+  refText: { display: 'block', fontSize: 13.5, lineHeight: 1.5, color: 'var(--bento-t2)', marginTop: 3 },
   creditLink: { color: 'var(--bento-t3)', textDecoration: 'underline' },
   credit: { fontSize: 11, lineHeight: 1.5, color: 'var(--bento-t4)', margin: '18px 0 0', textAlign: 'center' },
 }

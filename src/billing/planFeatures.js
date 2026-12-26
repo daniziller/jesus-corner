@@ -27,4 +27,6 @@ export const FREE_FEATURES = ['read', 'goal', 'reflection', 'verse', 'progress']
 
 // Premium: tudo do grátis e mais isto. Desde 2026-12-09 a trilha e as
 // métricas completas também (no grátis ficam as métricas básicas).
-export const PREMIUM_FEATURES = ['guided', 'ask', 'reflectionQs', 'studies', 'library', 'community', 'voice', 'chrono', 'metrics', 'trail']
+// 'chapterStudy' (2026-12-26): o estudo de cada capítulo (contexto, o que
+// observar, ligações e leituras diferentes) é Premium, decisão dela.
+export const PREMIUM_FEATURES = ['guided', 'ask', 'chapterStudy', 'reflectionQs', 'studies', 'library', 'community', 'voice', 'chrono', 'metrics', 'trail']

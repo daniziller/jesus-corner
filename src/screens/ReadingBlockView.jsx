@@ -29,6 +29,7 @@ import { addReadingPaceSession } from '../reading/readingPaceStore'
 import { getGroupMarks, getGroupMarksVisible, setGroupMarksVisible } from '../groups/chapterRoomStore'
 import NotaDeVersiculoScreen from './NotaDeVersiculoScreen'
 import OriginalWordsSheet from './OriginalWordsSheet'
+import ChapterStudySheet from './ChapterStudySheet'
 import { ROUTINE_STEP_COLORS } from '../utils/routineColors'
 import { avatarPaletteFor } from './ChapterRoomScreen'
 import { dateKey } from '../utils/dateKey'
@@ -777,6 +778,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // migration 0060): reabrir o mesmo capítulo nunca gera de novo, só
   // consulta.
   const [recallOpen, setRecallOpen] = useState(false)
+  // Estudo do capítulo (ChapterStudySheet): conteúdo fixo, para todos.
+  const [studyOpen, setStudyOpen] = useState(false)
   const [recallData, setRecallData] = useState(null) // null = carregando | false = erro | objeto pronto
   useEffect(() => {
     if (!recallOpen) return
@@ -1157,6 +1160,17 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
           </button>
         </div>
       )}
+      {/* Estudo do capítulo — contexto, o que observar, ligações e leituras
+          diferentes (conteúdo fixo de public/bible-context/, sem IA). Recurso
+          Premium (decisão dela, 2026-12-26). */}
+      {heroSession.type !== 'reflection' && hasPremium && (
+        <div style={{ padding: '0 20px 4px' }}>
+          <button type="button" style={styles.recallBtn} onClick={() => setStudyOpen(true)}>
+            <AppIcon name="BookOpen" size={15} strokeWidth={2} color="var(--bento-accent)" />
+            <span>{t('reading.studyButton', undefined, lang)}</span>
+          </button>
+        </div>
+      )}
       {/* O texto: na leitura do plano, o da sessão em destaque; na leitura
           livre, o do capítulo aberto. Um cartão branco sobre o fundo creme. */}
       {(mode !== 'browse' || expandedChapterId != null) && (
@@ -1468,6 +1482,16 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             bookChapterCounts={computeBookChapterCounts(sessionsByBlock)}
             onClose={() => setBookPickerOpen(false)}
             onConfirm={movePlanTo}
+          />
+        )}
+        {studyOpen && hasPremium && (
+          <ChapterStudySheet
+            lang={lang}
+            book={heroSession.book}
+            chStart={heroSession.chStart}
+            chEnd={heroSession.chEnd}
+            versionId={versionId}
+            onClose={() => setStudyOpen(false)}
           />
         )}
         {recallOpen && (

@@ -7,6 +7,7 @@ import { parseGreekRow, parseHebrewRow, parseLexiconRow, normalizeStrong, pickSp
 import { parseOsisRef, parseCrossRefLine, topCrossRefs, OSIS_BOOKS } from './lib/crossRefsParse.mjs'
 import { bookIndexFor, bookNameAt, languagePrefix, refLabel, wordEntries, versesInRef, verseTextIn, refText, formatCount, glossLabel, keyWords, visibleWords, hiddenWordCount } from '../src/original/originalMath.js'
 import { USFM_CODES } from '../src/data/usfmCodes.js'
+import { pushPassage, popPassage, highlightRange, inHighlight, MAX_PASSAGE_STACK } from '../src/original/passageMath.js'
 import { STRINGS as translations } from '../src/i18n/translations.js'
 
 let failures = 0
@@ -91,6 +92,33 @@ check('todas as palavras têm verbete no léxico', Object.values(gen).flatMap(c 
 check('sentidos em português', [lexPt.H1254A[2], lexPt.H0430G[2], lexPt.G0026[2]], ['criar', 'Deus', 'amor'])
 check('palavras-chave explicadas nos dois idiomas', [!!lexPt.H1254A[6], !!lexPt.G0026[6], !!json('public/bible-original/lexico-grego-en.json').G0026[6]], [true, true, true])
 check('palavras de função marcadas', [lexPt.H0853[5], lexPt.G3588[5], lexPt.H1254A[5]], ['f', 'f', 'v'])
+// Camada de passagem: tocar numa referência empilha; Voltar desfaz um passo.
+{
+  const a = [44, 5, 8], b = [61, 4, 9, 4, 10]
+  let st = pushPassage([], a)
+  check('passagem: abre a primeira', st, [a])
+  check('passagem: tocar de novo na aberta não empilha', pushPassage(st, [44, 5, 8]), [a])
+  st = pushPassage(st, b)
+  check('passagem: segue uma ligação', st, [a, b])
+  check('passagem: voltar desfaz um passo', popPassage(st), [a])
+  check('passagem: voltar da primeira fecha', popPassage(popPassage(st)), [])
+  check('passagem: referência inválida é ignorada', pushPassage(st, [1, 2]), st)
+  let longa = []
+  for (let i = 1; i <= MAX_PASSAGE_STACK + 5; i++) longa = pushPassage(longa, [0, i, 1])
+  check('passagem: caminho limitado guarda os mais novos', [longa.length, longa[0]], [MAX_PASSAGE_STACK, [0, 6, 1]])
+  check('destaque: um verso', highlightRange([42, 3, 16]), { chapter: 3, from: 16, to: 16 })
+  check('destaque: trecho no mesmo capítulo', highlightRange([3, 21, 7, 21, 9]), { chapter: 21, from: 7, to: 9 })
+  check('destaque: trecho que passa de capítulo vai até o fim', highlightRange([0, 1, 31, 2, 3]).to, Infinity)
+  const r = highlightRange([3, 21, 7, 21, 9])
+  check('destaque: versos dentro e fora', [inHighlight(r, 6), inHighlight(r, 7), inHighlight(r, 9), inHighlight(r, 10)], [false, true, true, false])
+  check('destaque: grupo de versos juntados que toca o trecho', inHighlight(r, 5, 7), true)
+  const folha = ler('src/screens/OriginalWordsSheet.jsx')
+  check('folha abre a camada ao tocar nas referências', [folha.includes('<PassageLayer'), folha.includes('onClick={() => onOpen(r)}')], [true, true])
+  const camada = ler('src/screens/PassageLayer.jsx')
+  check('camada: clique fora não fecha a folha de baixo', camada.includes('e.stopPropagation(); onClose()'), true)
+  for (const k of ['passageBack', 'passageClose', 'passageSteps', 'passageLinks', 'passageRead'])
+    check(`texto ${k} nos dois idiomas`, [!!translations.pt.reading[k], !!translations.en.reading[k]], [true, true])
+}
 check('João 3:16 liga a Romanos 5:8', json('public/bible-xrefs/joao.json')['3']['16'][0], [44, 5, 8])
 
 // --- ligação na leitura, cache e textos
@@ -102,7 +130,7 @@ const folha = ler('src/screens/OriginalWordsSheet.jsx')
 check('crédito com link exigido pelas licenças', folha.includes('https://STEPBible.github.io/STEPBible-Data') && folha.includes('openbible.info'), true)
 check('nada da folha vai para a API', /fetch\(['`]\/api/.test(folha + ler('src/original/originalStore.js')), false)
 const sw = ler('src/sw.js')
-check('service worker guarda os arquivos para ler offline', sw.includes('bible-(original|xrefs)') && sw.includes('BIBLE_STUDY_CACHE'), true)
+check('service worker guarda os arquivos para ler offline', sw.includes('bible-(original|xrefs|context)') && sw.includes('BIBLE_STUDY_CACHE'), true)
 check('os arquivos grandes não entram no precache', /globPatterns: \['\*\*\/\*\.\{js,css,html,ico,png,svg,woff2\}'\]/.test(ler('vite.config.js')), true)
 const keys = ['verseOriginal', 'originalTitle', 'originalHebrew', 'originalGreek', 'originalClose', 'originalTabWords', 'originalTabLinks', 'originalLoading',
   'originalError', 'originalEmpty', 'originalNoLinks', 'originalLemma', 'originalCountOne', 'originalCountMany', 'originalAlsoIn', 'originalKeyWords', 'originalWordByWord', 'originalShowSmall', 'originalHideSmall', 'originalCreditText', 'originalCreditLinks']

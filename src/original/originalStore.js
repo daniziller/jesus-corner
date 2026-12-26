@@ -32,3 +32,10 @@ export async function fetchCrossRefs(bookIndex, chapter, verse) {
   const book = await fetchJson(`/bible-xrefs/${slugify(BOOKS_PT[bookIndex])}.json`)
   return book?.[String(chapter)]?.[String(verse)] ?? []
 }
+
+// Estudo do capítulo (contexto, o que observar, ligações e leituras
+// diferentes) — public/bible-context/<livro>.json, gerado por
+// scripts/build-chapter-study.mjs. Um arquivo por livro, com pt e en.
+export async function fetchChapterStudy(bookIndex) {
+  return fetchJson(`/bible-context/${slugify(BOOKS_PT[bookIndex])}.json`)
+}
