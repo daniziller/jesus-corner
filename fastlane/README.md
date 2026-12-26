@@ -17,33 +17,31 @@ os dois completos (texto + capturas + ícone).
 
 ## O que já está aqui
 
-- **Capturas pt-BR e en-US**, refeitas em 2026-12-09 com as telas atuais
-  do app (não reordenar — as três primeiras são o que a busca da loja
-  mostra): `01` Hoje/Today (o plano em quatro passos), `02` Meu
-  Plano/My Plan, `03` Bíblia/Bible (Salmo 23), `04` Métricas/Metrics,
-  `05` Trilha/Trail, `06` Comunidade/Community, `07` Mãos-livres/Hands-free,
-  `08` Oração/Prayer (os pedidos). Oito é o máximo do Google Play.
-  - iOS: `screenshots/{pt-BR,en-US}/` (1290×2796). O `Deliverfile` usa
-    `overwrite_screenshots(true)`, então subir troca as da loja por estas.
+- **Capturas pt-BR e en-US**, refeitas em 2026-12-26 para contar a
+  história de quem ainda não conhece o app (não reordenar — as três
+  primeiras são o que a busca da loja mostra): `01` a Bíblia no seu ritmo
+  (o Hoje do plano grátis), `02` você escolhe o tempo (a tela do
+  onboarding), `03` nada zera (os números da semana), `04` a leitura
+  (Salmo 23), e com o selo PREMIUM `05` mãos-livres, `06` pedidos de
+  oração e `07` comunidade; `08` o que é grátis (sem anúncios). Oito é o
+  máximo do Google Play.
+  - iOS: `screenshots/{pt-BR,en-US}/` (1290×2796 e, com `_6.3`,
+    1206×2622). O `Deliverfile` usa `overwrite_screenshots(true)`, então
+    subir troca as da loja por estas.
   - Android: `metadata/android/{pt-BR,en-US}/images/phoneScreenshots/`
     (1080×1920). O `supply` já troca as capturas do Play por estas.
+  - A `08` muda por loja: no Android diz que o Premium fica 3 dias grátis
+    ao criar a conta; no iPhone, onde não há esse teste, não.
   - Imagem de destaque do Play: `metadata/android/{pt-BR,en-US}/images/
-    featureGraphic.png` (1024×500), uma por locale, com a tela Hoje atual
-    (quatro passos).
-  - De onde vêm: as telas de verdade do app na pré-visualização
-    (`dev/gamificacao.html?tela=hoje&plano=quatro|meuPlano&plano=quatro|biblia&livro=Salmos&cap=23&parabens=nao|comunidade&grupos=3&amigos=5&novas=1|pedidos&pedidos=7&respondidos=12`,
-    com `&lang=en` para o inglês) e, para Métricas, Trilha e Mãos-livres,
-    as mesmas telas com os dados da persona dos prints do site (Diego),
-    capturadas a 390 px de largura em 3×, com a frase de venda em cima e a
-    tela num quadro de celular que sai pela borda de baixo. Fundo claro nas
-    telas ímpares; escuro nas pares.
-  - As capturas em inglês não são tradução das telas em pt-BR: são o app
-    de verdade em inglês (separador decimal, datas, horário em 12h), com o
-    que as pessoas escreveram (pedidos, mensagens, nomes de grupo) também
-    em inglês, e as frases de venda foram escritas em inglês, não
-    traduzidas ao pé da letra (ex.: "Sua rotina com Deus cabe no dia" virou
-    "Time with God that fits your day").
-  - A Escritura na tela de leitura é a versão que o app usa (NVT em
+    featureGraphic.png` (1024×500), uma por locale.
+  - Como refazer: com `npm run dev` rodando, `node
+    scripts/capturas-da-loja.mjs`. O script captura as telas de verdade
+    (`dev/gamificacao.html` com a persona Diego, `&premium=nao` para a conta
+    grátis, e o onboarding real) e monta as 48 imagens com a Manrope. O
+    mãos-livres não tem pré-visualização: a tela vem de
+    `dev/loja/maos-livres-{pt,en}.png`. Os títulos e apoios ficam no
+    próprio script, escritos em cada idioma (não traduzidos ao pé da letra).
+- A Escritura na tela de leitura é a versão que o app usa (NVT em
     português, NLT em inglês), com a sigla visível no topo da tela. São
     poucos versículos (Salmo 23), dentro do que a Tyndale permite citar
     com crédito.

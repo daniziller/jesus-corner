@@ -339,7 +339,8 @@ const session = {
   lastReadPosition: { book: 'Gênesis', chapter: 41 },
   biblePercent: 4.2, activeStudyId: (planoState === 'p5' || planoState === 'quatro') ? 'est-ansiedade' : null,
   chaptersRead: completedSet.size,
-  myGroups: [], hasNoPlan: false, hasPremium: true, weeklyGoalDays: 4, weeklyDays: [true, true, false, true, false, true, false],
+  // &premium=nao: a conta grátis (o Hoje do plano grátis — capturas da loja, 2026-12-26).
+  myGroups: [], hasNoPlan: false, hasPremium: params.get('premium') !== 'nao', weeklyGoalDays: 4, weeklyDays: [true, true, false, true, false, true, false],
   currentBlock: { name: 'Pentateuco', book: 'Gênesis', chapter: estado === 'b1' ? 41 : 42, bookChapters: 50, bookPercent: 82 },
 }
 const authUser = { email: 'preview@example.com' }
