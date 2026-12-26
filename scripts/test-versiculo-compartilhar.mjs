@@ -32,5 +32,11 @@ check('leitura: começa no laranja', tela.includes("useState('orange')"), true)
 check('leitura: @ do perfil certo no pé', [leitura.includes('INSTAGRAM_HANDLE.toUpperCase()'), leitura.includes("'@jesuscorner'")], [true, false])
 check('leitura: nome dos estilos para leitor de tela nos dois idiomas', ['orange', 'paper', 'dark'].map(id => (tr.match(new RegExp(`shareStyle_${id}:`, 'g')) || []).length), [2, 2, 2])
 
+// Resumo do mês: formato dos Stories, na mesma identidade.
+const resumo = src('src/recap/recapImage.js')
+check('resumo do mês: 1080×1920', [/const W = 1080/.test(resumo), /const H = 1920/.test(resumo)], [true, true])
+check('resumo do mês: @ do perfil no pé', resumo.includes('INSTAGRAM_HANDLE.toUpperCase()'), true)
+check('resumo do mês: o App não manda mais o logotipo em texto', src('src/App.jsx').includes("renderRecapImage({ month, title, tiles, verse, next: nextBookLabel ? L('next', { book: nextBookLabel }) : null })"), true)
+
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')
