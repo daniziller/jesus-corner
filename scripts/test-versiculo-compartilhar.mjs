@@ -38,5 +38,16 @@ check('resumo do mês: 1080×1920', [/const W = 1080/.test(resumo), /const H = 1
 check('resumo do mês: @ do perfil no pé', resumo.includes('INSTAGRAM_HANDLE.toUpperCase()'), true)
 check('resumo do mês: o App não manda mais o logotipo em texto', src('src/App.jsx').includes("renderRecapImage({ month, title, tiles, verse, next: nextBookLabel ? L('next', { book: nextBookLabel }) : null })"), true)
 
+// Conquistas: nova medalha e livro completo ganham "Compartilhar".
+const { resolveCssVars } = await import('../src/gamification/cssVars.js')
+const cores = { '--bento-accent': '#F0662B' }
+check('conquista: troca var(--x) pelo valor do tema', resolveCssVars('<rect fill="var(--bento-accent)"/>', (n, fb) => cores[n] ?? fb), '<rect fill="#F0662B"/>')
+check('conquista: usa o padrão de var(--x, padrão) quando falta', resolveCssVars('fill="var(--nao-existe, #fff)"', (n, fb) => cores[n] ?? fb), 'fill="#fff"')
+const nova = src('src/screens/NovaConquistaScreen.jsx')
+const livro = src('src/screens/LivroCompletoScreen.jsx')
+check('conquista: botão Compartilhar nas duas telas', [nova.includes("C('shareAchievement')"), livro.includes("C('shareAchievement')")], [true, true])
+check('conquista: a imagem usa a medalha real, na versão clara', /shareMedal: <Medalha familia=\{fam\.id\} degrau=\{parsed\.degrau\} size=\{420\} ganha \/>/.test(nova), true)
+check('conquista: textos novos nos dois idiomas', ['shareAchievement', 'shareBookTitle'].map(k => (tr.match(new RegExp(`${k}:`, 'g')) || []).length), [2, 2])
+
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')

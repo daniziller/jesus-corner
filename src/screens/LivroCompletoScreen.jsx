@@ -5,7 +5,9 @@
 // (as demais ficam como "novas" em G5). Mostrada por App.jsx depois da
 // tela de conclusão, nunca no lugar dela.
 import { useEffect, useState } from 'react'
-import { blockColorVar } from '../data/gamificationBlocks'
+import { blockColorVar, blockById } from '../data/gamificationBlocks'
+import AppIcon from '../icons/AppIcon'
+import { renderAchievementImage, shareAchievementImage } from '../gamification/achievementImage'
 import { summarizeSeal, representsPhrase, terminadoEm } from '../gamification/sealDetails'
 import { formatInt } from '../gamification/format'
 import { blockLabel } from '../data/achievements'
@@ -19,6 +21,7 @@ export default function LivroCompletoScreen({ nome, data, onVerEstante, onContin
   const lang = currentLanguage()
   const C = (k, vars) => t(`conquistasTx.${k}`, vars, lang)
   const [sum, setSum] = useState(null)
+  const [sharing, setSharing] = useState(false)
   useEffect(() => {
     const seal = data?.row?.bookSeals?.[nome] ?? null
     setSum(summarizeSeal(nome, { seal, chapterRows: data?.stats?.chapterRows ?? [], sessionRows: data?.stats?.sessionRows ?? [], lang }))
@@ -27,6 +30,28 @@ export default function LivroCompletoScreen({ nome, data, onVerEstante, onContin
   if (!sum) return <div style={s.screen} />
   const blocoCompletado = (data?.newIds ?? []).map(id => (id.startsWith('bloco:') ? id.slice(6) : null)).find(id => id === sum.blocoId)
   const represents = representsPhrase({ livrosCompletos: data?.progress?.livrosCompletos ?? 1, blocoCompletadoNome: blocoCompletado ? blockLabel(blocoCompletado, lang) : null }, lang)
+
+  // Compartilhar: o mesmo selo, a frase e os números, no cartão da marca.
+  async function handleShare() {
+    if (sharing) return
+    setSharing(true)
+    try {
+      const color = getComputedStyle(document.documentElement).getPropertyValue(`--bloco-${sum.blocoId}`).trim() || blockById(sum.blocoId)?.cor || '#F0662B'
+      const title = C('shareBookTitle', { book: sum.displayName })
+      const blob = await renderAchievementImage({
+        kicker: C('bookComplete'), title, phrase: represents,
+        seal: { color, kicker: sum.blocoNome, pos: `${sum.posicao}/66`, sigla: sum.sigla, name: sum.displayName, date: sum.completedAt ? terminadoEm(sum.completedAt, lang) : null },
+        stats: [
+          { label: C('statChapters'), value: formatInt(sum.capitulos, lang) },
+          sum.daysLabel ? { label: C('statIn'), value: sum.daysLabel } : null,
+          sum.timeLabel ? { label: C('statTime'), value: sum.timeLabel } : null,
+        ],
+      }).catch(() => null)
+      await shareAchievementImage(blob, { title, text: `${title} ${represents}` })
+    } finally {
+      setSharing(false)
+    }
+  }
 
   return (
     <div style={s.screen}>
@@ -52,6 +77,10 @@ export default function LivroCompletoScreen({ nome, data, onVerEstante, onContin
       </div>
       <div style={s.footer}>
         <button type="button" style={s.primary} onClick={onVerEstante}>{C('seeShelf')}</button>
+        <button type="button" style={s.secondary} onClick={handleShare} disabled={sharing}>
+          <AppIcon name="Share2" size={16} strokeWidth={2.2} color="#fff" />
+          <span>{C('shareAchievement')}</span>
+        </button>
         <button type="button" style={s.secondary} onClick={onContinuar}>{C('continue')}</button>
       </div>
     </div>
@@ -77,5 +106,5 @@ const s = {
   statValue: { fontFamily: FONT, fontSize: 18, fontWeight: 800, color: '#fff', margin: 0, whiteSpace: 'nowrap' },
   footer: { flex: 'none', display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 24 },
   primary: { height: 52, borderRadius: 17, border: 'none', background: 'var(--bento-accent)', fontFamily: FONT, fontSize: 15, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
-  secondary: { height: 48, borderRadius: 16, border: 'none', background: 'rgba(255,255,255,.08)', fontFamily: FONT, fontSize: 14, fontWeight: 700, color: '#fff', cursor: 'pointer' },
+  secondary: { height: 48, borderRadius: 16, border: 'none', background: 'rgba(255,255,255,.08)', fontFamily: FONT, fontSize: 14, fontWeight: 700, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 },
 }
