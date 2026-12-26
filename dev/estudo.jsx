@@ -16,5 +16,5 @@ const chEnd = Number(q.get('ate') ?? chStart)
 const versionId = lang === 'en' ? 'en-nlt' : 'pt-nvt'
 
 createRoot(document.getElementById('root')).render(
-  <ChapterStudySheet lang={lang} book={book} chStart={chStart} chEnd={chEnd} versionId={versionId} onClose={() => {}} />
+  <ChapterStudySheet lang={lang} book={book} chStart={chStart} chEnd={chEnd} versionId={versionId} onClose={() => {}} onReadChapter={ref => { document.title = 'ler:' + ref.join('.') }} />
 )

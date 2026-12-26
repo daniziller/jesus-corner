@@ -7,7 +7,7 @@ import { parseGreekRow, parseHebrewRow, parseLexiconRow, normalizeStrong, pickSp
 import { parseOsisRef, parseCrossRefLine, topCrossRefs, OSIS_BOOKS } from './lib/crossRefsParse.mjs'
 import { bookIndexFor, bookNameAt, languagePrefix, refLabel, wordEntries, versesInRef, verseTextIn, refText, formatCount, glossLabel, keyWords, visibleWords, hiddenWordCount } from '../src/original/originalMath.js'
 import { USFM_CODES } from '../src/data/usfmCodes.js'
-import { pushPassage, popPassage, highlightRange, inHighlight, MAX_PASSAGE_STACK } from '../src/original/passageMath.js'
+import { pushPassage, popPassage, highlightRange, inHighlight, MAX_PASSAGE_STACK, passageReadTarget } from '../src/original/passageMath.js'
 import { STRINGS as translations } from '../src/i18n/translations.js'
 
 let failures = 0
@@ -135,6 +135,19 @@ check('os arquivos grandes não entram no precache', /globPatterns: \['\*\*\/\*\
 const keys = ['verseOriginal', 'originalTitle', 'originalHebrew', 'originalGreek', 'originalClose', 'originalTabWords', 'originalTabLinks', 'originalLoading',
   'originalError', 'originalEmpty', 'originalNoLinks', 'originalLemma', 'originalCountOne', 'originalCountMany', 'originalAlsoIn', 'originalKeyWords', 'originalWordByWord', 'originalShowSmall', 'originalHideSmall', 'originalCreditText', 'originalCreditLinks']
 check('textos em pt e en', ['pt', 'en'].map(l => keys.filter(k => !translations[l].reading[k])), [[], []])
+
+// "Ler este capítulo": a leitura abre no capítulo da passagem, com o
+// primeiro versículo em foco; o caminho vem do App por contexto.
+{
+  check('ler: livro em português, capítulo e versículo', passageReadTarget([42, 3, 14, 3, 16]), { book: 'João', chapter: 3, verse: 14 })
+  check('ler: passagem inválida', [passageReadTarget(null), passageReadTarget([42, 3])], [null, null])
+  const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+  const leitura = readFileSync(new URL('../src/screens/ReadingBlockView.jsx', import.meta.url), 'utf8')
+  const estudo = readFileSync(new URL('../src/screens/ChapterStudySheet.jsx', import.meta.url), 'utf8')
+  check('App fornece openBiblePassage às folhas', [app.includes('<PassageNavContext.Provider value={passageNav}>'), app.includes('openBiblePassageRef.current = openBiblePassage')], [true, true])
+  check('as duas folhas recebem "Ler este capítulo"', (leitura.match(/onReadChapter=\{readPassageChapter\}/g) || []).length, 2)
+  check('o estudo repassa à passagem aberta', estudo.includes('onReadChapter={onReadChapter} />'), true)
+}
 
 if (failures) { console.log(`\n${failures} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')
