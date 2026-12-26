@@ -95,3 +95,30 @@ export function longestDayOf(dayTotals, monday) {
   }
   return best
 }
+
+// Os dados do cartão de compartilhar a semana (mesmo desenho do resumo do
+// mês, recap/recapImage.js). Só o que a nota de privacidade promete: o
+// tema, os capítulos e os números da semana — sem notas, pedidos nem
+// nomes. `L` é o t() de weeklySummary; `theme` é o parágrafo de abertura
+// do resumo escrito (Premium), do qual vale só a primeira frase, e só se
+// for curta o bastante para virar título.
+export function weekShareCard({ summary, weeklyDays, chaptersLabel, theme, rangeLabel, L }) {
+  const tiles = []
+  const marked = (summary.daysMet ?? []).filter((_, i) => weeklyDays?.[i])
+  if (marked.length) tiles.push({ num: String(marked.filter(Boolean).length), unit: `/${marked.length}`, label: L('daysMetSuffix'), accent: true })
+  const st = summary.stepSeconds ?? {}
+  const minutes = Math.round(((st.prayer ?? 0) + (st.reading ?? 0) + (st.reflection ?? 0)) / 60)
+  if (minutes > 0) tiles.push({ num: String(minutes), unit: 'min', label: L('cardWithGod') })
+  const n = summary.chapters?.length ?? 0
+  if (n > 0) tiles.push({ num: String(n), label: L(n === 1 ? 'chaptersLabelOne' : 'chaptersLabel') })
+  const first = theme ? theme.split('.')[0].trim() : ''
+  const readLine = chaptersLabel ? L('cardReadLine', { chapters: chaptersLabel }) : null
+  const useTheme = first && first.length <= 90
+  return {
+    month: `${L('pageTitle')} · ${rangeLabel}`,
+    title: useTheme ? `${first}.` : (readLine ?? L('pageTitle')),
+    tiles,
+    verse: null,
+    next: useTheme ? readLine : null,
+  }
+}

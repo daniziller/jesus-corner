@@ -2,7 +2,7 @@
 // (I/O real — a leitura de user_data.weekly_summaries e o cron — verificado
 // manualmente, não aqui).
 // Roda com: node scripts/test-weekly-summary.mjs
-import { weekRangeFor, daysMetForWeek, isBlankWeek, longestDayOf, chaptersRangeLabel, weekRangeLabel } from '../src/recap/weeklySummaryMath.js'
+import { weekRangeFor, daysMetForWeek, isBlankWeek, longestDayOf, chaptersRangeLabel, weekRangeLabel, weekShareCard } from '../src/recap/weeklySummaryMath.js'
 
 let failures = 0
 function check(label, actual, expected) {
@@ -53,6 +53,20 @@ check('chaptersRangeLabel: vazio', chaptersRangeLabel([], 'pt'), '')
 check('weekRangeLabel pt: mesmo mês', weekRangeLabel('2025-08-25', '2025-08-31', 'pt'), '25 a 31 de agosto')
 check('weekRangeLabel en: mesmo mês', weekRangeLabel('2025-08-25', '2025-08-31', 'en'), '25–31 August')
 check('weekRangeLabel pt: vira o mês', weekRangeLabel('2025-12-29', '2026-01-04', 'pt'), '29 de dez. a 4 de jan.')
+
+
+// Cartão de compartilhar a semana.
+const Lw = (k, v) => ({ daysMetSuffix: 'dias cumpridos', cardWithGod: 'com Deus', chaptersLabel: 'capítulos', chaptersLabelOne: 'capítulo', pageTitle: 'Sua semana', cardReadLine: `Li ${v?.chapters}.` })[k]
+const semana = { daysMet: [true, true, false, true, false, false, false], stepSeconds: { prayer: 300, reading: 1200, reflection: 420 }, chapters }
+const marcados = [true, true, true, true, true, false, false]
+const cartao = weekShareCard({ summary: semana, weeklyDays: marcados, chaptersLabel: 'Gênesis 38 a 41', theme: 'Sua semana foi sobre confiar em Deus na espera. Você leu muito.', rangeLabel: '25 a 31 de agosto', L: Lw })
+check('cartão da semana: rótulo com o período', cartao.month, 'Sua semana · 25 a 31 de agosto')
+check('cartão da semana: título é a primeira frase do tema', cartao.title, 'Sua semana foi sobre confiar em Deus na espera.')
+check('cartão da semana: números (dias marcados, minutos, capítulos)', cartao.tiles.map(t => `${t.num}${t.unit ?? ''}`), ['3/5', '32min', '3'])
+check('cartão da semana: os capítulos embaixo', cartao.next, 'Li Gênesis 38 a 41.')
+const semTema = weekShareCard({ summary: semana, weeklyDays: marcados, chaptersLabel: 'Gênesis 38 a 41', theme: null, rangeLabel: 'x', L: Lw })
+check('cartão da semana sem resumo escrito: título com os capítulos', [semTema.title, semTema.next], ['Li Gênesis 38 a 41.', null])
+check('cartão da semana: nada de notas nem pedidos', JSON.stringify(cartao).includes('nota') || JSON.stringify(cartao).includes('pedido'), false)
 
 if (failures > 0) {
   console.error(`\n${failures} teste(s) falharam.`)

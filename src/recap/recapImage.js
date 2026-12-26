@@ -154,9 +154,9 @@ export async function renderRecapImage({ month, title, tiles, verse, next }) {
   return new Promise(resolve => canvas.toBlob(blob => resolve(blob), 'image/png'))
 }
 
-export async function shareRecapImage(blob, { title, text }) {
+export async function shareRecapImage(blob, { title, text, fileName = 'seu-mes.png' }) {
   if (!blob) return false
-  const file = new File([blob], 'seu-mes.png', { type: 'image/png' })
+  const file = new File([blob], fileName, { type: 'image/png' })
   if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title, text }); return true } catch { return false }
   }
