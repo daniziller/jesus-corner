@@ -50,8 +50,10 @@ function paintPaper(ctx) {
 }
 
 // tiles: [{ num, unit?, label, accent? }]; verse: { label, text, ref } | null;
-// next: frase do próximo livro | null. Tudo já traduzido por quem chama.
-export async function renderRecapImage({ month, title, tiles, verse, next }) {
+// next: frase (ou lista de frases) do pé do conteúdo | null; days: { labels,
+// state: 'done'|'missed'|'off' } e steps: [{ label, minutes }] só no cartão
+// da semana. Tudo já traduzido por quem chama.
+export async function renderRecapImage({ month, title, tiles, verse, next, days = null, steps = [] }) {
   if (typeof document === 'undefined') return null
   try { await Promise.all([document.fonts?.load?.('500 60px Manrope'), document.fonts?.load?.('800 60px Manrope')]) } catch { /* segue com fallback */ }
   const font = (weight, size) => `${weight} ${size}px Manrope, system-ui, sans-serif`
@@ -77,6 +79,31 @@ export async function renderRecapImage({ month, title, tiles, verse, next }) {
   ctx.textAlign = 'left'
   y += 50
 
+  // Os 7 dias da semana (só no cartão da semana): cumprido em laranja,
+  // marcado e não cumprido com o contorno, fora da meta em cinza claro.
+  if (days) {
+    const h = 176
+    roundRect(ctx, PAD, y, inner, h, 36); ctx.fillStyle = '#FFFFFF'; ctx.fill()
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(26,23,20,.07)'; ctx.stroke()
+    const cell = inner / 7, r = 30
+    days.labels.forEach((lab, i) => {
+      const cx = PAD + cell * i + cell / 2, cy = y + 34 + r
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2)
+      const stt = days.state[i]
+      if (stt === 'done') { ctx.fillStyle = ACCENT; ctx.fill() }
+      else if (stt === 'missed') { ctx.lineWidth = 4; ctx.strokeStyle = ACCENT; ctx.stroke() }
+      else { ctx.fillStyle = 'rgba(26,23,20,.07)'; ctx.fill() }
+      if (stt === 'done') {
+        ctx.lineWidth = 6; ctx.strokeStyle = '#FFFFFF'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+        ctx.beginPath(); ctx.moveTo(cx - 12, cy + 1); ctx.lineTo(cx - 3, cy + 10); ctx.lineTo(cx + 13, cy - 9); ctx.stroke()
+      }
+      ctx.textAlign = 'center'; ctx.font = font(700, 24); ctx.fillStyle = stt === 'off' ? 'rgba(26,23,20,.35)' : INK
+      ctx.fillText(lab, cx, cy + r + 18)
+      ctx.textAlign = 'left'
+    })
+    y += h + 22
+  }
+
   // Os números, dois por linha; o último sozinho ocupa a linha inteira.
   if (tiles.length) {
     const gap = 22, th = 210
@@ -98,7 +125,25 @@ export async function renderRecapImage({ month, title, tiles, verse, next }) {
       ctx.font = font(600, 30); ctx.fillStyle = tile.accent ? 'rgba(255,255,255,.9)' : SOFT
       ctx.fillText(tile.label, x + 42, ty + 36 + 88 + 20)
     })
-    y += Math.ceil(tiles.length / 2) * (th + gap) + 40
+    y += Math.ceil(tiles.length / 2) * (th + gap) + (steps.length ? 0 : 40)
+  }
+
+  // A barra dos passos (só no cartão da semana), como no "meu dia".
+  if (steps.length) {
+    const pad = 38, h = 164
+    roundRect(ctx, PAD, y, inner, h, 36); ctx.fillStyle = '#FFFFFF'; ctx.fill()
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(26,23,20,.07)'; ctx.stroke()
+    const barW = inner - pad * 2, gap = 8
+    const sum = steps.reduce((a, b) => a + b.minutes, 0)
+    let bx = PAD + pad
+    steps.forEach(stp => {
+      const w = (barW - gap * (steps.length - 1)) * (stp.minutes / sum)
+      roundRect(ctx, bx, y + 30, w, 12, 6); ctx.fillStyle = ACCENT; ctx.fill()
+      ctx.font = font(800, 27); ctx.fillStyle = INK; ctx.fillText(stp.label, bx, y + 64)
+      ctx.font = font(600, 25); ctx.fillStyle = SOFT; ctx.fillText(`${stp.minutes} min`, bx, y + 102)
+      bx += w + gap
+    })
+    y += h + 40
   }
 
   // O versículo mais marcado: rótulo, texto centrado entre aspas e a
@@ -120,9 +165,10 @@ export async function renderRecapImage({ month, title, tiles, verse, next }) {
     ctx.textAlign = 'left'
   }
 
-  if (next) {
+  const nextLines = (Array.isArray(next) ? next : [next]).filter(Boolean)
+  if (nextLines.length) {
     ctx.textAlign = 'center'; ctx.font = font(500, 32); ctx.fillStyle = SOFT
-    for (const line of wrap(ctx, next, inner)) { ctx.fillText(line, W / 2, y); y += 44 }
+    for (const text of nextLines) for (const line of wrap(ctx, text, inner)) { ctx.fillText(line, W / 2, y); y += 44 }
     ctx.textAlign = 'left'
   }
   const used = y

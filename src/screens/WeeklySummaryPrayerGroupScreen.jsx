@@ -13,6 +13,7 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { weekRangeLabel, chaptersRangeLabel, weekShareCard } from '../recap/weeklySummaryMath'
 import { renderRecapImage, shareRecapImage } from '../recap/recapImage'
+import { WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
 
 const FONT = 'var(--font-bento)'
 
@@ -42,7 +43,7 @@ export default function WeeklySummaryPrayerGroupScreen({ session, weeklyDays, su
       : L('shareMessagePlain', { chapters: chaptersLabel || '—' })
     // O cartão (mesma identidade dos outros cartões de compartilhar): tema,
     // capítulos e os números da semana — sem notas, pedidos nem nomes.
-    const card = weekShareCard({ summary: current, weeklyDays, chaptersLabel, theme: written?.openingParagraph, rangeLabel: weekRangeLabel(current.startKey, current.endKey, lang), L })
+    const card = weekShareCard({ summary: current, weeklyDays, chaptersLabel, theme: written?.openingParagraph, rangeLabel: weekRangeLabel(current.startKey, current.endKey, lang), dayLabels: WEEKDAY_ABBR3[lang] ?? WEEKDAY_ABBR3.pt, L })
     const blob = await renderRecapImage(card).catch(() => null)
     if (blob) await shareRecapImage(blob, { title: L('pageTitle'), text, fileName: 'minha-semana.png' })
     else await copyText(text)
