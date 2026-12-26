@@ -255,7 +255,7 @@ export default function HomeScreen({
     setSharingVerse(true)
     try {
       const blob = await renderVerseShareImage({
-        text: verseData.text, ref: verseData.ref, version: verseData.version, brandText: "Jesus' Corner",
+        text: verseData.text, ref: verseData.ref, version: verseData.version, label: L('verseOfDay'),
       }).catch(err => { console.error('Failed to render verse share image', err); return null })
       await shareVerseImage(blob, { title: L('verseOfDay'), text: `"${verseData.text}" — ${verseData.ref}` })
     } finally {
