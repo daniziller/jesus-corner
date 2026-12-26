@@ -40,6 +40,7 @@
 //      tela=reflexao — a reflexão com perguntas (S4), com as perguntas na memória. &pergunta=1|2|3 (a pergunta aberta)
 //      · &perguntas=ok|erro|carregando|limite (a geração) · &trecho=marcado|lido|nenhum (o cartão areia)
 //      · &feitos=prayer,reading (com um passo faltando, "Terminar a reflexão") · &dia=estudo|um · &metodo=livre (37b, sem mudança)
+//      · &lido=João:3 (outro trecho; com o estudo do capítulo aberto hoje, a 2ª pergunta vem dele)
 //      · &aplicacao=ontem|nenhuma (com frase já fixada no Início, terminar pergunta se troca)
 //      tela=dia — o dia concluído (S5), com os tempos de hoje semeados. &tempo=32|1|0 (minutos reais: 10 + 17 + 5,
 //      um minuto só, ou nenhum registrado) · &frase=nao (sem frase escrita hoje) · &dia=estudo (oração, estudo e
@@ -568,7 +569,7 @@ function ReflexaoPreview() {
   return (
     <ReflectionScreen
       session={s} authUser={authUser} stepMinutes={{ prayer: 10, reading: 15, study: 15, reflection: 5 }}
-      lastReadChapterInfo={trecho === 'nenhum' ? null : { book: 'Gênesis', bookEn: 'Genesis', chStart: 41, chEnd: 41 }}
+      lastReadChapterInfo={trecho === 'nenhum' ? null : params.get('lido') ? { book: params.get('lido').split(':')[0], chStart: Number(params.get('lido').split(':')[1]), chEnd: Number(params.get('lido').split(':')[1]) } : { book: 'Gênesis', bookEn: 'Genesis', chStart: 41, chEnd: 41 }}
       initialQuestion={Math.min(3, Math.max(1, Number(params.get('pergunta')) || 1)) - 1} questionsApi={perguntasDePreview}
       onReflectionCompleted={() => alert('reflexão terminada → dia concluído (ou o passo que falta)')}
       onApplicationChanged={() => console.log('[preview] a frase fixada no Início mudou')}

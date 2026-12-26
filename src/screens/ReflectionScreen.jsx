@@ -32,7 +32,11 @@ import { useStepClockInPlan } from '../timer/useStepClockInPlan'
 import { resolveMinutes, stepName } from '../meuPlano/meuPlanoMath'
 import { bookNameFor } from '../utils/progress'
 import { dayBarSegments, dayBarAria, stepSubtitle } from '../passos/passosMath'
-import { reflectionQuestions, reflectionView, passageCard, combineQaText } from '../passos/reflexaoMath'
+import { reflectionQuestions, reflectionView, passageCard, combineQaText, withStudyQuestion } from '../passos/reflexaoMath'
+import { chaptersStudiedToday } from '../original/chapterStudyToday'
+import { fetchChapterStudy } from '../original/originalStore'
+import { bookIndexFor } from '../original/originalMath'
+import { studyFor, studiedChapterIn } from '../original/chapterStudyMath'
 import { useKeyboardInset } from '../passos/useKeyboardInset'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
@@ -129,6 +133,7 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
 
   // ── As duas perguntas geradas ───────────────────────────────────────
   const [questions, setQuestions] = useState(null)
+  const [fromStudyIndex, setFromStudyIndex] = useState(-1)
   const [questionsError, setQuestionsError] = useState('')
   const [q1Text, setQ1Text] = useState('')
   const [q2Text, setQ2Text] = useState('')
@@ -154,7 +159,22 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     let cancelled = false
     setQuestionsError('')
     setQuestions(null)
-    fetchPair().then(pair => { if (!cancelled) setQuestions(pair) }).catch(err => { if (!cancelled) setQuestionsError(questionsErrorText(err)) })
+    setFromStudyIndex(-1)
+    // Estudo do capítulo aberto hoje neste trecho: a pergunta dele entra
+    // como a segunda (ver withStudyQuestion).
+    const studied = studiedChapterIn(chaptersStudiedToday(), lastReadChapterInfo.book, lastReadChapterInfo.chStart, lastReadChapterInfo.chEnd)
+    const idx = studied ? bookIndexFor(lastReadChapterInfo.book) : -1
+    const studyQ = idx >= 0
+      ? fetchChapterStudy(idx).then(data => studyFor(data, studied, lang)?.leituras?.pergunta ?? null).catch(() => null)
+      : Promise.resolve(null)
+    Promise.all([fetchPair(), studyQ])
+      .then(([pair, q]) => {
+        if (cancelled) return
+        const merged = withStudyQuestion(pair, q)
+        setQuestions(merged.questions)
+        setFromStudyIndex(merged.fromStudyIndex)
+      })
+      .catch(err => { if (!cancelled) setQuestionsError(questionsErrorText(err)) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [withQuestions, hasChapter, lastReadChapterInfo?.book, lastReadChapterInfo?.chStart, lastReadChapterInfo?.chEnd])
@@ -170,7 +190,7 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   }, [email])
 
   // ── Uma pergunta por vez (S4) ───────────────────────────────────────
-  const list = reflectionQuestions(questions, L('question3Fixed'))
+  const list = reflectionQuestions(questions, L('question3Fixed'), fromStudyIndex)
   const answers = questions ? [q1Text, q2Text, q3Text] : [q3Text]
   const [current, setCurrent] = useState(initialQuestion)
   // Enquanto as perguntas geradas não chegam, a tela espera na primeira.
@@ -194,6 +214,7 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     try {
       const pair = await fetchPair()
       setQuestions(prev => prev.map((q, i) => (i === idx ? (pair[idx] ?? pair[0]) : q)))
+      if (idx === fromStudyIndex) setFromStudyIndex(-1)
       qaTouchedRef.current = true
       if (idx === 0) setQ1Text('')
       else setQ2Text('')

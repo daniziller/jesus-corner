@@ -30,6 +30,9 @@ import { getGroupMarks, getGroupMarksVisible, setGroupMarksVisible } from '../gr
 import NotaDeVersiculoScreen from './NotaDeVersiculoScreen'
 import OriginalWordsSheet from './OriginalWordsSheet'
 import ChapterStudySheet from './ChapterStudySheet'
+import { fetchChapterStudy } from '../original/originalStore'
+import { bookIndexFor } from '../original/originalMath'
+import { studyFor, studyTeaser } from '../original/chapterStudyMath'
 import { usePassageNav } from '../original/PassageNavContext'
 import { passageReadTarget } from '../original/passageMath'
 import { ROUTINE_STEP_COLORS } from '../utils/routineColors'
@@ -782,6 +785,20 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const [recallOpen, setRecallOpen] = useState(false)
   // Estudo do capítulo (ChapterStudySheet): conteúdo fixo, para todos.
   const [studyOpen, setStudyOpen] = useState(false)
+  // O convite "Entender este capítulo" no fim do texto: a primeira frase do
+  // contexto e a pergunta do estudo, para quem acabou de ler.
+  const [teaser, setTeaser] = useState(null)
+  const teaserBook = heroSession?.type !== 'reflection' && hasPremium ? heroSession?.book : null
+  const teaserChapter = heroSession?.chStart
+  useEffect(() => {
+    setTeaser(null)
+    if (!teaserBook || !teaserChapter) return undefined
+    const idx = bookIndexFor(teaserBook)
+    if (idx == null || idx < 0) return undefined
+    let alive = true
+    fetchChapterStudy(idx).then(data => { if (alive) setTeaser(studyTeaser(studyFor(data, teaserChapter, lang))) }).catch(() => {})
+    return () => { alive = false }
+  }, [teaserBook, teaserChapter, lang])
   // "Ler este capítulo" na passagem aberta pelo estudo ou pelo "No
   // original": fecha a folha e abre a leitura naquele capítulo, com o
   // versículo em foco (openBiblePassage do App, via PassageNavContext).
@@ -1206,6 +1223,23 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
               chapterLabelFor={freeReading ? ch => chapterLabel(heroSession.book, ch, lang) : undefined}
             />
           </div>
+        </div>
+      )}
+
+      {/* Entender este capítulo — logo depois do texto, o convite para o
+          estudo do capítulo (conteúdo fixo, sem custo). Abrir o estudo leva
+          a pergunta dele para a Reflexão de hoje. */}
+      {teaser && (mode !== 'browse' || expandedChapterId != null) && (
+        <div style={{ padding: '4px 20px 8px' }}>
+          <button type="button" style={styles.teaserCard} onClick={() => setStudyOpen(true)}>
+            <span style={styles.teaserLabel}>{t('reading.teaserLabel', undefined, lang)}</span>
+            {teaser.intro && <span style={styles.teaserIntro}>{teaser.intro}</span>}
+            {teaser.question && <span style={styles.teaserQuestion}>{t('reading.teaserQuestion', { q: teaser.question }, lang)}</span>}
+            <span style={styles.teaserCta}>
+              <span>{t('reading.teaserCta', undefined, lang)}</span>
+              <AppIcon name="ChevronRight" size={15} strokeWidth={2.4} color="var(--bento-accent)" />
+            </span>
+          </button>
         </div>
       )}
 
@@ -2970,6 +3004,14 @@ const styles = {
     background: 'var(--bento-card)', padding: '0 16px', cursor: 'pointer',
     fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 700, color: 'var(--bento-t2)', textAlign: 'left',
   },
+  teaserCard: {
+    width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8, borderRadius: 22, border: 'none',
+    background: 'var(--bento-card)', padding: '18px 18px 16px', cursor: 'pointer', textAlign: 'left', boxSizing: 'border-box',
+  },
+  teaserLabel: { fontFamily: 'var(--font-bento)', fontSize: 10, fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--bento-accent)' },
+  teaserIntro: { fontFamily: 'var(--font-bento)', fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-ink)' },
+  teaserQuestion: { fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 700, lineHeight: 1.45, color: 'var(--bento-t2)' },
+  teaserCta: { display: 'flex', alignItems: 'center', gap: 4, marginTop: 2, fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 800, color: 'var(--bento-accent)' },
   recallBtnDiamond: { width: 8, height: 8, background: 'var(--bento-accent)', transform: 'rotate(45deg)', borderRadius: 2, flexShrink: 0 },
   recallErrorText: { fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-t3)' },
 

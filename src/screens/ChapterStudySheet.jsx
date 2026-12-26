@@ -17,6 +17,7 @@ import { studyFor, observeRef, chaptersWithStudy } from '../original/chapterStud
 import { pushPassage, popPassage } from '../original/passageMath'
 import { VERSES_PER_CHAPTER } from '../data/versiculosPorCapitulo'
 import PassageLayer from './PassageLayer'
+import { markChapterStudied } from '../original/chapterStudyToday'
 
 export default function ChapterStudySheet({ lang, book, chStart, chEnd, versionId, onClose, onReadChapter }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
@@ -38,6 +39,12 @@ export default function ChapterStudySheet({ lang, book, chStart, chEnd, versionI
   const study = state.data ? studyFor(state.data, chapter, lang) : null
   const verseCount = VERSES_PER_CHAPTER[bookNameAt(bookIndex, 'pt')]?.[chapter - 1]
   const readings = study?.leituras
+  // Abrir o estudo de um capítulo fica guardado por hoje: a Reflexão do
+  // dia traz a pergunta dele (ver chapterStudyToday.js).
+  const hasStudy = !!study
+  useEffect(() => {
+    if (hasStudy) markChapterStudied(bookNameAt(bookIndex, 'pt'), chapter)
+  }, [hasStudy, bookIndex, chapter])
 
   return createPortal(
     <div className="folha-veu" style={styles.backdrop} onClick={onClose}>
