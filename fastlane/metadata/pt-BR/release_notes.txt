@@ -1,6 +1,6 @@
 Novidades nesta versão:
-• Leitura em grupo: o moderador define a meta e o que ler, e cada pessoa acompanha o próprio progresso.
-• Meta de leitura por tempo: escolha quantos minutos por dia e em quais dias, e o app mostra quando você termina.
-• Botão "Tempo de hoje" para começar a leitura do dia mais rápido.
-• Tutorial de primeiro uso e um começo mais simples.
-• Perfil reorganizado e várias melhorias de estabilidade.
+• Um começo mais rápido: menos perguntas antes de você começar a ler.
+• Tempo de leitura mais claro: os minutos do plano são uma média, porque cada dia termina no fim de um capítulo ou de um livro.
+• O modo mãos-livres agora lê exatamente a leitura do dia.
+• Logo atualizado em todo o app.
+• Melhorias de estabilidade.
