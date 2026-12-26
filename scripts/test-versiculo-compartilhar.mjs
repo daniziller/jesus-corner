@@ -23,5 +23,14 @@ check('rótulo só quando vem por parâmetro', /if \(label\)/.test(img), true)
 check('a Home manda o rótulo traduzido', home.includes("label: L('verseOfDay')"), true)
 check('o estudo não manda rótulo', /renderVerseShareImage\([^)]*label/.test(estudo), false)
 
+// Cartão de compartilhar da leitura: os três estilos da identidade.
+const leitura = src('src/bible/verseCardImage.js')
+const tela = src('src/screens/ReadingBlockView.jsx')
+const tr = src('src/i18n/translations.js')
+check('leitura: estilos laranja, claro e escuro', /VERSE_CARD_STYLES = \['orange', 'paper', 'dark'\]/.test(leitura), true)
+check('leitura: começa no laranja', tela.includes("useState('orange')"), true)
+check('leitura: @ do perfil certo no pé', [leitura.includes('INSTAGRAM_HANDLE.toUpperCase()'), leitura.includes("'@jesuscorner'")], [true, false])
+check('leitura: nome dos estilos para leitor de tela nos dois idiomas', ['orange', 'paper', 'dark'].map(id => (tr.match(new RegExp(`shareStyle_${id}:`, 'g')) || []).length), [2, 2, 2])
+
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')
