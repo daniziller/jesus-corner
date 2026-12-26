@@ -4,7 +4,9 @@
 // existe — nunca no lugar dela (App.jsx decide quando). Sem confete, sem
 // emoji, sem som: a medalha em 168px com dois anéis suaves, o nome, a
 // frase com o fato e a escada da família.
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import AppIcon from '../icons/AppIcon'
+import { renderAchievementImage, shareAchievementImage } from '../gamification/achievementImage'
 import Medalha from '../components/gamificacao/Medalha'
 import { familyById, parseAchievementId, blockAchievementId, BLOCK_ACHIEVEMENTS, degrauName, blockLabel } from '../data/achievements'
 import { GAMIFICATION_BLOCKS, blockById } from '../data/gamificationBlocks'
@@ -32,6 +34,7 @@ export default function NovaConquistaScreen({ celebration, data, userName, onCon
       const ultimo = [...bloco.livros].map(l => l.nome).sort((a, b) => ((dates[a] ?? '') < (dates[b] ?? '') ? 1 : -1))[0]
       return {
         medal: <Medalha bloco={parsed.blocoId} size={168} ganha sobreEscuro />,
+        shareMedal: <Medalha bloco={parsed.blocoId} size={420} ganha />,
         nome: blockLabel(parsed.blocoId, lang),
         phrase: blockCelebrationPhrase(parsed.blocoId, { nome: userName, ultimoLivro: dates[ultimo] ? ultimo : null }, lang),
         cardLabel: C('blocksCard', { n: earnedBlocks }),
@@ -52,6 +55,7 @@ export default function NovaConquistaScreen({ celebration, data, userName, onCon
     }
     return {
       medal: <Medalha familia={fam.id} degrau={parsed.degrau} size={168} ganha sobreEscuro />,
+      shareMedal: <Medalha familia={fam.id} degrau={parsed.degrau} size={420} ganha />,
       nome: degrauName(fam.id, degrau.degrau, lang),
       phrase: familyCelebrationPhrase(fam.id, { nome: userName, value, sinceMonth }, lang),
       cardLabel: degrauCount(fam.id, parsed.degrau, lang),
@@ -69,8 +73,27 @@ export default function NovaConquistaScreen({ celebration, data, userName, onCon
     }
   }, [celebration.id, data, userName, sinceMonth]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Compartilhar: a imagem usa a mesma medalha, na versão sobre fundo
+  // claro, desenhada escondida aqui e copiada para o cartão.
+  const shareMedalRef = useRef(null)
+  const [sharing, setSharing] = useState(false)
+  async function handleShare() {
+    if (sharing) return
+    setSharing(true)
+    try {
+      const blob = await renderAchievementImage({
+        kicker: C('newAchievement'), title: view.nome, phrase: view.phrase, highlight: view.cardLabel,
+        medalSvg: shareMedalRef.current?.querySelector('svg') ?? null,
+      }).catch(() => null)
+      await shareAchievementImage(blob, { title: view.nome, text: `${view.nome} — ${view.phrase}` })
+    } finally {
+      setSharing(false)
+    }
+  }
+
   return (
     <div style={s.screen}>
+      <div ref={shareMedalRef} aria-hidden="true" style={s.hidden}>{view.shareMedal}</div>
       <div style={s.content}>
         <p style={s.kicker}>{C('newAchievement')}</p>
         <div style={s.medalWrap}>{view.medal}</div>
@@ -95,6 +118,10 @@ export default function NovaConquistaScreen({ celebration, data, userName, onCon
 
       <div style={s.footer}>
         <button type="button" style={s.primary} onClick={onContinue}>{C('continue')}</button>
+        <button type="button" style={s.secondary} onClick={handleShare} disabled={sharing}>
+          <AppIcon name="Share2" size={16} strokeWidth={2.2} color="#fff" />
+          <span>{C('shareAchievement')}</span>
+        </button>
         <button type="button" style={s.secondary} onClick={onOpenConquistas}>{C('seeMine')}</button>
       </div>
     </div>
@@ -117,5 +144,6 @@ const s = {
   ladderLabel: { fontFamily: FONT, fontSize: 11, fontWeight: 700, margin: 0, whiteSpace: 'nowrap' },
   footer: { flex: 'none', display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 24 },
   primary: { height: 52, borderRadius: 17, border: 'none', background: 'var(--bento-accent)', fontFamily: FONT, fontSize: 15, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
-  secondary: { height: 48, borderRadius: 16, border: 'none', background: 'rgba(255,255,255,.08)', fontFamily: FONT, fontSize: 14, fontWeight: 700, color: '#fff', cursor: 'pointer' },
+  secondary: { height: 48, borderRadius: 16, border: 'none', background: 'rgba(255,255,255,.08)', fontFamily: FONT, fontSize: 14, fontWeight: 700, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  hidden: { position: 'absolute', width: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' },
 }
