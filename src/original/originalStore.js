@@ -23,6 +23,12 @@ export async function fetchOriginalWords(bookIndex, chapter, verse) {
   return book?.[String(chapter)]?.[String(verse)] ?? []
 }
 
+// O livro inteiro no original (todas as palavras de todos os versículos)
+// — o resumo do estudo escolhe uma palavra por dia.
+export function fetchOriginalBook(bookIndex) {
+  return fetchJson(`/bible-original/${slugify(BOOKS_PT[bookIndex])}.json`)
+}
+
 export function fetchLexicon(bookIndex, lang) {
   const name = languagePrefix(bookIndex) === 'H' ? 'hebraico' : 'grego'
   return fetchJson(`/bible-original/lexico-${name}-${lang === 'en' ? 'en' : 'pt'}.json`)

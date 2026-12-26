@@ -40,11 +40,9 @@ export function chapterGrounding(contextBook, chStart, chEnd, lang = 'pt') {
   return { text, sources }
 }
 
-// "G25" / "g0025" / "G0025" → "G0025" (o formato dos arquivos).
-export function normStrong(s) {
-  const m = String(s ?? '').trim().match(/^([GHgh])0*(\d{1,5})$/)
-  return m ? `${m[1].toUpperCase()}${m[2].padStart(4, '0')}` : null
-}
+import { normStrong } from '../../src/studies/strongNumber.js'
+
+export { normStrong }
 
 // As palavras do trecho que valem como "palavra do dia": primeiro as que
 // têm explicação no nosso dicionário, depois as de conteúdo (verbo,
