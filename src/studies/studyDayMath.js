@@ -25,3 +25,42 @@ export function nextGuidedIdxAfterStudy(steps, idx, done) {
   }
   return -1
 }
+
+// "Entender o trecho" no dia do estudo: o contexto do primeiro capítulo
+// do dia que tem estudo, a pergunta das formas de entender (do primeiro
+// capítulo que tiver uma) e os comentários clássicos usados. Sem estudo
+// para nenhum capítulo do dia → null. `fns` recebe studyFor e
+// chaptersWithStudy (chapterStudyMath.js), para continuar puro e testável.
+export function studyDayUnderstanding(bookData, chStart, chEnd, lang, { studyFor, chaptersWithStudy }) {
+  if (!bookData) return null
+  const chapters = chaptersWithStudy(bookData, chStart, chEnd ?? chStart)
+  if (!chapters.length) return null
+  const studies = chapters.map(c => studyFor(bookData, c, lang)).filter(Boolean)
+  if (!studies.length) return null
+  const withReadings = studies.find(st => st.leituras?.pergunta && st.leituras?.visoes?.length)
+  const sources = []
+  for (const st of studies) for (const name of st.sources ?? []) if (!sources.includes(name)) sources.push(name)
+  return {
+    context: studies[0].contexto ?? null,
+    readingsQuestion: withReadings?.leituras.pergunta ?? null,
+    readingsCount: withReadings?.leituras.visoes.length ?? 0,
+    sources,
+  }
+}
+
+// A palavra do dia como aparece no cartão: o verbete do NOSSO dicionário
+// (lema, transliteração, sentido, explicação, quantas vezes aparece) e a
+// frase da IA sobre o porquê. Sem o verbete ainda (dicionário carregando),
+// mostra a palavra como está no texto.
+export function keyWordView(keyWord, lexicon) {
+  if (!keyWord?.strong) return null
+  const e = lexicon?.[keyWord.strong]
+  return {
+    lemma: e?.[0] ?? keyWord.word,
+    translit: e?.[1] ?? keyWord.translit,
+    gloss: e?.[2] ?? null,
+    explanation: e?.[6] ?? null,
+    count: e?.[3] ?? 0,
+    why: keyWord.why ?? null,
+  }
+}

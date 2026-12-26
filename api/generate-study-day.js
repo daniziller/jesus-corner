@@ -23,7 +23,10 @@ import { BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
 // Busca do texto com prazo de 10 s (api/_lib/bibleText.js) — a cópia local
 // daqui não tinha prazo e uma falha de rede virava exceção sem resposta.
-import { fetchBookChapters } from './_lib/bibleText.js'
+import { fetchBookChapters, fetchAppJson } from './_lib/bibleText.js'
+import { chapterGrounding, keyWordCandidates, candidatesPromptList, verifyKeyWord } from './_lib/studyGrounding.js'
+import { slugify } from '../src/utils/slugify.js'
+import { bookIndexFor, languagePrefix } from '../src/original/originalMath.js'
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY
@@ -83,9 +86,23 @@ export default async function handler(req, res) {
     .filter(Boolean).join(' ')
   if (!chapterText) return res.status(400).json({ error: 'invalid_passage' })
 
+  // Apoio fixo (sem custo): o estudo do capítulo como base do ensino e as
+  // palavras do original para a palavra do dia. Faltou algum arquivo, o
+  // dia sai como antes, sem esse apoio.
+  const slug = slugify(book)
+  // Antigo Testamento → hebraico; Novo → grego.
+  const isOT = languagePrefix(bookIndexFor(book)) === 'H'
+  const [contextBook, originalBook, lexicon] = await Promise.all([
+    fetchAppJson(`/bible-context/${slug}.json`),
+    fetchAppJson(`/bible-original/${slug}.json`),
+    fetchAppJson(`/bible-original/lexico-${isOT ? 'hebraico' : 'grego'}-${cleanLang}.json`),
+  ])
+  const { text: grounding, sources } = chapterGrounding(contextBook, startNum, endNum, cleanLang)
+  const candidates = originalBook && lexicon ? keyWordCandidates(originalBook, lexicon, startNum, endNum) : []
+
   let raw
   try {
-    raw = await meterAi(userData.user.id, 'dia-de-estudo', () => generateStudyDayContent({ book, chStart: startNum, chEnd: endNum, chapterText, scope: cleanScope, lang: cleanLang }))
+    raw = await meterAi(userData.user.id, 'dia-de-estudo', () => generateStudyDayContent({ book, chStart: startNum, chEnd: endNum, chapterText, scope: cleanScope, lang: cleanLang, grounding, sources, wordList: candidatesPromptList(candidates) }))
   } catch (err) {
     console.error('[generate-study-day] AI call failed:', err.message)
     return aiFailureResponse(res, err)
@@ -110,6 +127,9 @@ export default async function handler(req, res) {
     anchorVerse: { chapter: anchorChapter, verse: raw.anchorVerse, text: anchorText },
     question: raw.question,
   }
+  if (grounding && sources.length) dayContent.teaching.sources = sources
+  const keyWord = candidates.length ? verifyKeyWord(raw, originalBook, candidates) : null
+  if (keyWord) dayContent.keyWord = keyWord
 
   return res.status(200).json({ ok: true, day: dayContent })
 }

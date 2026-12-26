@@ -679,10 +679,25 @@ const StudyDayContentSchema = z.object({
   anchorChapter: z.number().int().describe('O capítulo do versículo-âncora, tirado da marcação [capítulo:versículo] que vem antes dele no texto fornecido.'),
   anchorVerse: z.number().int().describe('O número de UM versículo dentro da faixa lida — o que melhor resume o trecho pro tema do estudo, tirado da marcação [capítulo:versículo] que vem antes dele no texto. Só o número, o texto vem do original depois.'),
   question: z.string().describe('Uma pergunta pessoal (uma frase, no idioma pedido, respondível em algumas frases, nunca genérica) que ajude a pessoa a aplicar esse trecho especificamente à vida dela, ligada ao tema do estudo — pergunta de diário, não um ensaio.'),
+  // Palavra do dia no original: a IA só ESCOLHE da lista dada; o endpoint
+  // confere que a palavra está no versículo (studyGrounding.js) e o
+  // sentido mostrado vem do dicionário do app, nunca daqui.
+  keyWordStrong: z.string().describe('O número (ex.: G3309 ou H0539) de UMA palavra da lista "Palavras do original" — a mais ligada ao tema do estudo neste trecho. Copie da lista. Sem lista, devolva "".'),
+  keyWordChapter: z.number().int().describe('O capítulo onde essa palavra aparece no trecho (o que vem entre parênteses na lista, ou outro em que ela apareça). Sem lista, 0.'),
+  keyWordVerse: z.number().int().describe('O versículo onde essa palavra aparece no trecho. Sem lista, 0.'),
+  keyWordWhy: z.string().describe('Uma frase curta (no idioma pedido) dizendo por que essa palavra ajuda a entender o tema neste trecho — sem inventar sentidos que não estejam na lista. Sem lista, "".'),
 })
 
-export async function generateStudyDayContent({ book, chStart, chEnd, chapterText, scope, lang }) {
+export async function generateStudyDayContent({ book, chStart, chEnd, chapterText, scope, lang, grounding = '', sources = [], wordList = '' }) {
   const range = chStart === chEnd ? `${chStart}` : `${chStart}–${chEnd}`
+  // Base fixa (estudo do capítulo, de comentários clássicos de domínio
+  // público) e a lista de palavras do original — ver studyGrounding.js.
+  const groundingBlock = grounding
+    ? `\n\nBase de referência para o ensino (resumo de comentários clássicos de domínio público${sources.length ? `: ${sources.join(', ')}` : ''}):\n${grounding}\n\nUse essa base: o ensino não pode contradizê-la. Se o trecho tiver um ponto em que cristãos entendem de formas diferentes, diga isso com respeito, em uma frase, sem escolher um lado. Só cite autores dessa lista, e só se ajudar.`
+    : ''
+  const wordsBlock = wordList
+    ? `\n\nPalavras do original (hebraico ou grego) que aparecem neste trecho — número, transliteração, sentido e onde aparece:\n${wordList}\n\nEscolha UMA delas como a palavra do dia (keyWordStrong, keyWordChapter, keyWordVerse, keyWordWhy).`
+    : ''
   const { output } = await generateText({
     model: MODEL,
     ...deadline(AI_CALL_TIMEOUT_MS.generateStudyDayContent),
@@ -692,9 +707,9 @@ export async function generateStudyDayContent({ book, chStart, chEnd, chapterTex
 Texto de ${book} ${range} — a passagem de hoje dentro desse estudo (cada versículo vem precedido da marcação [capítulo:versículo]):
 "${chapterText}"
 
-Escreva o ensino do dia (dois parágrafos) e escolha o versículo-âncora e a pergunta pessoal do dia, todos ligados ao tema do estudo acima, não só ao trecho isoladamente. O versículo-âncora (anchorChapter e anchorVerse) tem que ser um dos marcados no texto acima — copie os números da marcação, não cite de memória. Não escreva as marcações no ensino.
+Escreva o ensino do dia (dois parágrafos) e escolha o versículo-âncora e a pergunta pessoal do dia, todos ligados ao tema do estudo acima, não só ao trecho isoladamente. O versículo-âncora (anchorChapter e anchorVerse) tem que ser um dos marcados no texto acima — copie os números da marcação, não cite de memória. Não escreva as marcações no ensino.${groundingBlock}${wordsBlock}
 
-${buildFieldsLangInstruction(lang, 'teachingParagraph1, teachingParagraph2, question')}`,
+${buildFieldsLangInstruction(lang, 'teachingParagraph1, teachingParagraph2, question, keyWordWhy')}`,
   })
   return output
 }
