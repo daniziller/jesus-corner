@@ -1,22 +1,26 @@
-// dayCompleteImage.js — a imagem exportável do dia concluído (37c/37d,
-// pacote 36-37). Mesmo espírito de home/verseShareImage.js (canvas 2D →
-// blob PNG → navigator.share com arquivo; desenho da marca duplicado de
-// propósito, telas pequenas assim não valem o acoplamento de
-// compartilhar) — mas aqui é A MESMA função que desenha tanto o cartão
-// reduzido do editor da imagem (DayShareScreen.jsx, aberto por
-// "Compartilhar meu dia" no dia concluído — o "painel" É a imagem, não uma
-// versão à parte que depois vira imagem) quanto o arquivo final 1080×1920.
+// dayCompleteImage.js — a imagem exportável do dia concluído. A MESMA
+// função desenha o cartão reduzido do editor (DayShareScreen.jsx, aberto
+// por "Compartilhar meu dia") e o arquivo final 1080×1920: o "painel" É a
+// imagem. Segue a identidade visual do Instagram do Jesus' Corner (feita
+// pela Aurora), na versão clara dos posts: papel claro com grão, rótulo
+// pequeno em caixa alta e espaçado, texto centrado, destaque em caixa
+// laranja e, no pé, o símbolo com o @ do perfil. O cartão do versículo
+// (home/verseShareImage.js) usa a versão laranja da mesma identidade.
 import { saveBlobAsFile } from '../utils/saveFile'
 import { computeSlices, fillPath, markerAngle, point, MARKER_RADIUS, CENTER } from '../gamification/wheelGeometry.js'
 import { blockById } from '../data/gamificationBlocks.js'
 import { drawBrandSymbol } from '../brand/brandCanvas.js'
+import { INSTAGRAM_HANDLE } from '../home/verseShareImage.js'
 
 const W = 1080
 const H = 1920
 const PAD = 84
 const INK = '#1A1714'
 const ACCENT = '#F0662B'
-const HANDLE = '@jesuscorner'
+const PAPER = '#F2F0ED'
+const CARD = '#FFFFFF'
+const CARD_EDGE = 'rgba(26,23,20,.07)'
+const SOFT = 'rgba(26,23,20,.55)'
 
 const SLICES = computeSlices('livros')
 
@@ -42,12 +46,25 @@ function wrap(ctx, text, maxWidth) {
   return lines
 }
 
-// O cartão escuro (escolhido em 17/11): a data, "32 minutos com Deus.",
-// a frase do dia num cartão laranja, a roda da Bíblia com o livro de hoje
-// e, ao lado, o livro em andamento e os dias da semana, e a barra dos
-// passos com os minutos. Cada parte desligada no editor sai sem deixar
-// buraco.
-//
+function card(ctx, x, y, w, h, r) {
+  roundRect(ctx, x, y, w, h, r); ctx.fillStyle = CARD; ctx.fill()
+  ctx.lineWidth = 2; ctx.strokeStyle = CARD_EDGE; ctx.stroke()
+}
+
+// Papel claro com um grão fino, como o fundo dos posts.
+function paintPaper(ctx) {
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H)
+  try {
+    const img = ctx.getImageData(0, 0, W, H)
+    const d = img.data
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (Math.random() - 0.5) * 12
+      d[i] += n; d[i + 1] += n; d[i + 2] += n
+    }
+    ctx.putImageData(img, 0, 0)
+  } catch { /* sem grão, segue o papel liso */ }
+}
+
 // data: { dayNumber, dateLabel (já formatado), name, phrase (ou null),
 //   minutes: {prayer,reading,reflection} (segundos), totalSeconds,
 //   titleWithName/titleWithoutName (sem tempo: "Diego leu Gênesis 41
@@ -58,9 +75,8 @@ function wrap(ctx, text, maxWidth) {
 //     bookCount ("41 de 50"), sealLeft, weekValue ("1 de 4"), daysThisWeek,
 //     prayer, reading, reflection, min } }. `labels` já chega traduzida de
 //   DayShareScreen.jsx — nenhum texto fica preso em português aqui.
-// include: { phrase, times, whereInBible, name } — chips do editor.
-const CARD = 'rgba(255,255,255,.07)'
-const SOFT = 'rgba(255,255,255,.55)'
+// include: { phrase, times, whereInBible, name } — chips do editor. Cada
+// parte desligada sai sem deixar buraco.
 
 function cssColor(name, fallback) {
   try {
@@ -78,7 +94,7 @@ function drawWheel(ctx, x, y, size, { reads, currentBook, center1, center2 }) {
   ctx.translate(x, y); ctx.scale(k, k)
   for (const s of SLICES) {
     const block = blockById(s.blocoId)
-    ctx.fillStyle = cssColor(`--bloco-${s.blocoId}-tom`, block?.tom ?? '#444')
+    ctx.fillStyle = cssColor(`--bloco-${s.blocoId}-tom`, block?.tom ?? '#E8E3DC')
     ctx.fill(new Path2D(s.trail))
     const fill = fillPath(s, reads?.[s.nome] ?? 0, 'livros')
     if (fill) { ctx.fillStyle = cssColor(`--bloco-${s.blocoId}`, block?.cor ?? '#888'); ctx.fill(new Path2D(fill)) }
@@ -90,21 +106,25 @@ function drawWheel(ctx, x, y, size, { reads, currentBook, center1, center2 }) {
     ctx.fillStyle = ACCENT; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke()
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'
-  if (center1) { ctx.font = `800 46px Manrope, system-ui, sans-serif`; ctx.fillStyle = '#fff'; ctx.fillText(center1, CENTER, CENTER + 8) }
+  if (center1) { ctx.font = `800 46px Manrope, system-ui, sans-serif`; ctx.fillStyle = INK; ctx.fillText(center1, CENTER, CENTER + 8) }
   if (center2) { ctx.font = `600 15px Manrope, system-ui, sans-serif`; ctx.fillStyle = SOFT; ctx.fillText(center2, CENTER, CENTER + 32) }
   ctx.restore()
 }
 
 export async function renderDayCompleteImage(data, include) {
   if (typeof document === 'undefined') return null
-  try { await document.fonts?.load?.('800 100px Manrope') } catch { /* segue com fallback */ }
-  const font = (weight, size, italic = false) => `${italic ? 'italic ' : ''}${weight} ${size}px Manrope, system-ui, sans-serif`
+  try { await Promise.all([document.fonts?.load?.('500 60px Manrope'), document.fonts?.load?.('800 60px Manrope')]) } catch { /* segue com fallback */ }
+  const font = (weight, size) => `${weight} ${size}px Manrope, system-ui, sans-serif`
   const L = data.labels
 
+  // O conteúdo é desenhado numa camada à parte e depois centrado na
+  // altura, entre o topo seguro e o pé — com poucas partes ligadas, o
+  // cartão não fica com um buraco embaixo.
   const canvas = document.createElement('canvas')
   canvas.width = W; canvas.height = H
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H)
+  const layer = document.createElement('canvas')
+  layer.width = W; layer.height = H
+  const ctx = layer.getContext('2d')
 
   // 12% de cima / 9% de baixo ficam sem informação (safe area do story).
   const topY = H * 0.12
@@ -114,70 +134,75 @@ export async function renderDayCompleteImage(data, include) {
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
 
-  // A data.
-  ctx.font = font(800, 30); ctx.fillStyle = ACCENT; ctx.letterSpacing = '4px'
-  ctx.fillText(`${L.day.toUpperCase()} ${data.dayNumber} · ${data.dateLabel.toUpperCase()}`, PAD, y)
+  // A data, como o rótulo dos posts: "DIA 12" forte, o resto leve.
+  ctx.letterSpacing = '7px'
+  const partA = `${L.day.toUpperCase()} ${data.dayNumber}`
+  const partB = `  ·  ${data.dateLabel.toUpperCase()}`
+  ctx.font = font(800, 27); const wA = ctx.measureText(partA).width
+  ctx.font = font(500, 27); const wB = ctx.measureText(partB).width
+  let lx = (W - wA - wB) / 2
+  ctx.font = font(800, 27); ctx.fillStyle = INK; ctx.fillText(partA, lx, y)
+  ctx.font = font(500, 27); ctx.fillStyle = SOFT; ctx.fillText(partB, lx + wA, y)
   ctx.letterSpacing = '0px'
-  y += 64
+  y += 84
 
-  // O título: o tempo com Deus; sem "Tempos", a frase de antes ("Diego leu
-  // Gênesis 41 hoje.").
-  ctx.fillStyle = '#fff'
+  // O título: o tempo em destaque na caixa laranja, a frase withGod do idioma embaixo;
+  // sem "Tempos", a frase de antes ("Diego leu Gênesis 41 hoje.").
+  ctx.textAlign = 'center'
   if (include.times) {
-    ctx.font = font(800, 104); ctx.letterSpacing = '-4px'
-    ctx.fillText(L.minutes, PAD - 4, y); y += 102
-    ctx.fillText(L.withGod, PAD - 4, y); y += 102
+    ctx.font = font(800, 96); ctx.letterSpacing = '-3px'
+    const tw = ctx.measureText(L.minutes).width
+    roundRect(ctx, (W - tw) / 2 - 26, y - 4, tw + 52, 116, 14); ctx.fillStyle = ACCENT; ctx.fill()
+    ctx.fillStyle = '#FFFFFF'; ctx.fillText(L.minutes, W / 2, y + 8)
+    y += 128
+    ctx.fillStyle = INK; ctx.fillText(L.withGod, W / 2, y)
     ctx.letterSpacing = '0px'
+    y += 118
   } else {
-    ctx.font = font(800, 84); ctx.letterSpacing = '-3px'
-    for (const line of wrap(ctx, include.name && data.name ? data.titleWithName : data.titleWithoutName, inner)) { ctx.fillText(line, PAD - 3, y); y += 88 }
+    ctx.font = font(800, 76); ctx.letterSpacing = '-2px'; ctx.fillStyle = INK
+    for (const line of wrap(ctx, include.name && data.name ? data.titleWithName : data.titleWithoutName, inner - 40)) { ctx.fillText(line, W / 2, y); y += 86 }
     ctx.letterSpacing = '0px'
+    y += 30
   }
-  y += 34
 
-  // A frase do dia, no cartão laranja.
+  // A frase do dia: texto limpo e centrado, entre aspas, com o rótulo
+  // pequeno embaixo.
   if (include.phrase && data.phrase) {
-    const pad = 46
-    ctx.font = font(800, 60); ctx.letterSpacing = '-2px'
-    const lines = wrap(ctx, data.phrase, inner - pad * 2)
-    ctx.letterSpacing = '0px'
-    const lineH = 67
+    ctx.font = font(500, 50)
+    const lines = wrap(ctx, `\u201C${data.phrase}\u201D`, inner - 80)
+    ctx.fillStyle = INK
+    for (const line of lines) { ctx.fillText(line, W / 2, y); y += 66 }
+    y += 22
     const sub = include.name && data.name ? `${L.phraseSub} · ${data.name}` : L.phraseSub
-    const h = pad + 70 + lines.length * lineH + 24 + 34 + pad
-    roundRect(ctx, PAD, y, inner, h, 56); ctx.fillStyle = ACCENT; ctx.fill()
-    let py = y + pad
-    ctx.font = font(800, 150); ctx.fillStyle = INK; ctx.fillText('“', PAD + pad - 6, py - 18)
-    py += 70
-    ctx.font = font(800, 60); ctx.letterSpacing = '-2px'; ctx.fillStyle = INK
-    for (const line of lines) { ctx.fillText(line, PAD + pad, py); py += lineH }
+    ctx.font = font(600, 24); ctx.letterSpacing = '5px'; ctx.fillStyle = SOFT
+    ctx.fillText(sub.toUpperCase(), W / 2 + 2.5, y)
     ctx.letterSpacing = '0px'
-    py += 24
-    ctx.font = font(600, 30); ctx.fillStyle = 'rgba(26,23,20,.6)'; ctx.fillText(sub, PAD + pad, py)
-    y += h + 22
+    y += 76
   } else if (include.name && data.name && include.times) {
     // Sem a frase, o nome fica embaixo do título.
-    ctx.font = font(600, 34); ctx.fillStyle = SOFT; ctx.fillText(data.name, PAD, y - 12); y += 44
+    ctx.font = font(600, 34); ctx.fillStyle = SOFT; ctx.fillText(data.name, W / 2, y - 20); y += 50
   }
+  ctx.textAlign = 'left'
 
   // A roda e, ao lado, o livro em andamento e os dias da semana.
   if (include.whereInBible) {
     const gap = 22
     const wheelBox = 382
     const rowH = data.book && data.week ? 428 : 382
-    roundRect(ctx, PAD, y, wheelBox, rowH, 48); ctx.fillStyle = CARD; ctx.fill()
+    card(ctx, PAD, y, wheelBox, rowH, 40)
     drawWheel(ctx, PAD + 26, y + (rowH - 330) / 2, 330, { reads: data.reads, currentBook: data.currentBook, center1: data.percentRead, center2: L.ofBible })
     const rx = PAD + wheelBox + gap
     const rw = inner - wheelBox - gap
     let ry = y
     if (data.book) {
       const bh = data.week ? 248 : rowH
-      roundRect(ctx, rx, ry, rw, bh, 40); ctx.fillStyle = CARD; ctx.fill()
+      card(ctx, rx, ry, rw, bh, 34)
       const block = blockById(data.book.blocoId)
       const cor = cssColor(`--bloco-${data.book.blocoId}`, block?.cor ?? ACCENT)
-      ctx.font = font(800, 30); ctx.fillStyle = '#fff'; ctx.fillText(data.book.label, rx + 32, ry + 30)
+      ctx.font = font(800, 30); ctx.fillStyle = INK; ctx.fillText(data.book.label, rx + 32, ry + 30)
       ctx.font = font(800, 50); ctx.letterSpacing = '-1.5px'; ctx.fillText(L.bookCount, rx + 32, ry + 78); ctx.letterSpacing = '0px'
       const barY = ry + 150
-      roundRect(ctx, rx + 32, barY, rw - 64, 12, 6); ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fill()
+      roundRect(ctx, rx + 32, barY, rw - 64, 12, 6); ctx.fillStyle = 'rgba(26,23,20,.08)'; ctx.fill()
       const ratio = Math.max(0, Math.min(1, data.book.lidos / data.book.total))
       if (ratio > 0) { roundRect(ctx, rx + 32, barY, Math.max(12, (rw - 64) * ratio), 12, 6); ctx.fillStyle = cor; ctx.fill() }
       if (L.sealLeft) { ctx.font = font(600, 25); ctx.fillStyle = SOFT; ctx.fillText(L.sealLeft, rx + 32, barY + 32) }
@@ -185,8 +210,8 @@ export async function renderDayCompleteImage(data, include) {
     }
     if (data.week) {
       const wh = data.book ? rowH - 248 - gap : rowH
-      roundRect(ctx, rx, ry, rw, wh, 40); ctx.fillStyle = CARD; ctx.fill()
-      ctx.font = font(800, 48); ctx.letterSpacing = '-1.5px'; ctx.fillStyle = '#fff'; ctx.fillText(L.weekValue, rx + 32, ry + 28); ctx.letterSpacing = '0px'
+      card(ctx, rx, ry, rw, wh, 34)
+      ctx.font = font(800, 48); ctx.letterSpacing = '-1.5px'; ctx.fillStyle = INK; ctx.fillText(L.weekValue, rx + 32, ry + 28); ctx.letterSpacing = '0px'
       ctx.font = font(600, 25); ctx.fillStyle = SOFT; ctx.fillText(L.daysThisWeek, rx + 32, ry + 92)
     }
     y += rowH + 22
@@ -200,7 +225,7 @@ export async function renderDayCompleteImage(data, include) {
     if (steps.length) {
       const pad = 38
       const h = 164
-      roundRect(ctx, PAD, y, inner, h, 44); ctx.fillStyle = CARD; ctx.fill()
+      card(ctx, PAD, y, inner, h, 36)
       const barW = inner - pad * 2
       const gap = 8
       const weights = steps.map(st => Math.max(1, Math.round(st.secs / 60)))
@@ -209,29 +234,35 @@ export async function renderDayCompleteImage(data, include) {
       steps.forEach((st, i) => {
         const w = (barW - gap * (steps.length - 1)) * (weights[i] / sum)
         roundRect(ctx, bx, y + 30, w, 12, 6); ctx.fillStyle = ACCENT; ctx.fill()
-        ctx.font = font(800, 27); ctx.fillStyle = '#fff'; ctx.fillText(st.label, bx, y + 64)
-        ctx.font = font(600, 25); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillText(`${weights[i]} ${L.min}`, bx, y + 102)
+        ctx.font = font(800, 27); ctx.fillStyle = INK; ctx.fillText(st.label, bx, y + 64)
+        ctx.font = font(600, 25); ctx.fillStyle = SOFT; ctx.fillText(`${weights[i]} ${L.min}`, bx, y + 102)
         bx += w + gap
       })
       y += h + 22
     }
   }
 
-  // Assinatura no rodapé, presa perto de bottomY.
-  const markSize = 72
-  const markY = bottomY - markSize
-  roundRect(ctx, PAD, markY, markSize, markSize, 24); ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fill()
-  ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 4; roundRect(ctx, PAD, markY, markSize, markSize, 24); ctx.stroke()
-  const cx = PAD + markSize / 2, cy = markY + markSize / 2
-  // Símbolo da marca, com as três linhas (brandCanvas.js).
-  drawBrandSymbol(ctx, cx - markSize / 2, cy - markSize / 2, markSize)
-  ctx.textBaseline = 'top'
-  ctx.font = font(800, 36)
-  ctx.fillStyle = '#fff'; ctx.fillText("Jesus'", PAD + markSize + 22, markY + 2)
-  const jesusW = ctx.measureText("Jesus' ").width
-  ctx.fillStyle = ACCENT; ctx.fillText('Corner', PAD + markSize + 22 + jesusW, markY + 2)
-  ctx.font = font(600, 26); ctx.fillStyle = 'rgba(255,255,255,.5)'
-  ctx.fillText(HANDLE, PAD + markSize + 22, markY + 44)
+  const mark = 64
+  const footY = bottomY - mark
+  const used = y - 22 - topY
+  const offset = Math.max(0, Math.round((footY - 80 - topY - used) / 2))
+  const main = canvas.getContext('2d')
+  paintPaper(main)
+  main.drawImage(layer, 0, offset)
+
+  // Pé: símbolo num quadradinho escuro + @ do perfil, centrados.
+  {
+  const ctx = main
+  ctx.font = font(600, 27); ctx.letterSpacing = '4px'
+  const handle = INSTAGRAM_HANDLE.toUpperCase()
+  const hw = ctx.measureText(handle).width
+  const fx = (W - (mark + 22 + hw)) / 2
+  roundRect(ctx, fx, footY, mark, mark, 18); ctx.fillStyle = INK; ctx.fill()
+  drawBrandSymbol(ctx, fx, footY, mark)
+  ctx.fillStyle = INK; ctx.textBaseline = 'middle'
+  ctx.fillText(handle, fx + mark + 22, footY + mark / 2 + 1)
+  ctx.letterSpacing = '0px'
+  }
 
   return new Promise(resolve => canvas.toBlob(blob => resolve(blob), 'image/png'))
 }
