@@ -3,9 +3,9 @@
 // folha, os arquivos gerados e a ligação na leitura.
 // node scripts/test-no-original.mjs
 import { readFileSync, existsSync } from 'node:fs'
-import { parseGreekRow, parseHebrewRow, parseLexiconRow, normalizeStrong, pickSpreadRefs } from './lib/originalWordsParse.mjs'
+import { parseGreekRow, parseHebrewRow, parseLexiconRow, normalizeStrong, pickSpreadRefs, wordKind, plainDefinition } from './lib/originalWordsParse.mjs'
 import { parseOsisRef, parseCrossRefLine, topCrossRefs, OSIS_BOOKS } from './lib/crossRefsParse.mjs'
-import { bookIndexFor, bookNameAt, languagePrefix, refLabel, wordEntries, versesInRef, verseTextIn, refText, formatCount } from '../src/original/originalMath.js'
+import { bookIndexFor, bookNameAt, languagePrefix, refLabel, wordEntries, versesInRef, verseTextIn, refText, formatCount, glossLabel, keyWords, visibleWords, hiddenWordCount } from '../src/original/originalMath.js'
 import { USFM_CODES } from '../src/data/usfmCodes.js'
 import { STRINGS as translations } from '../src/i18n/translations.js'
 
@@ -35,8 +35,11 @@ check('hebraico: leitura qerê entra, ketiv não',
    parseHebrewRow('Gen.8.17#10=K(Q)\tהַיְצֵא\thay.tse\tbring out\t{H3318G}\tHVhv2ms') !== null], [true, false])
 check('número de Strong normalizado', ['G976', 'H1254a', 'H0430G', 'X1', ''].map(normalizeStrong), ['G0976', 'H1254A', 'H0430G', null, null])
 check('léxico: usa o número estendido da 2ª coluna e limpa a transliteração do hebraico',
-  parseLexiconRow('H0430\tH0430G = a Name of\tH3068G\tאֱלֹהִים\te.lo.him\tH:N-M\tGod\tdef'),
-  { strong: 'H0430G', lemma: 'אֱלֹהִים', translit: 'elohim', gloss: 'God' })
+  parseLexiconRow('H0430\tH0430G = a Name of\tH3068G\tאֱלֹהִים\te.lo.him\tH:N-M\tGod\t1) <b>God</b><br>2) gods'),
+  { strong: 'H0430G', lemma: 'אֱלֹהִים', translit: 'elohim', gloss: 'God', kind: 'n', definition: '1) God 2) gods' })
+check('classe da palavra', ['H:V', 'G:N-F', 'N:N-M-P', 'H:Part', 'G:T', 'G:A', 'G:ADV', 'H:Neg', 'G:CONJ', ''].map(wordKind),
+  ['v', 'n', 'p', 'f', 'f', 'a', 'f', 'f', 'f', 'n'])
+check('definição sem HTML e cortada', plainDefinition('<b>a</b> b<br/>c', 3), 'a b…')
 check('até 6 versículos espalhados, sempre com o primeiro',
   pickSpreadRefs(Array.from({ length: 12 }, (_, i) => i), 6), [0, 2, 4, 6, 8, 10])
 
@@ -57,12 +60,23 @@ check('nome do livro no idioma', [bookNameAt(42, 'pt'), bookNameAt(42, 'en')], [
 const lex = { H1254A: ['בָּרָא', 'bara', 'criar', 45, [[0, 1, 1], [0, 6, 7]]] }
 check('palavra com verbete, sem repetir o próprio versículo em "onde mais aparece"',
   wordEntries([['בָּרָא', "bara'", 'H1254A'], ['x', 'x', null]], lex, [0, 1, 1]),
-  [{ word: 'בָּרָא', translit: "bara'", strong: 'H1254A', lemma: 'בָּרָא', lemmaTranslit: 'bara', gloss: 'criar', count: 45, refs: [[0, 6, 7]] },
-   { word: 'x', translit: 'x', strong: null, lemma: null, lemmaTranslit: null, gloss: null, count: 0, refs: [] }])
+  [{ word: 'בָּרָא', translit: "bara'", strong: 'H1254A', lemma: 'בָּרָא', lemmaTranslit: 'bara', gloss: 'criar', count: 45, refs: [[0, 6, 7]], kind: 'f', explanation: null },
+   { word: 'x', translit: 'x', strong: null, lemma: null, lemmaTranslit: null, gloss: null, count: 0, refs: [], kind: 'f', explanation: null }])
+const lex2 = {
+  H1254A: ['בָּרָא', 'bara', 'criar', 45, [], 'v', 'Só Deus é sujeito.'],
+  H0853: ['אֵת', 'et', '[obj.]', 6750, [], 'f'],
+  H0430G: ['אֱלֹהִים', 'elohim', 'Deus', 2088, [], 'n'],
+}
+const ents = wordEntries([['a', 'a', 'H1254A'], ['b', 'b', 'H0853'], ['c', 'c', 'H0430G'], ['d', 'd', 'H1254A']], lex2)
+check('palavras-chave: só as explicadas, sem repetir', keyWords(ents).map(e => e.strong), ['H1254A'])
+check('palavra por palavra sem as de função', visibleWords(ents, false).map(e => e.word), ['a', 'c', 'd'])
+check('com "mostrar todas", aparecem as de função', [visibleWords(ents, true).length, hiddenWordCount(ents)], [4, 1])
 check('trecho longo mostra só 3 versos', versesInRef([19, 8, 22, 8, 30]), { chapter: 8, verses: [22, 23, 24], truncated: true })
 const cap = { verses: { 9: 'nove e dez', 11: 'onze' }, spans: { 9: 10 } }
 check('verso juntado pela tradução usa o texto do primeiro', [verseTextIn(cap, 10), verseTextIn(cap, 11), verseTextIn(cap, 12)], ['nove e dez', 'onze', null])
 check('texto do trecho não repete o verso juntado', refText({ 6: cap }, [0, 6, 9, 6, 11]), 'nove e dez onze')
+check('sentido "base: aqui" vira "base (aqui)"', ['terra: país/planeta', 'ver: ver', 'Deus', null].map(glossLabel),
+  ['terra (país/planeta)', 'ver', 'Deus', null])
 check('contagem no formato do idioma', [formatCount(2088, 'pt'), formatCount(2088, 'en')], ['2.088', '2,088'])
 
 // --- arquivos gerados
@@ -75,6 +89,8 @@ check('João 3:16 começa com οὕτως', json('public/bible-original/joao.jso
 const lexPt = { ...json('public/bible-original/lexico-hebraico-pt.json'), ...json('public/bible-original/lexico-grego-pt.json') }
 check('todas as palavras têm verbete no léxico', Object.values(gen).flatMap(c => Object.values(c)).flat().every(w => !w[2] || lexPt[w[2]]), true)
 check('sentidos em português', [lexPt.H1254A[2], lexPt.H0430G[2], lexPt.G0026[2]], ['criar', 'Deus', 'amor'])
+check('palavras-chave explicadas nos dois idiomas', [!!lexPt.H1254A[6], !!lexPt.G0026[6], !!json('public/bible-original/lexico-grego-en.json').G0026[6]], [true, true, true])
+check('palavras de função marcadas', [lexPt.H0853[5], lexPt.G3588[5], lexPt.H1254A[5]], ['f', 'f', 'v'])
 check('João 3:16 liga a Romanos 5:8', json('public/bible-xrefs/joao.json')['3']['16'][0], [44, 5, 8])
 
 // --- ligação na leitura, cache e textos
@@ -89,7 +105,7 @@ const sw = ler('src/sw.js')
 check('service worker guarda os arquivos para ler offline', sw.includes('bible-(original|xrefs)') && sw.includes('BIBLE_STUDY_CACHE'), true)
 check('os arquivos grandes não entram no precache', /globPatterns: \['\*\*\/\*\.\{js,css,html,ico,png,svg,woff2\}'\]/.test(ler('vite.config.js')), true)
 const keys = ['verseOriginal', 'originalTitle', 'originalHebrew', 'originalGreek', 'originalClose', 'originalTabWords', 'originalTabLinks', 'originalLoading',
-  'originalError', 'originalEmpty', 'originalNoLinks', 'originalLemma', 'originalCountOne', 'originalCountMany', 'originalAlsoIn', 'originalCreditText', 'originalCreditLinks']
+  'originalError', 'originalEmpty', 'originalNoLinks', 'originalLemma', 'originalCountOne', 'originalCountMany', 'originalAlsoIn', 'originalKeyWords', 'originalWordByWord', 'originalShowSmall', 'originalHideSmall', 'originalCreditText', 'originalCreditLinks']
 check('textos em pt e en', ['pt', 'en'].map(l => keys.filter(k => !translations[l].reading[k])), [[], []])
 
 if (failures) { console.log(`\n${failures} falha(s)`); process.exit(1) }

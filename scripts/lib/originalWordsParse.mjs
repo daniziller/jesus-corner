@@ -66,7 +66,30 @@ export function parseLexiconRow(line) {
   if (!gloss) return null
   const lemma = (cols[3] ?? '').replace(CANTILLATION, '').trim()
   const translit = strong.startsWith('H') ? (cols[4] ?? '').replace(/[/.]/g, '').toLowerCase().trim() : (cols[4] ?? '').trim()
-  return { strong, lemma, translit, gloss }
+  return { strong, lemma, translit, gloss, kind: wordKind(cols[5]), definition: plainDefinition(cols[7]) }
+}
+
+// Definição completa do léxico sem HTML, curta: serve de base para quem
+// escreve as explicações das palavras-chave (scripts/data/), não vai ao app.
+export function plainDefinition(html, max = 600) {
+  const text = (html ?? '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
+// Classe da palavra pela coluna de gramática do léxico: 'v' verbo,
+// 'n' substantivo, 'a' adjetivo, 'p' nome próprio, 'f' palavra de função
+// (artigo, preposição, conjunção, pronome, partícula, advérbio…). A folha
+// tira as de função da lista principal. Sem classe (só nos verbetes
+// extras da Septuaginta) conta como substantivo.
+export function wordKind(morph) {
+  const m = (morph ?? '').trim()
+  if (!m) return 'n'
+  if (m.startsWith('N:')) return 'p'
+  const cls = m.split(':')[1] ?? ''
+  if (/^V/.test(cls)) return 'v'
+  if (/^N(?!eg)/.test(cls)) return 'n'
+  if (/^A(?![a-z])/i.test(cls) && !/^ADV/i.test(cls)) return 'a'
+  return 'f'
 }
 
 // Até `max` versículos espalhados pela lista (o primeiro sempre entra),

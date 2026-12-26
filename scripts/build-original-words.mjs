@@ -27,6 +27,7 @@ if (!arg) { console.error('Informe --fonte=/caminho/do/STEPBible-Data'); process
 const SRC = arg.slice('--fonte='.length)
 const OUT = new URL('../public/bible-original/', import.meta.url)
 const GLOSSES_PT = new URL('./data/glosas-pt.tsv', import.meta.url)
+const EXPLANATIONS = new URL('./data/explicacoes-palavras.tsv', import.meta.url)
 const MAX_REFS = 6
 
 const booksPt = BIBLE_BLOCKS.flatMap(b => b.books)
@@ -98,6 +99,17 @@ if (existsSync(GLOSSES_PT)) {
   }
 }
 
+// Explicações das palavras-chave (strong, pt, en): uma ou duas frases do
+// que a palavra original acrescenta à tradução. Só as palavras que valem
+// a explicação têm linha aqui.
+const explanations = new Map()
+if (existsSync(EXPLANATIONS)) {
+  for (const line of readFileSync(EXPLANATIONS, 'utf8').split('\n')) {
+    const [strong, pt, en] = line.split('\t')
+    if (strong && pt?.trim() && en?.trim()) explanations.set(strong.trim(), { pt: pt.trim(), en: en.trim() })
+  }
+}
+
 mkdirSync(OUT, { recursive: true })
 for (const [code, chapters] of byBook) writeFileSync(new URL(`${slugByCode.get(code)}.json`, OUT), JSON.stringify(chapters))
 
@@ -117,7 +129,10 @@ for (const lang of ['pt', 'en']) {
         gloss = glossesPt.get(strong)
         if (!gloss) { missingPt.push(strong); gloss = e.gloss }
       }
-      out[strong] = [e.lemma, e.translit, gloss, refs.length, pickSpreadRefs(refs, MAX_REFS)]
+      const entry = [e.lemma, e.translit, gloss, refs.length, pickSpreadRefs(refs, MAX_REFS), e.kind]
+      const ex = explanations.get(strong)
+      if (ex) entry.push(ex[lang])
+      out[strong] = entry
     }
     writeFileSync(new URL(`lexico-${prefix === 'H' ? 'hebraico' : 'grego'}-${lang}.json`, OUT), JSON.stringify(out))
   }
@@ -128,6 +143,18 @@ if (missingPt.length) {
   const rows = missingPt.map(s => [s, lexicon.get(s).lemma, lexicon.get(s).gloss].join('\t'))
   writeFileSync(new URL('./data/glosas-faltando.tsv', import.meta.url), rows.join('\n') + '\n')
 }
+// Candidatas a palavra-chave (para escrever as explicações): substantivos,
+// verbos e adjetivos que aparecem pelo menos 3 vezes, com a definição do
+// léxico. --candidatas=/caminho/arquivo.tsv (arquivo de trabalho, fora do repositório).
+const candArg = process.argv.find(a => a.startsWith('--candidatas='))
+if (candArg) {
+  const rows = [...occurrences].filter(([s, refs]) => refs.length >= 3 && ['n', 'v', 'a'].includes(lexicon.get(s)?.kind))
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([s, refs]) => { const e = lexicon.get(s); return [s, e.lemma, e.translit, e.gloss, glossesPt.get(s) ?? '', refs.length, e.definition].join('\t') })
+  writeFileSync(candArg.slice('--candidatas='.length), rows.join('\n') + '\n')
+  console.log(`candidatas a palavra-chave: ${rows.length}`)
+}
+console.log(`explicações de palavras-chave: ${explanations.size}`)
 const words = [...byBook.values()].reduce((n, chs) => n + Object.values(chs).reduce((m, vs) => m + Object.values(vs).reduce((k, ws) => k + ws.length, 0), 0), 0)
 console.log(`${byBook.size} livros, ${words} palavras, ${lexicon.size} verbetes`)
 console.log(`sem verbete no léxico: ${missingLex.length}${missingLex.length ? ` (${missingLex.slice(0, 10).join(', ')}…)` : ''}`)
