@@ -39,3 +39,27 @@ export function fetchBookChapters(folder, bookName, timeoutMs = BIBLE_TEXT_TIMEO
   bookTextCache.set(key, promise)
   return promise
 }
+
+// Outros arquivos estáticos do app (estudo do capítulo em bible-context/,
+// palavras no original em bible-original/) — mesmo cache e mesmo prazo.
+// Falhou, devolve null: quem chama segue sem esse apoio (nunca derruba o
+// pedido por causa dele).
+const appJsonCache = new Map()
+export function fetchAppJson(path, timeoutMs = BIBLE_TEXT_TIMEOUT_MS) {
+  if (appJsonCache.has(path)) return appJsonCache.get(path)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const promise = fetch(`${APP_URL}${path}`, { signal: controller.signal })
+    .then(res => (res.ok ? res.json() : null))
+    .catch(err => {
+      console.error('[app-json] failed to fetch:', path, controller.signal.aborted ? 'tempo esgotado' : err.message)
+      return null
+    })
+    .then(data => {
+      clearTimeout(timer)
+      if (!data) appJsonCache.delete(path)
+      return data
+    })
+  appJsonCache.set(path, promise)
+  return promise
+}

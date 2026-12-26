@@ -9,11 +9,22 @@ const tx = (lang, key, vars) => tr(lang, `passosTx.${key}`, vars)
 
 // A lista de perguntas do dia: as geradas (nenhuma ou duas) e, por último,
 // a fixa.
-export function reflectionQuestions(generated, fixed) {
+// `fromStudyIndex`: a posição (entre as geradas) que veio do estudo do
+// capítulo que a pessoa abriu hoje — ganha a marca "do estudo do capítulo".
+export function reflectionQuestions(generated, fixed, fromStudyIndex = -1) {
   return [
-    ...(generated ?? []).filter(Boolean).map(text => ({ text, fixed: false })),
+    ...(generated ?? []).filter(Boolean).map((text, i) => ({ text, fixed: false, ...(i === fromStudyIndex ? { fromStudy: true } : null) })),
     { text: fixed, fixed: true },
   ]
+}
+
+// As duas perguntas do trecho, com a segunda trocada pela pergunta do
+// estudo do capítulo (aberto hoje), quando há uma. Devolve as perguntas e
+// em que posição está a do estudo (-1 sem ela).
+export function withStudyQuestion(pair, studyQuestion) {
+  const q = String(studyQuestion ?? '').trim()
+  if (!q || !Array.isArray(pair) || !pair.length) return { questions: pair, fromStudyIndex: -1 }
+  return { questions: [pair[0], q], fromStudyIndex: 1 }
 }
 
 // O começo do que foi escrito, pra linha de uma pergunta já respondida: a
@@ -43,12 +54,12 @@ export function reflectionView({ questions, current, answers = [], todaysSteps, 
   // Antes disso, as que ainda faltam, só para ler.
   const rows = last
     ? questions.slice(0, idx).map((_, i) => ({ ...row(i), sub: answerPreview(answers[i], lang), tappable: true }))
-    : questions.slice(idx + 1).map((item, j) => ({ ...row(idx + 1 + j), sub: tx(lang, item.fixed ? 'becomesPhrase' : 'optional'), tappable: false }))
+    : questions.slice(idx + 1).map((item, j) => ({ ...row(idx + 1 + j), sub: tx(lang, item.fixed ? 'becomesPhrase' : item.fromStudy ? 'fromStudy' : 'optional'), tappable: false }))
   return {
     index: idx,
     last,
     // Vira maiúscula por CSS.
-    label: `${tx(lang, 'questionOf', { n: idx + 1, total })}${q.fixed ? tx(lang, 'yourPhraseSuffix') : ''}`,
+    label: `${tx(lang, 'questionOf', { n: idx + 1, total })}${q.fixed ? tx(lang, 'yourPhraseSuffix') : q.fromStudy ? tx(lang, 'fromStudySuffix') : ''}`,
     markers: questions.map((_, i) => i === idx),
     question: q.text,
     placeholder: tx(lang, q.fixed ? 'phrasePh' : 'answerPh'),

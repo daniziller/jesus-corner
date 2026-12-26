@@ -116,6 +116,7 @@ import { getInductiveStudies } from './studies/inductiveStudiesStore'
 import { libraryStudyDestination } from './studies/meusEstudosMath'
 import { STUDIES } from './data/studies'
 import { studyQuota, currentDayOf, getStudyGenerationsThisMonth } from './studies/estudosStore'
+import { studyDayChapterKeys, nextGuidedIdxAfterStudy } from './studies/studyDayMath'
 import { studyDaysOf } from './studies/studyDurationOptions'
 import StudyDayScreen from './screens/StudyDayScreen'
 import StudyDayCompleteScreen from './screens/StudyDayCompleteScreen'
@@ -1947,11 +1948,9 @@ export default function App() {
     if (startIdx < 0) startIdx = steps.length - 1
     const openStep = step => { markStepOpened(step); return step === 'reading' ? goToReadingStep() : step === 'study' ? openActiveStudy() : goToTab(step) }
     // Sem passos pra encadear a partir daqui (só sobrou 1) — abre direto,
-    // sem o "modo guiado". Estudo entra na CONTAGEM (Oração/Reflexão
-    // mostram "passo N de M" certo em dia de Estudo ativo), mas não no
-    // encadeamento automático — StudiesScreen não avisa quando o dia
-    // termina (mesma exceção de sempre, ver comentário de advanceGuided).
-    if (steps.length - startIdx <= 1 || steps[startIdx] === 'study') { openStep(steps[startIdx]); return }
+    // sem o "modo guiado". O Estudo encadeia quando abre no dia do estudo
+    // (studyStepChains); senão, abre sem o modo guiado, como antes.
+    if (steps.length - startIdx <= 1 || (steps[startIdx] === 'study' && !studyStepChains())) { openStep(steps[startIdx]); return }
     setGuidedFlow({ steps, idx: startIdx })
     openStep(steps[startIdx])
   }
@@ -1991,11 +1990,15 @@ export default function App() {
         return
       }
       const nextStep = gf.steps[nextIdx]
-      // Estudo não tem sinal de conclusão (StudiesScreen não chama
-      // advanceGuided) — abre, mas sai do modo guiado; a pessoa retoma o
-      // encadeamento tocando de novo em "Continuar meu plano".
+      // Estudo: no dia do estudo (formato novo) o encadeamento continua —
+      // a conclusão leva ao fim do dia do estudo, cujo "Continuar meu
+      // plano" segue para o próximo passo (continueStudyDayToNextStep).
+      // Nos outros formatos não há sinal de conclusão: sai do modo guiado.
       if (nextStep === 'study') {
-        setGuidedFlow(null)
+        if (studyStepChains()) {
+          setGuidedFlow({ steps: gf.steps, idx: nextIdx })
+          markStepOpened('study')
+        } else setGuidedFlow(null)
         openActiveStudy()
         return
       }
@@ -2027,7 +2030,7 @@ export default function App() {
       let nextIdx = gf.idx + 1
       while (nextIdx < gf.steps.length && today[gf.steps[nextIdx]]) nextIdx++
       const nextStep = gf.steps[nextIdx]
-      setGuidedFlow(nextIdx >= gf.steps.length || nextStep === 'study' ? null : { steps: gf.steps, idx: nextIdx })
+      setGuidedFlow(nextIdx >= gf.steps.length || (nextStep === 'study' && !studyStepChains()) ? null : { steps: gf.steps, idx: nextIdx })
     }
     goToTab('blessing')
   }
@@ -3834,6 +3837,14 @@ export default function App() {
     if (study) { setLibraryOpenStudyId(study.id); goToTab('studies'); return }
     goToTab('addStudy')
   }
+  // O estudo pode seguir no "Continuar meu plano" quando abre no dia do
+  // estudo (formato novo): é ali que a conclusão avisa o App (onCompleted).
+  // Estudo antigo ou do catálogo abre outra tela, sem esse aviso — então
+  // o modo guiado termina ali, como antes.
+  function studyStepChains() {
+    const mine = activeStudyId ? aiStudies.find(s => s.id === activeStudyId) : null
+    return !!(mine && isNewFormatStudy(mine) && currentDayOf(mine).day)
+  }
   function openActiveStudy() {
     if (!activeStudyId) { goToTab('addStudy'); return }
     const mine = aiStudies.find(s => s.id === activeStudyId)
@@ -3877,8 +3888,30 @@ export default function App() {
     }
   }
 
+  // Os capítulos lidos no dia do estudo contam como lidos — progresso,
+  // selos de livro, conquistas e resumos (antes ficavam de fora, e quem
+  // estudava parecia ter lido menos). Não fecha o passo Leitura: o trecho
+  // do estudo é outro texto, com o seu próprio passo.
+  function markStudyChaptersRead(keys) {
+    if (!authUser || !keys.length) return
+    const base = completedSetRef.current
+    const newlyDoneKeys = keys.filter(k => !base.has(k))
+    if (!newlyDoneKeys.length) return
+    const nextSet = new Set(base)
+    newlyDoneKeys.forEach(k => nextSet.add(k))
+    if (hasPremium) detectAndLogMilestones(base, nextSet)
+    completedSetRef.current = nextSet
+    setCompletedSet(nextSet)
+    markKeysDone(authUser.email, newlyDoneKeys).catch(err => console.error('Failed to persist study chapters', err))
+    recordChallengeProgressForKeys(newlyDoneKeys)
+    logChaptersRead(newlyDoneKeys, 'sessao')
+    scheduleGamificationCheck()
+  }
+
   function handleStudyDayCompleted(studyId, dayId, isLastDay) {
     markRoutineStep('study', true)
+    const doneDay = aiStudies.find(s => s.id === studyId)?.sessions?.find(d => d.id === dayId)
+    markStudyChaptersRead(studyDayChapterKeys(doneDay))
     setJustCompletedStudyDay({ studyId, dayId })
     if (isLastDay) {
       finalizeCompletedStudy(studyId)
@@ -3893,6 +3926,24 @@ export default function App() {
   // direto; se não sobrou nenhum, vai pro resumo do dia (mesmo destino de
   // sempre quando o último passo termina).
   function continueStudyDayToNextStep() {
+    // No modo guiado, segue o encadeamento (o estudo era o passo atual).
+    const gf = guidedFlowRef.current
+    if (gf && gf.steps[gf.idx] === 'study') {
+      const nextIdx = nextGuidedIdxAfterStudy(gf.steps, gf.idx, session.todayRoutine)
+      if (nextIdx < 0) {
+        planClock.pause()
+        setGuidedFlow(null)
+        setRoutineCompleteInfo({ steps: gf.steps, readingSession: lastReadSession })
+        goToTab('routineComplete')
+        return
+      }
+      const nextStep = gf.steps[nextIdx]
+      setGuidedFlow({ steps: gf.steps, idx: nextIdx })
+      markStepOpened(nextStep)
+      if (nextStep === 'reading') goToReadingStep()
+      else goToTab(guidedTabFor(nextStep))
+      return
+    }
     const nextKey = (session.todaysSteps ?? []).find(k => !session.todayRoutine?.[k])
     if (!nextKey) {
       setRoutineCompleteInfo({ steps: session.todaysSteps?.length ? session.todaysSteps : ['study'], readingSession: lastReadSession })
@@ -4594,10 +4645,11 @@ export default function App() {
       : <StudyDayScreen
           session={session} authUser={authUser} study={activeStudyForDay}
           day={currentDay.day} dayIndex={currentDay.index} totalDays={currentDay.total}
-          onBack={goBack} onOpenBiblePassage={openBiblePassage}
+          onBack={() => { if (guidedFlowRef.current?.steps[guidedFlowRef.current.idx] === 'study') exitGuidedRoutine(); goBack() }}
+          onOpenBiblePassage={openBiblePassage}
           onStudyUpdated={setAiStudies}
           onCompleted={handleStudyDayCompleted}
-          onSavedForLater={() => goToTab('routine')}
+          onSavedForLater={() => { exitGuidedRoutine(); goToTab('routine') }}
         />,
     // 41e "Fim do dia do estudo" — `justCompletedDay` é o dia que ACABOU
     // de ser concluído (guardado em justCompletedStudyDay na hora, ver
@@ -4612,7 +4664,7 @@ export default function App() {
           stepDays={stepDays} nextStep={nextRoutineStepInfo}
           onStudyUpdated={setAiStudies}
           onContinuePlan={() => { setJustCompletedStudyDay(null); continueStudyDayToNextStep() }}
-          onFinishHere={() => { setJustCompletedStudyDay(null); goToTab('routine') }}
+          onFinishHere={() => { setJustCompletedStudyDay(null); exitGuidedRoutine(); goToTab('routine') }}
         />,
     // 41g "Estudo concluído" — substitui 41e no último dia (M de M, ver
     // handleStudyDayCompleted). Reusa justCompletedStudy/justCompletedDay
@@ -4624,9 +4676,9 @@ export default function App() {
       ? null
       : <StudyCompleteScreen
           session={session} study={justCompletedStudy} returnedDays={returnedStudyDays}
-          onChooseAnother={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); goToTab('addStudy') }}
-          onOnlyReadingForNow={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); goToTab('routine') }}
-          onBackToPlan={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); goToTab('routine') }}
+          onChooseAnother={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); exitGuidedRoutine(); goToTab('addStudy') }}
+          onOnlyReadingForNow={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); exitGuidedRoutine(); goToTab('routine') }}
+          onBackToPlan={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); exitGuidedRoutine(); goToTab('routine') }}
         />,
     // 41f "O estudo por dentro" — só o Estudo do formato novo chega aqui
     // (o antigo continua no "Ver os 7 dias" inline de StudyOrganizeScreen

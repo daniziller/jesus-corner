@@ -27,6 +27,12 @@ import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS } from '../data/highlightColo
 import { renderVerseShareImage, shareVerseImage } from '../home/verseShareImage'
 import { dateKey } from '../utils/dateKey'
 import { studyBookName } from '../studies/studyBookName'
+import { fetchChapterStudy, fetchLexicon } from '../original/originalStore'
+import { bookIndexFor, languagePrefix, glossLabel, formatCount } from '../original/originalMath'
+import { studyFor, chaptersWithStudy } from '../original/chapterStudyMath'
+import { keyWordView, studyDayUnderstanding } from '../studies/studyDayMath'
+import OriginalWordsSheet from './OriginalWordsSheet'
+import ChapterStudySheet from './ChapterStudySheet'
 
 const FONT = 'var(--font-bento)'
 const READING_FONT = 'var(--font-bento)'
@@ -89,7 +95,33 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   const teaching = day.teaching ?? generated?.teaching
   const anchorVerse = day.anchorVerse ?? generated?.anchorVerse
   const question = day.question ?? generated?.question
+  const keyWord = day.keyWord ?? generated?.keyWord ?? null
   const bookName = studyBookName(day, lang)
+
+  // Apoio fixo, sem custo (conteúdo de public/): o estudo do capítulo
+  // ("Entender o trecho") e o verbete da palavra do dia no nosso
+  // dicionário. As folhas "No original" e "Estudo do capítulo" são as
+  // mesmas da leitura.
+  const bookIndex = bookIndexFor(day.book)
+  const [chapterStudy, setChapterStudy] = useState(null)
+  const [lexicon, setLexicon] = useState(null)
+  const [originalVerse, setOriginalVerse] = useState(null) // { chapter, verse } | null
+  const [chapterStudyOpen, setChapterStudyOpen] = useState(false)
+  useEffect(() => {
+    if (bookIndex < 0) return undefined
+    let alive = true
+    fetchChapterStudy(bookIndex).then(data => { if (alive) setChapterStudy(data) }).catch(() => {})
+    return () => { alive = false }
+  }, [bookIndex])
+  useEffect(() => {
+    if (bookIndex < 0 || !keyWord) return undefined
+    let alive = true
+    fetchLexicon(bookIndex, lang).then(data => { if (alive) setLexicon(data) }).catch(() => {})
+    return () => { alive = false }
+  }, [bookIndex, lang, !!keyWord])
+  const understanding = studyDayUnderstanding(chapterStudy, day.chStart, day.chEnd, lang, { studyFor, chaptersWithStudy })
+  const wordView = keyWordView(keyWord, lexicon)
+  const isHebrew = bookIndex >= 0 && languagePrefix(bookIndex) === 'H'
 
   // Relógio da SESSÃO (visita atual) — só conta pra cima, nunca expira,
   // sem barra de progresso (regra 4 §4). Pausa quando a aba não está
@@ -407,6 +439,25 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
           )}
         </div>
 
+        {/* A palavra do dia no original (branco) — escolhida ao gerar o
+            dia, conferida no servidor; o sentido vem do dicionário. */}
+        {wordView && (
+          <div style={s.card}>
+            <p style={s.cardLabel}>{L(isHebrew ? 'keyWordLabelHebrew' : 'keyWordLabelGreek')}</p>
+            <div style={s.wordHead}>
+              <span style={s.wordLemma} dir={isHebrew ? 'rtl' : 'ltr'} lang={isHebrew ? 'he' : 'grc'}>{wordView.lemma}</span>
+              <span style={s.wordTranslit}>{wordView.translit}</span>
+            </div>
+            {wordView.gloss && <p style={s.wordGloss}>{glossLabel(wordView.gloss)}</p>}
+            {wordView.explanation && <p style={s.wordText}>{wordView.explanation}</p>}
+            {wordView.why && <p style={s.wordWhy}>{wordView.why}</p>}
+            <div style={s.wordFoot}>
+              <span style={s.wordMeta}>{L('keyWordWhere', { ref: `${bookName} ${keyWord.chapter}:${keyWord.verse}` })}{wordView.count > 1 ? ` · ${L('keyWordCount', { n: formatCount(wordView.count, lang) })}` : ''}</span>
+              <button type="button" style={s.linkBtn} onClick={() => setOriginalVerse({ chapter: keyWord.chapter, verse: keyWord.verse })}>{L('seeOriginal')}</button>
+            </div>
+          </div>
+        )}
+
         {/* O que este trecho diz (preto). */}
         <div style={s.darkCard}>
           <div style={s.darkLabelRow}>
@@ -418,6 +469,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
           ) : (
             <>
               {teaching?.body?.split('\n\n').map((p, i) => <p key={i} style={s.teachingPara}>{p}</p>)}
+              {teaching?.sources?.length > 0 && <p style={s.sourcesLine}>{L('teachingSources', { list: teaching.sources.join(', ') })}</p>}
               {genError && (
                 <div role="alert">
                   <p style={s.teachingLoading}>{genError}</p>
@@ -427,6 +479,28 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
             </>
           )}
         </div>
+
+        {/* Entender o trecho (branco) — o estudo do capítulo: contexto e,
+            quando houver, o ponto em que cristãos entendem de formas
+            diferentes. A folha completa traz o resto (o que observar,
+            ligações, as tradições e as fontes). */}
+        {understanding && (
+          <div style={s.card}>
+            <p style={s.cardLabel}>{L('understandLabel')}</p>
+            {understanding.context && <p style={s.understandText}>{understanding.context}</p>}
+            {understanding.readingsQuestion && (
+              <div style={s.readingsBox}>
+                <p style={s.readingsLabel}>{L('understandReadings', { n: understanding.readingsCount })}</p>
+                <p style={s.readingsQ}>{understanding.readingsQuestion}</p>
+              </div>
+            )}
+            {understanding.sources.length > 0 && <p style={s.understandSources}>{L('understandSources', { list: understanding.sources.join(', ') })}</p>}
+            <button type="button" style={s.understandBtn} onClick={() => setChapterStudyOpen(true)}>
+              <span>{L('understandOpen')}</span>
+              <AppIcon name="ChevronRight" size={15} strokeWidth={2.4} color="var(--bento-accent)" />
+            </button>
+          </div>
+        )}
 
         {/* Guarde esta (areia). */}
         {anchorVerse && (
@@ -486,8 +560,30 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
               <button style={s.verseSheetActionBtn} onClick={handleCopyHeldVerse}>{copiedVerse ? L('copied') : L('copyAction')}</button>
               <button style={s.verseSheetActionBtn} onClick={handleShareHeldVerse}>{L('shareAction')}</button>
             </div>
+            {bookIndex >= 0 && (
+              <button style={{ ...s.verseSheetActionBtn, width: '100%', flex: 'none', marginTop: 8 }} onClick={() => { setOriginalVerse({ chapter: heldVerse.chapter, verse: heldVerse.verse }); setHeldVerse(null) }}>
+                {L(isHebrew ? 'seeOriginalHebrew' : 'seeOriginalGreek')}
+              </button>
+            )}
           </div>
         </div>
+      )}
+
+      {originalVerse && (
+        <OriginalWordsSheet
+          lang={lang} book={day.book} chapter={originalVerse.chapter} verses={[originalVerse.verse]}
+          versionId={getSelectedVersionId(lang)}
+          onClose={() => setOriginalVerse(null)}
+          onReadChapter={ref => { setOriginalVerse(null); onOpenBiblePassage?.(day.book, ref?.[1] ?? originalVerse.chapter) }}
+        />
+      )}
+      {chapterStudyOpen && (
+        <ChapterStudySheet
+          lang={lang} book={day.book} chStart={day.chStart} chEnd={day.chEnd}
+          versionId={getSelectedVersionId(lang)}
+          onClose={() => setChapterStudyOpen(false)}
+          onReadChapter={ref => { setChapterStudyOpen(false); onOpenBiblePassage?.(day.book, ref?.[1] ?? day.chStart) }}
+        />
       )}
     </div>
   )
@@ -530,6 +626,22 @@ const s = {
   retryBtn: { marginTop: 12, height: 36, padding: '0 16px', borderRadius: 12, border: 'none', background: 'var(--bento-accent)', fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
   teachingPara: { fontFamily: READING_FONT, fontWeight: 400, fontSize: 14.5, lineHeight: 1.65, color: 'rgba(255,255,255,.82)', margin: '0 0 12px' },
 
+  wordHead: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', margin: '10px 0 4px' },
+  wordLemma: { fontFamily: "'Times New Roman', Georgia, serif", fontSize: 30, fontWeight: 500, color: 'var(--bento-ink)' },
+  wordTranslit: { fontFamily: FONT, fontSize: 15, fontWeight: 700, fontStyle: 'italic', color: 'var(--bento-accent)' },
+  wordGloss: { fontFamily: FONT, fontSize: 15, fontWeight: 800, color: 'var(--bento-ink)', margin: '0 0 6px' },
+  wordText: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.55, color: 'var(--bento-t2)', margin: '0 0 8px' },
+  wordWhy: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.55, color: 'var(--bento-ink)', margin: '0 0 10px', paddingLeft: 12, borderLeft: '3px solid var(--bento-accent)' },
+  wordFoot: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
+  wordMeta: { fontFamily: FONT, fontSize: 12, fontWeight: 600, color: 'var(--bento-t4)' },
+  linkBtn: { border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: 13, fontWeight: 800, color: 'var(--bento-accent)', cursor: 'pointer' },
+  sourcesLine: { fontFamily: FONT, fontSize: 11.5, fontWeight: 600, lineHeight: 1.5, color: 'rgba(255,255,255,.5)', margin: '4px 0 0' },
+  understandText: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.6, color: 'var(--bento-ink)', margin: '10px 0 12px' },
+  readingsBox: { borderRadius: 16, background: 'var(--bento-bg)', padding: '12px 14px', margin: '0 0 12px' },
+  readingsLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-accent)', margin: '0 0 4px' },
+  readingsQ: { fontFamily: FONT, fontSize: 14, fontWeight: 700, lineHeight: 1.45, color: 'var(--bento-ink)', margin: 0 },
+  understandSources: { fontFamily: FONT, fontSize: 11.5, fontWeight: 600, lineHeight: 1.5, color: 'var(--bento-t4)', margin: '0 0 10px' },
+  understandBtn: { display: 'flex', alignItems: 'center', gap: 4, border: 'none', background: 'none', padding: 0, fontFamily: FONT, fontSize: 13.5, fontWeight: 800, color: 'var(--bento-accent)', cursor: 'pointer' },
   sandCard: { borderRadius: 24, background: 'var(--bento-sand)', padding: '18px 20px' },
   sandLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-sand-label)', margin: '0 0 10px' },
   anchorText: { fontFamily: READING_FONT, fontStyle: 'italic', fontSize: 15.5, lineHeight: 1.5, color: 'var(--bento-sand-ink-strong)', margin: '0 0 16px' },

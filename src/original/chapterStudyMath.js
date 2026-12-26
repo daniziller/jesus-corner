@@ -39,3 +39,39 @@ export function chaptersWithStudy(bookData, chStart, chEnd) {
   }
   return out
 }
+
+// ── Ligação com o dia (estudo ⇄ leitura ⇄ reflexão) ──────────────────
+
+// O convite no fim da leitura: a primeira frase do contexto (curta, até
+// ~180 caracteres) e a pergunta das "Formas de entender", se houver.
+export function studyTeaser(study) {
+  if (!study) return null
+  const ctx = String(study.contexto ?? '').trim()
+  const m = ctx.match(/^.+?[.!?](?=\s|$)/)
+  let intro = (m ? m[0] : ctx).trim()
+  if (intro.length > 180) intro = `${intro.slice(0, 177).replace(/\s+\S*$/, '')}…`
+  const question = String(study.leituras?.pergunta ?? '').trim() || null
+  if (!intro && !question) return null
+  return { intro, question }
+}
+
+// Capítulos cujo estudo a pessoa abriu HOJE ("Livro:capítulo"). `stored`:
+// { day, keys } guardado no aparelho; de outro dia, não vale mais.
+export function studiedToday(stored, today) {
+  return stored && stored.day === today && Array.isArray(stored.keys) ? stored.keys : []
+}
+
+export function withStudied(stored, today, key) {
+  const keys = studiedToday(stored, today)
+  return { day: today, keys: keys.includes(key) ? keys : [...keys, key].slice(-20) }
+}
+
+// O capítulo do trecho lido cujo estudo foi aberto hoje (o primeiro), ou
+// null — é o que leva a pergunta do estudo para a Reflexão.
+export function studiedChapterIn(keys, book, chStart, chEnd) {
+  if (!book || !chStart) return null
+  for (let c = chStart; c <= (chEnd ?? chStart); c++) {
+    if ((keys ?? []).includes(`${book}:${c}`)) return c
+  }
+  return null
+}
