@@ -37,6 +37,7 @@ import FloatingTimerPill from './components/timer/FloatingTimerPill'
 import PlanClockBar from './components/timer/PlanClockBar'
 import { usePlanClock } from './timer/usePlanClock'
 import { PlanClockContext } from './timer/PlanClockContext'
+import { getFreeReadingPosition } from './bible/freeReadingPositionStore'
 import { PassageNavContext } from './original/PassageNavContext'
 import ReadingOrganizeScreen from './screens/ReadingOrganizeScreen'
 import StudyOrganizeScreen from './screens/StudyOrganizeScreen'
@@ -780,7 +781,11 @@ export default function App() {
   const planLink = useMemo(() => ({ inPlan, running: planClock.running, toggle: planClock.toggle }), [inPlan, planClock.running, planClock.toggle])
   // Ver openBiblePassage e original/PassageNavContext.js.
   const openBiblePassageRef = useRef(null)
-  const passageNav = useMemo(() => ({ openPassage: (...args) => openBiblePassageRef.current?.(...args) }), [])
+  const startSermonFromReadingRef = useRef(null)
+  const passageNav = useMemo(() => ({
+    openPassage: (...args) => openBiblePassageRef.current?.(...args),
+    startSermonNote: (...args) => startSermonFromReadingRef.current?.(...args),
+  }), [])
   // Snapshot pra tela de fechamento do dia (37c, DayCompleteScreen) —
   // { steps, readingSession }, montado no fim da rotina guiada (ver
   // advanceGuided abaixo) e limpo ao voltar pra Hoje. steps é a mesma lista
@@ -2581,6 +2586,26 @@ export default function App() {
     goToTab('sermonNote')
   }
   const openSermonNoteFromHome = () => openNewNote('sermon')
+  // "Anotar uma pregação" de dentro da leitura (folha Ferramentas): uma
+  // anotação nova que já nasce com o capítulo aberto. Na leitura livre,
+  // fechar a anotação volta ao mesmo capítulo, no versículo onde a pessoa
+  // estava (a aba Bíblia remonta do zero ao voltar).
+  function startSermonFromReading({ book, bookEn = null, chapter, free = false }) {
+    setNoteTarget({ fresh: true, type: 'sermon', passage: { book, bookEn, chapter }, returnTo: free ? { book, chapter } : null })
+    goToTab('sermonNote')
+  }
+  startSermonFromReadingRef.current = startSermonFromReading
+  function closeSermonNote() {
+    const back = noteTarget?.returnTo
+    if (back) {
+      const pos = getFreeReadingPosition()
+      const verse = pos && pos.book === back.book && pos.chapter === back.chapter && pos.verse > 1 ? pos.verse : null
+      const block = blocks.find(b => b.books.includes(back.book))
+      const target = block && (browseSessionsByBlock[block.id] ?? []).find(s => s.book === back.book && s.chStart <= back.chapter && s.chEnd >= back.chapter)
+      if (target) setBrowseJumpTarget(verse ? { focus: { book: back.book, chapter: back.chapter, verse, scrollOnly: true } } : { blockId: block.id, sessionId: target.id })
+    }
+    goBack()
+  }
   function resumeSermonNote() {
     setNoteTarget({})
     goToTab('sermonNote')
@@ -4762,7 +4787,7 @@ export default function App() {
     // A anotação longa (handoff-biblioteca-55 §7A): a página de escrever
     // (N2) — uma nova ou o rascunho em andamento — e a anotação guardada
     // (N5), ao finalizar e ao tocar numa já finalizada na Biblioteca.
-    sermonNote: <PaginaDeAnotacao lang={session.lang} groups={myGroups} target={noteTarget} canSummarize={!!session.hasAI} onClose={goBack} onOpenBiblePassage={openBiblePassage} onNoteTargetChange={setNoteTarget} />,
+    sermonNote: <PaginaDeAnotacao lang={session.lang} groups={myGroups} target={noteTarget} canSummarize={!!session.hasAI} onClose={closeSermonNote} onOpenBiblePassage={openBiblePassage} onNoteTargetChange={setNoteTarget} />,
     // A nota em um versículo (N4), fora da leitura da Bíblia.
     verseNote: <NotaDeVersiculoScreen lang={session.lang} groups={myGroups} highlightId={verseNoteTarget.highlightId ?? null} onClose={goBack} />,
     groups:  !meetsMinAge ? <MinAgeRestricted lang={session.lang} />

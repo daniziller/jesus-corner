@@ -23,7 +23,7 @@ import { notifyChapterOpened } from '../gamification/rereadTracker'
 import { getGamificationRow } from '../gamification/achievementsStore'
 import { computeBibleProgress } from '../gamification/bibleProgressMath'
 import { bookInfo } from '../data/gamificationBlocks'
-import { readingThread, chapterLabel, topVisibleVerse, markedCard, markOutcome } from '../biblia/bibliaMath'
+import { readingThread, chapterLabel, topVisibleVerse, markedCard, markOutcome, chapterEndNext } from '../biblia/bibliaMath'
 import { getReadingClockPrefs } from '../reading/readingClockPrefsStore'
 import { addReadingPaceSession } from '../reading/readingPaceStore'
 import { getGroupMarks, getGroupMarksVisible, setGroupMarksVisible } from '../groups/chapterRoomStore'
@@ -420,6 +420,18 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     setMarkedChapter(null)
     openChapterFromPicker(ch)
     scrollRef.current?.scrollTo({ top: 0 })
+  }
+
+  // Fim do capítulo (leitura livre): o próximo do mesmo livro troca aqui
+  // mesmo; o primeiro do livro seguinte vai pela aba Bíblia, que abre o
+  // outro livro (o mesmo caminho de "Ler este capítulo", PassageNavContext).
+  function goToChapterEndNext() {
+    // (chapterEnd e passageNav vêm mais abaixo no mesmo render; o clique
+    // só acontece depois dele.)
+    const next = chapterEnd
+    if (!next) return
+    if (next.sameBook) goToFreeChapter(next.chapter)
+    else passageNav?.openPassage(next.book, next.chapter)
   }
 
   // Fecha o passo de verdade (marca feito, vai pra Reflexão) — quem chama
@@ -1124,6 +1136,10 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const bookBlocoId = bookInfo(heroSession.book)?.blocoId
   const bookProgress = bibleProgress.porLivro[heroSession.book] ?? null
   const freeChapterDone = freeReading && completedSet.has(`${heroSession.book}:${heroSession.chStart}`)
+  // O botão do fim do capítulo (leitura livre, com o capítulo aberto).
+  const chapterEnd = freeReading && expandedChapterId != null && heroSession.type !== 'reflection'
+    ? chapterEndNext({ nome: heroSession.book, chapter: heroSession.chEnd, displayName: n => bookNameFor(n, lang), lang })
+    : null
   const freeCard = freeReading && freeChapterDone && markedChapter === heroSession.chStart
     ? markedCard({ nome: heroSession.book, displayName: heroBookDisplayName, chapter: heroSession.chStart, progress: bibleProgress, lang })
     : null
@@ -1223,6 +1239,19 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
               chapterLabelFor={freeReading ? ch => chapterLabel(heroSession.book, ch, lang) : undefined}
             />
           </div>
+        </div>
+      )}
+
+      {/* Fim do capítulo (leitura livre): o botão para o próximo — o
+          capítulo seguinte ou, no último, o primeiro do livro seguinte.
+          Não marca nada como lido; "Marcar como lido" segue no rodapé. */}
+      {chapterEnd && (
+        <div style={{ padding: '4px 20px 10px' }}>
+          <p style={styles.chapterEndLabel}>{chapterEnd.end}</p>
+          <button type="button" style={styles.chapterEndBtn} onClick={goToChapterEndNext}>
+            <span style={{ flex: 1, minWidth: 0 }}>{chapterEnd.label}</span>
+            <AppIcon name="ChevronRight" size={17} strokeWidth={2.4} color="var(--bento-accent)" />
+          </button>
         </div>
       )}
 
@@ -1472,6 +1501,12 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             ...(heroBooks.length > 0 ? [
               { key: 'contexto', icon: 'BookOpen', label: t('reading.tagContext', undefined, lang), sub: t('reading.toolsContextSub', undefined, lang), node: <InfoPanel type="contexto" books={heroBooks} chStart={heroSession.chStart} chEnd={heroSession.chEnd} lang={lang} /> },
               { key: 'mapa', icon: 'Map', label: t('reading.tagMap', undefined, lang), sub: t('reading.toolsMapSub', { place: heroBooks[0].info.location.name }, lang), node: <InfoPanel type="mapa" books={heroBooks} chStart={heroSession.chStart} chEnd={heroSession.chEnd} lang={lang} /> },
+            ] : []),
+            // Anotar uma pregação (Premium, como a linha do Hoje): uma
+            // anotação nova que já nasce com este capítulo (App.jsx,
+            // startSermonFromReading, pelo PassageNavContext).
+            ...(hasPremium && passageNav?.startSermonNote && heroSession.type !== 'reflection' ? [
+              { key: 'pregacao', icon: 'PenLine', label: t('reading.toolsSermon', undefined, lang), sub: t('reading.toolsSermonSub', { ref: `${heroBookDisplayName} ${heroSession.chStart}` }, lang), onPress: () => { setToolsOpen(false); passageNav.startSermonNote({ book: heroSession.book, bookEn: heroSession.bookEn ?? null, chapter: heroSession.chStart, free: freeReading }) } },
             ] : []),
             ...(hasPremium ? [{ key: 'notas', icon: 'StickyNote', label: t('reading.toolsNotesTitle', undefined, lang), sub: t(noteText.trim() ? 'reading.toolsNotesSubHas' : 'reading.toolsNotesSubEmpty', undefined, lang), node: <NotesPanel value={noteText} onSave={handleSaveNote} lang={lang} /> }] : []),
             ...(heroBooks.length > 0 ? [
@@ -3012,6 +3047,12 @@ const styles = {
   teaserIntro: { fontFamily: 'var(--font-bento)', fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-ink)' },
   teaserQuestion: { fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 700, lineHeight: 1.45, color: 'var(--bento-t2)' },
   teaserCta: { display: 'flex', alignItems: 'center', gap: 4, marginTop: 2, fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 800, color: 'var(--bento-accent)' },
+  chapterEndLabel: { margin: '6px 4px 8px', fontFamily: 'var(--font-bento)', fontSize: 10, fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--bento-t3)' },
+  chapterEndBtn: {
+    width: '100%', display: 'flex', alignItems: 'center', gap: 10, minHeight: 54, borderRadius: 18, border: 'none',
+    background: 'var(--bento-ink)', padding: '0 18px', cursor: 'pointer', boxSizing: 'border-box', textAlign: 'left',
+    fontFamily: 'var(--font-bento)', fontSize: 15, fontWeight: 800, color: '#fff',
+  },
   recallBtnDiamond: { width: 8, height: 8, background: 'var(--bento-accent)', transform: 'rotate(45deg)', borderRadius: 2, flexShrink: 0 },
   recallErrorText: { fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-t3)' },
 
