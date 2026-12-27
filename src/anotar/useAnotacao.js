@@ -19,7 +19,8 @@ const AUTOSAVE_MS = 1200
 const RETRY_MS = 5000
 
 // `target`: { noteId } — uma anotação guardada; { fresh: true, type } —
-// uma nova; {} — o rascunho em andamento ou, sem rascunho, uma nova.
+// uma nova (com `passage`, já com o capítulo da leitura de onde veio);
+// {} — o rascunho em andamento ou, sem rascunho, uma nova.
 // `countTime: false`: fora da página de escrever (a anotação guardada,
 // N5, e a leitura), o tempo anotando não anda.
 export function useAnotacao({ api = anotarApi, target = {}, countTime = true } = {}) {
@@ -54,7 +55,7 @@ export function useAnotacao({ api = anotarApi, target = {}, countTime = true } =
         : target.fresh ? null
         : currentDraft(data.sermonNotes)
       if (target.noteId && !saved) { setLibrary(data); setStatus('missing'); return }
-      const note = saved ? openNote(saved) : newNote({ type: target.type ?? 'sermon' })
+      const note = saved ? openNote(saved) : newNote({ type: target.type ?? 'sermon', passage: target.passage ?? null })
       ownerRef.current = data.owner
       storedRef.current = !!saved
       baseSecondsRef.current = note.durationSeconds ?? 0

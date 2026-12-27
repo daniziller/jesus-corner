@@ -74,12 +74,20 @@ export function newSegment(type, text = '') {
 }
 
 // Uma anotação nova, em branco. `type`: 'free' para a anotação livre.
-export function newNote({ type = 'sermon', now = new Date() } = {}) {
+// `passage` ({ book, bookEn, chapter }): a anotação começada de dentro da
+// leitura da Bíblia já nasce com o capítulo aberto entre as passagens
+// (pedido dela, 2026-12-27). Ele fica marcado em `seedPassage` só para
+// noteHasContent: abrir e sair sem escrever nada não deixa anotação.
+export function newNote({ type = 'sermon', now = new Date(), passage = null } = {}) {
+  const seed = passage?.book && passage.chapter > 0
+    ? { book: passage.book, bookEn: passage.bookEn ?? null, chapter: passage.chapter, verseStart: null, verseEnd: null }
+    : null
   return {
     id: newId('sermon', now.getTime()), createdAt: now.toISOString(), date: dateKey(now),
     noteType: type, title: '', preacher: '', church: '', link: '',
-    passages: [], text: '', body: [newSegment('text')], finalizedAt: null, durationSeconds: 0,
+    passages: seed ? [seed] : [], text: '', body: [newSegment('text')], finalizedAt: null, durationSeconds: 0,
     tags: [], sharedGroupIds: [],
+    ...(seed ? { seedPassage: seed } : null),
   }
 }
 
@@ -148,7 +156,8 @@ export function notePayload(draft, { now = new Date(), trim = true } = {}) {
 export function noteHasContent(draft) {
   if (!draft) return false
   if ([draft.title, draft.preacher, draft.church, draft.link].some(value => String(value ?? '').trim())) return true
-  if ((draft.passages ?? []).length > 0) return true
+  // O capítulo com que a anotação nasceu (seedPassage) sozinho não conta.
+  if ((draft.passages ?? []).some(p => !(draft.seedPassage && sameRef(p, draft.seedPassage)))) return true
   return sermonOwnWordsText(draft).trim().length > 0
 }
 

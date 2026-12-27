@@ -129,7 +129,9 @@ export default function JourneyScreen({
     const target = sessions.find(sn => sn.book === book && sn.chStart <= chapter && chapter <= sn.chEnd)
     setSearchOpen(null)
     setThemeOpenId(null)
-    expandBook(block, book, target?.id ?? null, true, verse != null ? { chapter, verse, openNoteId: extra?.noteId ?? null } : null)
+    // `extra.scrollOnly`: só leva ao versículo, sem realce (a volta de uma
+    // anotação começada na leitura — o mesmo de "Continuar a leitura livre").
+    expandBook(block, book, target?.id ?? null, true, verse != null ? { chapter, verse, openNoteId: extra?.noteId ?? null, ...(extra?.scrollOnly ? { scrollOnly: true } : null) } : null)
   }
 
   // Pulo pra um livro vindo de FORA da lista de livros visível agora
@@ -161,7 +163,7 @@ export default function JourneyScreen({
     if (browseJumpTarget) {
       // Um versículo específico (a Biblioteca: trecho marcado, passagem
       // citada) — o mesmo caminho de um resultado da busca.
-      if (browseJumpTarget.focus) openChapterFromSearch(browseJumpTarget.focus.book, browseJumpTarget.focus.chapter, browseJumpTarget.focus.verse, { noteId: browseJumpTarget.focus.noteId })
+      if (browseJumpTarget.focus) openChapterFromSearch(browseJumpTarget.focus.book, browseJumpTarget.focus.chapter, browseJumpTarget.focus.verse, { noteId: browseJumpTarget.focus.noteId, scrollOnly: !!browseJumpTarget.focus.scrollOnly })
       else if (browseJumpTarget.blockId != null) openBrowseChapter(browseJumpTarget.blockId, browseJumpTarget.sessionId)
       // Livro inteiro (grade de capítulos), não um capítulo — roda da
       // Bíblia/estante (gamificação, App.openBibleBook).

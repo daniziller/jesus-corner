@@ -260,6 +260,24 @@ export function chapterLabel(nome, chapter, lang = 'pt') {
   return `${word} ${chapter}`
 }
 
+// O fim do capítulo na leitura livre (pedido dela, 2026-12-27): depois
+// do texto, o botão para o próximo — o capítulo seguinte do mesmo livro
+// ou, no último capítulo, o primeiro do livro seguinte (ordem canônica).
+// Em Apocalipse 22, nada. Não marca nada como lido: só leva adiante.
+// `displayName(nome)`: o nome de exibição de um livro (inglês ou não).
+// Devolve { book, chapter, sameBook, end, label } ou nulo.
+export function chapterEndNext({ nome, chapter, displayName = n => n, lang = 'pt' }) {
+  const info = bookInfo(nome)
+  if (!info || !(chapter > 0)) return null
+  const end = tx(lang, 'chapterEnd', { book: displayName(nome), ch: chapter })
+  if (chapter < info.capitulos) {
+    return { book: nome, chapter: chapter + 1, sameBook: true, end, label: tx(lang, 'goTo', { book: displayName(nome), ch: chapter + 1 }) }
+  }
+  const next = GAMIFICATION_BLOCKS.flatMap(b => b.livros).find(l => l.posicao === info.posicao + 1)
+  if (!next) return null
+  return { book: next.nome, chapter: 1, sameBook: false, end, label: tx(lang, 'startBook', { book: displayName(next.nome) }) }
+}
+
 // O botão da barra inferior da leitura livre.
 export function markButton(done, lang = 'pt') {
   return done ? { done: true, label: tx(lang, 'readUnmark') } : { done: false, label: tx(lang, 'markRead') }
