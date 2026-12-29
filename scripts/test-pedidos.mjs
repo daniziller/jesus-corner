@@ -259,7 +259,7 @@ check('a Súplica só mostra texto, origem e contagem — sem nomes de quem orou
 // folha; só a saída secundária da folha pausa e vai à lista.
 const telaOracao = ler('screens/PrayerScreen.jsx')
 check('o cartão da Súplica abre a folha (na seção de onde a pessoa veio), não a lista', [/onOpenAll=\{key => \{ setRequestsSheetTab\(key \?\? 'todos'\); setRequestsSheetOpen\(true\) \}\}/.test(telaOracao), /onOpenAll=\{[^}]*pause\(\)/.test(telaOracao)], [true, false])
-check('a folha tem o relógio da etapa e só a "lista completa" pausa a oração', [/<FolhaPedidosDaSuplica[\s\S]*?clock=\{stageTimer\}/.test(telaOracao), /onOpenFullList=\{\(\) => \{ setRequestsSheetOpen\(false\); pause\(\); onNavigate\?\.\('prayerRequests'\) \}\}/.test(telaOracao)], [true, true])
+check('a folha tem o relógio da etapa e só a "lista completa" pausa a oração', [/<FolhaPedidosDaSuplica[\s\S]*?clock=\{stageTimer\}/.test(telaOracao), /onOpenFullList=\{\(\) => \{ setRequestsSheetOpen\(false\); pauseToLeave\(\); onNavigate\?\.\('prayerRequests'\) \}\}/.test(telaOracao)], [true, true])
 // Os pedidos são clicáveis (pedido dela, 2026-12-16): o toque no texto abre
 // o pedido por cima da oração, sem pausar; só ir aos comentários pausa.
 const linha = ler('components/passos/LinhaDoPedido.jsx')
@@ -267,7 +267,7 @@ const folhaDoPedido = ler('components/passos/FolhaDoPedido.jsx')
 check('a linha do pedido tem dois alvos: o texto (abre) e o check (orei)', [/onClick: \(\) => onOpen\(p\)/.test(linha), /aria-pressed=\{p\.prayedToday\}/.test(linha)], [true, true])
 const folhas = ler('components/pedidos/FolhasDePedidos.jsx')
 check('o cartão e a folha abrem o pedido por cima da oração, sem pausar', [(telaOracao.match(/onOpenPedido=\{folhas\.openPedido\}/g) ?? []).length, /<FolhasDePedidos[\s\S]*?clock=\{stageTimer\} inPrayer/.test(telaOracao), /openPedido: p => setOpenId\(p\.id\)/.test(folhas)], [2, true, true])
-check('do pedido aberto, só os comentários saem da oração — e pausam antes', /onOpenComments=\{onOpenRequest \? p => \{ setRequestsSheetOpen\(false\); pause\(\); onOpenRequest\(p\) \} : undefined\}/.test(telaOracao), true)
+check('do pedido aberto, só os comentários saem da oração — e pausam antes', /onOpenComments=\{onOpenRequest \? p => \{ setRequestsSheetOpen\(false\); pauseToLeave\(\); onOpenRequest\(p\) \} : undefined\}/.test(telaOracao), true)
 check('o pedido aberto marca pelo mesmo "orei" e não mostra quem orou', [/suplicaToggle\(p, sessionMarks\)/.test(folhaDoPedido), /markPraying|unmarkPrayingToday|group_prayer_intentions|prayedBy/.test(folhaDoPedido)], [true, false])
 // As tags são só da pessoa: ficam na linha dela em user_data, não no pedido.
 const tagsStore = ler('pedidos/tagsStore.js')

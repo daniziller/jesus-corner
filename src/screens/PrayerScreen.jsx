@@ -53,7 +53,7 @@ import { stepName } from '../meuPlano/meuPlanoMath'
 // primeira visita — ver prayerVisitedRef em App.jsx). `pedidosApi`,
 // `formApi` e `initialStage` só existem para a pré-visualização de
 // desenvolvimento.
-export default function PrayerScreen({ session, authUser, stepMinutes, active = true, onPrayerCompleted, onNavigate, onExitGuided, onBack, timerControlsRef, onTimerRunningChange, onOpenRequest, pedidosApi, formApi, initialStage = 0 }) {
+export default function PrayerScreen({ session, authUser, stepMinutes, active = true, onPrayerCompleted, onNavigate, onExitGuided, onBack, timerControlsRef, onTimerRunningChange, onStageWhilePaused, onOpenRequest, pedidosApi, formApi, initialStage = 0 }) {
   const { lang } = session
   const guided = session.guided?.step === 'prayer'
   const L = (k, vars) => t(`prayer.${k}`, vars, lang)
@@ -201,6 +201,13 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
     timerControlsRef.current = { toggle: toggleClock, finish: finishPrayer, computeElapsed, stage: acts ? { stage: currentStageIdx, stageStart: Math.round(stageElapsedBefore) } : null, totalSeconds: TOTAL_SECONDS, label: L('pageTitle') }
   }
   useEffect(() => { onTimerRunningChange?.(running) }, [running]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Trocar de etapa com o relógio pausado: a pausa já guardou a etapa antiga.
+  const savedStageRef = useRef(currentStageIdx)
+  useEffect(() => {
+    if (savedStageRef.current === currentStageIdx) return
+    savedStageRef.current = currentStageIdx
+    if (!running) onStageWhilePaused?.()
+  }, [currentStageIdx]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // O teclado passa por cima da página: o fundo da tela sobe com ele, e o
   // rodapé e o campo ficam à vista.

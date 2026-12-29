@@ -112,8 +112,12 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // pessoa não cair no topo do capítulo. Abrir uma tela cheia também
   // "gasta" o versículo em foco da chegada (busca/tema): na volta o texto
   // não rola de novo até ele.
-  const savedScrollTopRef = useRef(null)
-  const focusConsumedRef = useRef(false)
+  // Voltou de "Anotar uma pregação": a leitura do plano reabre como estava —
+  // o trecho, o capítulo, a rolagem e o relógio (App.jsx, readingReturnRef).
+  const passageNav = usePassageNav()
+  const [back] = useState(() => (freeReading ? null : passageNav?.readingReturn?.() ?? null))
+  const savedScrollTopRef = useRef(back?.scrollTop ?? null)
+  const focusConsumedRef = useRef(!!back)
   function rememberScroll() {
     savedScrollTopRef.current = scrollRef.current?.scrollTop ?? null
     focusConsumedRef.current = true
@@ -174,7 +178,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
       day: dateKey(),
     }
   }
-  const [opened, setOpened] = useState(() => (freeReading ? null : openPassageState(initialPassage ?? sessions.find(s => s.id === initialSessionId) ?? autoHeroSession)))
+  const [opened, setOpened] = useState(() => (freeReading ? null : back?.opened ?? openPassageState(initialPassage ?? sessions.find(s => s.id === initialSessionId) ?? autoHeroSession)))
   const sessionAtPoint = (book, chapter) => sessions.find(s => s.type !== 'reflection' && s.book === book && s.chStart <= chapter && chapter <= s.chEnd)
   // Ordem livre: o plano recomeça no texto escolhido, e a divisão nova chega
   // junto com este render — é dela que sai o trecho.
@@ -337,7 +341,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // do acumulado de sempre em readingTimeStore.js (esse continua contando
   // pro painel de métricas, sem relação com este). Só conta com a aba
   // visível, mesmo cuidado do efeito de tempo de leitura logo abaixo.
-  const [stepElapsedSeconds, setStepElapsedSeconds] = useState(0)
+  const [stepElapsedSeconds, setStepElapsedSeconds] = useState(back?.clock.seconds ?? 0)
 
   // Relógio de leitura (turno 35, Bloco 3 — 35f/35g). Só existe pro plano
   // fixo (a Bíblia contínua, em qualquer ORDEM — canônica ou cronológica,
@@ -355,7 +359,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // capítulo diminui o que falta, e o relógio não pode encolher junto.
   const targetClockSeconds = Math.max(0, (opened?.minutes ?? session.plan.readingMinutes ?? 0) * 60)
 
-  const [clockPaused, setClockPaused] = useState(false)
+  const [clockPaused, setClockPaused] = useState(back?.clock.paused ?? false)
   const clockPausedRef = useRef(false)
   useEffect(() => { clockPausedRef.current = clockPaused }, [clockPaused])
   // Dentro do plano guiado, o relógio da Leitura anda junto com o relógio
@@ -368,13 +372,13 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     if (planClock.inPlan && showReadingClock) setClockPaused(!planClock.running)
   }, [planClock.inPlan, planClock.running, showReadingClock])
   const toggleReadingClock = planClock.inPlan ? planClock.toggle : () => setClockPaused(p => !p)
-  const [hasZeroed, setHasZeroed] = useState(false)
+  const [hasZeroed, setHasZeroed] = useState(back?.clock.zeroed ?? false)
   const [zeroFlash, setZeroFlash] = useState(false)
   const [timeUpSheetOpen, setTimeUpSheetOpen] = useState(false)
   // "Continuar lendo" (35g) avança de sessão sem reiniciar o relógio — o
   // efeito abaixo só zera stepElapsedSeconds quando a troca de heroSession
   // NÃO veio desse fluxo (ver handleContinueReading).
-  const keepClockOnNextSessionChange = useRef(false)
+  const keepClockOnNextSessionChange = useRef(!!back)
 
   useEffect(() => {
     if (!showReadingClock) return
@@ -994,7 +998,6 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // "Ler este capítulo" na passagem aberta pelo estudo ou pelo "No
   // original": fecha a folha e abre a leitura naquele capítulo, com o
   // versículo em foco (openBiblePassage do App, via PassageNavContext).
-  const passageNav = usePassageNav()
   const readPassageChapter = passageNav ? ref => {
     const target = passageReadTarget(ref)
     if (!target) return
@@ -1736,7 +1739,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             // anotação nova que já nasce com este capítulo (App.jsx,
             // startSermonFromReading, pelo PassageNavContext).
             ...(hasPremium && passageNav?.startSermonNote && heroSession.type !== 'reflection' ? [
-              { key: 'pregacao', icon: 'PenLine', label: t('reading.toolsSermon', undefined, lang), sub: t('reading.toolsSermonSub', { ref: `${heroBookDisplayName} ${heroSession.chStart}` }, lang), onPress: () => { setToolsOpen(false); passageNav.startSermonNote({ book: heroSession.book, bookEn: heroSession.bookEn ?? null, chapter: heroSession.chStart, free: freeReading }) } },
+              { key: 'pregacao', icon: 'PenLine', label: t('reading.toolsSermon', undefined, lang), sub: t('reading.toolsSermonSub', { ref: `${heroBookDisplayName} ${heroSession.chStart}` }, lang), onPress: () => { setToolsOpen(false); passageNav.startSermonNote({ book: heroSession.book, bookEn: heroSession.bookEn ?? null, chapter: heroSession.chStart, free: freeReading, reading: freeReading ? null : { opened, scrollTop: scrollRef.current?.scrollTop ?? null, clock: { seconds: stepElapsedSeconds, paused: clockPaused, zeroed: hasZeroed } } }) } },
             ] : []),
             // No fim do livro as anotações são as respostas da própria página
             // (RecapDoLivro) — este painel gravaria por cima delas.

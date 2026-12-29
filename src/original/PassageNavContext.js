@@ -5,6 +5,7 @@
 // contexto em vez de prop em cada tela que monta a leitura.
 // `startSermonNote({ book, bookEn, chapter, free })`: "Anotar uma pregação"
 // na folha Ferramentas da leitura — abre uma anotação nova com o capítulo.
+// `readingReturn()`: como a leitura do plano estava ao abrir essa anotação.
 import { createContext, useContext } from 'react'
 
 export const PassageNavContext = createContext(null)

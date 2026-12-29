@@ -881,9 +881,14 @@ export default function App() {
   // Ver openBiblePassage e original/PassageNavContext.js.
   const openBiblePassageRef = useRef(null)
   const startSermonFromReadingRef = useRef(null)
+  // Como a leitura do plano estava ao abrir a anotação da pregação; só vale
+  // para a volta dela (qualquer outra tela apaga).
+  const readingReturnRef = useRef(null)
+  useEffect(() => { if (activeTab !== 'sermonNote') readingReturnRef.current = null }, [activeTab])
   const passageNav = useMemo(() => ({
     openPassage: (...args) => openBiblePassageRef.current?.(...args),
     startSermonNote: (...args) => startSermonFromReadingRef.current?.(...args),
+    readingReturn: () => readingReturnRef.current,
   }), [])
   // Snapshot pra tela de fechamento do dia (37c, DayCompleteScreen) —
   // { steps, day }, montado no fim da rotina guiada (ver advanceGuided
@@ -2197,26 +2202,31 @@ export default function App() {
   // os segundos já corridos em `${step}Progress.elapsedSeconds`, pra o
   // cartão do Meu Plano mostrar o que falta. A leitura não passa por aqui:
   // os segundos dela já vão pra session_seconds em lotes (ReadingBlockView).
-  function persistStepElapsed(step, controlsRef) {
-    if (!authUser) return
+  // `dayRef`: o dia em que a tela começou — uma sessão que virou a noite não
+  // vira tempo já feito no dia seguinte.
+  function persistStepElapsed(step, controlsRef, dayRef) {
+    if (!authUser || dayRef.current !== dateKey()) return
     const elapsed = Math.round(controlsRef.current?.computeElapsed?.() ?? 0)
     if (elapsed <= 0) return
     const key = dateKey()
     if (dailyRoutineRef.current[key]?.[step]) return
-    // Na oração por etapas, também a etapa em que parou (resumeStep).
-    const patch = { elapsedSeconds: elapsed, ...controlsRef.current?.stage }
+    // Na oração por etapas, também a etapa em que parou (resumeStep). E a
+    // hora de início, para quem abriu o passo por fora do plano: sem ela o
+    // cartão não desconta o tempo que a tela vai continuar.
+    const startedAt = dailyRoutineRef.current[key]?.[`${step}Progress`]?.startedAt ?? new Date().toISOString()
+    const patch = { startedAt, elapsedSeconds: elapsed, ...controlsRef.current?.stage }
     setDailyRoutine(prev => ({ ...prev, [key]: { ...prev[key], [`${step}Progress`]: { ...(prev[key]?.[`${step}Progress`] ?? {}), ...patch } } }))
     setStepProgress(step, patch).catch(err => console.error('Failed to persist step elapsed', err))
   }
   const prayerWasRunningRef = useRef(false)
   const reflectionWasRunningRef = useRef(false)
   useEffect(() => {
-    if (prayerWasRunningRef.current && !prayerTimerRunning) persistStepElapsed('prayer', prayerTimerControlsRef)
+    if (prayerWasRunningRef.current && !prayerTimerRunning) persistStepElapsed('prayer', prayerTimerControlsRef, prayerDayRef)
     prayerWasRunningRef.current = prayerTimerRunning
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prayerTimerRunning])
   useEffect(() => {
-    if (reflectionWasRunningRef.current && !reflectionTimerRunning) persistStepElapsed('reflection', reflectionTimerControlsRef)
+    if (reflectionWasRunningRef.current && !reflectionTimerRunning) persistStepElapsed('reflection', reflectionTimerControlsRef, reflectionDayRef)
     reflectionWasRunningRef.current = reflectionTimerRunning
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reflectionTimerRunning])
@@ -2946,8 +2956,10 @@ export default function App() {
   // "Anotar uma pregação" de dentro da leitura (folha Ferramentas): uma
   // anotação nova que já nasce com o capítulo aberto. Na leitura livre,
   // fechar a anotação volta ao mesmo capítulo, no versículo onde a pessoa
-  // estava (a aba Bíblia remonta do zero ao voltar).
-  function startSermonFromReading({ book, bookEn = null, chapter, free = false }) {
+  // estava (a aba Bíblia remonta do zero ao voltar). Na do plano, volta ao
+  // mesmo capítulo, posição e relógio (`reading`).
+  function startSermonFromReading({ book, bookEn = null, chapter, free = false, reading = null }) {
+    readingReturnRef.current = reading
     setNoteTarget({ fresh: true, type: 'sermon', passage: { book, bookEn, chapter }, returnTo: free ? { book, chapter, origin: bibleOriginRef.current } : null })
     goToTab('sermonNote')
   }
@@ -5713,7 +5725,7 @@ export default function App() {
                 key troca ao concluir o passo e na virada do dia. */}
             {prayerVisitedRef.current && (
               <div style={{ display: activeTab === 'prayer' ? 'contents' : 'none' }}>
-                <PrayerScreen key={`${prayerDayRef.current}-${prayerRunKey}`} session={session} authUser={authUser} stepMinutes={stepMinutes} active={activeTab === 'prayer'} onPrayerCompleted={finishPrayerStep} onNavigate={navigateTo} onExitGuided={exitGuidedRoutine} onBack={goBack} timerControlsRef={prayerTimerControlsRef} onTimerRunningChange={setPrayerTimerRunning} onOpenRequest={request => { setPrayerRequestDetail(request); goToTab('prayerRequestDetail') }} />
+                <PrayerScreen key={`${prayerDayRef.current}-${prayerRunKey}`} session={session} authUser={authUser} stepMinutes={stepMinutes} active={activeTab === 'prayer'} onPrayerCompleted={finishPrayerStep} onNavigate={navigateTo} onExitGuided={exitGuidedRoutine} onBack={goBack} timerControlsRef={prayerTimerControlsRef} onTimerRunningChange={setPrayerTimerRunning} onStageWhilePaused={() => persistStepElapsed('prayer', prayerTimerControlsRef, prayerDayRef)} onOpenRequest={request => { setPrayerRequestDetail(request); goToTab('prayerRequestDetail') }} />
               </div>
             )}
             {reflectionVisitedRef.current && (

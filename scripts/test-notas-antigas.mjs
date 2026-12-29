@@ -25,7 +25,7 @@ check('texto aberto com vários capítulos: também as de um capítulo só', not
 check('sem notas (ou ainda carregando): só a do texto, vazia', notesForPassage(null, { book: 'Rute', chStart: 1, chEnd: 1 }), [{ key: 'Rute:1-1', chStart: 1, chEnd: 1, text: '', own: true }])
 check('a busca da Bíblia diz qual nota abrir', searchNotes(buildMatcher('princípio'), { notes: notas }).map(n => n.noteKey), ['Gênesis:1-3'])
 const leitor = src('src/screens/ReadingBlockView.jsx')
-check('o leitor lista as notas do trecho e grava na chave de cada uma', [/notesForPassage\(/.test(leitor), /handleSaveNote\(key, text\)/.test(leitor)], [true, true])
+check('o leitor lista as notas do trecho e grava na chave de cada uma', [/notesForPassage\(/.test(leitor), /noteKey=\{note\.key\}/.test(leitor) && /useTextoDaNota\(grava, noteKey\)/.test(leitor)], [true, true])
 check('a Biblioteca e a busca passam a nota tocada', [/noteKey: item\.noteKey/.test(src('src/screens/BibliotecaScreen.jsx')), /noteKey/.test(src('src/screens/BuscaScreen.jsx'))], [true, true])
 check('os avisos existem nos dois idiomas', ['notesLoadError', 'notesRetry'].filter(k => !STRINGS.pt.reading[k] || !STRINGS.en.reading[k]), [])
 
