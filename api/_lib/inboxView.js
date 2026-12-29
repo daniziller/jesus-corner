@@ -31,6 +31,13 @@ export function buildResolved({ users = [], messageReports = [], adminReports = 
   ].map(r => ({ ...r, resolved: true })).sort((a, b) => at(b) - at(a)).slice(0, limit)
 }
 
+// Quanto tempo, em média, as últimas denúncias levaram para ser decididas,
+// em horas (no mínimo 1). null sem nenhuma decidida.
+export function averageCaseHours(messageReports = []) {
+  const hours = messageReports.filter(r => r.decided_at).map(r => (new Date(r.decided_at) - new Date(r.created_at)) / 3600000)
+  return hours.length ? Math.max(1, Math.round(hours.reduce((a, b) => a + b, 0) / hours.length)) : null
+}
+
 // Assinaturas com o pagamento recusado; a que está mais perto de perder o
 // acesso vem antes.
 export function buildPastDue({ users = [], subscriptions = [], trials = [], now = new Date() }) {

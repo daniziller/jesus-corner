@@ -77,7 +77,7 @@ check('teste vencido volta a ser grátis', accountStatus(null, { ends_at: '2026-
 
 // ── Fiação ──────────────────────────────────────────────────────────────
 check('o endpoint exige admin com MFA', /await requireAdmin\(req, res\)/.test(ler('api/admin/recent.js')), true)
-check('a tela abre por dentro de Pessoas, no computador e no celular', [/subscriptions: RecentSection/.test(ler('src/admin/AreaDetalhe.jsx')), ...['AdminScreen', 'AdminMobileShell'].map(f => /<AreaDetalhe section=\{section\}/.test(ler(`src/screens/${f}.jsx`)))], [true, true, true])
+check('a tela abre por dentro de Pessoas', [/subscriptions: RecentSection/.test(ler('src/admin/AreaDetalhe.jsx')), /<AreaDetalhe section=\{section\}/.test(ler('src/screens/AdminScreen.jsx'))], [true, true])
 const usados = [...ler('src/admin/RecentSection.jsx').matchAll(/R\('([a-zA-Z0-9_]+)'/g)].map(m => m[1])
 for (const lang of ['pt', 'en']) {
   const tx = STRINGS[lang].admin.recent

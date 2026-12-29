@@ -32,18 +32,16 @@ export default function CaixaSection({ lang, compact = false }) {
       ))}
       {data && tab === 'resolved' && (
         <>
-          <p style={{ ...e.note, margin: 0 }}>{A('resolvedNote')}</p>
+          <p style={{ ...e.note, margin: 0 }}>{A('resolvedNote')}{data.avgCaseHours != null ? ` ${A(plural(data.avgCaseHours, 'avgHours'), { n: data.avgCaseHours })}` : ''}</p>
           {data.resolved.length === 0 ? <p style={e.empty}>{A('resolvedEmpty')}</p> : (
             <div style={e.card}><ul style={e.list}><AttentionRows lang={lang} items={data.resolved} /></ul></div>
           )}
         </>
       )}
-      {!compact && (
-        <section>
-          <h2 style={e.h3}>{A('alsoHere')}</h2>
-          <div style={e.card}><ul style={e.list}><LinhaLink first title={A('title_moderation')} text={A('sub_moderation')} onClick={() => go('moderation')} /></ul></div>
-        </section>
-      )}
+      <section>
+        <h2 style={e.h3}>{A('alsoHere')}</h2>
+        <div style={e.card}><ul style={e.list}><LinhaLink first title={A('rulesBtn')} text={A('rulesSub')} onClick={() => open({ type: 'rules' })} /></ul></div>
+      </section>
     </div>
   )
 }

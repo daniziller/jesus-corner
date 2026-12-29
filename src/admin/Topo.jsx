@@ -20,12 +20,11 @@ export function Topo({ title, sub, right }) {
   )
 }
 
-export function BarraVoltar({ label, title, sub, onBack }) {
+export function BarraVoltar({ label, title, onBack }) {
   return (
     <div style={a.back}>
       <button type="button" style={a.backBtn} onClick={onBack} data-voltar=""><AppIcon name="ChevronLeft" size={18} color="var(--bento-ink)" />{label}</button>
       {title && <h1 style={{ ...a.h1, fontSize: 26 }}>{title}</h1>}
-      {sub && <p style={{ ...a.sub, marginTop: 0 }}>{sub}</p>}
     </div>
   )
 }

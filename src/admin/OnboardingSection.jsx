@@ -1,8 +1,7 @@
 // OnboardingSection.jsx — "Onboarding": onde as pessoas param, tela a
 // tela, da boas-vindas até a conta criada. Período (7, 30 ou 90 dias) e
-// idioma (todos, português, inglês) e onde abriu (web, Android, iPhone). No painel do computador
-// (AdminScreen, seção "onboarding") e no do celular (Mais → Onboarding,
-// com `compact`). Dados de /api/admin/onboarding
+// idioma (todos, português, inglês) e onde abriu (web, Android, iPhone). Abre por
+// dentro de Relatórios (AreaDetalhe.jsx). Dados de /api/admin/onboarding
 // (api/_lib/onboardingView.js) — sessões anônimas, sem nomes.
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'

@@ -1,6 +1,6 @@
 // Rede de segurança do app inteiro: um erro ao desenhar qualquer tela
-// deixava tudo em branco, sem mensagem nem saída (já aconteceu — ver o
-// comentário em AdminMobileShell.jsx). Aqui o erro vira uma tela simples
+// deixava tudo em branco, sem mensagem nem saída (já aconteceu no painel
+// do admin). Aqui o erro vira uma tela simples
 // com "Recarregar o app"; o que já foi gravado continua na conta.
 import { Component } from 'react'
 import { t } from '../i18n'

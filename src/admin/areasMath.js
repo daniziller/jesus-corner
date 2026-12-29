@@ -13,7 +13,7 @@ export const AREAS = [
 // Telas de detalhe: abrem por dentro de uma área, com o botão de voltar.
 export const DETAIL_AREA = {
   activity: 'people', subscriptions: 'people', access: 'people', invites: 'people',
-  moderation: 'inbox', messages: 'inbox',
+  messages: 'inbox',
   onboarding: 'reports', retention: 'reports', aiCost: 'reports', campaigns: 'reports', marketing: 'reports', overview: 'reports',
 }
 export const REPORTS = ['onboarding', 'retention', 'aiCost', 'campaigns', 'marketing', 'overview']
@@ -44,5 +44,26 @@ const SORT = {
 }
 export const countPeople = people => Object.fromEntries(PEOPLE_FILTERS.map(f => [f, f === 'all' ? people.length : people.filter(p => p.lists.includes(f)).length]))
 
+// ── Grupos ──
+export const GROUP_FILTERS = ['all', 'flagged', 'stopped', 'largest']
+const LARGEST = 20
+
+// Os sinalizados vêm antes; em "Maiores", o tamanho manda.
+export function filterGroups(groups, filter = 'all', query = '') {
+  const q = plain(query)
+  let rows = groups
+  if (filter === 'flagged' || filter === 'stopped') rows = rows.filter(g => g[filter])
+  rows = filter === 'largest'
+    ? [...rows].sort((a, b) => b.memberCount - a.memberCount).slice(0, LARGEST)
+    : [...rows].sort((a, b) => Number(!!b.flagged) - Number(!!a.flagged))
+  return q ? rows.filter(g => plain(g.name).includes(q) || plain(g.adminName).includes(q)) : rows
+}
+// "Maiores" é só uma ordem: não tem número.
+export const countGroups = groups => ({ all: groups.length, flagged: filterGroups(groups, 'flagged').length, stopped: filterGroups(groups, 'stopped').length })
+export const averageMembers = groups => (groups.length ? Math.round(groups.reduce((sum, g) => sum + g.memberCount, 0) / groups.length) : 0)
+
 // ── Caixa de entrada ──
 export const inboxCount = data => (data ? data.waiting.length + data.pastDue.total : 0)
+// O próximo caso da fila depois de decidir um: o que espera há mais tempo.
+export const nextCase = (data, doneId) => (data?.waiting ?? []).find(w => w.type === 'case' && w.id !== doneId) ?? null
+export const caseCount = (data, doneId) => (data?.waiting ?? []).filter(w => w.type === 'case' && w.id !== doneId).length

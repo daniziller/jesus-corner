@@ -4,12 +4,12 @@
 // node scripts/test-admin-areas.mjs
 import { readFileSync } from 'node:fs'
 import { buildPeople } from '../api/_lib/peopleView.js'
-import { buildWaiting, buildResolved, buildPastDue } from '../api/_lib/inboxView.js'
+import { averageCaseHours, buildWaiting, buildResolved, buildPastDue } from '../api/_lib/inboxView.js'
 import { buildReturning } from '../api/_lib/returnView.js'
 import { buildToday } from '../api/_lib/todayView.js'
-import { AREAS, DETAIL_AREA, PEOPLE_FILTERS, REPORTS, areaOf, countPeople, filterPeople, inboxCount, isDetail } from '../src/admin/areasMath.js'
+import { AREAS, DETAIL_AREA, GROUP_FILTERS, PEOPLE_FILTERS, REPORTS, areaOf, averageMembers, caseCount, countGroups, countPeople, filterGroups, filterPeople, inboxCount, isDetail, nextCase } from '../src/admin/areasMath.js'
 import { peopleRight } from '../src/admin/hojeMath.js'
-import { numbersRows } from '../src/admin/planilhas.js'
+import { groupsRows, numbersRows } from '../src/admin/planilhas.js'
 import { formatAmount } from '../src/billing/formatAmount.js'
 import { STRINGS } from '../src/i18n/translations.js'
 
@@ -24,8 +24,9 @@ const ler = caminho => readFileSync(new URL(`../${caminho}`, import.meta.url), '
 // ── O mapa ──
 const areas = AREAS.map(a => a.id)
 check('cinco áreas', areas, ['today', 'people', 'groups', 'inbox', 'reports'])
-// As 15 abas de antes. "users" virou a própria área Pessoas e "ai" virou a Caixa.
-const ANTIGAS = { today: 'today', groups: 'groups', activity: 'people', subscriptions: 'people', access: 'people', invites: 'people', moderation: 'inbox', messages: 'inbox', onboarding: 'reports', aiCost: 'reports', campaigns: 'reports', marketing: 'reports', overview: 'reports' }
+// As 15 abas de antes. "users" virou a própria área Pessoas; "ai" e
+// "moderation" viraram a Caixa, com o caso na gaveta.
+const ANTIGAS = { today: 'today', groups: 'groups', activity: 'people', subscriptions: 'people', access: 'people', invites: 'people', messages: 'inbox', onboarding: 'reports', aiCost: 'reports', campaigns: 'reports', marketing: 'reports', overview: 'reports' }
 check('toda aba antiga tem uma área', Object.entries(ANTIGAS).filter(([aba, area]) => areaOf(aba) !== area), [])
 check('uma tela de detalhe não é área, e a área é ela mesma', [Object.keys(DETAIL_AREA).filter(d => areas.includes(d)), areas.map(areaOf), isDetail('people'), isDetail('access')], [[], areas, false, true])
 check('todo relatório é da área Relatórios, e nenhum ficou de fora', [REPORTS.filter(r => DETAIL_AREA[r] !== 'reports'), Object.keys(DETAIL_AREA).filter(d => DETAIL_AREA[d] === 'reports' && !REPORTS.includes(d))], [[], []])
@@ -113,7 +114,23 @@ check('só as contas das últimas 12 semanas', volta.accounts, 3)
 check('semana 1: x voltou, y só usou na semana do cadastro, z ainda não teve a semana', [volta.weeks[0].eligible, volta.weeks[0].pct, volta.weeks[0].list.total, volta.weeks[0].list.rows.map(r => [r.userId, r.at])], [2, 50, 1, [['x', '2026-12-08T10:00:00.000Z']]])
 check('semana ainda não completa não entra', [volta.weeks[1].eligible, volta.weeks[2].eligible, volta.weeks[2].pct], [2, 0, null])
 
+// ── Grupos ──
+const grupos = [
+  { id: 'g1', name: 'Jovens da Vila', adminName: 'Débora Reis', memberCount: 9 },
+  { id: 'g2', name: 'Igreja Central', adminName: 'Caleb', memberCount: 60, flagged: true },
+  { id: 'g3', name: 'Família', adminName: '', memberCount: 3, stopped: true },
+]
+check('os sinalizados vêm antes; em Maiores, o tamanho manda', [filterGroups(grupos).map(x => x.id), filterGroups(grupos, 'largest').map(x => x.id), filterGroups(grupos, 'stopped').map(x => x.id)], [['g2', 'g1', 'g3'], ['g2', 'g1', 'g3'], ['g3']])
+check('a busca acha pelo nome e pela liderança, sem acento', [filterGroups(grupos, 'all', 'familia').map(x => x.id), filterGroups(grupos, 'all', 'debora').map(x => x.id), filterGroups(grupos, 'flagged', 'jovens')], [['g3'], ['g1'], []])
+check('o número do filtro é o tamanho da lista', [countGroups(grupos), averageMembers(grupos), averageMembers([])], [{ all: 3, flagged: 1, stopped: 1 }, 24, 0])
+
+// ── Denúncias ──
+const fila = { waiting: [{ type: 'contact', id: 'c' }, { type: 'case', id: 'd1' }, { type: 'case', id: 'd2' }] }
+check('depois de decidir, vem o próximo caso da fila', [nextCase(fila, 'd1')?.id, nextCase(fila, 'zz')?.id, caseCount(fila, 'd1'), nextCase({ waiting: [{ type: 'case', id: 'd1' }] }, 'd1'), nextCase(null, 'd1')], ['d2', 'd1', 1, null, null])
+check('tempo médio até a decisão, em horas', [averageCaseHours([{ created_at: '2026-12-01T10:00:00Z', decided_at: '2026-12-01T14:00:00Z' }, { created_at: '2026-12-01T10:00:00Z', decided_at: '2026-12-01T12:00:00Z' }, { created_at: '2026-12-01T10:00:00Z', decided_at: null }]), averageCaseHours([{ created_at: '2026-12-01T10:00:00Z', decided_at: '2026-12-01T10:05:00Z' }]), averageCaseHours([])], [3, 1, null])
+
 // ── Planilha ──
+check('planilha dos grupos: uma linha por grupo, com todas as colunas', (l => [l.length, l.every(x => x.length === l[0].length), l[2][5]])(groupsRows(grupos)), [4, true, 'sim'])
 const linhas = numbersRows({ users: { total: 3 }, subscriptions: { activeTotal: 1, mrrCents: { brl: 2190, usd: 0 } }, groups: {}, ai: {}, pastDueSubscriptions: [], onboardingFunnel: { steps: [{ step: 'plan', count: 2 }], subscribed: 1 } })
 check('a planilha sai mesmo sem os blocos opcionais', [linhas[1], linhas.at(-1), linhas.every(l => l.length === 2)], [['contas_criadas', 3], ['funil_assinaram', 1], true])
 
@@ -125,15 +142,28 @@ for (const f of ['people', 'inbox', 'returning']) {
 check('as duas telas fazem as mesmas buscas de espera', ['today', 'inbox'].map(f => /waitingQueries\(supabaseAdmin\)/.test(ler(`api/admin/${f}.js`))), [true, true])
 
 // ── Telas e textos ──
-const desk = ler('src/screens/AdminScreen.jsx'), mob = ler('src/screens/AdminMobileShell.jsx'), detalhe = ler('src/admin/AreaDetalhe.jsx')
-check('as áreas aparecem no computador e no celular', [desk, mob].map(x => /AREAS\.map/.test(x) && /<InboxBadge \/>/.test(x) && ['PessoasSection', 'CaixaSection', 'RelatoriosSection'].every(c => x.includes(`<${c} lang={lang}`))), [true, true])
+const tela = ler('src/screens/AdminScreen.jsx'), detalhe = ler('src/admin/AreaDetalhe.jsx')
+check('cada área tem uma tela só, a mesma nos dois tamanhos', [...tela.match(/const SCREENS = \{([^}]*)\}/)[1].matchAll(/(\w+): \w+Section/g)].map(m => m[1]), AREAS.map(x => x.id))
 const telas = [...detalhe.match(/const SCREENS = \{([\s\S]*?)\n\}/)[1].matchAll(/(\w+): \w+Section/g)].map(m => m[1])
-check('toda tela de detalhe abre em algum lugar', Object.keys(DETAIL_AREA).filter(d => !telas.includes(d) && !(desk.includes(`section === '${d}' && <`) && mob.includes(`section === '${d}' && `))), [])
-check('a saída do painel segue sempre à vista no celular', /onClick=\{onExitAdmin\} data-sair-admin=""/.test(mob), true)
-const usadas = ['Topo', 'PessoasSection', 'CaixaSection', 'RelatoriosSection', 'AreaPaineis', 'AreaDetalhe'].flatMap(f => [...ler(`src/admin/${f}.jsx`).matchAll(/\bA(?:\(lang\))?\('(\w+)'/g)].map(m => m[1]))
+check('toda tela de detalhe abre em algum lugar', Object.keys(DETAIL_AREA).filter(d => !telas.includes(d)), [])
+check('a saída do painel e o número da Caixa ficam no menu dos dois tamanhos', [/onExit, \{ 'data-sair-admin': '' \}\)/.test(tela), (tela.match(/\{exit\}/g) ?? []).length, (tela.match(/<InboxBadge /g) ?? []).length], [true, 2, 2])
+const gaveta = ler('src/admin/Painel.jsx')
+const abertos = ['HojePaineis', 'HojeSection', 'AreaPaineis', 'PessoaPanel', 'GrupoPanel', 'CasoPanel', 'GruposSection', 'PessoasSection', 'CaixaSection', 'RelatoriosSection', 'NumerosSection', 'Painel'].flatMap(f => [...ler(`src/admin/${f}.jsx`).matchAll(/(?:open\(|panel=\{)\{ type: '(\w+)'/g)].map(m => m[1]))
+check('tudo o que se abre na gaveta tem uma tela', [...new Set(abertos)].filter(x => !gaveta.includes(`top.type === '${x}' &&`)), [])
+const grupo = ler('src/admin/GrupoPanel.jsx'), caso = ler('src/admin/CasoPanel.jsx')
+check('grupo: as ações que o servidor aceita, e encerrar só com o nome digitado', [[...new Set([...grupo.matchAll(/run\('(\w+)'/g)].map(m => m[1]))].filter(x => !ler('api/admin/groups.js').includes(`action === '${x}'`)), /run\('end_group'\), value\.trim\(\) !== group\.name\.trim\(\), true\)/.test(grupo)], [[], true])
+check('denúncia: as 4 decisões; só arquivar dispensa o motivo; o já decidido não tem botões', [[...caso.matchAll(/botao\('(\w+)'/g)].map(m => m[1]), /botao\('archived', [^\n]*, false\)/.test(caso), /\) : !resolved && \(/.test(caso)], [['deleted_message', 'muted_user', 'blocked_account', 'archived'], true, true])
+const numeros = ler('src/admin/NumerosSection.jsx')
+check('números que levam à própria lista', [/m\.paid\?\.total \?\? s\.activeTotal/.test(numeros), /filter: 'subscribers'/.test(numeros), /list: due/.test(numeros)], [true, true, true])
+for (const [bloco, arquivos, letra] of [['groups', ['GruposSection', 'GrupoPanel'], 'g'], ['moderation', ['CasoPanel'], 'c'], ['overview', ['NumerosSection'], 'N']]) {
+  const usa = arquivos.flatMap(f => [...ler(`src/admin/${f}.jsx`).matchAll(new RegExp(`\\b${letra}\\('(\\w+)'`, 'g'))].map(m => m[1]))
+  for (const lang of ['pt', 'en']) check(`${lang}: todo texto de ${bloco} existe`, [...new Set(usa)].filter(k => !(k in STRINGS[lang].admin[bloco])), [])
+}
+for (const lang of ['pt', 'en']) check(`${lang}: textos montados de Grupos e Números`, [...GROUP_FILTERS.flatMap(f => [`f_${f}`, `why_${f}`]), ...['people', 'tagReports', 'endNote'].flatMap(b => [`${b}One`, `${b}Many`])].filter(k => !STRINGS[lang].admin.groups[k]).concat(['None', 'One', 'Many'].filter(k => !STRINGS[lang].admin.overview[`trialsSoon${k}`])), [])
+const usadas = ['Topo', 'PessoasSection', 'GruposSection', 'GrupoPanel', 'CasoPanel', 'NumerosSection', 'CaixaSection', 'RelatoriosSection', 'AreaPaineis', 'AreaDetalhe'].flatMap(f => [...ler(`src/admin/${f}.jsx`).matchAll(/\bA(?:\(lang\))?\('(\w+)'/g)].map(m => m[1])).concat([...tela.matchAll(/\bA\((?:compact \? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap(m => [m[1], m[2]].filter(Boolean)))
 for (const lang of ['pt', 'en']) {
   const tx = STRINGS[lang].admin.areas
-  const montadas = [...areas, ...PEOPLE_FILTERS.flatMap(f => [`f_${f}`, `why_${f}`]), ...Object.keys(DETAIL_AREA).flatMap(d => [`title_${d}`, `sub_${d}`]), 'exportBusy', 'exportDone', 'exportEmpty', 'membersBtn', 'app']
+  const montadas = [...areas, ...PEOPLE_FILTERS.flatMap(f => [`f_${f}`, `why_${f}`]), ...Object.keys(DETAIL_AREA).flatMap(d => [`title_${d}`, `sub_${d}`]), 'exportBusy', 'exportDone', 'exportEmpty', 'membersBtn', 'app', 'avgHoursOne', 'avgHoursMany']
   check(`${lang}: todo texto existe`, [...new Set([...usadas, ...montadas])].filter(k => typeof tx[k] !== 'string'), [])
 }
 check('as duas línguas têm as mesmas chaves', Object.keys(STRINGS.pt.admin.areas).filter(k => !(k in STRINGS.en.admin.areas)), [])

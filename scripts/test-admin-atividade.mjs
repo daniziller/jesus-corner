@@ -74,7 +74,7 @@ check('sem dado nenhum não quebra', buildActivity({ now }).totals.opened, 0)
 // ── Fiação ──────────────────────────────────────────────────────────────
 const api = ler('api/admin/activity.js')
 check('o endpoint exige admin com MFA e só aceita 1, 7 ou 30 dias', [/await requireAdmin\(req, res\)/.test(api), /new Set\(\[1, 7, 30\]\)/.test(api)], [true, true])
-check('a tela abre por dentro de Pessoas, no computador e no celular', [/activity: ActivitySection/.test(ler('src/admin/AreaDetalhe.jsx')), ...['AdminScreen', 'AdminMobileShell'].map(f => /<AreaDetalhe section=\{section\}/.test(ler(`src/screens/${f}.jsx`)))], [true, true, true])
+check('a tela abre por dentro de Pessoas', [/activity: ActivitySection/.test(ler('src/admin/AreaDetalhe.jsx')), /<AreaDetalhe section=\{section\}/.test(ler('src/screens/AdminScreen.jsx'))], [true, true])
 const usados = [...ler('src/admin/ActivitySection.jsx').matchAll(/A\('([a-zA-Z0-9_]+)'/g)].map(m => m[1])
 for (const lang of ['pt', 'en']) {
   const tx = STRINGS[lang].admin.activity

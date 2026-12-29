@@ -10,6 +10,7 @@ import MarketingSection from './MarketingSection'
 import AvisoSection from './AvisoSection'
 import ConvitesSection from './ConvitesSection'
 import CortesiaSection from './CortesiaSection'
+import NumerosSection from './NumerosSection'
 import { VoltandoSection } from './RelatoriosSection'
 import { areaOf } from './areasMath'
 import { A as makeA, BarraVoltar } from './Topo'
@@ -17,7 +18,7 @@ import { A as makeA, BarraVoltar } from './Topo'
 const SCREENS = {
   activity: ActivitySection, subscriptions: RecentSection, access: CortesiaSection, invites: ConvitesSection,
   messages: AvisoSection,
-  onboarding: OnboardingSection, retention: VoltandoSection, aiCost: AiCostSection, campaigns: CampaignsSection, marketing: MarketingSection,
+  onboarding: OnboardingSection, retention: VoltandoSection, aiCost: AiCostSection, campaigns: CampaignsSection, marketing: MarketingSection, overview: NumerosSection,
 }
 // Estas trazem o próprio título também no celular.
 const OWN_TITLE = ['campaigns', 'marketing']
@@ -28,16 +29,10 @@ export default function AreaDetalhe({ section, lang, compact = false, onBack }) 
   if (!Screen) return null
   return (
     <>
-      <VoltarDaArea section={section} lang={lang} compact={compact} onBack={onBack} title={compact && !OWN_TITLE.includes(section) ? A(`title_${section}`) : null} />
+      <div style={compact ? undefined : { padding: '8px 12px 0' }}>
+        <BarraVoltar label={A(areaOf(section))} title={compact && !OWN_TITLE.includes(section) ? A(`title_${section}`) : null} onBack={onBack} />
+      </div>
       <Screen lang={lang} compact={compact} />
     </>
-  )
-}
-
-export function VoltarDaArea({ section, lang, compact, title, sub, onBack }) {
-  return (
-    <div style={compact ? undefined : { padding: '8px 12px 0' }}>
-      <BarraVoltar label={makeA(lang)(areaOf(section))} title={title} sub={sub} onBack={onBack} />
-    </div>
   )
 }

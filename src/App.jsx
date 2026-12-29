@@ -249,7 +249,7 @@ import { keysForChallenge } from './groups/challengeKeys'
 // (--wide-width em index.css) em vez da padrão de 760px.
 const WIDE_TABS = new Set(['home', 'routine', 'groups', 'studies', 'profile'])
 
-// O painel admin (com o AdminMobileShell) tem cerca de 225 KB e só é
+// O painel admin tem mais de 200 KB e só é
 // usado por quem é admin: carregado sob demanda, fica fora do arquivo
 // principal, que tem de caber no limite do modo offline (vite.config.js).
 const AdminScreen = lazy(() => import('./screens/AdminScreen'))
@@ -2159,10 +2159,8 @@ export default function App() {
   }
   function openChapterRoom(target) { setChapterRoom(target); goToTab('chapterRoom') }
 
-  // "Voltar pro app normal" (AdminMobileShell, handoff-admin-42 Bloco 5 —
-  // pedido dela depois de testar: a casca do Master no celular ocupa a
-  // tela inteira e troca a barra inferior inteira, sem jeito nenhum de
-  // sair). goBack() sozinho já resolve o caso normal (sempre chega em
+  // "Voltar ao app" (menu do AdminScreen): o painel ocupa a tela inteira e
+  // troca a navegação do app pela dele. goBack() sozinho já resolve o caso normal (sempre chega em
   // admin vindo do Perfil, que empilha em tabHistory), mas cai pra 'home'
   // se por algum motivo o histórico estiver vazio — nunca deixa o botão
   // sem fazer nada.

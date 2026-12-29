@@ -1,5 +1,5 @@
-// planilhas.js — as planilhas que o painel baixa: os números de hoje e o
-// registro de moderação. As mesmas no computador e no celular.
+// planilhas.js — as planilhas que o painel baixa: os números de hoje, os
+// grupos e o registro de moderação. As mesmas no computador e no celular.
 import { downloadCsvRows } from './csv.js'
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -37,6 +37,20 @@ export function numbersRows(m) {
 
 export async function downloadNumbers(api) {
   downloadCsvRows(`jesus-corner-admin-${today()}.csv`, numbersRows(await api.getAdminMetrics({ days: 30 })))
+  return true
+}
+
+export function groupsRows(groups) {
+  return [
+    ['grupo', 'lideranca', 'pessoas', 'entraram_2d', 'pct_lendo_7d', 'sinalizado', 'motivo', 'parado_14d', 'denuncias_abertas', 'codigo', 'criado_em'],
+    ...groups.map(g => [g.name, g.adminName, g.memberCount, g.recentJoins, g.readingPct ?? '', g.flagged ? 'sim' : 'nao', g.whyFlagged, g.stopped ? 'sim' : 'nao', g.openReportsCount, g.inviteCode, g.createdAt]),
+  ]
+}
+
+export async function downloadGroups(api) {
+  const { groups } = await api.getAdminGroupsList()
+  if (!groups.length) return false
+  downloadCsvRows(`jesus-corner-grupos-${today()}.csv`, groupsRows(groups))
   return true
 }
 

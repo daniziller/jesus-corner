@@ -1,5 +1,6 @@
-// Peças visuais da tela Hoje, da gaveta e da ficha da pessoa: a linha que se
-// toca, a etiqueta da situação da conta e os estilos que as três dividem.
+// Peças visuais que as áreas e a gaveta do painel dividem: a linha que se
+// toca, a etiqueta da situação da conta, a lista de fatos de uma ficha e o
+// formulário que uma ação abre.
 import { t } from '../i18n'
 import { formatAmount } from '../billing/formatAmount'
 import { initials } from './hojeMath'
@@ -41,6 +42,35 @@ export function statusTag(row, lang) {
   return row.status ? [R(lang)(`status_${row.status}`), row.status === 'paid' ? 'good' : null] : null
 }
 
+// Os fatos de uma ficha: [rótulo, valor, onClick?]. Com onClick, o valor é um
+// botão (o nome de quem lidera, o grupo da denúncia…).
+export function Fatos({ items }) {
+  return (
+    <div style={e.card}><dl style={{ margin: 0 }}>
+      {items.filter(Boolean).map(([label, value, onClick], i) => (
+        <div key={`${label}-${i}`} style={{ ...e.fact, ...(i === 0 ? { borderTop: 'none' } : null) }}>
+          <dt style={e.dt}>{label}</dt>
+          <dd style={e.dd}>{onClick ? <button type="button" style={e.ddLink} onClick={onClick}>{value}</button> : value}</dd>
+        </div>
+      ))}
+    </dl></div>
+  )
+}
+
+// O pé do formulário de uma ação: o erro, o botão que confirma e "Cancelar".
+export function Confirmar({ lang, label, onClick, disabled, busy, danger, error, onCancel }) {
+  const off = disabled || busy
+  return (
+    <>
+      {error && <p role="alert" style={e.error}>{error}</p>}
+      <div style={e.btnRow}>
+        <button type="button" style={{ ...e.btn, ...(danger ? e.btnDanger : null), opacity: off ? .5 : 1 }} disabled={off} onClick={onClick}>{label}</button>
+        <button type="button" style={{ ...e.btn, ...e.btnSoft }} disabled={busy} onClick={onCancel}>{T(lang)('cancel')}</button>
+      </div>
+    </>
+  )
+}
+
 export const e = {
   title: { font: '800 27px/1.12 var(--font-bento)', letterSpacing: '-.03em', margin: 0, overflowWrap: 'anywhere' },
   why: { font: '500 14.5px/1.5 var(--font-bento)', color: 'var(--bento-t2)', margin: '6px 0 14px' },
@@ -70,4 +100,10 @@ export const e = {
   label: { display: 'block', font: '700 13.5px/1.3 var(--font-bento)', margin: '12px 0 6px' },
   field: { width: '100%', boxSizing: 'border-box', border: '1px solid var(--bento-toggle-off)', borderRadius: 14, background: 'var(--bento-card)', padding: '12px 14px', font: '500 16px/1.4 var(--font-bento)', color: 'var(--bento-ink)' },
   quote: { background: 'var(--bento-sand)', color: 'var(--bento-sand-ink-strong)', borderRadius: 16, padding: 16, font: '500 15px/1.5 var(--font-bento)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: '12px 0' },
+  form: { background: 'var(--bento-card)', borderRadius: 22, padding: '16px 16px 2px', margin: '0 0 14px' },
+  notice: { font: '600 14px/1.45 var(--font-bento)', color: '#23602A', margin: '0 0 12px' },
+  fact: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, padding: '11px 0', borderTop: '1px solid var(--bento-line)' },
+  dt: { font: '500 14.5px/1.4 var(--font-bento)', color: 'var(--bento-t2)', minWidth: 0, overflowWrap: 'anywhere' },
+  dd: { font: '700 14.5px/1.4 var(--font-bento)', margin: 0, textAlign: 'right', flexShrink: 0, maxWidth: '60%', overflowWrap: 'anywhere' },
+  ddLink: { display: 'block', marginLeft: 'auto', minWidth: 44, minHeight: 32, border: 'none', background: 'none', padding: '4px 0', cursor: 'pointer', textAlign: 'right', font: '700 14.5px/1.4 var(--font-bento)', color: 'var(--bento-ink)', textDecoration: 'underline', textDecorationColor: 'var(--bento-accent)', textUnderlineOffset: 3 },
 }
