@@ -150,7 +150,7 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
         <div style={s.darkCard}>
           <div style={s.darkLabelRow}>
             <span style={s.diamond} />
-            <p style={s.darkLabel}>{L('metaLabel', { kind: kindLabel, n: passages.length, min: totalMinutes })}</p>
+            <p style={s.darkLabel}>{L(passages.length === 1 ? 'metaLabelOne' : 'metaLabel', { kind: kindLabel, n: passages.length, min: totalMinutes })}</p>
           </div>
           <p style={s.planTitle}>{plan.title}</p>
           {plan.overview && <p style={s.planOverview}>{plan.overview}</p>}

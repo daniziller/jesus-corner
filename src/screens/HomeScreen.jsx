@@ -520,7 +520,7 @@ export default function HomeScreen({
   const challengeMark = challengeOnToday({ plan: session.groupToday, schedule: session.groupSchedule, groupName: session.groupPlanGoal ? session.groupChallengeName : '', lang })
   const blocoPlano = (
     <>
-      <EstudoEsperando lang={lang} waiting={waitingStudy} onOpen={onOpenWaiting} style={{ marginBottom: 12 }} />
+      <EstudoEsperando lang={lang} waiting={waitingStudy} onOpen={onOpenWaiting} />
       {challengeInvite && (
         <section style={styles.invite} aria-label={challengeInvite.label} data-convite="desafio">
           <p style={styles.inviteLabel}><AppIcon name="Award" size={13} strokeWidth={2.4} color="var(--bento-sand-ink)" />{challengeInvite.label}</p>
