@@ -4,18 +4,17 @@
 // Premium mantém e quanto custa; a pessoa escolhe assinar ou continuar no
 // grátis. Nenhuma das duas escolhas apaga nada.
 //
-// No app de iPhone o preço é o que a App Store informa (useStorePrices), e
-// some enquanto ela não responde: a tabela do app não vale em toda moeda.
+// No iPhone e no app do Google Play o preço é o que a loja informa, e some
+// enquanto ela não responde: a tabela do app não vale em toda moeda.
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { PREMIUM_FEATURES } from '../billing/planFeatures'
-import { annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
-import { planPrice } from '../billing/storePriceMath'
+import { currencyForCountry } from '../billing/storeTiers'
+import { priceTexts } from '../billing/storePriceMath'
+import { useStoreContext } from '../billing/useStoreContext'
 import { useStorePrices } from '../billing/useStorePrices'
 import { trialTextKey } from '../billing/trialStore'
-import { isIOSApp } from '../billing/subscriptionStore'
-import { formatAmount } from '../billing/formatAmount'
 import { apiUrl } from '../lib/apiUrl'
 
 const FONT = 'var(--font-bento)'
@@ -24,7 +23,7 @@ export default function TrialEndedScreen({ lang, onSubscribe, onStayFree }) {
   const T = (k, vars) => t(`trial.${k}`, vars, lang)
   const B = (k, vars) => t(`billing.${k}`, vars, lang)
   const [currency, setCurrency] = useState(() => currencyForCountry(null, lang))
-  const storeContext = isIOSApp() ? 'apple' : 'stripe'
+  const storeContext = useStoreContext()
   const { storePrices } = useStorePrices(storeContext)
   useEffect(() => {
     let cancelled = false
@@ -33,12 +32,7 @@ export default function TrialEndedScreen({ lang, onSubscribe, onStayFree }) {
     }).catch(() => {})
     return () => { cancelled = true }
   }, [lang])
-  const [month, year] = ['month', 'year'].map(interval => planPrice({ interval, storeContext, storePrices, currency }))
-  const showPrice = storeContext !== 'apple' || (month.fromStore && year.fromStore)
-  const price = formatAmount(month.cents, month.currency)
-  const annualPrice = formatAmount(year.cents, year.currency)
-  const freeMonths = annualFreeMonths(currency)
-  const annualLine = t('onb.plansOrAnnual', { amount: annualPrice, free: B(freeMonths === 1 ? 'freeMonthsOne' : 'freeMonthsMany', { n: freeMonths }) }, lang)
+  const price = priceTexts({ storeContext, storePrices, currency, lang })
 
   return (
     <div style={s.screen}>
@@ -51,9 +45,9 @@ export default function TrialEndedScreen({ lang, onSubscribe, onStayFree }) {
         <section style={s.card} aria-labelledby="mantem-premium">
           <div style={s.cardTop}>
             <p style={s.cardLabel} id="mantem-premium">{T('endKeepLabel')}</p>
-            {showPrice && <p style={s.cardPrice}>{price}<span style={s.cardUnit}>{B('perMonth')}</span></p>}
+            {price && <p style={s.cardPrice}>{price.month}<span style={s.cardUnit}>{B('perMonth')}</span></p>}
           </div>
-          {showPrice && <p style={s.cardOr}>{annualLine}</p>}
+          <p style={price ? s.cardOr : s.cardNoPrice}>{price ? price.annualLine : B('priceBeforeConfirm')}</p>
           {PREMIUM_FEATURES.map(key => (
             <div key={key} style={s.row}>
               <span style={s.dot} aria-hidden="true"><AppIcon name="Check" size={11} strokeWidth={3} color="var(--bento-ink)" /></span>
@@ -87,6 +81,7 @@ const s = {
   cardPrice: { fontFamily: FONT, fontSize: 22, fontWeight: 900, lineHeight: 1, letterSpacing: '-.6px', color: '#fff', margin: 0, display: 'flex', alignItems: 'baseline', gap: 2 },
   cardUnit: { fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,.5)' },
   cardOr: { fontFamily: FONT, fontSize: 12, fontWeight: 700, lineHeight: 1.3, color: 'var(--bento-accent)', margin: '-2px 0 8px', textAlign: 'right' },
+  cardNoPrice: { fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.4, color: 'rgba(255,255,255,.6)', margin: '0 0 8px' },
   row: { display: 'flex', alignItems: 'flex-start', gap: 11, padding: '7px 0' },
   dot: { width: 20, height: 20, borderRadius: 7, background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' },
   rowText: { flex: 1, fontFamily: FONT, fontSize: 13.5, fontWeight: 600, lineHeight: 1.35, color: 'rgba(255,255,255,.85)', margin: '1px 0 0' },

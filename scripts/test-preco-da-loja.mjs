@@ -49,7 +49,7 @@ check('textos do iPhone não falam em teste', ['pt', 'en'].map(l => Object.value
 const usadas = ['TrialBanner', 'TrialEndedScreen'].map(a => ler(a === 'TrialBanner' ? `src/components/${a}.jsx` : `src/screens/${a}.jsx`)).concat(tela)
 const chaves = [...usadas.join('\n').matchAll(/(?:trialTextKey|\bT)\('(\w+)'/g)].map(m => m[1])
 check('todo texto que muda no iPhone existe lá', ['pt', 'en'].map(l => ['bannerKicker', 'bannerTitle', 'bannerTitleLast', 'bannerSub', 'endKicker', 'endTitle', 'upgradeLabel', 'upgradeTitle', 'upgradeSub'].filter(k => !STRINGS[l].trial.ios[k] || !chaves.includes(k))), [[], []])
-check('fim do Premium no iPhone: preço só o da App Store', /const showPrice = storeContext !== 'apple' \|\| \(month\.fromStore && year\.fromStore\)/.test(usadas[1]), true)
+check('entrada e fim do teste: preço só pela regra comum (priceTexts), nunca direto da tabela', [usadas[1], ler('src/screens/OnboardingPlans.jsx')].map(x => [/priceTexts\(\{ storeContext, storePrices, currency, lang \}\)/.test(x), /paidPlanCents|planPrice\(/.test(x)]), [[true, false], [true, false]])
 
 console.log(failures ? `\n${failures} falha(s).` : '\nTudo certo.')
 process.exit(failures ? 1 : 0)

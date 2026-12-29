@@ -4,6 +4,8 @@
 // responde vale a tabela do app, só como referência; se ela não responder,
 // a tela diz que o valor final é o da loja e o botão fica sem valor.
 import { PAID_PLANS, paidPlanCents } from './storeTiers.js'
+import { formatAmount } from './formatAmount.js'
+import { tr, trN } from '../i18n/tr.js'
 
 export function storeProductId(storeContext, interval) {
   const plan = PAID_PLANS[interval]
@@ -23,6 +25,23 @@ export function planPrice({ interval, storeContext, storePrices, currency }) {
 // A loja informou o preço de todos os planos?
 export function hasStorePrices(storeContext, storePrices) {
   return Object.keys(PAID_PLANS).every(iv => planPrice({ interval: iv, storeContext, storePrices, currency: 'usd' }).fromStore)
+}
+
+// Os textos de preço das telas que só mostram o valor (entrada do app e fim
+// do teste): { month: 'R$ 29,90', annualLine }. Fora do site só o que a loja
+// informou — sem a resposta dela, null, e a tela diz que o preço aparece
+// antes de confirmar. Os "meses grátis" saem dos próprios preços mostrados.
+export function priceTexts({ storeContext, storePrices, currency, lang = 'pt' }) {
+  const [month, year] = ['month', 'year'].map(interval => planPrice({ interval, storeContext, storePrices, currency }))
+  if (storeContext !== 'stripe' && !(month.fromStore && year.fromStore)) return null
+  const amount = formatAmount(year.cents, year.currency)
+  const free = month.currency === year.currency ? Math.round((month.cents * 12 - year.cents) / month.cents) : 0
+  return {
+    month: formatAmount(month.cents, month.currency),
+    annualLine: free > 0
+      ? tr(lang, 'onb.plansOrAnnual', { amount, free: trN(lang, 'billing.freeMonths', free) })
+      : tr(lang, 'billing.orAnnual', { amount }),
+  }
 }
 
 // Pergunta os preços à loja, com uma segunda tentativa. Devolve o que a loja
