@@ -1,6 +1,6 @@
 // Ficha das lojas (fastlane/metadata) em dia com o app (2026-12-09): até
 // quatro passos, limites de cada loja, o teste grátis só no Android e nada
-// no iPhone que cite outra loja. E as capturas: oito por idioma.
+// no iPhone que cite outra loja. E as capturas: nove por idioma no iPhone e oito no Android.
 // node scripts/test-ficha-das-lojas.mjs
 import { readFileSync, readdirSync } from 'node:fs'
 
@@ -33,9 +33,13 @@ check('áudio da NAA na ficha em português', /Nova Almeida Atualizada/.test(ler
 const iosAll = l => readdirSync(new URL(`../fastlane/screenshots/${l}`, import.meta.url)).filter(f => f.endsWith('.png')).sort()
 const ios = l => iosAll(l).filter(f => !f.endsWith('_6.3.png'))
 const play = l => readdirSync(new URL(`../fastlane/metadata/android/${l}/images/phoneScreenshots`, import.meta.url)).filter(f => f.endsWith('.png')).sort()
-check('oito capturas por idioma, nas duas lojas', LOCALES.map(l => [ios(l).length, play(l).length]), [[8, 8], [8, 8]])
-check('mesma ordem no iPhone e no Android', LOCALES.map(l => JSON.stringify(ios(l)) === JSON.stringify(play(l))), [true, true])
-check('iPhone: as mesmas oito telas também em 6,3"', LOCALES.map(l => JSON.stringify(iosAll(l).filter(f => f.endsWith('_6.3.png')).map(f => f.replace('_6.3', ''))) === JSON.stringify(ios(l))), [true, true])
+// A App Store aceita dez; o Google Play, oito: a do estudo do capítulo só vai no iPhone.
+const semNumero = fs => fs.map(f => f.replace(/^\d\d-/, ''))
+const SO_NO_IPHONE = ['entenda.png', 'understand.png']
+check('nove capturas por idioma no iPhone e oito no Android', LOCALES.map(l => [ios(l).length, play(l).length]), [[9, 8], [9, 8]])
+check('mesma ordem no iPhone e no Android, fora a que é só do iPhone', LOCALES.map(l => JSON.stringify(semNumero(ios(l)).filter(f => !SO_NO_IPHONE.includes(f))) === JSON.stringify(semNumero(play(l)))), [true, true])
+check('numeradas em sequência', LOCALES.flatMap(l => [ios(l), play(l)]).every(fs => fs.every((f, i) => f.startsWith(String(i + 1).padStart(2, '0')))), true)
+check('iPhone: as mesmas telas também em 6,3"', LOCALES.map(l => JSON.stringify(iosAll(l).filter(f => f.endsWith('_6.3.png')).map(f => f.replace('_6.3', ''))) === JSON.stringify(ios(l))), [true, true])
 
 // Métricas com vírgula e ponto de milhar (a captura 04 mostrou "4.2%").
 const met = readFileSync(new URL('../src/screens/MetricsScreen.jsx', import.meta.url), 'utf8')

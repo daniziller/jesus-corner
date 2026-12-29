@@ -17,30 +17,30 @@ os dois completos (texto + capturas + ícone).
 
 ## O que já está aqui
 
-- **Capturas pt-BR e en-US**, refeitas em 2026-12-26 para contar a
-  história de quem ainda não conhece o app (não reordenar — as três
-  primeiras são o que a busca da loja mostra): `01` a Bíblia no seu ritmo
-  (o Hoje do plano grátis), `02` você escolhe o tempo (a tela do
-  onboarding), `03` nada zera (os números da semana), `04` a leitura
-  (Salmo 23), e com o selo PREMIUM `05` mãos-livres, `06` pedidos de
-  oração e `07` comunidade; `08` o que é grátis (sem anúncios). Oito é o
-  máximo do Google Play.
+- **Capturas pt-BR e en-US**, refeitas em 2026-12-29 (a história é a de
+  26/12, para quem ainda não conhece o app; não reordenar — as três
+  primeiras são o que a busca da loja mostra): a Bíblia no seu ritmo (o
+  Hoje do plano grátis), você escolhe o tempo (a tela do onboarding), nada
+  zera (os números da semana), a leitura (Salmo 23) e, com o selo PREMIUM,
+  o estudo do capítulo (só no iPhone), o mãos-livres, os pedidos de oração
+  e a página da igreja; por fim, o que é grátis (sem anúncios). São nove no
+  iPhone e oito no Android, o máximo do Google Play.
   - iOS: `screenshots/{pt-BR,en-US}/` (1290×2796 e, com `_6.3`,
     1206×2622). O `Deliverfile` usa `overwrite_screenshots(true)`, então
     subir troca as da loja por estas.
   - Android: `metadata/android/{pt-BR,en-US}/images/phoneScreenshots/`
     (1080×1920). O `supply` já troca as capturas do Play por estas.
-  - A `08` muda por loja: no Android diz que o Premium fica 3 dias grátis
+  - A última muda por loja: no Android diz que o Premium fica 3 dias grátis
     ao criar a conta; no iPhone, onde não há esse teste, não.
   - Imagem de destaque do Play: `metadata/android/{pt-BR,en-US}/images/
     featureGraphic.png` (1024×500), uma por locale.
   - Como refazer: com `npm run dev` rodando, `node
     scripts/capturas-da-loja.mjs`. O script captura as telas de verdade
     (`dev/gamificacao.html` com a persona Diego, `&premium=nao` para a conta
-    grátis, e o onboarding real) e monta as 48 imagens com a Manrope. O
-    mãos-livres não tem pré-visualização: a tela vem de
-    `dev/loja/maos-livres-{pt,en}.png`. Os títulos e apoios ficam no
-    próprio script, escritos em cada idioma (não traduzidos ao pé da letra).
+    grátis, `&igreja=sim` para a página da igreja; `dev/estudo.html`; e o
+    onboarding real) e monta as 52 imagens com a Manrope. Os títulos e
+    apoios ficam no próprio script, escritos em cada idioma (não traduzidos
+    ao pé da letra).
 - A Escritura na tela de leitura é a versão que o app usa (NVT em
     português, NLT em inglês), com a sigla visível no topo da tela. São
     poucos versículos (Salmo 23), dentro do que a Tyndale permite citar
