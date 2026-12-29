@@ -5,6 +5,7 @@
 import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
 import { supabase } from '../lib/supabaseClient'
 import { apiUrl } from '../lib/apiUrl'
+import { waitForStudyDraft, cancelStudyDraft } from '../studies/studyDraftsStore'
 
 // Chama api/generate-theme-plan.js (mesmo padrão de authorizedPost em
 // src/billing/subscriptionStore.js: pega o token da sessão atual, manda no
@@ -20,7 +21,12 @@ const GENERATE_TIMEOUT_MS = 255_000
 // a vaga do mês (api/generate-theme-plan.js) — e a função lança um erro
 // com err.code === 'cancelled' (message 'cancelled'), que quem chama
 // trata como "não mostrar erro". Sem `signal`, nada muda.
-export async function generateThemePlan(scope, paceId, lang, days, { signal } = {}) {
+//
+// `draft` (opcional): { id, format, publicToBank }. O servidor guarda o
+// estudo com esse id (study_drafts, migração 0132): se a conexão cair — o
+// celular bloqueou, a internet sumiu —, ele continua montando e aqui a
+// espera segue pela linha guardada. Com ele, "Cancelar" avisa o servidor.
+export async function generateThemePlan(scope, paceId, lang, days, { signal, draft } = {}) {
   if (signal?.aborted) throw cancelledError()
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
@@ -34,7 +40,12 @@ export async function generateThemePlan(scope, paceId, lang, days, { signal } = 
   const controller = new AbortController()
   let cancelled = false
   const timer = setTimeout(() => controller.abort(), GENERATE_TIMEOUT_MS)
-  const onCancel = () => { cancelled = true; controller.abort() }
+  const startedAt = Date.now()
+  const onCancel = () => {
+    cancelled = true
+    controller.abort()
+    if (draft) cancelStudyDraft(draft.id).catch(() => {})
+  }
   signal?.addEventListener?.('abort', onCancel, { once: true })
   let res
   let body
@@ -42,12 +53,14 @@ export async function generateThemePlan(scope, paceId, lang, days, { signal } = 
     res = await fetch(apiUrl('/api/generate-theme-plan'), {
       method: 'POST',
       headers: { Authorization: `Bearer ${authSession.access_token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scope, paceId, lang, days }),
+      body: JSON.stringify({ scope, paceId, lang, days, draftId: draft?.id, format: draft?.format, publicToBank: draft?.publicToBank }),
       signal: controller.signal,
     })
-    body = await res.json().catch(() => ({}))
+    // Um 200 cortado no meio é conexão caída, não resposta.
+    body = await res.json().catch(err => { if (res.ok) throw err; return {} })
   } catch (err) {
     if (cancelled) throw cancelledError()
+    if (draft) return await waitForStudyDraft(draft.id, startedAt, { signal }).catch(e => { throw cancelled ? cancelledError() : e })
     throw new Error(err?.name === 'AbortError' ? 'generation_timeout' : 'network_error')
   } finally {
     clearTimeout(timer)

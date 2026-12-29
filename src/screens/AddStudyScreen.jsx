@@ -32,6 +32,7 @@
 // studies/meusEstudosMath.js.
 import { useEffect, useMemo, useState } from 'react'
 import { t } from '../i18n'
+import EstudoEsperando from '../components/estudos/EstudoEsperando'
 import AppIcon from '../icons/AppIcon'
 import { getReadyMadeStudies, searchPublicStudies } from '../studies/publicStudiesStore'
 import { getMyAcceptedGroupPlans } from '../groups/groupPlansStore'
@@ -53,7 +54,7 @@ import { useConfirmacao } from '../components/FolhaDeConfirmacao'
 const FONT = 'var(--font-bento)'
 const CHIPS = ['all', 'jesusCorner', 'groups', 'public', 'saved']
 
-export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, onOpenSearch = null, onCreateStudy, onChangeStudyDays, onOpenPreview, onOpenPublicBank, onOpenStudyDetail, onOpenCatalogStudy, onOpenMyStudy }) {
+export default function AddStudyScreen({ session, api = meusEstudosApi, waitingStudy = null, onOpenWaiting, onBack, onOpenSearch = null, onCreateStudy, onChangeStudyDays, onOpenPreview, onOpenPublicBank, onOpenStudyDetail, onOpenCatalogStudy, onOpenMyStudy }) {
   const { lang, activeStudyId } = session
   const L = (k, vars) => t(`addStudy.${k}`, vars, lang)
   const [perguntar, folha] = useConfirmacao(lang)
@@ -236,6 +237,7 @@ export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, 
       </div>
 
       <div style={s.body}>
+        <EstudoEsperando lang={lang} waiting={waitingStudy} onOpen={onOpenWaiting} />
         {showAll && (
           <button
             type="button"

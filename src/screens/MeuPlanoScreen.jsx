@@ -13,6 +13,7 @@
 // Todo cálculo está em src/meuPlano/meuPlanoMath.js (puro, testado).
 import { useEffect, useMemo, useState } from 'react'
 import { useIsWide } from '../utils/useIsDesktop'
+import EstudoEsperando from '../components/estudos/EstudoEsperando'
 import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
 import { formatToday } from './HomeScreen'
@@ -41,7 +42,7 @@ import { bookNameFor } from '../utils/progress'
 
 const FONT = 'var(--font-bento)'
 
-export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onStartGuided, onNavigate, onOpenSeuPlano, onEndStudy }) {
+export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onStartGuided, onNavigate, onOpenSeuPlano, onEndStudy, waitingStudy = null, onOpenWaiting }) {
   const wide = useIsWide()
   const { lang, plan, routineModules, activeStudyId, dailyRoutine, currentBlock, hasNoPlan } = session
   const [perguntar, folha] = useConfirmacao(lang)
@@ -291,6 +292,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
         <CartaoMinhaLeitura label={P('mlLabel')} rows={leituraRows} onAction={handleLeitura} />
       )}
 
+      <EstudoEsperando lang={lang} waiting={waitingStudy} onOpen={onOpenWaiting} />
       <div style={s.studiesCard}>
         <button type="button" style={{ ...s.studiesRow, height: 56, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('addStudy')}>
           <span style={{ flex: 1, minWidth: 0 }}>

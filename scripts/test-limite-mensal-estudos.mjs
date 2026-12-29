@@ -85,7 +85,7 @@ check('migração: soma atômica (on conflict) e RPC só do service role', [
 // ── App ─────────────────────────────────────────────────────────────────
 const store = ler('src/studies/estudosStore.js')
 check('app: a cota lê as gerações do mês (study_generations_monthly)', [/from\('study_generations_monthly'\)/.test(store), /studyQuota\(plans, generated = 0\)/.test(store)], [true, true])
-check('app: telas da cota passam as gerações', [(ler('src/App.jsx').match(/studyQuota\(\[\.\.\.aiStudies, \.\.\.themePlans\], studyGenerations\)/g) ?? []).length, /usedThisMonth\(generated, \[\.\.\.ai, \.\.\.themePlans\]\)/.test(ler('src/screens/AddStudyScreen.jsx'))], [2, true])
+check('app: telas da cota passam as gerações', [(ler('src/App.jsx').match(/studyQuota\(\[\.\.\.aiStudies, \.\.\.themePlans\], studyGenerations\)/g) ?? []).length, /usedThisMonth\(generated, \[\.\.\.ai, \.\.\.themePlans\]\)/.test(ler('src/screens/AddStudyScreen.jsx'))], [3, true])
 
 if (failures) { console.log(`\n${failures} teste(s) falharam.`); process.exit(1) }
 console.log('\nTodos os testes do limite mensal de estudos passaram.')

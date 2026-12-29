@@ -32,6 +32,7 @@ export const EXPORT_SOURCES = [
   ['assinatura_e_uso', 'uso_mensal_da_escrita_assistida', 'ai_usage_monthly', 'month, calls, input_tokens, output_tokens, cost_micros', 'user_id', ['month']],
   ['assinatura_e_uso', 'uso_mensal_da_escrita_assistida_por_recurso', 'ai_usage_by_feature', 'month, feature, calls, input_tokens, output_tokens, cost_micros', 'user_id', ['month', 'feature']],
   ['assinatura_e_uso', 'trechos_de_voz_gerados_por_dia', 'tts_daily_usage', 'day, generated', 'user_id', ['day']],
+  ['conteudo_privado', 'propostas_de_estudo', 'study_drafts', 'status, scope, format, days, public_to_bank, plan, created_at', 'user_id', ['id']],
   ['assinatura_e_uso', 'estudos_gerados_por_mes', 'study_generations_monthly', 'month, generated', 'user_id', ['month']],
   ['assinatura_e_uso', 'acessos_cortesia', 'access_grants', 'kind, reason, expires_at, revoked_at, created_at', 'user_id', ['created_at']],
   ['comunidade', 'amizades_que_voce_pediu', 'friendships', '*', 'requester_id', ['created_at']],

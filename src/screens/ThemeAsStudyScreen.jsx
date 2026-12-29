@@ -18,6 +18,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { loadSearchIndex, testamentForBook, bookEnFor, splitHighlightSegments } from '../bible/bibleSearch'
 import { normalizeForSearch, findAllOccurrences } from '../bible/searchNormalize'
 import { t } from '../i18n'
+import { studyErrorText } from '../studies/studyErrors'
 import AppIcon from '../icons/AppIcon'
 import PremiumLockCard from '../components/PremiumLockCard'
 
@@ -81,11 +82,7 @@ export default function ThemeAsStudyScreen({ session, theme, completedSet, onBac
       await onBuildStudy?.(theme, days)
     } catch (err) {
       console.error('Failed to build theme study', err)
-      setBuildError(
-        err.message === 'ai_budget_reached' ? t('aiChat.budgetReached') : err.message === 'subscription_required' ? L('errorSubscription')
-        : err.message === 'plan_limit_reached' ? L('errorLimit')
-        : L('errorGeneric')
-      )
+      setBuildError(studyErrorText(err, lang))
     } finally {
       setBuilding(false)
     }

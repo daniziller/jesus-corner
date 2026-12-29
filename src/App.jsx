@@ -157,6 +157,8 @@ import SeuPlanoScreen from './screens/SeuPlanoScreen'
 import MeuPlanoGratisScreen from './screens/MeuPlanoGratisScreen'
 import TempoLeituraScreen from './screens/TempoLeituraScreen'
 import MontandoEstudo from './components/estudos/MontandoEstudo'
+import { waitingStudy as pickWaitingStudy, proposalFromDraft, planForDraft } from './studies/studyDraftsMath'
+import { listStudyDrafts, discardStudyDraft, saveStudyDraftPlan } from './studies/studyDraftsStore'
 import TourGuiado from './components/tutorial/TourGuiado'
 import PrimeirosPassos from './components/tutorial/PrimeirosPassos'
 import DicaDeTela from './components/tutorial/DicaDeTela'
@@ -1078,7 +1080,7 @@ export default function App() {
   // a cota — voltar da proposta já traz o número novo.
   const [studyGenerations, setStudyGenerations] = useState(0)
   useEffect(() => {
-    if (activeTab !== 'themePlan' && activeTab !== 'createAiStudy') return
+    if (!['themePlan', 'createAiStudy', 'studyProposalNew'].includes(activeTab)) return
     getStudyGenerationsThisMonth().then(setStudyGenerations).catch(() => {})
   }, [activeTab])
   // Plano recém-gerado em CreateStudyScreen.jsx (22a), ainda não salvo —
@@ -3099,6 +3101,40 @@ export default function App() {
   const aiStudyGenerationRef = useRef(0)
   // A tela de espera "Montando seu estudo" ({ cancel }) ou null.
   const [studyBuilding, setStudyBuilding] = useState(null)
+  // As linhas de study_drafts (migração 0132): o estudo que o servidor
+  // ainda monta, a proposta que espera a decisão ou a que não deu certo.
+  // É o que traz de volta um estudo quando o app fechou no meio.
+  const [studyDrafts, setStudyDrafts] = useState([])
+  const waitingStudy = studyBuilding ? null : pickWaitingStudy(studyDrafts, Date.now(), activeTab === 'studyProposalNew' ? aiStudyDraft?.draftId : null)
+  const waitingStudyState = waitingStudy?.state ?? null
+  const studyUserId = authUser?.id ?? null
+  useEffect(() => {
+    if (!studyUserId || !entitlement.hasAI) { setStudyDrafts([]); return }
+    let alive = true
+    const load = () => {
+      if (document.visibilityState !== 'visible') return
+      listStudyDrafts().then(rows => { if (alive) setStudyDrafts(rows) }).catch(() => {})
+    }
+    load()
+    document.addEventListener('visibilitychange', load)
+    const timer = waitingStudyState === 'building' ? setInterval(load, 8000) : null
+    return () => { alive = false; document.removeEventListener('visibilitychange', load); if (timer) clearInterval(timer) }
+  }, [studyUserId, entitlement.hasAI, waitingStudyState, studyBuilding, activeTab === 'studyProposalNew'])
+  async function dropStudyDraft(id) {
+    if (!id) return
+    setStudyDrafts(rows => rows.filter(r => r.id !== id))
+    await discardStudyDraft(id).catch(err => console.error('Failed to discard study draft', err))
+  }
+  function openWaitingStudy(waiting) {
+    if (waiting.state === 'ready') {
+      aiStudyGenerationRef.current++
+      setAiStudyDraft(proposalFromDraft(waiting.row))
+      goToTab('studyProposalNew')
+      return
+    }
+    dropStudyDraft(waiting.id)
+    navigateTo('createAiStudy')
+  }
   // Tutorial de primeiro uso (src/tutorial/tutorialMath.js): passeio pelo
   // Hoje, primeira leitura guiada, lista "Primeiros passos", dicas de
   // tela e o convite do lembrete. Estado por aparelho.
@@ -3179,25 +3215,39 @@ export default function App() {
       goToTab('studyProposalNew')
       return
     }
-    // A IA leva de meio minuto a alguns minutos: a pessoa vai para uma tela
-    // de espera que diz isso (pedido dela, 2026-12-20), com "Cancelar". Um
-    // erro fecha a espera e volta pra tela de onde veio, que mostra o aviso.
-    // "Cancelar" interrompe a geração de verdade (o servidor para e não
-    // conta a vaga do mês se o modelo ainda não respondeu).
+    const fresh = await buildStudyWaiting({ scope, format, days, publicToBank })
+    if (!fresh || aiStudyGenerationRef.current !== myGeneration) return // cancelada, ou abandonada por uma geração mais nova
+    setAiStudyDraft({ ...fresh, format, publicToBank, mode: 'generate' })
+    goToTab('studyProposalNew')
+  }
+
+  // Monta o estudo com a tela de espera por cima. A IA leva de meio minuto a
+  // alguns minutos: a pessoa vê uma tela que diz isso (pedido dela,
+  // 2026-12-20), com "Cancelar". Um erro fecha a espera e volta pra tela de
+  // onde veio, que mostra o aviso. "Cancelar" avisa o servidor, que para e
+  // não conta a vaga do mês. Bloquear o celular ou perder a internet não
+  // perde o estudo: ele fica em study_drafts (migração 0132).
+  // Devolve o plano, com `draftId`, ou null se a pessoa cancelou.
+  async function buildStudyWaiting({ scope, format, days, publicToBank }) {
     const abort = new AbortController()
+    const draftId = crypto.randomUUID()
     let cancel
     const cancelled = new Promise(resolve => { cancel = () => { abort.abort(); resolve(STUDY_BUILD_CANCELLED) } })
     setStudyBuilding({ cancel })
-    let fresh
     try {
-      fresh = await Promise.race([generateThemePlan(scope, 'standard', session.lang, days, { signal: abort.signal }), cancelled])
+      const fresh = await Promise.race([
+        generateThemePlan(scope, 'standard', session.lang, days, { signal: abort.signal, draft: { id: draftId, format, publicToBank } }),
+        cancelled,
+      ])
+      if (fresh === STUDY_BUILD_CANCELLED) { aiStudyGenerationRef.current++; return null }
+      return { ...fresh, draftId }
+    } catch (err) {
+      // A falha já aparece na tela: não precisa do aviso no Hoje.
+      if (err.message !== 'study_still_building') dropStudyDraft(draftId)
+      throw err
     } finally {
       setStudyBuilding(null)
     }
-    if (fresh === STUDY_BUILD_CANCELLED) { aiStudyGenerationRef.current++; return }
-    if (aiStudyGenerationRef.current !== myGeneration) return // abandonada por uma geração mais nova
-    setAiStudyDraft({ ...fresh, format, publicToBank, mode: 'generate' })
-    goToTab('studyProposalNew')
   }
 
   // "Montar estudo de N dias" (39l, Bloco 6 do pacote 39) — chama o MESMO
@@ -3218,22 +3268,11 @@ export default function App() {
   async function handleRefazeAiStudyDraft() {
     if (!aiStudyDraft?.scope) return
     const myGeneration = ++aiStudyGenerationRef.current
-    // A mesma tela de espera de "Montar estudo".
-    // "Cancelar" interrompe a geração de verdade (o servidor para e não
-    // conta a vaga do mês se o modelo ainda não respondeu).
-    const abort = new AbortController()
-    let cancel
-    const cancelled = new Promise(resolve => { cancel = () => { abort.abort(); resolve(STUDY_BUILD_CANCELLED) } })
-    setStudyBuilding({ cancel })
-    let fresh
-    try {
-      fresh = await Promise.race([generateThemePlan(aiStudyDraft.scope, 'standard', session.lang, aiStudyDraft.days, { signal: abort.signal }), cancelled])
-    } finally {
-      setStudyBuilding(null)
-    }
-    if (fresh === STUDY_BUILD_CANCELLED) { aiStudyGenerationRef.current++; return }
-    if (aiStudyGenerationRef.current !== myGeneration) return
+    const { scope, days, format, publicToBank, draftId: oldDraftId } = aiStudyDraft
+    const fresh = await buildStudyWaiting({ scope, format, days, publicToBank })
+    if (!fresh || aiStudyGenerationRef.current !== myGeneration) return
     setAiStudyDraft(prev => ({ ...prev, ...fresh }))
+    dropStudyDraft(oldDraftId)
   }
 
   async function handleSwapAiStudyDay(index) {
@@ -3242,16 +3281,23 @@ export default function App() {
     const myGeneration = ++aiStudyGenerationRef.current
     const replacement = await regenerateThemePassage(aiStudyDraft.scope, others, 'standard', session.lang)
     if (aiStudyGenerationRef.current !== myGeneration) return
-    setAiStudyDraft(prev => {
-      const nextPassages = [...prev.passages]
-      // Mantém o MESMO id (dia) do trecho trocado — api/regenerate-theme-
-      // passage.js não sabe qual posição está sendo substituída, então não
-      // devolve um id; sem isso, o progresso desse dia (studies_completed,
-      // studyId:sessionId) ficaria com uma chave quebrada assim que o
-      // estudo virasse ativo.
-      nextPassages[index] = { ...replacement, id: prev.passages[index].id }
-      return { ...prev, passages: nextPassages }
-    })
+    // Mantém o MESMO id (dia) do trecho trocado — api/regenerate-theme-
+    // passage.js não sabe qual posição está sendo substituída, então não
+    // devolve um id; sem isso, o progresso desse dia (studies_completed,
+    // studyId:sessionId) ficaria com uma chave quebrada assim que o estudo
+    // virasse ativo.
+    const next = { ...aiStudyDraft, passages: aiStudyDraft.passages.map((p, i) => (i === index ? { ...replacement, id: p.id } : p)) }
+    setAiStudyDraft(next)
+    if (next.draftId) saveStudyDraftPlan(next.draftId, planForDraft(next)).catch(() => {})
+  }
+
+  // "Descartar proposta": some daqui e do servidor.
+  async function handleDiscardAiStudyDraft() {
+    const id = aiStudyDraft?.draftId
+    if (id) await discardStudyDraft(id)
+    setStudyDrafts(rows => rows.filter(r => r.id !== id))
+    goBack()
+    setAiStudyDraft(null)
   }
 
   // Publica no banco (migration 0053) — mesmo mecanismo de sempre
@@ -3283,6 +3329,7 @@ export default function App() {
     if (!authUser || !aiStudyDraft) return
     await saveAiStudyDraftAsPersonalCopy(aiStudyDraft)
     await publishAiStudyIfRequested(aiStudyDraft)
+    dropStudyDraft(aiStudyDraft.draftId)
     setAiStudyDraft(null)
     goToTab('addStudy')
   }
@@ -3292,6 +3339,7 @@ export default function App() {
     const saved = await saveAiStudyDraftAsPersonalCopy(aiStudyDraft)
     await publishAiStudyIfRequested(aiStudyDraft)
     await selectActiveStudy(saved.id)
+    dropStudyDraft(aiStudyDraft.draftId)
     setAiStudyDraft(null)
     // "Começar agora"/"Começar amanhã" (41c) — bug real (2026-09-09,
     // reportado por ela): antes só ia pra Meu Plano ("entra no plano",
@@ -3778,6 +3826,8 @@ export default function App() {
     setActiveAltPlanState(null)
     setThemePlans([])
     setAiStudies([])
+    setStudyDrafts([])
+    setAiStudyDraft(null)
     setRoutineModulesState(DEFAULT_ROUTINE_MODULES)
     setActiveStudyIdState(null)
     setBibleOrderModeState('canonical')
@@ -5116,6 +5166,7 @@ export default function App() {
     // era mais simples que este quadro, não o contrário, então não houve
     // conflito entre as duas decisões, só uma sequência.
     home: <HomeScreen
+      waitingStudy={waitingStudy} onOpenWaiting={openWaitingStudy}
       challengeInvite={homeChallengeInvite}
       onOpenGroupActivities={groupId => { setGroupsEntryTarget({ type: 'group', groupId, view: 'activities' }); goToTab('groups') }}
       onOpenGroupReading={groupReadingOn ? () => { setGroupsEntryTarget({ type: 'group', groupId: groupReadingOn.groupId }); goToTab('groups') } : undefined}
@@ -5168,7 +5219,7 @@ export default function App() {
     // por inteiro: rotina do dia consumindo o modelo novo (step_days,
     // estudo com dias/minutos próprios, ordem de leitura) nascido no Bloco 1.
     routine: hasPremium
-      ? <MeuPlanoScreen session={session} completedSet={planCompletedSet} stepMinutes={stepMinutes} onNavigate={navigateTo} onStartGuided={startGuidedRoutine} onEndStudy={() => selectActiveStudy(null)} onOpenSeuPlano={() => goToTab('seuPlano')} />
+      ? <MeuPlanoScreen session={session} waitingStudy={waitingStudy} onOpenWaiting={openWaitingStudy} completedSet={planCompletedSet} stepMinutes={stepMinutes} onNavigate={navigateTo} onStartGuided={startGuidedRoutine} onEndStudy={() => selectActiveStudy(null)} onOpenSeuPlano={() => goToTab('seuPlano')} />
       // No grátis a aba é o plano de leitura que sai da meta (sem trava).
       : <MeuPlanoGratisScreen session={session} completedSet={planCompletedSet} stepMinutes={stepMinutes} upcomingSessions={upcomingReadingSessions} onNavigate={navigateTo} onReadToday={continueToday} />,
     // "Seu plano" (handoff-meu-plano-47, P6) — push a partir da linha
@@ -5210,6 +5261,7 @@ export default function App() {
       ? <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />
       : <AddStudyScreen
           session={session}
+          waitingStudy={waitingStudy} onOpenWaiting={openWaitingStudy}
           onBack={goBack}
           // Vindo do cartão "Estudos" da Biblioteca, o cabeçalho traz a lupa
           // da aba (handoff-biblioteca-55 §5).
@@ -5248,13 +5300,14 @@ export default function App() {
     // por mecanismo). Conta admin nunca esgota (mesma isenção do servidor).
     createAiStudy: !session.hasAI
       ? <PremiumRequired feature="ai" lang={session.lang} onNavigate={navigateTo} />
-      : <CreateAiStudyScreen session={session} quota={isAdmin ? { ...studyQuota([]), exhausted: false } : studyQuota([...aiStudies, ...themePlans], studyGenerations)} onBack={goBack} onGeneratePersonal={handleGeneratePersonalStudy} />,
+      : <CreateAiStudyScreen session={session} quota={isAdmin ? { ...studyQuota([]), exhausted: false } : studyQuota([...aiStudies, ...themePlans], studyGenerations)} waitingStudy={waitingStudy} onOpenWaiting={openWaitingStudy} onBack={goBack} onGeneratePersonal={handleGeneratePersonalStudy} />,
     studyProposalNew: !aiStudyDraft
       ? null
       : <StudyProposalNewScreen
           session={session} plan={aiStudyDraft} mode={aiStudyDraft.mode}
           hasPremium={hasPremium} onUpgrade={() => navigateTo('upgrade')}
-          onBack={goBack} onRefazer={handleRefazeAiStudyDraft} onSwapDay={handleSwapAiStudyDay}
+          onBack={goBack} quota={isAdmin ? null : studyQuota([...aiStudies, ...themePlans], studyGenerations)} onDiscard={aiStudyDraft.draftId ? handleDiscardAiStudyDraft : null}
+          onRefazer={handleRefazeAiStudyDraft} onSwapDay={handleSwapAiStudyDay}
           onSaveForLater={handleSaveAiStudyForLater}
           onStart={aiStudyDraft.mode === 'preview' ? handleStartPreviewStudy : handleStartAiStudy}
         />,

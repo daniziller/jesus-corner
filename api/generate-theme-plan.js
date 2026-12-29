@@ -10,14 +10,17 @@
 // src/themePlans/themeTexts.js/PlanScreen.jsx), não existe mais um "ritmo"
 // dividindo isso em sessões de tamanho fixo. `paceId` ainda é aceito só
 // como dica de tamanho pro prompt da IA (ver targetWords abaixo). Devolve o
-// plano montado pro client salvar (ver src/themePlans/themePlansStore.js)
-// — este endpoint não persiste nada, só gera.
+// plano montado pro client salvar (ver src/themePlans/themePlansStore.js).
+// Com `draftId` no pedido, o plano também fica guardado em study_drafts
+// (api/_lib/studyDrafts.js) até a pessoa decidir o que fazer com ele.
 import { createClient } from '@supabase/supabase-js'
 import { findThemePassages } from './_lib/ai.js'
-import { ensureAiBudget, meterAi, aiFailureResponse } from './_lib/aiBudget.js'
+import { ensureAiBudget, meterAi, aiFailureResponse, isAiBudgetReached } from './_lib/aiBudget.js'
 import { ALLOWED_STUDY_DAYS } from '../src/studies/studyDurationOptions.js'
 import { fetchEntitlement } from './_lib/entitlement.js'
 import { isAdminEmail } from './_lib/adminAuth.js'
+import { waitUntil } from '@vercel/functions'
+import { openStudyDraft, watchStudyDraftCancel, finishStudyDraft, failStudyDraft } from './_lib/studyDrafts.js'
 import { readStudyQuota, recordStudyGeneration } from './_lib/studyQuota.js'
 import { BIBLE_BLOCKS, WORDS_PER_MINUTE, PLANS } from '../src/data/bibleBlocks.js'
 import { BIBLE_VERSIONS } from '../src/data/bibleVersions.js'
@@ -69,7 +72,14 @@ function buildText(id, book, chStart, chEnd, reason, words) {
   }
 }
 
-export default async function handler(req, res) {
+export default function handler(req, res) {
+  // A função continua viva até o fim mesmo que a conexão caia no meio.
+  const work = generatePlan(req, res)
+  waitUntil(work.catch(() => {}))
+  return work
+}
+
+async function generatePlan(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' })
 
   const authHeader = req.headers.authorization
@@ -121,7 +131,7 @@ export default async function handler(req, res) {
   // (ver buildThemePassagesSchema em api/_lib/ai.js). `days` (turno 35,
   // 35d "Duração") é quantos dias o plano tem — a proposta final (35e)
   // mostra uma linha por dia, então o schema da IA mira nesse número.
-  const { scope, paceId, lang, days } = req.body ?? {}
+  const { scope, paceId, lang, days, draftId: askedDraftId, format, publicToBank } = req.body ?? {}
   const cleanScope = (scope ?? '').trim()
   if (!cleanScope || cleanScope.length > MAX_SCOPE_LENGTH) {
     return res.status(400).json({ error: 'invalid_scope' })
@@ -141,16 +151,24 @@ export default async function handler(req, res) {
   // existe mais ritmo escolhido pela pessoa pra plano por tema.
   const targetWords = pace.readingMinutes == null ? 0 : pace.readingMinutes * WORDS_PER_MINUTE
 
-  // "Cancelar" na espera do estudo (themePlansStore.generateThemePlan com
-  // `signal`) derruba a conexão: a geração para de verdade (o sinal vai até
-  // a chamada ao modelo) e a vaga do mês NÃO é gasta. Já com a resposta do
-  // modelo em mãos, a geração terminou: conta, como a proposta não salva
-  // (regra de 2026-12-09). `res` 'close' antes de a resposta terminar é a
-  // desconexão do cliente numa function Node; 'aborted' cobre Node antigo.
+  // "Cancelar" na espera do estudo: a geração para de verdade (o sinal vai
+  // até a chamada ao modelo) e a vaga do mês NÃO é gasta. O app avisa pela
+  // linha do estudo (study_drafts, status 'cancelled'); a conexão cair
+  // (tela bloqueada, sem internet) não interrompe nada, porque o estudo
+  // pronto fica guardado e o app busca na volta.
+  // Sem linha (app antigo, banco fora), vale a regra de antes: a conexão
+  // cair é o único sinal de que a pessoa desistiu. `res` 'close' antes de a
+  // resposta terminar é a desconexão numa function Node; 'aborted' cobre
+  // Node antigo.
+  const draftId = await openStudyDraft({ id: askedDraftId, userId: caller.id, scope: cleanScope, format, days: cleanDays, publicToBank })
   const clientGone = new AbortController()
-  const onClientGone = () => { if (!res.writableEnded) clientGone.abort() }
+  const onClientGone = () => {
+    if (draftId) return
+    if (!res.writableEnded) clientGone.abort()
+  }
   req.on?.('aborted', onClientGone)
   res.on?.('close', onClientGone)
+  const stopWatching = watchStudyDraftCancel(draftId, () => clientGone.abort())
 
   let passages, overview, aiTitle
   try {
@@ -162,6 +180,7 @@ export default async function handler(req, res) {
     // (22a, um título só, sem quebra de linha) espera exibir.
     aiTitle = (aiResult.title ?? '').trim().slice(0, MAX_TITLE_LENGTH)
   } catch (err) {
+    stopWatching()
     if (clientGone.signal.aborted) {
       // Quem pediu cancelou antes do fim: sem resposta pra dar e sem vaga
       // gasta (recordStudyGeneration só roda lá embaixo).
@@ -170,6 +189,7 @@ export default async function handler(req, res) {
       return
     }
     console.error('[generate-theme-plan] AI call failed:', err.message)
+    await failStudyDraft(draftId, isAiBudgetReached(err) ? 'ai_budget_reached' : 'ai_generation_failed')
     return aiFailureResponse(res, err)
   }
 
@@ -208,6 +228,8 @@ export default async function handler(req, res) {
   })
 
   if (validatedPassages.length === 0) {
+    stopWatching()
+    await failStudyDraft(draftId, 'no_valid_passages')
     return res.status(502).json({ error: 'no_valid_passages' })
   }
 
@@ -249,8 +271,16 @@ export default async function handler(req, res) {
     passages: texts,
   }
 
-  // Deu certo: gasta uma vaga do mês (mesmo que a pessoa nunca salve, e
-  // mesmo que tenha cancelado depois que o modelo já respondeu).
+  // Guarda o estudo pronto. Se a pessoa cancelou até aqui, ele não vai
+  // aparecer para ela: sai sem gastar a vaga.
+  stopWatching()
+  if (draftId && await finishStudyDraft(draftId, plan) === 'cancelled') {
+    console.warn('[generate-theme-plan] cancelado por quem pediu, com o estudo já montado')
+    if (!res.writableEnded) res.end()
+    return
+  }
+
+  // Deu certo: gasta uma vaga do mês (mesmo que a pessoa nunca salve).
   if (countsTowardQuota) await recordStudyGeneration(caller.id, 'plano-por-tema')
   return res.status(200).json({ ok: true, plan })
 }

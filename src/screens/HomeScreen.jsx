@@ -20,6 +20,7 @@
 // de tela cheia.
 import { useEffect, useMemo, useState } from 'react'
 import { useIsWide } from '../utils/useIsDesktop'
+import EstudoEsperando from '../components/estudos/EstudoEsperando'
 import AppIcon from '../icons/AppIcon'
 import { totalsByStep } from '../metrics/sessionDurationMath'
 import { t as translate } from '../i18n'
@@ -89,7 +90,7 @@ export default function HomeScreen({
   onNavigate, onReadToday, onOpenProfile, onOpenGroupReading, onOpenGroupActivities, challengeInvite = null,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
   applicationRefreshKey, todayKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
-  bell = null, primeirosPassos = null,
+  bell = null, primeirosPassos = null, waitingStudy = null, onOpenWaiting,
   active = true, pedidosApi = realPedidosApi,
 }) {
   const {
@@ -512,6 +513,7 @@ export default function HomeScreen({
   const challengeMark = challengeOnToday({ plan: session.groupToday, schedule: session.groupSchedule, groupName: session.groupPlanGoal ? session.groupChallengeName : '', lang })
   const blocoPlano = (
     <>
+      <EstudoEsperando lang={lang} waiting={waitingStudy} onOpen={onOpenWaiting} style={{ marginBottom: 12 }} />
       {challengeInvite && (
         <section style={styles.invite} aria-label={challengeInvite.label} data-convite="desafio">
           <p style={styles.inviteLabel}><AppIcon name="Award" size={13} strokeWidth={2.4} color="var(--bento-sand-ink)" />{challengeInvite.label}</p>

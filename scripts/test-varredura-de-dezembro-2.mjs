@@ -80,7 +80,7 @@ check('código da meta por data que nunca era gravado saiu', ['todaySplit', 'goa
 check('opções de "Quanto você lê hoje?" sem uso saíram', existsSync(new URL('../src/plan/todayOptionsMath.js', import.meta.url)), false)
 
 // ── Cancelar a criação do estudo para o servidor ───────────────────────
-check('Cancelar interrompe o pedido', (app.match(/\{ signal: abort\.signal \}/g) ?? []).length === 2 && /abort\.abort\(\)/.test(app), true)
+check('Cancelar interrompe o pedido', /\{ signal: abort\.signal, draft: \{ id: draftId/.test(app) && (app.match(/await buildStudyWaiting\(/g) ?? []).length === 2 && /abort\.abort\(\)/.test(app), true)
 const vercel = JSON.parse(src('vercel.json'))
 check('a função do plano por tema aceita cancelamento', vercel.functions['api/generate-theme-plan.js'].supportsCancellation, true)
 check('o estudo tem tempo além do limite da chamada (150 s)', vercel.functions['api/generate-study.js'].maxDuration >= 160, true)

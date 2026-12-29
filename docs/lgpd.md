@@ -115,6 +115,7 @@ conta nenhuma. `campaign_links` são os links que a equipe cria no painel.
 | `group_prayer_requests` · `group_prayer_comments` | pedidos e comentários compartilhados com o grupo — saúde, vida íntima |
 | `user_data.completed_keys` · `studies_completed` | padrão de leitura, que revela intensidade da prática |
 | `friend_activity` | atividade religiosa exposta a terceiros |
+| `study_drafts` | o tema que a pessoa escreveu para montar um estudo e a proposta montada, enquanto ela não decide. Só ela lê. Some quando ela salva, começa ou descarta; o que sobrar sai em **30 dias** (`api/retention.js`). Entra na exportação e sai com a conta (`on delete cascade`) |
 | `text_ai_chats` | conversas com a IA sobre o texto bíblico (pergunta e resposta por extenso, pode conter desabafo pessoal) e, das perguntas sobre um trecho, a pergunta escrita; do pedido de oração assistido só marcadores (`[pedido de oração]`/`[rascunho]`), nunca o texto. Guardado por **60 dias** (`api/retention.js`), entra na exportação de dados e sai com a exclusão da conta (`on delete cascade`) |
 
 ### Operadores e transferência internacional
