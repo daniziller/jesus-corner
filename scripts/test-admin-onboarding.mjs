@@ -61,8 +61,7 @@ for (const step of [...STAGES, 'login', 'checkout_started']) check(`passo "${ste
 const welcome = ler('src/screens/WelcomeScreen.jsx')
 check('"Começar grátis" grava o passo start', welcome.includes("trackOnboardingEvent('start')") && !welcome.includes('onClick={onStart}'), true)
 check('"Já tenho conta" grava o passo login', welcome.includes("trackOnboardingEvent('login')") && !welcome.includes('onClick={onGoLogin}'), true)
-check('tela ligada no computador', ler('src/screens/AdminScreen.jsx').includes("section === 'onboarding' && <OnboardingSection"), true)
-check('tela ligada no celular', ler('src/screens/AdminMobileShell.jsx').includes('<OnboardingSection lang={lang} compact />'), true)
+check('tela ligada no computador e no celular, dentro de Relatórios', [ler('src/admin/AreaDetalhe.jsx').includes('onboarding: OnboardingSection'), ...['AdminScreen', 'AdminMobileShell'].map(f => ler(`src/screens/${f}.jsx`).includes('<AreaDetalhe section={section}'))], [true, true, true])
 for (const lang of ['pt', 'en']) {
   const tx = STRINGS[lang].admin.onboardingView
   check(`${lang}: nome e explicação de cada etapa`, STAGES.every(s => tx[`stage_${s}`] && tx[`hint_${s}`]), true)

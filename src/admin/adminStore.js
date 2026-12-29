@@ -32,6 +32,17 @@ export async function checkAdminRole() {
   }
 }
 
+// As áreas Pessoas e Caixa de entrada, e o relatório "Quem continua voltando".
+export async function getAdminPeople() {
+  return authorizedPost('/api/admin/people')
+}
+export async function getAdminInbox() {
+  return authorizedPost('/api/admin/inbox')
+}
+export async function getAdminReturning() {
+  return authorizedPost('/api/admin/returning')
+}
+
 // A tela Hoje: os números do período (1, 7 ou 30 dias) com quem está por
 // trás de cada um.
 export async function getAdminToday({ days = 1 } = {}) {
@@ -73,11 +84,6 @@ export async function getAdminMetrics({ days, language } = {}) {
   return authorizedPost('/api/admin/metrics', { days, language })
 }
 
-export async function listContactMessages({ filter = 'unanswered', limit = 50, offset = 0 } = {}) {
-  const { messages } = await authorizedPost('/api/admin/contact-messages', { filter, limit, offset })
-  return messages
-}
-
 export async function replyToContactMessage({ id, replyBody }) {
   return authorizedPost('/api/admin/reply-contact-message', { id, replyBody })
 }
@@ -116,13 +122,6 @@ export async function listAdminInvites() {
 
 export async function revokeInvite({ id }) {
   return authorizedPost('/api/admin/revoke-invite', { id })
-}
-
-// Reportes de resposta da IA ("Reportar resposta", 10b) — ver
-// api/admin/answer-reports.js.
-export async function listAnswerReports({ filter = 'pending', limit = 50, offset = 0 } = {}) {
-  const { reports } = await authorizedPost('/api/admin/answer-reports', { filter, limit, offset })
-  return reports
 }
 
 export async function updateAnswerReport({ id, status }) {

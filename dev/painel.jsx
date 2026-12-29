@@ -1,22 +1,30 @@
-// dev/painel.jsx — pré-visualização da tela Hoje do painel SÓ em
+// dev/painel.jsx — pré-visualização das áreas do painel SÓ em
 // desenvolvimento (http://localhost:5173/dev/painel.html). `vite build` só
 // empacota index.html, então nada daqui vai pra produção.
 //
-// Renderiza a tela REAL (HojeSection dentro do PainelProvider) com pessoas
-// inventadas, passadas pela conta de verdade (api/_lib/todayView.js).
+// Renderiza as telas REAIS (dentro do PainelProvider) com pessoas
+// inventadas, passadas pelas contas de verdade (api/_lib/*View.js).
 //
-// Uso: ?tela=celular · &lang=en · &estado=vazio|erro
+// Uso: ?area=hoje|pessoas|caixa|relatorios|voltando · &tela=celular ·
+// &lang=en · &estado=vazio|erro
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import '../src/index.css'
 import { PainelProvider } from '../src/admin/Painel'
 import HojeSection from '../src/admin/HojeSection'
+import PessoasSection from '../src/admin/PessoasSection'
+import CaixaSection from '../src/admin/CaixaSection'
+import RelatoriosSection, { VoltandoSection } from '../src/admin/RelatoriosSection'
 import { buildToday } from '../api/_lib/todayView.js'
+import { buildPeople } from '../api/_lib/peopleView.js'
+import { buildWaiting, buildResolved, buildPastDue } from '../api/_lib/inboxView.js'
+import { buildReturning } from '../api/_lib/returnView.js'
 
 const params = new URLSearchParams(location.search)
 const lang = params.get('lang') === 'en' ? 'en' : 'pt'
 const compact = params.get('tela') === 'celular'
 const estado = params.get('estado')
+const Area = { pessoas: PessoasSection, caixa: CaixaSection, relatorios: RelatoriosSection, voltando: VoltandoSection }[params.get('area')] ?? HojeSection
 
 const DAY = 86400000
 const now = new Date()
@@ -46,14 +54,38 @@ async function getAdminToday({ days }) {
   await new Promise(r => setTimeout(r, 250))
   if (estado === 'erro') throw new Error('server_error')
   if (vazio) return buildToday({ now, days })
-  return buildToday({
-    users, subscriptions, events, trials, origins, chapters, sessions: [], now, days,
-    messageReports: [{ id: 'd1', reason: 'propaganda', created_at: ago(2 * DAY), group: { name: 'Jovens da Vila' } }],
-    answerReports: [{ id: 'r1', question: 'Por que o livro de Ester não cita o nome de Deus?', created_at: ago(DAY) }],
-    contacts: [{ id: 'c1', name: 'Lídia Rocha', email: 'lidia@exemplo.com', message: 'Olá! Troquei de celular e não encontro minhas anotações.\nComo faço para vê-las de novo?', created_at: ago(5 * 3600000) }].filter(c => !respondidos.includes(c.id)),
-    alerts: [{ id: 'a1', kind: 'crescimento', title: 'Grupo crescendo rápido', detail: 'O grupo Leitura em Família ganhou 24 pessoas em 7 dias.', source_id: 'g1', created_at: ago(3 * DAY) }],
-  })
+  return buildToday({ users, subscriptions, events, trials, origins, chapters, sessions: [], now, days, ...espera() })
 }
+const espera = () => ({
+  messageReports: [{ id: 'd1', reason: 'propaganda', created_at: ago(2 * DAY), group: { name: 'Jovens da Vila' } }],
+  answerReports: [{ id: 'r1', question: 'Por que o livro de Ester não cita o nome de Deus?', created_at: ago(DAY) }],
+  contacts: [{ id: 'c1', name: 'Lídia Rocha', email: 'lidia@exemplo.com', message: 'Olá! Troquei de celular e não encontro minhas anotações.\nComo faço para vê-las de novo?', created_at: ago(5 * 3600000) }],
+  alerts: [{ id: 'a1', kind: 'crescimento', title: 'Grupo crescendo rápido', detail: 'O grupo Leitura em Família ganhou 24 pessoas em 7 dias.', source_id: 'g1', created_at: ago(3 * DAY) }],
+})
+const falha = async conta => {
+  await new Promise(r => setTimeout(r, 200))
+  if (estado === 'erro') throw new Error('server_error')
+  return conta()
+}
+const getAdminPeople = () => falha(() => buildPeople(vazio ? { now } : { users, subscriptions, events, trials, origins, chapters, now }))
+const getAdminInbox = () => falha(() => {
+  if (vazio) return { waiting: [], pastDue: { total: 0, rows: [] }, resolved: [] }
+  const rows = buildPastDue({ users, subscriptions, trials, now })
+  return {
+    waiting: buildWaiting({ users, ...espera() }).filter(w => !respondidos.includes(w.id)), pastDue: { total: rows.length, rows },
+    resolved: buildResolved({
+      users,
+      messageReports: [{ id: 'd0', reason: 'cobranca', decision: 'deleted_message', decided_at: ago(4 * DAY), created_at: ago(5 * DAY), group: { name: 'Jovens da Vila' } }],
+      answerReports: [{ id: 'r0', question: 'Quem escreveu Hebreus?', status: 'reviewed', reviewed_at: ago(6 * DAY), created_at: ago(7 * DAY) }],
+      contacts: [{ id: 'c0', name: 'Joel Antunes', email: 'joel@exemplo.com', message: 'Como mudo o horário do lembrete?', admin_reply: 'Olá, Joel! Em Perfil, toque em Lembretes.', replied_at: ago(3 * DAY), created_at: ago(4 * DAY) }],
+    }),
+  }
+})
+const getAdminReturning = () => falha(() => buildReturning(vazio ? { now } : {
+  users, subscriptions, trials, now,
+  chapters: users.flatMap((u, i) => [1, 2, 3, 4, 5, 6, 7, 8].filter(w => (i + w) % 3 && w < i).map(w => ({ user_id: u.id, created_at: new Date(new Date(u.created_at).getTime() + (w * 7 + 1) * DAY).toISOString() }))),
+}))
+const getModerationCase = async (kind, id) => ({ kind, id, question: 'Por que o livro de Ester não cita o nome de Deus?', answer: { outcome: 'answer', reply: 'O texto mostra o cuidado de Deus com o seu povo mesmo sem citar o nome dele.', supportCitation: { reference: 'Ester 4:14', quote: 'Quem sabe se não foi para um momento como este…' } }, reason: 'Faltou explicar melhor.', passageKey: 'Ester:4:14-14', tone: 'explained', status: id === 'r0' ? 'reviewed' : 'pending', reporterId: 'p3', createdAt: ago(DAY) })
 
 async function getPersonDetail(id) {
   await new Promise(r => setTimeout(r, 200))
@@ -71,15 +103,18 @@ async function getPersonDetail(id) {
   }
 }
 const ok = async () => ({ ok: true })
+const resolver = async ({ id }) => { respondidos = [...respondidos, id]; return { ok: true } }
 const api = {
-  getAdminToday, getPersonDetail, sendBroadcast: ok, enterAsPerson: ok, blockPersonAccount: ok, deletePersonAccount: ok, grantAccess: ok, decideMasterAlert: ok,
-  replyToContactMessage: async ({ id }) => { respondidos = [...respondidos, id]; return { ok: true } },
+  getAdminToday, getAdminPeople, getAdminInbox, getAdminReturning, getPersonDetail, getModerationCase,
+  sendBroadcast: ok, enterAsPerson: ok, blockPersonAccount: ok, deletePersonAccount: ok, grantAccess: ok,
+  decideMasterAlert: resolver, replyToContactMessage: resolver, deleteContactMessage: resolver, updateAnswerReport: resolver,
+  getAdminMetrics: async () => { throw new Error('sem servidor') }, exportModerationLog: async () => [],
 }
 
 createRoot(document.getElementById('root')).render(
-  <PainelProvider lang={lang} api={api} onOpenGroup={id => console.info('abrir grupo', id)} onOpenCase={c => console.info('abrir caso', c.kind, c.id)}>
+  <PainelProvider lang={lang} api={api} onOpenGroup={id => console.info('abrir grupo', id)} onOpenCase={c => console.info('abrir caso', c.kind, c.id)} onGo={x => console.info('ir para', x)}>
     <div style={{ minHeight: '100vh', background: 'var(--bento-bg)' }}>
-      <div style={{ maxWidth: compact ? undefined : 1100, margin: '0 auto' }}><HojeSection lang={lang} compact={compact} /></div>
+      <div style={{ maxWidth: compact ? undefined : 1100, margin: '0 auto' }}><Area lang={lang} compact={compact} /></div>
     </div>
   </PainelProvider>,
 )

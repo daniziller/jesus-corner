@@ -138,6 +138,10 @@ async function groupDetail(res, groupId) {
     // escolher quem vira o novo admin; devolve os outros membros aqui
     // pra um seletor simples no lado do client.
     otherMembers: (members ?? []).filter(m => m.status === 'joined' && m.role !== 'moderator').map(m => ({ userId: m.user_id, name: m.member?.name ?? '' })),
+    // Quem está no grupo: a liderança antes, depois por ordem de chegada.
+    members: (members ?? []).filter(m => m.status === 'joined')
+      .sort((a, b) => (Number(b.role === 'moderator') - Number(a.role === 'moderator')) || (a.joined_at < b.joined_at ? -1 : 1))
+      .map(m => ({ userId: m.user_id, name: m.member?.name ?? '', leader: m.role === 'moderator', at: m.joined_at })),
   })
 }
 

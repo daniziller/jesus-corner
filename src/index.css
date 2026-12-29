@@ -506,6 +506,11 @@ body {
   border-radius: 6px;
 }
 .painel-numero:focus-visible { border-radius: 22px; }
+/* Formulários do painel no celular: campo de 16px (o iPhone não dá zoom ao
+   tocar) e botão com altura de dedo. */
+.painel-compacto input:not([type=checkbox]), .painel-compacto select, .painel-compacto textarea { font-size: 16px !important; min-height: 44px; }
+.painel-compacto button { min-height: 44px; }
+.painel-compacto input[type=checkbox] { width: 22px; height: 22px; flex-shrink: 0; }
 
 .btn-secondary {
   background: var(--bento-line);

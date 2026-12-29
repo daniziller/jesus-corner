@@ -12,8 +12,8 @@ const ler = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')
 
 const desk = ler('src/screens/AdminScreen.jsx')
 const mob = ler('src/screens/AdminMobileShell.jsx')
-check('S5: computador avisa quando parte dos aparelhos falhou', /result\?\.pushError && \([\s\S]{0,120}pushPartialWarning/.test(desk), true)
-check('S5: celular guarda o retorno e avisa', /const res = await sendBroadcast\([\s\S]*setPushPartial\(!!res\?\.pushError\)/.test(mob) && /done && pushPartial &&/.test(mob), true)
+check('S5: o painel avisa quando parte dos aparelhos falhou', /result\?\.pushError && \([\s\S]{0,120}pushPartialWarning/.test(ler('src/admin/AvisoSection.jsx')), true)
+check('S5: o celular usa a mesma tela de aviso', /messages: AvisoSection/.test(ler('src/admin/AreaDetalhe.jsx')) && !/sendBroadcast/.test(mob), true)
 check('S5: aviso traduzido nas duas línguas', [!!STRINGS.pt.admin.broadcast.pushPartialWarning, !!STRINGS.en.admin.broadcast.pushPartialWarning], [true, true])
 
 const mod = ler('api/admin/moderation.js')

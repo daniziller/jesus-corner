@@ -74,12 +74,12 @@ check('sem dado nenhum não quebra', buildActivity({ now }).totals.opened, 0)
 // ── Fiação ──────────────────────────────────────────────────────────────
 const api = ler('api/admin/activity.js')
 check('o endpoint exige admin com MFA e só aceita 1, 7 ou 30 dias', [/await requireAdmin\(req, res\)/.test(api), /new Set\(\[1, 7, 30\]\)/.test(api)], [true, true])
-check('a seção aparece no computador e no celular', [/section === 'activity' && <ActivitySection lang=\{lang\} \/>/.test(ler('src/screens/AdminScreen.jsx')), /<ActivitySection lang=\{lang\} compact \/>/.test(ler('src/screens/AdminMobileShell.jsx'))], [true, true])
+check('a tela abre por dentro de Pessoas, no computador e no celular', [/activity: ActivitySection/.test(ler('src/admin/AreaDetalhe.jsx')), ...['AdminScreen', 'AdminMobileShell'].map(f => /<AreaDetalhe section=\{section\}/.test(ler(`src/screens/${f}.jsx`)))], [true, true, true])
 const usados = [...ler('src/admin/ActivitySection.jsx').matchAll(/A\('([a-zA-Z0-9_]+)'/g)].map(m => m[1])
 for (const lang of ['pt', 'en']) {
   const tx = STRINGS[lang].admin.activity
   check(`${lang}: todo texto da tela existe`, [...usados, 'period_1', 'period_7', 'period_30', 'tab_active', 'tab_inactive', 'note_active', 'note_inactive'].filter(k => !tx[k]), [])
-  check(`${lang}: o menu tem o nome da seção`, [!!STRINGS[lang].admin.nav.activity, !!STRINGS[lang].admin.mobile.nav2.activity], [true, true])
+  check(`${lang}: o menu tem o nome da seção`, [!!STRINGS[lang].admin.areas.title_activity, !!STRINGS[lang].admin.areas.sub_activity], [true, true])
 }
 
 console.log(failures === 0 ? '\nTudo certo.' : `\n${failures} falha(s).`)

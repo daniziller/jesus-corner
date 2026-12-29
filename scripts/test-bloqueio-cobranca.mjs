@@ -87,7 +87,7 @@ check('painel mostra o resultado (celular e computador)', [
 check('sem "estender trial" no servidor e no app', [/extendTrial|extend_trial/.test(person), /extendPersonTrial|extendTrial/.test(ler('src/screens/AdminMobileShell.jsx')), /extendPersonTrial/.test(ler('src/admin/masterModerationStore.js'))], [false, false, false])
 check('sem o atalho "Trial vence em 48 h"', [/trialExpiring48h/.test(ler('src/screens/AdminScreen.jsx')), /trialExpiring48h/.test(ler('api/admin/broadcast.js'))], [false, false])
 check('sem o contador "Trials estendidos"', [/trialsExtendedCount/.test(ler('api/admin/access.js')), /trialsExtendedCount/.test(ler('src/screens/AdminScreen.jsx'))], [false, false])
-check("sem a pílula 'tecnico' nos alertas", /const ALERT_PILLS = \['open', 'denuncia', 'resolved'\]/.test(ler('src/screens/AdminMobileShell.jsx')), true)
+check('os avisos automáticos chegam pela Caixa de entrada', /<CaixaSection lang=\{lang\} compact/.test(ler('src/screens/AdminMobileShell.jsx')), true)
 check('chaves de tradução sem uso removidas', ['pt', 'en'].map(l => [tr(l, 'admin.messages.preset.trialExpiring48h'), tr(l, 'admin.access.trialsLabel'), tr(l, 'admin.mobile.extendTrialBtn'), tr(l, 'admin.mobile.alertPill.tecnico'), tr(l, 'admin.mobile.actionGroup.tecnico')].every(v => v === undefined)), [true, true])
 
 if (failures) { console.log(`\n${failures} teste(s) falharam.`); process.exit(1) }

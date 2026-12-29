@@ -173,11 +173,11 @@ async function getCase(res, kind, id) {
   if (kind === 'ai_answer') {
     const { data: r, error } = await supabaseAdmin
       .from('ai_answer_reports')
-      .select('id, question, answer, reason, passage_key, created_at')
+      .select('id, user_id, question, answer, reason, passage_key, tone, status, created_at')
       .eq('id', id)
       .maybeSingle()
     if (error || !r) return res.status(404).json({ error: 'not_found' })
-    return res.status(200).json({ kind: 'ai_answer', id: r.id, question: r.question, answer: r.answer, reason: r.reason, passageKey: r.passage_key, createdAt: r.created_at })
+    return res.status(200).json({ kind: 'ai_answer', id: r.id, question: r.question, answer: r.answer, reason: r.reason, passageKey: r.passage_key, tone: r.tone, status: r.status, reporterId: r.user_id, createdAt: r.created_at })
   }
 
   return res.status(400).json({ error: 'invalid_kind' })
