@@ -122,7 +122,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
     [draft, hasActiveStudy],
   )
   const proj = draft && draft.enabled.reading && !hasNoPlan
-    ? computeProjection({ completedSet, readingMinutesPerDay: draft.minutes.reading, weeklyDays: draft.stepDays.reading, lang, books: session.planBooks })
+    ? computeProjection({ completedSet, readingMinutesPerDay: draft.minutes.reading, weeklyDays: draft.stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday })
     : null
   // Com meta de leitura, a data do rodapé é a da meta.
   const finishLabel = (goal && draft?.enabled.reading ? goalMonthLabel(goal, lang) : null) ?? proj?.finishDateLabel ?? null

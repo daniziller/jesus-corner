@@ -19,7 +19,8 @@ export default function PhysicalReadingScreen({ session, done: doneProp, onMarkD
   // ("Salmos 25") embaixo da pessoa, `done` voltava a false e o botão
   // reabria: um 2º toque nos 2,6 s do modo guiado marcava a sessão
   // seguinte também. `marked` local segura o estado até sair da tela.
-  const [todaySession] = useState(() => session.todaySession)
+  // Só o que falta ler do trecho, como no cartão do Hoje.
+  const [todaySession] = useState(() => ({ ...session.todaySession, ...(session.todayPassage ?? null) }))
   const [marked, setMarked] = useState(false)
   const done = doneProp || marked
 
@@ -28,11 +29,14 @@ export default function PhysicalReadingScreen({ session, done: doneProp, onMarkD
   const chEnd = todaySession?.chEnd ?? chStart
   const reference = chStart == null ? book : (chStart === chEnd ? `${book} ${chStart}` : `${book} ${chStart}–${chEnd}`)
   const chapterCount = chStart == null ? 0 : chEnd - chStart + 1
+  // Até onde leu: o trecho inteiro, a não ser que a pessoa diga que parou
+  // antes — o plano segue do capítulo seguinte.
+  const [upTo, setUpTo] = useState(chEnd)
 
   function handleMark() {
     if (done) return
     setMarked(true)
-    onMarkDone?.()
+    onMarkDone?.(upTo)
   }
 
   // Em modo guiado, marcar dispara o avanço automático pro próximo passo
@@ -56,11 +60,22 @@ export default function PhysicalReadingScreen({ session, done: doneProp, onMarkD
         <div style={styles.card}>
           <p style={styles.cardLabel}>{L('readLabel')}</p>
           <p style={styles.reference}>{reference}</p>
-          {todaySession?.title && <p style={styles.sessionTitle}>{todaySession.title}</p>}
           {chapterCount > 0 && (
             <p style={styles.chapters}>{L(chapterCount === 1 ? 'chaptersOne' : 'chaptersMany', { n: chapterCount })}</p>
           )}
         </div>
+
+        {!done && chapterCount > 1 && (
+          <div role="group" aria-label={L('upToLabel')}>
+            <p style={styles.upToLabel}>{L('upToLabel')}</p>
+            <div style={styles.chips}>
+              {Array.from({ length: chapterCount }, (_, i) => chStart + i).map(ch => (
+                <button key={ch} type="button" aria-pressed={upTo === ch} style={{ ...styles.chip, ...(upTo === ch ? styles.chipOn : null) }} onClick={() => setUpTo(ch)}>{ch}</button>
+              ))}
+            </div>
+            {upTo < chEnd && <p style={styles.upToSub}>{L('upToSub', { next: `${book} ${upTo + 1}` })}</p>}
+          </div>
+        )}
 
         <p style={styles.hint}>{done ? L('doneLine') : L('hint')}</p>
         {waitingNext && <p style={styles.nextLine}>{L('nextLine')}</p>}
@@ -90,8 +105,13 @@ const styles = {
   card: { borderRadius: 24, background: 'var(--bento-ink)', padding: '22px 22px 24px' },
   cardLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--bento-accent)', margin: '0 0 12px' },
   reference: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-.8px', color: '#fff', margin: '0 0 8px' },
-  sessionTitle: { fontFamily: FONT, fontSize: 15, fontWeight: 600, lineHeight: 1.4, color: 'rgba(255,255,255,.75)', margin: '0 0 6px' },
   chapters: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, color: 'rgba(255,255,255,.5)', margin: 0 },
+
+  upToLabel: { fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: 'var(--bento-ink)', margin: '4px 2px 10px' },
+  chips: { display: 'flex', flexWrap: 'wrap', gap: 8 },
+  chip: { minWidth: 48, height: 44, padding: '0 14px', borderRadius: 14, border: 'none', background: 'var(--bento-card)', cursor: 'pointer', fontFamily: FONT, fontSize: 15, fontWeight: 800, color: 'var(--bento-ink)' },
+  chipOn: { background: 'var(--bento-ink)', color: '#fff' },
+  upToSub: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t3)', margin: '10px 2px 0' },
 
   hint: { fontFamily: FONT, fontSize: 13.5, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-t3)', margin: '2px 2px 0' },
   nextLine: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'var(--bento-accent)', margin: '0 2px' },

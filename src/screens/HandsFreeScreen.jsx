@@ -11,6 +11,9 @@
 //   texto lido pela voz;
 // - os botões do fone e do carro (Media Session) pausam, retomam e pulam
 //   a etapa.
+// - depois de "Iniciar" nada espera um toque: cada etapa e cada capítulo
+//   passa sozinho ao seguinte, e um áudio que falha dá lugar ao próximo
+//   recurso (pedido dela, 2026-12-29; ver src/audio/playbackWatch.js).
 //
 // - Voz dos avisos: premiumSpeech (voz de audiolivro; sem internet, a voz
 //   do aparelho, src/audio/speech.js).
@@ -43,6 +46,7 @@ import {
   phaseGuidance, readingRef, minutesLabel, lastMinuteWarns, HANDS_FREE_STEPS, HANDS_FREE_LIMITS,
   clampStepMinutes, readingEstimateMinutes, handsFreeChoices, handsFreeSteps, handsFreeTotal, totalLabel,
 } from '../audio/onTheGoMath'
+import { keepAwake } from '../audio/playbackWatch'
 import {
   isSpeechSupported, speakSequence, say, stopSpeaking, primeSpeech, splitIntoChunks,
   pauseSpeech, resumeSpeech,
@@ -75,7 +79,7 @@ const fmt = s => {
   return `${m}:${sec}`
 }
 
-export default function HandsFreeScreen({ session, stepMinutes = null, onExit, onMarkRoutineStep, onFinishReading, onNavigate }) {
+export default function HandsFreeScreen({ session, stepMinutes = null, onExit, onMarkRoutineStep, onFinishReading, onChapterRead, onNavigate }) {
   const { lang, routineModules, todaySession, plan } = session
   const L = k => t(`handsFree.${k}`, undefined, lang)
   // A Bíblia em áudio usa o mesmo <audio>: para ao começar o mãos-livres.
@@ -112,7 +116,11 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   // Plano por tema com vários textos hoje: lê todos, na ordem
   // (session.todayPassages, App.jsx); senão, o trecho de hoje.
   const multiPassages = session.todayPassages?.length ? session.todayPassages : null
-  const readingQueue = useMemo(
+  // Depois de "Iniciar", valem as etapas e os textos de quando começou: ao
+  // fim da leitura ela já consta como feita, e a etapa sumia da lista no
+  // meio do caminho (a tela e o "Pular passo" passavam à etapa errada).
+  const startedRef = useRef(null)
+  const liveQueue = useMemo(
     () => (readingOff ? [] : multiPassages ? multiPassages.map(p => ({ ...p, title: null, titleEn: null })) : readingSession ? [readingSession] : []),
     [readingOff, multiPassages, readingSession],
   )
@@ -121,9 +129,11 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     if (multiPassages) return multiPassages.reduce((sum, p) => sum + (p.minutes ?? 0), 0) || null
     return todayPassage ? todayPassage.minutes : readingEstimateMinutes(todaySession)
   }, [readingOff, multiPassages, todayPassage, todaySession])
+  const readingQueue = startedRef.current?.queue ?? liveQueue
   const playableQueue = readingQueue.filter(rs => rs && !rs.needsThemePick && rs.type !== 'reflection' && rs.chStart != null)
   const queueRef = () => playableQueue.map(rs => readingRef(rs, lang)).join(', ')
-  const steps = useMemo(() => handsFreeSteps(choices, readingMin), [choices, readingMin])
+  const liveSteps = useMemo(() => handsFreeSteps(choices, readingMin), [choices, readingMin])
+  const steps = startedRef.current?.steps ?? liveSteps
   function updateChoices(next) {
     setChoices(next)
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)) } catch { /* sem storage */ }
@@ -185,12 +195,15 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     } catch { /* sem wake lock, segue mesmo assim */ }
   }, [])
   const releaseWakeLock = useCallback(() => {
+    keepAwake(false)
     wakeLockRef.current?.release?.().catch(() => {})
     wakeLockRef.current = null
   }, [])
   useEffect(() => {
     function onVis() {
-      if (document.visibilityState === 'visible' && runningRef.current) requestWakeLock()
+      if (document.visibilityState !== 'visible' || !runningRef.current) return
+      requestWakeLock()
+      keepAwake(true)
     }
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
@@ -416,6 +429,8 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
         setRecorded(true)
         speakCtlRef.current = playRecordedChapters(ids, {
           betweenChapters: () => playChime(),
+          // Começou o próximo: o anterior foi ouvido até o fim.
+          onChapterStart: i => { if (i > 0 && runId === runIdRef.current) onChapterRead?.(rs, rs.chStart + i - 1) },
           onProgress: f => { if (runId === runIdRef.current) setReadProgress(f) },
           onDone: finishReading,
           onError: (_err, i) => {
@@ -441,6 +456,9 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   async function readSpoken(runId, rs, fromCh, base, onDone) {
     const bookName = lang === 'en' ? (rs.bookEn || rs.book) : rs.book
     const chunks = []
+    // Em qual trecho da fala cada capítulo depois do primeiro começa. (A voz
+    // avisa de lote em lote, então vale "já passou daqui", não "é aqui".)
+    const starts = []
     try {
       const versionId = getSpeechVersionId(lang)
       const bookKey = lang === 'en' ? rs.bookEn : rs.book
@@ -448,6 +466,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
       if (runId !== runIdRef.current) return
       for (let ch = fromCh; ch <= rs.chEnd; ch++) {
         const verses = chapters?.[String(ch)]?.verses ?? {}
+        if (ch > fromCh) starts.push({ at: chunks.length, ch })
         chunks.push(L('chapterLabel').replace('{book}', bookName).replace('{n}', ch))
         for (const vn of Object.keys(verses).map(Number).sort((a, b) => a - b)) {
           for (const c of splitIntoChunks(verses[String(vn)])) chunks.push(c)
@@ -464,7 +483,10 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     whenRunning(runId, () => {
       speakCtlRef.current = speakSequence(chunks, {
         lang,
-        onChunk: i => setReadProgress(base + (1 - base) * ((i + 1) / total)),
+        onChunk: i => {
+          setReadProgress(base + (1 - base) * ((i + 1) / total))
+          while (starts.length && starts[0].at <= i && runId === runIdRef.current) onChapterRead?.(rs, starts.shift().ch - 1)
+        },
         onDone: () => { if (runId === runIdRef.current) onDone() },
       })
     })
@@ -473,6 +495,8 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   // ── controles ──
   function handleStart() {
     listen.stop()
+    startedRef.current = { steps, queue: readingQueue }
+    keepAwake(true)
     primeSpeech() // destrava o áudio no iOS (precisa ser dentro do gesto)
     primeChime()
     runIdRef.current++
@@ -511,6 +535,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
       startedAtRef.current = Date.now()
       resumeSpeech()
       requestWakeLock()
+      keepAwake(true)
       // Uma pausa entre etapas que venceu enquanto estava pausado: segue
       // daqui (antes ela se perdia e a tela ficava parada pra sempre).
       const pending = pendingRef.current

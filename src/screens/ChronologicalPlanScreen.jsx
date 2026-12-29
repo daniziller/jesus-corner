@@ -23,30 +23,39 @@
 // movimento onde a pessoa parou (usado pelo "Continuar sessão" da
 // Home/Rotina quando o plano ativo é o cronológico — ver
 // App.jsx/continueToday).
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useLayoutEffect } from 'react'
 import { deriveChronoProgress } from '../data/chronologicalPlan'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { splitPointsFor } from '../reading/bibleOrderMath'
 import ReadingBlockView from './ReadingBlockView'
+import { passageKey } from '../plan/dayReadingMath'
 
 export default function ChronologicalPlanScreen({
   session, authUser, completedSet, onToggleSession, onToggleChapter, onNavigate,
-  paceId, autoOpenMovementId, autoOpenSessionId, onGoToReflectionFrom, onBack,
+  paceId, autoOpenMovementId, autoOpenPassage, onGoToReflectionFrom, onTextOpenChange, onBack,
 }) {
   const { lang } = session
   const [activeMovementId, setActiveMovementId] = useState(autoOpenMovementId ?? null)
-  // A sessão a abrir no movimento: "Continuar" abre onde o plano está;
+  // O trecho a abrir no movimento: "Continuar" abre onde o plano está;
   // abrir um movimento pela lista abre a primeira por ler dele (null).
-  const [openSessionId, setOpenSessionId] = useState(autoOpenSessionId ?? null)
+  const [openPassage, setOpenPassage] = useState(autoOpenPassage ?? null)
+
+  // Com o texto aberto, o App tira a barra de abas (o rodapé é o da leitura).
+  const textOpen = activeMovementId != null
+  useLayoutEffect(() => {
+    onTextOpenChange?.(textOpen)
+    return () => onTextOpenChange?.(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [textOpen])
 
   // Re-sincroniza sempre que App.jsx pedir pra abrir um movimento específico
   // (ex: "Continuar sessão" da Home/Rotina, ver App.jsx) — mesmo padrão de
   // JourneyScreen.jsx pra entryMode/initialBlockId.
   useEffect(() => {
-    if (autoOpenMovementId != null) { setActiveMovementId(autoOpenMovementId); setOpenSessionId(autoOpenSessionId ?? null) }
+    if (autoOpenMovementId != null) { setActiveMovementId(autoOpenMovementId); setOpenPassage(autoOpenPassage ?? null) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoOpenMovementId, autoOpenSessionId])
+  }, [autoOpenMovementId, autoOpenPassage])
 
   // Com ponto de partida no meio de um livro, a divisão em sessões
   // recomeça ali (a mesma que App.jsx usa pra achar a sessão de hoje).
@@ -57,16 +66,16 @@ export default function ChronologicalPlanScreen({
     () => {
       const base = splitPointsFor(start)
       const extra = session.activePlan?.kind === 'chrono' ? session.planExtraSplit ?? null : null
-      return deriveChronoProgress(completedSet, paceId, base || extra ? { ...(base ?? {}), ...(extra ?? {}) } : null, session.activePlan?.kind === 'chrono' ? session.planReadingMinutes ?? null : null)
+      return deriveChronoProgress(completedSet, paceId, base || extra ? { ...(base ?? {}), ...(extra ?? {}) } : null, session.activePlan?.kind === 'chrono' ? session.planReadingMinutes ?? null : null, session.activePlan?.kind === 'chrono' ? session.planBase ?? null : null)
     },
-    [completedSet, paceId, start, session.planExtraSplit, session.planReadingMinutes, session.activePlan?.kind]
+    [completedSet, paceId, start, session.planExtraSplit, session.planReadingMinutes, session.planBase, session.activePlan?.kind]
   )
 
   if (activeMovementId != null) {
     return (
       <ReadingBlockView
-        key={`${activeMovementId}-${openSessionId}`}
-        initialSessionId={openSessionId}
+        key={`${activeMovementId}-${passageKey(openPassage)}`}
+        initialPassage={openPassage}
         session={session}
         authUser={authUser}
         onNavigate={onNavigate}
@@ -77,8 +86,8 @@ export default function ChronologicalPlanScreen({
         completedSet={completedSet}
         onToggleSession={onToggleSession}
         onToggleChapter={onToggleChapter}
-        onBack={() => { setActiveMovementId(null); setOpenSessionId(null) }}
-        onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'chronologicalPlan', movementId: activeMovementId, book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
+        onBack={() => { setActiveMovementId(null); setOpenPassage(null) }}
+        onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'chronologicalPlan', movementId: activeMovementId, passage: heroSession, book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
       />
     )
   }

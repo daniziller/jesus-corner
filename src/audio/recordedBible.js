@@ -12,7 +12,8 @@
 // capítulo onde parou e segue com a voz sintetizada.
 import { supabase } from '../lib/supabaseClient'
 import { apiUrl } from '../lib/apiUrl'
-import { sharedAudioElement } from './premiumSpeech'
+import { sharedAudioElement, isSpeechHeld } from './premiumSpeech'
+import { watchPlayback, withTimeout } from './playbackWatch'
 import { BIBLE_AUDIO } from '../data/bibleVersions'
 import { isLinkFresh, chapterProgress, fumsBeaconUrl } from './onTheGoMath'
 
@@ -24,6 +25,7 @@ export function recordedAudioFor(lang) {
 }
 
 const links = new Map()
+const LINK_TIMEOUT_MS = 12000
 
 // O link (e o token do FUMS) de um capítulo ("GEN.42"), guardado até
 // vencer; `fresh` pede um novo. Rejeita se a API não responder.
@@ -52,7 +54,7 @@ async function chapterLink(id, { fresh = false } = {}) {
 // prometer a gravação. Resolve true ou false, nunca rejeita.
 export function recordedAvailable(ids) {
   if (!ids?.length) return Promise.resolve(false)
-  return chapterLink(ids[0]).then(() => true, () => false)
+  return withTimeout(chapterLink(ids[0]), LINK_TIMEOUT_MS).then(() => true, () => false)
 }
 
 // FUMS (aviso de uso da API.Bible): um pedido por capítulo tocado.
@@ -83,17 +85,23 @@ function reportUse(token) {
 // resumeSpeech retoma o mesmo elemento.
 function playUrl(el, url, onTime, startAt = 0) {
   return new Promise((resolve, reject) => {
-    const cleanup = () => { el.onended = el.onerror = el.ontimeupdate = el.onloadedmetadata = null }
-    el.onended = () => { cleanup(); resolve() }
-    el.onerror = () => {
+    let unwatch = () => {}
+    const cleanup = () => { unwatch(); el.onended = el.onerror = el.ontimeupdate = el.onloadedmetadata = null }
+    const fail = () => {
       const err = new Error('audio_error')
-      err.at = el.currentTime || 0
+      err.at = el.currentTime || startAt
       cleanup()
       reject(err)
     }
+    el.onended = () => { cleanup(); resolve() }
+    el.onerror = fail
     el.ontimeupdate = () => onTime?.(el.currentTime, el.duration)
     if (startAt > 0) el.onloadedmetadata = () => { try { el.currentTime = startAt } catch { /* segue do começo */ } }
     el.src = url
+    // Travou no meio (a internet caiu): quem chama pede outro link e, sem
+    // ele, segue com a voz.
+    unwatch = watchPlayback(el, { isMine: () => el.src === url, isHeld: isSpeechHeld, onStalled: fail })
+    if (isSpeechHeld()) return
     el.play().catch(err => {
       if (err?.name === 'AbortError') return
       cleanup()
@@ -126,7 +134,7 @@ export function playRecordedChapters(ids, { onChapterStart, onProgress, betweenC
       if (stopped) return
       let link
       try {
-        link = await chapterLink(ids[i])
+        link = await withTimeout(chapterLink(ids[i]), LINK_TIMEOUT_MS)
       } catch (err) {
         if (!stopped) { onError?.(err, i); resolveDone() }
         return
@@ -145,7 +153,7 @@ export function playRecordedChapters(ids, { onChapterStart, onProgress, betweenC
         // O link venceu no meio (pausa longa, por exemplo): pede outro e
         // segue de onde parou, uma vez.
         try {
-          const again = await chapterLink(ids[i], { fresh: true })
+          const again = await withTimeout(chapterLink(ids[i], { fresh: true }), LINK_TIMEOUT_MS)
           if (stopped) return
           await playUrl(el, again.url, onTime, err.at)
         } catch (err2) {

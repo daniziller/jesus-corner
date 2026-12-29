@@ -90,7 +90,7 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
   const [readingGoal, setReadingGoal] = useState(null)
   useEffect(() => { getReadingGoal().then(g => setReadingGoal(g ?? null)).catch(() => {}) }, [])
   const proj = readingDays
-    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet, readingMinutesPerDay: readingMinutes, weeklyDays: readingDays, lang, books: planBooks })
+    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet, readingMinutesPerDay: readingMinutes, weeklyDays: readingDays, lang, books: planBooks, readingDoneToday: session.readingDoneToday })
     : null
 
   const pace = estimateReadingPace(paceSessions)

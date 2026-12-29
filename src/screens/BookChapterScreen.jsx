@@ -212,7 +212,7 @@ export default function BookChapterScreen({
         initialFocusVerse={openFocusVerse}
         onCelebrateNow={onCelebrateNow}
         onBack={() => { setOpenSessionId(null); setOpenTextOpen(false); setOpenFocusVerse(null) }}
-        onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'journey', blockId: block.id, sessionId: heroSession.id, book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
+        onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'journey', blockId: block.id, passage: heroSession, book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
       />
     )
   }

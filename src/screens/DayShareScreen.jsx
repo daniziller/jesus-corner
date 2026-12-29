@@ -12,6 +12,7 @@ import { formatWeekdayDate } from '../utils/weekdayDateLabel'
 import { dateKey } from '../utils/dateKey'
 import { t } from '../i18n'
 import { bookNameFor } from '../utils/progress'
+import { readingLabel } from '../passos/diaConcluidoMath'
 import { formatInt, deOf, formatPct } from '../gamification/format'
 import AppIcon from '../icons/AppIcon'
 import CabecalhoDoPasso from '../components/passos/CabecalhoDoPasso'
@@ -32,9 +33,8 @@ export default function DayShareScreen({ session, readingSession, phrase, minute
   const dayNumber = Object.keys(dailyRoutine ?? {}).filter(d => d <= dateKey()).length
   const dateLabel = formatWeekdayDate(dateKey(), lang)
   const percentRead = formatPct(biblePercent ?? session.biblePercent ?? 0, lang)
-  const chapterShort = readingSession && readingSession.type !== 'reflection'
-    ? `${bookNameFor(readingSession.book, lang)} ${readingSession.chStart}`
-    : null
+  // Tudo o que foi lido hoje ("Êxodo 37–39"), o mesmo do Dia concluído.
+  const chapterShort = readingLabel(readingSession, lang) || null
   const totalMinutes = Math.max(1, Math.round((minutes.prayer + minutes.reading + minutes.reflection) / 60))
   const faltam = book ? book.total - book.lidos : 0
 

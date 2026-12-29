@@ -4,6 +4,7 @@
 // backend (ver src/backend/userDataStore.js).
 import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
 import { dateKey } from '../utils/dateKey'
+import { withPlanReadEntry } from '../plan/dayReadingMath'
 
 export async function getDailyRoutine() {
   const row = await fetchRow()
@@ -37,6 +38,20 @@ export function setStepDone(step, done = true, planId, extra = null) {
       else if (extra?.readingMinutes > 0 && !(today.readingMinutes > 0)) today.readingMinutes = extra.readingMinutes
     }
     const next = { ...current, [key]: today }
+    const updated = await updateRow({ daily_routine: next })
+    return updated?.daily_routine ?? next
+  })
+}
+
+// O que foi lido HOJE no plano, capítulo a capítulo (`planRead`:
+// ["Êxodo:37", …]) — de onde sai "o que você leu hoje" em toda tela, e o que
+// mantém o trecho do dia o mesmo enquanto a pessoa lê (dayReadingMath.js).
+export function setPlanRead(keys, done = true) {
+  return withRowLock(async () => {
+    const row = await fetchRow()
+    const current = row?.daily_routine ?? {}
+    const key = dateKey()
+    const next = { ...current, [key]: withPlanReadEntry(current[key], keys, done) }
     const updated = await updateRow({ daily_routine: next })
     return updated?.daily_routine ?? next
   })

@@ -11,6 +11,7 @@ import BibliaRaiz from '../components/biblia/BibliaRaiz'
 import LapisFlutuante from '../components/biblia/LapisFlutuante'
 import { useReadingSessionToday } from '../biblia/useReadingSessionToday'
 import ReadingBlockView from './ReadingBlockView'
+import { passageKey } from '../plan/dayReadingMath'
 import BookChapterScreen from './BookChapterScreen'
 import BuscaScreen from './BuscaScreen'
 import ThemeAsStudyScreen from './ThemeAsStudyScreen'
@@ -18,7 +19,7 @@ import { getThemeById } from '../bible/themes'
 
 export default function JourneyScreen({
   session, authUser, stepMinutes, blocks, sessionsByBlock, browseSessionsByBlock, completedSet,
-  onToggleSession, onToggleChapter, onMarkChaptersManually, initialBlockId, entryMode, resumeSessionId, forceChapterContext, browseJumpTarget, onBrowseJumpConsumed, onNavigate, onContinueSession, onMovePlan, onGoToReflectionFrom, onFinishBookReflection, onApplicationChanged, onExitReading, onOpenGroupRoom, onPastRootChange, onViewChange, onBuildThemeStudy,
+  onToggleSession, onToggleChapter, onMarkChaptersManually, initialBlockId, entryMode, resumePassage, forceChapterContext, browseJumpTarget, onBrowseJumpConsumed, onNavigate, onContinueSession, onMovePlan, onGoToReflectionFrom, onFinishBookReflection, onApplicationChanged, onExitReading, onOpenGroupRoom, onPastRootChange, onViewChange, onBuildThemeStudy,
   // Toque no lápis flutuante (34e): abre a página de anotação no rascunho
   // em andamento.
   onOpenSermonNote,
@@ -47,12 +48,12 @@ export default function JourneyScreen({
   // Bloco "aberto" (visão de leitura) — null significa visão geral (mapa de
   // blocos). Quando entryMode é 'reading' (ex: botão "Continuar sessão" na
   // Home/Rotina), já abre direto no bloco ativo, featurando a mesma sessão
-  // do plano exibida lá (resumeSessionId), em vez do mapa — é a leitura
+  // do plano exibida lá (resumePassage), em vez do mapa — é a leitura
   // pela sessão do plano. Qualquer outra forma de entrar (busca, tocar num
   // livro) é navegação livre pela Bíblia, capítulo a capítulo, e passa pela
   // tela do livro (expandedBookKey, abaixo).
   const [expandedBlockId, setExpandedBlockId] = useState(entryMode === 'reading' ? initialBlockId : null)
-  const [initialSessionId, setInitialSessionId] = useState(entryMode === 'reading' ? resumeSessionId : null)
+  const [openPassage, setOpenPassage] = useState(entryMode === 'reading' ? resumePassage : null)
   // Livro aberto (quadro 18a: Página do livro) — chave `${blockId}:${bookName}`,
   // navega pra uma tela própria (BookChapterScreen) em vez de expandir
   // inline na lista, como antes do reskin Bento.
@@ -100,10 +101,10 @@ export default function JourneyScreen({
   useEffect(() => {
     if (entryMode === 'reading') {
       setExpandedBlockId(initialBlockId)
-      setInitialSessionId(resumeSessionId)
+      setOpenPassage(resumePassage)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entryMode, initialBlockId, resumeSessionId])
+  }, [entryMode, initialBlockId, resumePassage])
 
   // Expande um livro inline na lista — usado tanto por um toque direto na
   // própria linha (openBook abaixo) quanto por um pulo vindo de fora dela
@@ -189,7 +190,7 @@ export default function JourneyScreen({
     // Sem isso, o cartão sempre voltava no Antigo Testamento, e quem
     // tinha acabado de ler algo do Novo perdia o lugar.
     setExpandedBlockId(null)
-    setInitialSessionId(null)
+    setOpenPassage(null)
   }
 
   // Volta da página do livro (18a, BookChapterScreen) pro mapa/grade —
@@ -213,15 +214,15 @@ export default function JourneyScreen({
   }
 
   if (expandedBlockId != null) {
-    // A leitura pela sessão do plano. key inclui initialSessionId, não só
-    // expandedBlockId — pular de uma sessão pra outra do MESMO bloco
+    // A leitura pela sessão do plano. key inclui o trecho, não só
+    // expandedBlockId — pular de um trecho pra outro do MESMO bloco
     // precisa remontar do zero, senão o estado interno (a sessão em
     // destaque) fica preso na anterior — ver comentário em
     // ReadingBlockView.jsx.
     return (
       <>
         <ReadingBlockView
-          key={`${expandedBlockId}-${initialSessionId}`}
+          key={`${expandedBlockId}-${passageKey(openPassage)}`}
           session={session}
           authUser={authUser}
           stepMinutes={stepMinutes}
@@ -233,7 +234,9 @@ export default function JourneyScreen({
           completedSet={completedSet}
           onToggleSession={onToggleSession}
           onToggleChapter={onToggleChapter}
-          initialSessionId={initialSessionId}
+          initialPassage={openPassage}
+          // O que o plano considera lido (sem o que ele ainda vai reler).
+          planReadSet={session.planCompletedSet}
           // Ordem livre: abrir outro texto na leitura do plano move o plano.
           onMovePlan={onMovePlan}
           // Força o recap "onde a história está" no caminho de sessão
@@ -242,7 +245,7 @@ export default function JourneyScreen({
           onBack={closeBlock}
           onFinishBookReflection={onFinishBookReflection}
           onApplicationChanged={onApplicationChanged}
-          onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'journey', blockId: expandedBlockId, sessionId: heroSession.id, book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
+          onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'journey', blockId: expandedBlockId, passage: heroSession, book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
           onOpenGroupRoom={onOpenGroupRoom}
         />
         <LapisFlutuante lang={lang} authUser={authUser} onOpen={onOpenSermonNote} />

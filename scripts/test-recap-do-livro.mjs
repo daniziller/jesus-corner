@@ -80,7 +80,7 @@ check('nada respondido: texto vazio (a entrada some)', reflectionEntry(perguntas
 // ── A reflexão do dia e a do livro numa só ──
 const fim = { session: { id: 9, book: 'Rute', type: 'reflection' }, block: { id: 2 } }
 const hoje = { current: fim, planKind: 'fixed', todaysSteps: ['prayer', 'reading', 'reflection'], todayRoutine: { reading: true } }
-check('fim do livro com a reflexão de hoje por fazer: uma só', mergedBookReflection(hoje), { book: 'Rute', blockId: 2, sessionId: 9 })
+check('fim do livro com a reflexão de hoje por fazer: uma só', mergedBookReflection(hoje), { book: 'Rute', blockId: 2, passage: fim.session })
 check('também quando a leitura de hoje é a própria reflexão do livro', mergedBookReflection({ ...hoje, todayRoutine: {} })?.book, 'Rute')
 check('não junta: já refletiu, passo desligado hoje, outro plano, sem plano, no meio do livro', [
   mergedBookReflection({ ...hoje, todayRoutine: { reflection: true } }), mergedBookReflection({ ...hoje, todaysSteps: ['reading'] }),

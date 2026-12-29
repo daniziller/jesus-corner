@@ -9,8 +9,9 @@
 //   decide se ele aparece (ou se entra a tela de parabéns) é
 //   ReadingBlockView, por markOutcome (biblia/bibliaMath.js);
 // - na leitura do plano (handoff-passos-pedidos-53-54 §4, S3): o botão
-//   laranja "Concluir a leitura" (`onConclude`) — ou `concludeLabel`, na
-//   página do fim do livro. O cartão B4 não aparece.
+//   laranja "Terminar a leitura por aqui" (`onConclude`), sempre à vista,
+//   em qualquer capítulo do trecho — ou `concludeLabel`, na página do fim
+//   do livro. O cartão B4 não aparece.
 //
 // `above` (opcional): um nó em cima da barra ou do cartão, dentro do mesmo
 // rodapé fixo — o mini-player do áudio do capítulo (item R9). Morar aqui
@@ -74,7 +75,7 @@ const LeituraRodape = forwardRef(function LeituraRodape({ card, blocoId, done, o
           </button>
           {onConclude ? (
             <button type="button" data-tour="reader-conclude" style={s.conclude} onClick={onConclude}>
-              <span>{concludeLabel ?? t('bibliaTx.concludeReading')}</span>
+              <span>{concludeLabel ?? t('bibliaTx.stopReadingHere')}</span>
               <AppIcon name="ArrowRight" size={16} strokeWidth={2.6} color="var(--bento-ink)" style={{ flexShrink: 0 }} />
             </button>
           ) : (

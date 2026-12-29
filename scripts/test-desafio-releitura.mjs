@@ -27,7 +27,7 @@ check('livro com espaço no nome', keysForChallenge(['1 Samuel:3', 'Samuel:3'], 
 const app = ler('src/App.jsx')
 check('não sobrou o filtro de "só os novos" para o desafio', /recordChallengeProgressForNewlyDoneKeys/.test(app), false)
 check('marcar trecho, capítulo e "Marcar lidos": todos os capítulos lidos contam', [
-  /persist\.catch\(err => console\.error\('Failed to persist session progress', err\)\)\n\s*if \(done\) recordChallengeProgressForKeys\(keys\)/.test(app),
+  /persist\.catch\(err => console\.error\('Failed to persist session progress', err\)\)\n\s*\/\/[^\n]*\n\s*if \(done\) recordChallengeProgressForKeys\(plan \? keys\.filter\(k => !readToday\.includes\(k\)\) : keys\)/.test(app),
   /persist\.catch\(err => console\.error\('Failed to persist chapter progress', err\)\)\n\s*if \(done\) recordChallengeProgressForKeys\(\[key\]\)/.test(app),
   /persist\.catch\(err => console\.error\('Failed to persist manual chapter marks', err\)\)\n\s*if \(done\) recordChallengeProgressForKeys\(keys, \{ readNow: false \}\)/.test(app),
 ], [true, true, true])
@@ -37,8 +37,8 @@ check('releitura vem antes de qualquer marcação', app.indexOf('if (rereadOnly)
 // ── A tela de leitura registra a releitura ──────────────────────────────
 const rbv = ler('src/screens/ReadingBlockView.jsx')
 check('concluir ou "Continuar lendo" num trecho já lido conta a releitura', [
-  /if \(heroSession\.status !== 'done'\) onToggleSession\(heroSession, true\)\n\s*else onToggleSession\(heroSession, true, \{ rereadOnly: true \}\)/.test(rbv),
-  /if \(heroSession\.status !== 'done'\) onToggleSession\(heroSession, true, \{ keepReading: true \}\)\n\s*else onToggleSession\(heroSession, true, \{ rereadOnly: true \}\)/.test(rbv),
+  /if \(opened\.reread\) onToggleSession\(passage, true, \{ rereadOnly: true \}\)\n\s*else onToggleSession\(passage, true, \{ plan: true, stop \}\)/.test(rbv),
+  /if \(opened\.reread\) onToggleSession\(passage, true, \{ rereadOnly: true \}\)\n\s*else onToggleSession\(passage, true, \{ plan: true, keepReading: true \}\)/.test(rbv),
 ], [true, true])
 check('as telas de leitura repassam a função como veio (a opção chega ao App)', ['BookChapterScreen', 'ChronologicalPlanScreen', 'GroupPlanReaderScreen', 'JourneyScreen', 'ThemePlanScreen'].filter(f => !/onToggleSession=\{onToggleSession\}/.test(ler(`src/screens/${f}.jsx`))), [])
 check('o desafio não grava quando nada muda', /const merged = mergeChallengeKeys\(row\.completed_keys, newKeys\)\n\s*if \(!merged\) return/.test(ler('src/groups/challengesStore.js')), true)

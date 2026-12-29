@@ -59,9 +59,11 @@ import { usePlanClockLink } from '../timer/PlanClockContext'
 import { dayBarSegments, dayBarAria, stepSubtitle } from '../passos/passosMath'
 import { resolveMinutes } from '../meuPlano/meuPlanoMath'
 import { formatClock } from '../timer/formatClock'
-import { passageMinutes, minutesForToday } from '../plan/readingTimes'
+import { unreadPassageMinutes, minutesForToday } from '../plan/readingTimes'
+import { sessionKeys } from '../utils/progress'
+import { chapterSession, passageUpTo, passageKey, firstUnreadChapter, chapterPlace, stopOptions, planReadOf, passageReadNow } from '../plan/dayReadingMath'
 
-export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialTextOpen, initialFocusVerse, onBack, onCelebrateNow, onGoToReflection, onFinishBookReflection, onApplicationChanged, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
+export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialPassage = null, planReadSet = null, initialTextOpen, initialFocusVerse, onBack, onCelebrateNow, onGoToReflection, onFinishBookReflection, onApplicationChanged, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
   const { lang, hasPremium, hasAI } = session
   // A leitura é sempre de tela cheia (redesign 1b): cabeçalho que some ao
   // rolar, o texto num cartão e o rodapé fixo, sem barra de navegação. É
@@ -69,7 +71,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // 'browse', B3: versão e três pontos no cabeçalho, fio de progresso do
   // livro, lápis + Marcar como lido) e a leitura pela sessão do plano (mode
   // 'session', S3: relógio no cabeçalho, barra do dia em cima do fio,
-  // lápis + Concluir a leitura).
+  // lápis + "Terminar a leitura por aqui"). Na do plano, o trecho do dia vai
+  // um capítulo por vez (pedido dela, 2026-12-29).
   const freeReading = mode === 'browse'
   const block = blocks.find(b => b.id === blockId) ?? blocks[0]
   const sessions = sessionsByBlock[block.id]
@@ -147,8 +150,47 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const [selectedPoint, setSelectedPoint] = useState(null)
   const [bookPickerOpen, setBookPickerOpen] = useState(false)
 
-  const heroSession = (selectedPoint && sessions.find(s => s.type !== 'reflection' && s.book === selectedPoint.book && s.chStart <= selectedPoint.chapter && selectedPoint.chapter <= s.chEnd))
-    ?? sessions.find(s => s.id === selectedSessionId) ?? autoHeroSession
+  // ── A leitura do plano: o trecho aberto e o capítulo da vez ──
+  // O trecho fica guardado inteiro, como era ao abrir, e não pelo id: a
+  // divisão do plano muda quando a pessoa lê, e o texto trocaria sozinho.
+  //   from    — o capítulo em que a pessoa entrou (o primeiro por ler);
+  //   minutes — o tempo do que falta ler, o mesmo número do cartão do Hoje;
+  //   reread  — já estava todo lido ao abrir.
+  const readSet = planReadSet ?? completedSet
+  const openPassageState = (passage, chapter = null) => {
+    if (!passage || passage.type === 'reflection') return { passage, page: null, from: null, minutes: null, reread: false }
+    const from = firstUnreadChapter(passage, readSet)
+    return {
+      passage, from, page: chapter ?? from,
+      minutes: unreadPassageMinutes(passage, readSet),
+      reread: sessionKeys(passage).every(k => readSet.has(k)),
+    }
+  }
+  const [opened, setOpened] = useState(() => (freeReading ? null : openPassageState(initialPassage ?? sessions.find(s => s.id === initialSessionId) ?? autoHeroSession)))
+  const sessionAtPoint = (book, chapter) => sessions.find(s => s.type !== 'reflection' && s.book === book && s.chStart <= chapter && chapter <= s.chEnd)
+  // Ordem livre: o plano recomeça no texto escolhido, e a divisão nova chega
+  // junto com este render — é dela que sai o trecho.
+  useEffect(() => {
+    if (!selectedPoint) return
+    const target = sessionAtPoint(selectedPoint.book, selectedPoint.chapter)
+    if (target) setOpened(openPassageState(target, selectedPoint.chapter))
+    setSelectedPoint(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPoint])
+
+  const passage = freeReading ? null : opened.passage
+  const passageDone = !!passage && sessionKeys(passage).every(k => readSet.has(k))
+  // O capítulo dentro do trecho: "1 de 4", o anterior e o próximo.
+  const place = passage && passage.type !== 'reflection' ? chapterPlace(passage, opened.page) : null
+
+  // O que está na tela: na leitura livre, o capítulo aberto; na do plano, o
+  // capítulo da vez (ou a página do fim do livro). Texto, contexto, notas,
+  // áudio e marcações são sempre deste capítulo; relógio, próxima leitura e
+  // conclusão são do trecho (`passage`).
+  const heroSession = freeReading
+    ? (sessions.find(s => s.id === selectedSessionId) ?? autoHeroSession)
+    : place ? { ...chapterSession(passage, opened.page), status: readSet.has(`${passage.book}:${opened.page}`) ? 'done' : 'current' }
+      : { ...passage, status: passageDone ? 'done' : 'current' }
 
   // A reflexão do dia e a do livro são uma só hoje (session.bookReflection,
   // App.jsx). Uma vez juntas, seguem juntas até sair da página: ao concluir,
@@ -176,23 +218,40 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     // nem sempre é a seguinte da lista do bloco.
     if (!freeReading && session.planQueue) {
       const ordered = orderedPlanSessions({ blocks, sessionsByBlock, ...session.planQueue })
-      const at = ordered.findIndex(e => e.block.id === block.id && e.session.id === fromSession.id)
-      const next = at === -1 ? null : ordered[at + 1]
+      // Pelo trecho, não pelo id. Terminada a leitura, a divisão já é outra
+      // e o trecho pode não estar mais nela: a seguinte é a primeira por ler.
+      const at = ordered.findIndex(e => passageKey(e.session) === passageKey(fromSession))
+      const next = at === -1 ? ordered.find(e => e.session.status !== 'done') : ordered[at + 1]
       return next && next.block.id === block.id ? next.session : null
     }
-    const idx = sessions.findIndex(s => s.id === fromSession.id)
+    const idx = sessions.findIndex(s => passageKey(s) === passageKey(fromSession))
     return sessions[idx + 1] ?? null
   }
 
   // Troca a sessão em destaque. Na leitura do plano, volta ao topo do
   // texto novo; na leitura livre, quem troca de capítulo cuida da rolagem
   // (ver goToFreeChapter).
-  function featureSession(clickedSession) {
+  function featureSession(clickedSession, chapter = null) {
+    if (freeReading) { setSelectedSessionId(clickedSession.id); return }
     setSelectedPoint(null)
-    setSelectedSessionId(clickedSession.id)
-    if (mode !== 'browse') {
-      scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
-    }
+    setOpened(openPassageState(clickedSession, chapter))
+    startOfText()
+  }
+  // Texto novo na leitura do plano: do começo, sem seleção pendente.
+  function startOfText() {
+    cancelHighlightCompose()
+    setSelectionMenuOpen(false)
+    scrollRef.current?.scrollTo({ top: 0 })
+  }
+  function goToPage(chapter) {
+    setOpened(o => ({ ...o, page: chapter }))
+    startOfText()
+  }
+  // "Ir para Êxodo 38": o capítulo que acabou fica lido e o texto troca. O
+  // dia não fecha aqui — quem fecha é "Concluir" ou "Terminar por aqui".
+  function goToNextChapter() {
+    if (heroSession.status !== 'done') onToggleChapter?.(passage, opened.page, true, { plan: true, keepReading: true })
+    goToPage(place.next)
   }
 
   // Seletor de capítulo (18b) — troca de capítulo SEM sair da leitura
@@ -212,10 +271,11 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   }
 
   function openChapterFromPicker(ch) {
+    if (place && ch >= passage.chStart && ch <= passage.chEnd) { goToPage(ch); setChapterPickerOpen(false); return }
     if (freeOrder) { movePlanTo(heroSession.book, ch); return }
     const target = sessions.find(s => s.book === heroSession.book && s.chStart <= ch && ch <= s.chEnd)
     if (target) {
-      featureSession(target)
+      featureSession(target, ch)
       // Em modo 'browse' (39d), o "último texto lido" segue expandedChapterId
       // (ver efeito mais abaixo), não selectedSessionId — sem isso, pular de
       // capítulo pelo seletor do cabeçalho deixaria a posição salva presa no
@@ -258,8 +318,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   }, [heroSession?.id, scrollEl])
 
   // Relógio do passo — segundos desde que ESTA sessão de leitura começou;
-  // zera a cada capítulo (exceto ao avançar por "Continuar lendo", 35g, que
-  // deixa o relógio correndo — ver keepClockOnNextSessionChange), diferente
+  // zera a cada trecho, não a cada capítulo dele (exceto ao avançar por
+  // "Continuar lendo", 35g, que deixa o relógio correndo — ver keepClockOnNextSessionChange), diferente
   // do acumulado de sempre em readingTimeStore.js (esse continua contando
   // pro painel de métricas, sem relação com este). Só conta com a aba
   // visível, mesmo cuidado do efeito de tempo de leitura logo abaixo.
@@ -277,13 +337,9 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const showReadingClock = !freeReading && ['fixed', 'chrono'].includes(session.activePlan?.kind) && heroSession.type !== 'reflection' && !!readingClockPrefs?.showOnReading
   // O relógio conta o tempo do TRECHO aberto (o mesmo número do cartão do
   // Hoje e do Meu Plano), não o tamanho máximo da sessão.
-  // Na leitura de hoje ainda por fazer é `session.todayReadingMinutes` (só
-  // o que falta ler); noutra sessão — inclusive depois de feita a de hoje,
-  // quando a pessoa abre outro trecho —, o trecho aberto. Antes, com a
-  // leitura de hoje feita, qualquer trecho contava o tempo de hoje.
-  const ts = session.todaySession
-  const isTodaysReading = !session.todayRoutine?.reading && !!ts && ts.book === heroSession.book && ts.chStart === heroSession.chStart
-  const targetClockSeconds = Math.max(0, ((isTodaysReading ? session.todayReadingMinutes : null) ?? passageMinutes(heroSession) ?? session.plan.readingMinutes ?? 0) * 60)
+  // Fica o de quando o trecho abriu (só o que faltava ler): fechar um
+  // capítulo diminui o que falta, e o relógio não pode encolher junto.
+  const targetClockSeconds = Math.max(0, (opened?.minutes ?? session.plan.readingMinutes ?? 0) * 60)
 
   const [clockPaused, setClockPaused] = useState(false)
   const clockPausedRef = useRef(false)
@@ -322,7 +378,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     }, 1000)
     return () => clearInterval(interval)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showReadingClock, heroSession?.id])
+  }, [showReadingClock, passageKey(passage)])
 
   // Wake lock (unificação do cronômetro, 2026-09-21) — Leitura era a única
   // das três telas sem isso; mantém a tela acesa igual Oração/Reflexão
@@ -357,15 +413,39 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // Ritmo aprendido (35i) — cada trecho concluído (por "Concluir" ou por
   // "Continuar lendo" em 35g) vira uma amostra de palavras/minuto. Sessões
   // curtas demais (<30s ativos) não entram — não são leitura de verdade.
-  function recordPaceSampleIfNeeded() {
-    if (!showReadingClock || stepElapsedSeconds < 30 || !heroSession.words) return
-    const wordsPerMinute = Math.round((heroSession.words / stepElapsedSeconds) * 60)
+  // As palavras são as lidas agora: de onde a pessoa entrou até onde parou.
+  function recordPaceSampleIfNeeded(read = passage) {
+    if (!showReadingClock || stepElapsedSeconds < 30 || !read?.words || read.chEnd < opened.from) return
+    let words = 0
+    for (let ch = opened.from; ch <= read.chEnd; ch++) words += chapterSession(read, ch).words
+    const wordsPerMinute = Math.round((words / stepElapsedSeconds) * 60)
     if (wordsPerMinute > 0) {
       addReadingPaceSession({ wordsPerMinute, activeSeconds: stepElapsedSeconds, at: new Date().toISOString() }).catch(() => {})
     }
   }
 
-  // "Concluir" (rodapé) — 35g só entra no meio quando sobrou tempo de
+  // "Terminar a leitura por aqui" (rodapé, sempre à vista): pergunta até
+  // onde a pessoa leu, porque é dali que o plano segue. Com o trecho todo
+  // lido não há o que perguntar.
+  const [stopSheetOpen, setStopSheetOpen] = useState(false)
+  function handleStopPress() {
+    if (!place || passageDone) { finishReadingStep({ stop: true }); return }
+    setStopSheetOpen(true)
+  }
+  const readNow = p => passageReadNow(p, readSet, planReadOf(session.todayRoutine))
+  // Leu até o fim de `chapter`: antes do fim do trecho, a leitura de hoje
+  // fica feita com o que foi lido e o plano segue do capítulo seguinte.
+  function stopAt(chapter) {
+    setStopSheetOpen(false)
+    if (chapter >= passage.chEnd) { finishReadingStep({ stop: true }); return }
+    const read = passageUpTo(passage, chapter)
+    recordPaceSampleIfNeeded(read)
+    onToggleSession(read, true, { plan: true, stop: true })
+    if (onGoToReflection) onGoToReflection(readNow(read))
+    else onNavigate?.('reflection')
+  }
+
+  // "Concluir a leitura" (fim do último capítulo) — 35g só entra no meio quando sobrou tempo de
   // verdade E a preferência "perguntar se quero continuar" está ligada;
   // do contrário, fecha o passo direto (comportamento de sempre).
   function handleConcludePress() {
@@ -447,11 +527,13 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // handleConcludePress/handleContinueReading), pra nunca gravar 2x.
   // Trecho já concluído e lido de novo: não marca nada, mas a releitura
   // conta nos desafios de grupo ativos (C7, ver toggleSession em App.jsx).
-  function goToReflectionAfterReading() {
+  // `stop`: encerra a leitura de hoje mesmo com outro texto do dia por ler
+  // (plano por tema com vários).
+  function goToReflectionAfterReading({ stop = false } = {}) {
     if (heroSession.type === 'reflection' && onFinishBookReflection) { finishBookReflection(); return }
-    if (heroSession.status !== 'done') onToggleSession(heroSession, true)
-    else onToggleSession(heroSession, true, { rereadOnly: true })
-    if (onGoToReflection) onGoToReflection(heroSession)
+    if (opened.reread) onToggleSession(passage, true, { rereadOnly: true })
+    else onToggleSession(passage, true, { plan: true, stop })
+    if (onGoToReflection) onGoToReflection(readNow(passage))
     else onNavigate?.('reflection')
   }
 
@@ -468,13 +550,13 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     const saved = Promise.resolve(recapFinishRef.current?.()).catch(err => console.error('Failed to save book reflection', err))
     await Promise.race([saved, new Promise(r => setTimeout(r, 2000))])
     if (heroSession.status === 'done' && !mergedReflection) { onBack?.(); return }
-    if (heroSession.status !== 'done') onToggleSession(heroSession, true, { keepReading: true })
+    if (heroSession.status !== 'done') onToggleSession(passage, true, { keepReading: true })
     onFinishBookReflection({ merged: mergedReflection })
   }
 
-  function finishReadingStep() {
+  function finishReadingStep({ stop = false } = {}) {
     recordPaceSampleIfNeeded()
-    goToReflectionAfterReading()
+    goToReflectionAfterReading({ stop })
   }
 
   // "Continuar lendo" (35g) — fecha o trecho atual, mas em vez de ir pra
@@ -484,10 +566,10 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   function handleContinueReading() {
     setTimeUpSheetOpen(false)
     recordPaceSampleIfNeeded()
-    const next = getNextSessionFor(heroSession)
+    const next = getNextSessionFor(passage)
     if (!next) { goToReflectionAfterReading(); return }
-    if (heroSession.status !== 'done') onToggleSession(heroSession, true, { keepReading: true })
-    else onToggleSession(heroSession, true, { rereadOnly: true })
+    if (opened.reread) onToggleSession(passage, true, { rereadOnly: true })
+    else onToggleSession(passage, true, { plan: true, keepReading: true })
     keepClockOnNextSessionChange.current = true
     featureSession(next)
   }
@@ -500,7 +582,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // Só calculado quando a folha 35g está de fato aberta — getNextSessionFor
   // percorre a lista de sessões, sem custo pra chamar sempre, mas não tem
   // por que fazer isso em toda renderização.
-  const nextSessionForTimeUp = timeUpSheetOpen ? getNextSessionFor(heroSession) : null
+  const nextSessionForTimeUp = timeUpSheetOpen ? getNextSessionFor(passage) : null
 
   // "Último texto lido" — grava o capítulo que a pessoa está lendo agora,
   // em QUALQUER modo, pro card "Continue sua leitura" da Home reabrir
@@ -1288,6 +1370,31 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
         </div>
       )}
 
+      {/* Fim do capítulo na leitura do plano: o próximo do trecho de hoje
+          (fechando este) e o anterior. No último, concluir a leitura. */}
+      {place && (
+        <div style={{ padding: '4px 20px 10px' }}>
+          <p style={styles.chapterEndLabel}>{t(place.total > 1 ? 'reading.planChapterEnd' : 'reading.planChapterEndOne', { ref: heroTitle, n: place.n, total: place.total }, lang)}</p>
+          {place.next != null ? (
+            <button type="button" style={styles.chapterEndBtn} onClick={goToNextChapter}>
+              <span style={{ flex: 1, minWidth: 0 }}>{t('reading.planChapterNext', { ref: `${heroBookDisplayName} ${place.next}` }, lang)}</span>
+              <AppIcon name="ChevronRight" size={17} strokeWidth={2.4} color="var(--bento-accent)" />
+            </button>
+          ) : (
+            <button type="button" style={styles.chapterEndBtn} onClick={handleConcludePress}>
+              <span style={{ flex: 1, minWidth: 0 }}>{t('bibliaTx.concludeReading', undefined, lang)}</span>
+              <AppIcon name="Check" size={17} strokeWidth={2.4} color="var(--bento-accent)" />
+            </button>
+          )}
+          {place.prev != null && (
+            <button type="button" style={styles.chapterBackBtn} onClick={() => goToPage(place.prev)}>
+              <AppIcon name="ChevronLeft" size={15} strokeWidth={2.4} color="var(--bento-t3)" />
+              <span>{t('reading.planChapterBack', { ref: `${heroBookDisplayName} ${place.prev}` }, lang)}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Entender este capítulo — logo depois do texto, o convite para o
           estudo do capítulo (conteúdo fixo, sem custo). Abrir o estudo leva
           a pergunta dele para a Reflexão de hoje. */}
@@ -1492,16 +1599,29 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             // Leitura do plano (S3): o lápis abre Ferramentas — onde ficam
             // também o áudio do capítulo e, pra quem está num grupo, a
             // chave das marcações e a sala do capítulo — e o botão laranja
-            // conclui a leitura (handleConcludePress, o caminho de sempre).
-            <LeituraRodape ref={measureFooter} onTools={() => setToolsOpen(true)} onConclude={handleConcludePress} concludeLabel={heroSession.type === 'reflection' ? t('bookRecap.conclude', undefined, lang) : null} above={audioMiniPlayer} />
+            // termina a leitura onde a pessoa está (handleStopPress).
+            <LeituraRodape ref={measureFooter} onTools={() => setToolsOpen(true)} onConclude={heroSession.type === 'reflection' ? handleConcludePress : handleStopPress} concludeLabel={heroSession.type === 'reflection' ? t('bookRecap.conclude', undefined, lang) : null} above={audioMiniPlayer} />
           ),
+          document.body,
+        )}
+        {stopSheetOpen && place && createPortal(
+          <StopSheet
+            lang={lang}
+            bookName={heroBookDisplayName}
+            passage={passage}
+            options={stopOptions(passage, opened.page, readSet, planReadOf(session.todayRoutine))}
+            resumeAt={firstUnreadChapter(passage, readSet)}
+            onStopAt={stopAt}
+            onLeave={() => { setStopSheetOpen(false); onBack?.() }}
+            onClose={() => setStopSheetOpen(false)}
+          />,
           document.body,
         )}
         {timeUpSheetOpen && createPortal(
           <TimeUpSheet
             lang={lang}
             remainingSeconds={targetClockSeconds > stepElapsedSeconds ? targetClockSeconds - stepElapsedSeconds : 0}
-            finishedTitle={heroTitle}
+            finishedTitle={(lang === 'en' ? passage?.titleEn : passage?.title) ?? heroTitle}
             nextTitle={nextSessionForTimeUp ? (lang === 'en' ? nextSessionForTimeUp.titleEn : nextSessionForTimeUp.title) : null}
             onContinue={handleContinueReading}
             onFinishHere={handleFinishHere}
@@ -2820,7 +2940,48 @@ function TimeUpSheet({ lang, remainingSeconds, finishedTitle, nextTitle, onConti
   )
 }
 
+// "Até onde você leu?" — a folha de "Terminar a leitura por aqui". Cada
+// resposta diz de onde o plano segue: parar antes não é dever pendente, o
+// plano recomeça dali (e a data de término anda junto).
+function StopSheet({ lang, bookName, passage, options, resumeAt, onStopAt, onLeave, onClose }) {
+  const L = (k, vars) => t(`reading.${k}`, vars, lang)
+  const ref = ch => `${bookName} ${ch}`
+  const goesOn = ch => (ch >= passage.chEnd ? L('stopWholeSub') : L('stopSub', { next: ref(ch + 1) }))
+  return (
+    <div className="folha-veu" style={sheetStyles.overlay} onClick={onClose}>
+      <div className="folha-painel" role="dialog" aria-modal="true" aria-label={L('stopTitle')} style={sheetStyles.sheet} onClick={e => e.stopPropagation()}>
+        <div className="folha-alca" style={sheetStyles.grabber} />
+        <p style={sheetStyles.title}>{L('stopTitle')}</p>
+        <p style={sheetStyles.question}>{L('stopQuestion')}</p>
+
+        <button type="button" style={sheetStyles.continueCard} onClick={() => onStopAt(options.through)}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={sheetStyles.continueTitle}>{L('stopThrough', { ref: ref(options.through) })}</p>
+            <p style={sheetStyles.continueSub}>{goesOn(options.through)}</p>
+          </div>
+          <AppIcon name="Check" size={17} color="var(--bento-accent)" />
+        </button>
+
+        {options.before != null ? (
+          <button type="button" style={sheetStyles.finishCard} onClick={() => onStopAt(options.before)}>
+            <p style={sheetStyles.finishTitle}>{L('stopBefore', { ref: ref(options.before) })}</p>
+            <p style={sheetStyles.finishSub}>{goesOn(options.before)}</p>
+          </button>
+        ) : (
+          <button type="button" style={sheetStyles.finishCard} onClick={onLeave}>
+            <p style={sheetStyles.finishTitle}>{L('stopLater')}</p>
+            <p style={sheetStyles.finishSub}>{L('stopLaterSub', { ref: ref(resumeAt) })}</p>
+          </button>
+        )}
+
+        <button type="button" style={sheetStyles.keepLink} onClick={onClose} data-voltar="">{L('stopKeep')}</button>
+      </div>
+    </div>
+  )
+}
+
 const sheetStyles = {
+  keepLink: { display: 'block', width: '100%', minHeight: 44, border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 700, color: 'var(--bento-t3)' },
   overlay: { position: 'fixed', inset: 0, zIndex: 300, display: 'flex', alignItems: 'flex-end', background: 'rgba(0,0,0,.35)' },
   sheet: { width: '100%', background: 'var(--bento-bg)', borderRadius: '28px 28px 0 0', padding: '10px 20px calc(24px + var(--safe-bottom))' },
   grabber: { width: 36, height: 4, borderRadius: 99, background: 'var(--bento-line)', margin: '0 auto 18px' },
@@ -3058,6 +3219,10 @@ const styles = {
   teaserQuestion: { fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 700, lineHeight: 1.45, color: 'var(--bento-t2)' },
   teaserCta: { display: 'flex', alignItems: 'center', gap: 4, marginTop: 2, fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 800, color: 'var(--bento-accent)' },
   chapterEndLabel: { margin: '6px 4px 8px', fontFamily: 'var(--font-bento)', fontSize: 10, fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--bento-t3)' },
+  chapterBackBtn: {
+    width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 46, marginTop: 4, border: 'none', background: 'none',
+    padding: 0, cursor: 'pointer', fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 700, color: 'var(--bento-t3)',
+  },
   chapterEndBtn: {
     width: '100%', display: 'flex', alignItems: 'center', gap: 10, minHeight: 54, borderRadius: 18, border: 'none',
     background: 'var(--bento-ink)', padding: '0 18px', cursor: 'pointer', boxSizing: 'border-box', textAlign: 'left',

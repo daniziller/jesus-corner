@@ -141,8 +141,8 @@ export function planPace({ cap, goal = null, completedSet, books = null, from = 
 // leitura que ainda vale, a data combinada; sem meta, a projeção das
 // sessões (readingProjection.js). Mesmo formato de computeProjection, com
 // `byGoal` dizendo de onde veio a data.
-export function planFinish({ goal = null, completedSet, readingMinutesPerDay, weeklyDays, lang = 'pt', from = new Date(), books = null }) {
-  const proj = computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang, from, books })
+export function planFinish({ goal = null, completedSet, readingMinutesPerDay, weeklyDays, lang = 'pt', from = new Date(), books = null, readingDoneToday = false }) {
+  const proj = computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang, from, books, readingDoneToday })
   const active = activeGoal(goal, from)
   const end = active ? parseGoalDateKey(active.endKey) : null
   if (!end || !proj.chaptersRemaining) return { ...proj, byGoal: false }

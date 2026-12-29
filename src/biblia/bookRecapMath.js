@@ -160,7 +160,7 @@ export function mergedBookReflection({ current, planKind, hasNoPlan = false, tod
   const s = current?.session
   if (hasNoPlan || planKind !== 'fixed' || s?.type !== 'reflection' || current.finished || s.status === 'done') return null
   if (!(todaysSteps ?? []).includes('reflection') || todayRoutine?.reflection) return null
-  return { book: s.book, blockId: current.block.id, sessionId: s.id }
+  return { book: s.book, blockId: current.block.id, passage: s }
 }
 
 // O próximo passo de hoje depois de fechar `done` (que o estado do dia

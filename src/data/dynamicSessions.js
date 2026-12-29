@@ -51,15 +51,23 @@ export function makeReflectionSession(id, book) {
 // divisão recomeça naquele capítulo — nenhuma sessão mistura o que vem
 // antes do ponto de partida com o que vem depois, então a sessão de hoje
 // começa exatamente onde a pessoa escolheu.
-export function buildBookSessions(book, targetWords, startId, splitAt = null) {
+//
+// `readSet` (o que já foi lido): a divisão também recomeça onde o lido
+// encontra o por ler. Nenhuma sessão mistura os dois, então o trecho de hoje
+// começa no primeiro capítulo por ler e tem o tamanho de um dia inteiro —
+// pare onde parar, o plano segue dali (pedido dela, 2026-12-29). Sem isso a
+// divisão era contada do capítulo 1, e quem parava no 38 de um trecho 37–40
+// via 38–40 no cartão e 37–40 na leitura.
+export function buildBookSessions(book, targetWords, startId, splitAt = null, readSet = null) {
   const chapterWords = getChapterWords(book)
   const sessions = []
   let id = startId
   let chunkStart = 1
   let chunkWords = 0
+  const isRead = ch => !!readSet?.has(`${book}:${ch}`)
   chapterWords.forEach((words, i) => {
     const ch = i + 1
-    if (chunkWords > 0 && (chunkWords + words > targetWords || ch === splitAt)) {
+    if (chunkWords > 0 && (chunkWords + words > targetWords || ch === splitAt || isRead(ch) !== isRead(ch - 1))) {
       sessions.push(makeSession(id++, book, chunkStart, ch - 1, chapterWords))
       chunkStart = ch
       chunkWords = 0
@@ -78,15 +86,15 @@ export function buildBookSessions(book, targetWords, startId, splitAt = null) {
 // do tamanho da sessão). null/0 cai no comportamento do plano Livre (1
 // sessão por capítulo, sem meta de tempo).
 // `splitPoints` ({ [livro]: capítulo }): onde a divisão de um livro
-// recomeça (ver buildBookSessions).
-export function buildDynamicSessionsByBlock(readingMinutesPerDay, splitPoints = null) {
+// recomeça (ver buildBookSessions). `readSet`: idem, onde o lido termina.
+export function buildDynamicSessionsByBlock(readingMinutesPerDay, splitPoints = null, readSet = null) {
   const targetWords = readingMinutesPerDay ? readingMinutesPerDay * WORDS_PER_MINUTE : 0
   const sessionsByBlock = {}
   for (const block of BIBLE_BLOCKS) {
     let nextId = 1
     const sessions = []
     for (const book of block.books) {
-      const { sessions: bookSessions, nextId: n } = buildBookSessions(book, targetWords, nextId, splitPoints?.[book] ?? null)
+      const { sessions: bookSessions, nextId: n } = buildBookSessions(book, targetWords, nextId, splitPoints?.[book] ?? null, readSet)
       sessions.push(...bookSessions)
       nextId = n
     }
