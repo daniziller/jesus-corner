@@ -34,6 +34,7 @@ import PhysicalReadingScreen from './screens/PhysicalReadingScreen'
 import ReadingSummaryScreen from './screens/ReadingSummaryScreen'
 import ReflectionScreen from './screens/ReflectionScreen'
 import FloatingTimerPill from './components/timer/FloatingTimerPill'
+import { floatingTimerFor } from './timer/floatingTimerMath'
 import PlanClockBar from './components/timer/PlanClockBar'
 import { usePlanClock } from './timer/usePlanClock'
 import { PlanClockContext } from './timer/PlanClockContext'
@@ -1018,6 +1019,11 @@ export default function App() {
   const reflectionTimerControlsRef = useRef({})
   const [prayerTimerRunning, setPrayerTimerRunning] = useState(false)
   const [reflectionTimerRunning, setReflectionTimerRunning] = useState(false)
+  // O relógio pausado que a pessoa tirou da frente; volta a aparecer depois
+  // que ele andar de novo.
+  const [dismissedTimers, setDismissedTimers] = useState({ prayer: false, reflection: false })
+  useEffect(() => { if (prayerTimerRunning) setDismissedTimers(prev => ({ ...prev, prayer: false })) }, [prayerTimerRunning])
+  useEffect(() => { if (reflectionTimerRunning) setDismissedTimers(prev => ({ ...prev, reflection: false })) }, [reflectionTimerRunning])
   // A Biblioteca também fica sempre montada (mesma técnica): abrir um
   // item (a Bíblia, uma anotação) e usar "Voltar" devolve a tela como
   // estava — o tipo aberto, a busca, os filtros, a rolagem.
@@ -2197,8 +2203,10 @@ export default function App() {
     if (elapsed <= 0) return
     const key = dateKey()
     if (dailyRoutineRef.current[key]?.[step]) return
-    setDailyRoutine(prev => ({ ...prev, [key]: { ...prev[key], [`${step}Progress`]: { ...(prev[key]?.[`${step}Progress`] ?? {}), elapsedSeconds: elapsed } } }))
-    setStepProgress(step, { elapsedSeconds: elapsed }).catch(err => console.error('Failed to persist step elapsed', err))
+    // Na oração por etapas, também a etapa em que parou (resumeStep).
+    const patch = { elapsedSeconds: elapsed, ...controlsRef.current?.stage }
+    setDailyRoutine(prev => ({ ...prev, [key]: { ...prev[key], [`${step}Progress`]: { ...(prev[key]?.[`${step}Progress`] ?? {}), ...patch } } }))
+    setStepProgress(step, patch).catch(err => console.error('Failed to persist step elapsed', err))
   }
   const prayerWasRunningRef = useRef(false)
   const reflectionWasRunningRef = useRef(false)
@@ -4244,6 +4252,7 @@ export default function App() {
       // de conclusão em `${step}At`, usada só pelo cartão de passo feito).
       if (done) { today[step] = true; today[`${step}At`] = new Date().toISOString() }
       else { delete today[step]; delete today[`${step}At`] }
+      if (done && step !== 'reading') delete today[`${step}Progress`]
       if (step === 'reading') {
         if (!done) delete today.readingMinutes
         else if (readingMinutes && !(today.readingMinutes > 0)) today.readingMinutes = readingMinutes
@@ -5650,11 +5659,13 @@ export default function App() {
   // sair, abrir o outro e também ligar); Oração ganha a prioridade nesse
   // caso só pra sempre mostrar só um.
   // Dentro do plano guiado quem flutua é o relógio do plano (PlanClockBar).
-  const floatingTimer = inPlan ? null : activeTab !== 'prayer' && prayerTimerRunning
-    ? { controlsRef: prayerTimerControlsRef, tab: 'prayer' }
-    : activeTab !== 'reflection' && reflectionTimerRunning
-      ? { controlsRef: reflectionTimerControlsRef, tab: 'reflection' }
-      : null
+  // Pausado também aparece (floatingTimerMath.js).
+  const clockState = (step, controlsRef, isRunning) => ({ running: isRunning, elapsed: controlsRef.current?.computeElapsed?.() ?? 0, done: !!dailyRoutine[dateKey()]?.[step], dismissed: dismissedTimers[step] })
+  const floatingTimer = floatingTimerFor({
+    inPlan, activeTab,
+    prayer: clockState('prayer', prayerTimerControlsRef, prayerTimerRunning),
+    reflection: clockState('reflection', reflectionTimerControlsRef, reflectionTimerRunning),
+  })
 
   // Tocar no relógio do plano, de uma tela do caminho (pedidos, bênção),
   // volta para o passo de agora.
@@ -5743,9 +5754,11 @@ export default function App() {
       {floatingTimer && (
         <FloatingTimerPill
           lang={session.lang}
-          running={floatingTimer.tab === 'prayer' ? prayerTimerRunning : reflectionTimerRunning}
-          controlsRef={floatingTimer.controlsRef}
+          key={floatingTimer.tab}
+          running={floatingTimer.running}
+          controlsRef={floatingTimer.tab === 'prayer' ? prayerTimerControlsRef : reflectionTimerControlsRef}
           onOpen={() => goToTab(floatingTimer.tab)}
+          onDismiss={() => setDismissedTimers(prev => ({ ...prev, [floatingTimer.tab]: true }))}
         />
       )}
 

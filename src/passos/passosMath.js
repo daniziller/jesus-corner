@@ -111,6 +111,23 @@ export function stageShare(totalSeconds, elapsedAtStageStart, stagesLeft) {
   return Math.max(0, totalSeconds - Math.max(0, elapsedAtStageStart)) / stagesLeft
 }
 
+// De onde o passo continua ao reabrir a tela no mesmo dia: o tempo já feito
+// (`${step}Progress`, o mesmo que o cartão do Meu Plano desconta em "faltam
+// 6 min") e, na oração por etapas, a etapa em que parou e quando ela
+// começou. Passo já concluído, ou nunca começado: do zero. Tempo guardado
+// sem etapa: a que caberia nele, em partes iguais.
+export function resumeStep(dayEntry, step, { totalSeconds = 0, stages = 1 } = {}) {
+  const progress = dayEntry?.[step] ? null : dayEntry?.[`${step}Progress`]
+  const elapsed = Math.max(0, Number(progress?.elapsedSeconds) || 0)
+  if (!elapsed) return { elapsed: 0, stage: 0, stageStart: 0 }
+  if (Number.isInteger(progress.stage)) {
+    return { elapsed, stage: Math.min(Math.max(0, progress.stage), stages - 1), stageStart: Math.min(elapsed, Math.max(0, Number(progress.stageStart) || 0)) }
+  }
+  const share = totalSeconds / stages
+  const stage = share > 0 ? Math.min(stages - 1, Math.floor(elapsed / share)) : 0
+  return { elapsed, stage, stageStart: stage * share }
+}
+
 // O nome do relógio da etapa quando ele é tocável: o que falta e o que o
 // toque faz (pausar ou continuar a oração inteira).
 export function stageClockToggleAria(stageSeconds, stageElapsed, running, lang = 'pt') {

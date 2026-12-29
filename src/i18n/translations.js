@@ -2639,6 +2639,7 @@ export const STRINGS = {
       pauseFloating: 'Pausar',
       resumeFloating: 'Continuar',
       floatingOpenLabel: 'Voltar pra {step}',
+      dismissFloating: 'Esconder o relógio. O tempo feito continua contando',
       // O relógio do plano (18/11): conta para cima o tempo no plano guiado.
       planClockLabel: 'no plano',
       planClockPaused: 'pausado',
@@ -7691,6 +7692,7 @@ export const STRINGS = {
       pauseFloating: 'Pause',
       resumeFloating: 'Resume',
       floatingOpenLabel: 'Back to {step}',
+      dismissFloating: 'Hide the clock. The time done still counts',
       planClockLabel: 'in your plan',
       planClockPaused: 'paused',
       planPauseOne: 'Pause the plan. {count} minute in your plan',

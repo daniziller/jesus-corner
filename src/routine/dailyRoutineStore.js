@@ -33,6 +33,9 @@ export function setStepDone(step, done = true, planId, extra = null) {
     // conta de constância/streak lê essa chave (todas olham só `day[step]`).
     if (done) { today[step] = true; today[`${step}At`] = new Date().toISOString() }
     else { delete today[step]; delete today[`${step}At`] }
+    // Concluído: o tempo guardado para continuar já foi para as métricas —
+    // refazer o passo hoje começa do zero, sem contar em dobro.
+    if (done && step !== 'reading') delete today[`${step}Progress`]
     if (step === 'reading') {
       if (!done) delete today.readingMinutes
       else if (extra?.readingMinutes > 0 && !(today.readingMinutes > 0)) today.readingMinutes = extra.readingMinutes
@@ -70,7 +73,8 @@ export function setBookReflectionDay(book, done = true) {
 }
 
 // Passo aberto e interrompido (handoff-meu-plano-47, HANDOFF §3.4/§10):
-// `${step}Progress` = { startedAt: ISO, elapsedSeconds } na entrada de
+// `${step}Progress` = { startedAt: ISO, elapsedSeconds } (e, na oração por
+// etapas, { stage, stageStart }) na entrada de
 // HOJE — gravado ao abrir o passo pelo Meu Plano e atualizado quando o
 // relógio pausa (ver markStepOpened/efeito dos relógios em App.jsx). É o
 // que faz o botão dizer "Continuar a leitura" e o cartão mostrar o que

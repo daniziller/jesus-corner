@@ -34,7 +34,7 @@ import { usePlanTotalToday } from '../timer/usePlanTotalToday'
 import { useStepClockInPlan } from '../timer/useStepClockInPlan'
 import { resolveMinutes, stepName } from '../meuPlano/meuPlanoMath'
 import { bookNameFor } from '../utils/progress'
-import { dayBarSegments, dayBarAria, stepSubtitle } from '../passos/passosMath'
+import { dayBarSegments, dayBarAria, stepSubtitle, resumeStep } from '../passos/passosMath'
 import { reflectionQuestions, reflectionView, reflectionFinishLabel, passageCard, withStudyQuestion } from '../passos/reflexaoMath'
 import { chaptersStudiedToday } from '../original/chapterStudyToday'
 import { fetchChapterStudy } from '../original/originalStore'
@@ -76,7 +76,9 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   const hasChapter = !!lastReadChapterInfo?.book
   const chapterLabel = hasChapter ? `${bookNameFor(lastReadChapterInfo.book, lang)} ${verseSpan(lastReadChapterInfo.chStart, lastReadChapterInfo.chEnd)}` : ''
 
-  const { running, elapsedSeconds: elapsed, start, toggle: toggleRunning, pause, computeElapsed } = useStepTimer()
+  // Reaberta no mesmo dia, continua do tempo já feito (resumeStep).
+  const [resumed] = useState(() => resumeStep(session.todayRoutine, 'reflection'))
+  const { running, elapsedSeconds: elapsed, start, toggle: toggleRunning, pause, computeElapsed } = useStepTimer({ initialSeconds: resumed.elapsed })
   const planPriorSeconds = usePlanTotalToday()
   const planSeconds = planPriorSeconds + elapsed
   // Dentro do plano guiado, o relógio da Reflexão anda junto com o do
