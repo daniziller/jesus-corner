@@ -86,7 +86,7 @@ export function paceSentence(chaptersPerDay, readingDays, lang = 'pt') {
   return tx(lang, n === 1 ? 'paceAboutOne' : 'paceAboutMany', { n: label, days })
 }
 
-// "Gênesis 41 de 50" e "Pentateuco · 40 de 1.189 capítulos lidos"
+// "Gênesis 41 de 50" e "Lei · 40 de 1.189 capítulos lidos"
 export function readingHeadline(book, nextChapter, bookChapters, lang = 'pt') {
   return `${book} ${tx(lang, 'passageOf', { passage: nextChapter, n: bookChapters })}`
 }

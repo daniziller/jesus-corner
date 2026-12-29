@@ -23,7 +23,7 @@ for (const block of BIBLE_BLOCKS) {
 }
 
 export const METRICS_BLOCKS = [
-  { id: 'pentateuco', name: 'Pentateuco', nameEn: 'Pentateuch', books: ['Gênesis', 'Êxodo', 'Levítico', 'Números', 'Deuteronômio'] },
+  { id: 'pentateuco', name: 'Lei', nameEn: 'Law', books: ['Gênesis', 'Êxodo', 'Levítico', 'Números', 'Deuteronômio'] },
   { id: 'historicos', name: 'Históricos', nameEn: 'Historical', books: ['Josué', 'Juízes', 'Rute', '1 Samuel', '2 Samuel', '1 Reis', '2 Reis', '1 Crônicas', '2 Crônicas', 'Esdras', 'Neemias', 'Ester'] },
   { id: 'poeticos', name: 'Poéticos', nameEn: 'Poetic', books: ['Jó', 'Salmos', 'Provérbios', 'Eclesiastes', 'Cântico dos Cânticos'] },
   { id: 'profetas-maiores', name: 'Profetas maiores', nameEn: 'Major Prophets', books: ['Isaías', 'Jeremias', 'Lamentações', 'Ezequiel', 'Daniel'] },

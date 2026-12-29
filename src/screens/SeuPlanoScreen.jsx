@@ -17,7 +17,8 @@ import { goalStatusText } from '../meuPlano/planoGratisMath'
 import { getMyReminderSchedule } from '../notifications/pushStore'
 import { resolveMinutes, stepName, readingPlanName } from '../meuPlano/meuPlanoMath'
 import { computeWeekRows, daysWithSomething, countDaysWithSomething, paceSentence, readingHeadline, readingSubline, reminderLine } from '../meuPlano/seuPlanoMath'
-import { BIBLE_CHAPTERS } from '../data/gamificationBlocks'
+import { BIBLE_CHAPTERS, bookInfo } from '../data/gamificationBlocks'
+import { blockName } from '../biblia/bibliaMath'
 import { bookNameFor } from '../utils/progress'
 
 const FONT = 'var(--font-bento)'
@@ -94,7 +95,7 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
           {currentBlock?.book && currentBlock?.chapter && (
             <p style={s.headline}>{readingHeadline(bookNameFor(currentBlock.book, lang), currentBlock.chapter, currentBlock.bookChapters, lang)}</p>
           )}
-          <p style={s.subline}>{readingSubline((lang === 'en' ? currentBlock?.nameEn : null) ?? currentBlock?.name ?? '', chaptersRead ?? 0, BIBLE_CHAPTERS, lang)}</p>
+          <p style={s.subline}>{readingSubline(currentBlock?.book ? blockName(bookInfo(currentBlock.book)?.blocoId, lang) : '', chaptersRead ?? 0, BIBLE_CHAPTERS, lang)}</p>
           <div style={s.track} role="progressbar" aria-valuemin={0} aria-valuemax={BIBLE_CHAPTERS} aria-valuenow={chaptersRead ?? 0}>
             {chaptersRead > 0 && <span style={{ ...s.fill, width: `max(8px, ${bar}%)` }} />}
           </div>

@@ -320,7 +320,7 @@ const styles = {
   row: { display: 'flex', alignItems: 'center', gap: 12, padding: '4px 0' },
   rowTitle: { fontFamily: 'var(--font-bento)', fontSize: 15.5, fontWeight: 800, lineHeight: 1.2, color: 'var(--bento-ink)', margin: '0 0 3px' },
   rowSub: { fontFamily: 'var(--font-bento)', fontSize: 12, fontWeight: 500, color: 'var(--bento-t3)', margin: 0 },
-  linkBtn: { flexShrink: 0, border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 700, color: 'var(--bento-accent)' },
+  linkBtn: { flexShrink: 0, border: 'none', background: 'none', padding: '13px 12px', margin: '-13px -12px', cursor: 'pointer', fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 700, color: 'var(--bento-accent)' },
   divider: { height: 1, background: 'var(--bento-line)', margin: '14px 0' },
   versionList: { marginTop: 10, borderTop: '1px solid var(--bento-line)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 4 },
   versionRow: { display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', padding: '8px 0', cursor: 'pointer', textAlign: 'left' },

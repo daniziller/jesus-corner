@@ -3,7 +3,10 @@
 // node scripts/test-ritmo-no-plano.mjs
 import { readFileSync } from 'node:fs'
 import { planReadingWpm, setReadingWpm, readingWpm, samplesBefore, MIN_PLAN_WPM, MAX_PLAN_WPM } from '../src/plan/readingSpeed.js'
-import { WORDS_PER_MINUTE } from '../src/data/bibleBlocks.js'
+import { WORDS_PER_MINUTE, BIBLE_BLOCKS } from '../src/data/bibleBlocks.js'
+import { METRICS_BLOCKS } from '../src/data/metricsBlocks.js'
+import { bookInfo } from '../src/data/gamificationBlocks.js'
+import { blockName } from '../src/biblia/bibliaMath.js'
 import { deriveProgress } from '../src/utils/progress.js'
 import { computeProjection } from '../src/plan/readingProjection.js'
 import { planPace, passageMinutes } from '../src/plan/readingTimes.js'
@@ -60,6 +63,9 @@ check('o interruptor avisa o App', /onLearnedPace\?\.\(next\)/.test(src('screens
 check('Seu plano passa a próxima leitura', /nextReading: hasNoPlan/.test(src('screens/SeuPlanoScreen.jsx')), true)
 const tr = src('i18n/translations.js')
 check('nenhum texto promete "um capítulo por dia"', /[Uu]m capítulo por dia de leitura|[Oo]ne chapter per reading day/.test(tr), false)
+
+// O mesmo nome para a mesma parte da Bíblia em toda tela.
+check('os cinco primeiros livros são "Lei" no plano, nas métricas e na aba Bíblia', [BIBLE_BLOCKS[0].name, BIBLE_BLOCKS[0].nameEn, METRICS_BLOCKS[0].name, METRICS_BLOCKS[0].nameEn, blockName(bookInfo('Êxodo').blocoId, 'pt'), blockName(bookInfo('Êxodo').blocoId, 'en')], ['Lei', 'Law', 'Lei', 'Law', 'Lei', 'Law'])
 
 if (failures) { console.error(`\n${failures} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')
