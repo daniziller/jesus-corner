@@ -45,13 +45,15 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
     return () => { alive = false }
   }, [session.readingGoalVersion])
 
+  // Lendo com o grupo, a data é a do grupo e o tempo por dia sai dela.
+  const groupGoal = session.groupPlanGoal ?? null
   const minutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
   // A semana: cada dia soma a MÉDIA da leitura (o número do plano) e hoje,
   // o trecho de hoje de verdade — os mesmos números do Meu Plano e do Hoje
   // (src/plan/readingTimes.js). `minutes.reading` é só o teto da sessão.
   const pace = useMemo(
-    () => (hasNoPlan ? null : planPace({ cap: minutes.reading, goal, completedSet, books: session.planBooks ?? null })),
-    [hasNoPlan, minutes.reading, goal, completedSet, session.planBooks, session.readingWpm],
+    () => (hasNoPlan ? null : planPace({ cap: minutes.reading, goal, completedSet, books: session.planBooks ?? null, groupGoal, weeklyDays: stepDays?.reading, readingDoneToday: session.readingDoneToday })),
+    [groupGoal, stepDays, session.readingDoneToday, hasNoPlan, minutes.reading, goal, completedSet, session.planBooks, session.readingWpm],
   )
   const rows = useMemo(
     () => (stepDays ? computeWeekRows({
@@ -64,13 +66,13 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
     [stepDays, routineModules, minutes, pace, session.todayReadingMinutes, session.nextReadingMinutes, hasNoPlan, dailyRoutine, lang],
   )
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
-  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday }) : null
+  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday, groupGoal }) : null
   // Com meta de leitura, a data é a combinada (e a tela diz se está em dia).
-  const goalInfo = goal && stepDays && !hasNoPlan ? goalProgress({ goal, minutes: minutes.reading, weeklyDays: stepDays.reading, completedSet, books: session.planBooks ?? null }) : null
+  const goalInfo = goal && !groupGoal && stepDays && !hasNoPlan ? goalProgress({ goal, minutes: minutes.reading, weeklyDays: stepDays.reading, completedSet, books: session.planBooks ?? null }) : null
   const goalDate = goal ? formatGoalDate(parseGoalDateKey(goal.endKey), lang) : ''
   const goalPause = goal ? pauseOn(goal.pauses) : null
   const goalStatus = goalStatusText({ progress: goalInfo, pausedUntil: goalPause ? formatGoalDate(parseGoalDateKey(goalPause.endKey), lang) : '', lang })
-  const planName = readingPlanName({ planBooks: session.planBooks, hasNoPlan }, lang)
+  const planName = readingPlanName({ planBooks: session.planBooks, hasNoPlan, withGroup: !!groupGoal }, lang)
   const bar = Math.round((Math.min(chaptersRead, BIBLE_CHAPTERS) / BIBLE_CHAPTERS) * 100)
 
   return (
@@ -111,7 +113,7 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
           ) : proj?.finishDateLabel ? (
             <>
               <div style={s.divider} />
-              <p style={s.finish}>{P('finishesOn', { date: proj.finishDayLabel })}</p>
+              <p style={s.finish}>{proj.byGroup ? t('groupGoal.finishLine', { date: proj.finishDayLabel }, lang) : P('finishesOn', { date: proj.finishDayLabel })}</p>
               <p style={s.pace}>{paceSentence(proj.chaptersPerDay, readingDays, lang)}</p>
             </>
           ) : !stepDays ? (
@@ -171,7 +173,7 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
             <button type="button" style={{ ...s.row, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('readingGoal')}>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={s.rowTitle}>{P('goalRow')}</span>
-                <span style={s.rowSub}>{pace && pace.average < minutes.reading ? P('mlTimeValueMax', { min: formatDailyMinutes(pace.average), max: formatDailyMinutes(minutes.reading) }) : P('goalRowTime', { min: minutes.reading })}</span>
+                <span style={s.rowSub}>{groupGoal && pace ? P('mlTimeValue', { min: formatDailyMinutes(pace.average) }) : pace && pace.average < minutes.reading ? P('mlTimeValueMax', { min: formatDailyMinutes(pace.average), max: formatDailyMinutes(minutes.reading) }) : P('goalRowTime', { min: minutes.reading })}</span>
               </span>
               <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
             </button>

@@ -39,7 +39,9 @@ export function todayReadingState({ goal = null, weeklyDays = null, dayEntry = n
 // capítulo e cada livro fecha num dia só dele, então quase todo dia fica
 // abaixo (escolhe 30, a média dá 24). A linha mostra a média e o máximo
 // (varredura 2026-12-26; antes dizia "30 min por dia, em média").
-export function minhaLeituraRows({ minutes = null, average = null, finishLabel = null, todayTitle = '', todayMinutes = null, state = 'plan', lang = 'pt' }) {
+// `withGroup`: lendo com o grupo, a data é a do grupo e o que se muda são os
+// dias da semana.
+export function minhaLeituraRows({ minutes = null, average = null, finishLabel = null, todayTitle = '', todayMinutes = null, state = 'plan', lang = 'pt', withGroup = false }) {
   const rows = []
   // ── Tempo ──
   rows.push({
@@ -47,8 +49,8 @@ export function minhaLeituraRows({ minutes = null, average = null, finishLabel =
     value: !(minutes > 0) ? tx(lang, 'mlNoPace')
       : average > 0 && average < minutes ? tx(lang, 'mlTimeValueMax', { min: formatDailyMinutes(average), max: formatDailyMinutes(minutes) })
       : tx(lang, 'mlTimeValue', { min: formatDailyMinutes(minutes) }),
-    sub: finishLabel ? tx(lang, 'mlNoGoalEnds', { date: finishLabel }) : '',
-    action: { id: 'goal', label: tx(lang, 'mlChangeTime') },
+    sub: !finishLabel ? '' : withGroup ? tr(lang, 'groupGoal.finishLine', { date: finishLabel }) : tx(lang, 'mlNoGoalEnds', { date: finishLabel }),
+    action: { id: 'goal', label: withGroup ? tr(lang, 'groupGoal.changeDays') : tx(lang, 'mlChangeTime') },
   })
   // ── Hoje ──
   const passage = [todayTitle, todayMinutes ? formatDailyMinutes(todayMinutes) : null].filter(Boolean).join(' · ')

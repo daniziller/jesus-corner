@@ -12,7 +12,8 @@
 // toque no +/− sem esperar rede.
 import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../data/bibleBlocks.js'
 import { sessionKeys } from '../utils/progress.js'
-import { remainingReading, daysForReadingDays } from './readingGoalMath.js'
+import { remainingReading, daysForReadingDays, parseGoalDateKey } from './readingGoalMath.js'
+import { groupDayPace } from '../groups/groupPlanMath.js'
 import { tr, trN } from '../i18n/tr.js'
 
 const MONTH_NAMES_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -62,7 +63,9 @@ export function countMarkedDays(weeklyDays) {
 // amanhã. (Contar hoje de novo adiantava a data um dia, e ela voltava na
 // manhã seguinte.) Num dia sem ler, a conta recomeça do dia seguinte com o
 // mesmo tanto por ler: a data de término anda junto.
-export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang = 'pt', from = new Date(), books = null, readingDoneToday = false }) {
+// `groupGoal`: lendo com o grupo, a data é a do grupo, com os dias que forem
+// (groupPlanMath.js); o que muda é quanto se lê em cada dia.
+export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang = 'pt', from = new Date(), books = null, readingDoneToday = false, groupGoal = null }) {
   const daysPerWeek = countMarkedDays(weeklyDays)
   if (!readingMinutesPerDay || readingMinutesPerDay <= 0 || daysPerWeek === 0) {
     return { chaptersRemaining: null, chaptersPerDay: null, monthsRemaining: null, finishDate: null, finishDateLabel: null }
@@ -75,6 +78,20 @@ export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDa
   // mais cedo do que a pessoa chega de verdade, e diferente da meta.
   const left = remainingReading({ minutes: readingMinutesPerDay, completedSet, books })
   const chaptersRemaining = left.chapters
+  const group = groupGoal ? groupDayPace({ goal: groupGoal, weeklyDays, completedSet, books, today: from, readingDoneToday }) : null
+  if (group) {
+    const end = parseGoalDateKey(groupGoal.endKey)
+    const today = new Date(from)
+    today.setHours(0, 0, 0, 0)
+    return {
+      chaptersRemaining,
+      chaptersPerDay: Math.round((group.chapters / group.days) * 10) / 10,
+      monthsRemaining: Math.round((Math.round((end - today) / 86400000) + 1) / 30.44),
+      finishDate: end,
+      ...finishLabels(end, lang),
+      byGroup: true,
+    }
+  }
   const start = new Date(from)
   if (readingDoneToday && left.sessions > 0) start.setDate(start.getDate() + 1)
   const calendarDaysNeeded = daysForReadingDays(left.sessions, weeklyDays, start)
@@ -86,23 +103,23 @@ export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDa
   const monthsRemaining = calendarDaysNeeded / 30.44 // média de dias por mês
   const chaptersPerDay = left.sessions > 0 ? left.chapters / left.sessions : 0
 
-  const monthNames = lang === 'en' ? MONTH_NAMES_EN : MONTH_NAMES_PT
-  const finishDateLabel = lang === 'en'
-    ? `${monthNames[finishDate.getMonth()]} ${finishDate.getFullYear()}`
-    : `${monthNames[finishDate.getMonth()]} de ${finishDate.getFullYear()}`
-
   return {
     chaptersRemaining,
     chaptersPerDay: Math.round(chaptersPerDay * 10) / 10,
     monthsRemaining: Math.round(monthsRemaining),
     finishDate,
-    finishDateLabel,
-    // Com o dia ("12 de março de 2029"): é nele que se vê a data andar
-    // quando a pessoa para antes ou fica um dia sem ler.
-    finishDayLabel: lang === 'en'
-      ? `${monthNames[finishDate.getMonth()]} ${finishDate.getDate()}, ${finishDate.getFullYear()}`
-      : `${finishDate.getDate()} de ${monthNames[finishDate.getMonth()]} de ${finishDate.getFullYear()}`,
+    ...finishLabels(finishDate, lang),
   }
+}
+
+// `finishDayLabel`, com o dia ("12 de março de 2029"): é nele que se vê a
+// data andar quando a pessoa para antes ou fica um dia sem ler.
+function finishLabels(date, lang) {
+  const month = (lang === 'en' ? MONTH_NAMES_EN : MONTH_NAMES_PT)[date.getMonth()]
+  const year = date.getFullYear()
+  return lang === 'en'
+    ? { finishDateLabel: `${month} ${year}`, finishDayLabel: `${month} ${date.getDate()}, ${year}` }
+    : { finishDateLabel: `${month} de ${year}`, finishDayLabel: `${date.getDate()} de ${month} de ${year}` }
 }
 
 // "2 anos e 4 meses" / "2 years and 4 months" — formata monthsRemaining pro

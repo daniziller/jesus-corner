@@ -192,9 +192,16 @@ export function sessionAt({ blocks, sessionsByBlock }, book, chapter) {
 
 // A sessão onde o plano está: a primeira ainda não concluída, na ordem da
 // fila. Com tudo lido, devolve a última (e `finished: true`).
+// `readingOnly` (lendo com o grupo): a reflexão de um livro que ficou por
+// fazer não segura a leitura do grupo, que tem data para terminar.
 export function findPlanSession(queue) {
   const ordered = orderedPlanSessions(queue)
   if (ordered.length === 0) return null
+  if (queue.readingOnly) {
+    const reading = ordered.filter(e => e.session.type !== 'reflection')
+    const unread = reading.find(e => e.session.status !== 'done')
+    return unread ? { ...unread, finished: false } : { ...ordered[ordered.length - 1], finished: true }
+  }
   const next = ordered.find(e => e.session.status !== 'done')
   return next ? { ...next, finished: false } : { ...ordered[ordered.length - 1], finished: true }
 }

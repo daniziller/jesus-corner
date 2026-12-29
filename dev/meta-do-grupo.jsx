@@ -7,13 +7,14 @@
 // lista de pessoas de um grupo grande (GrupoPessoas) — com dados de exemplo
 // na memória, no lugar do Supabase.
 //
-// Uso: ?estado=atrasado|emdia|semmeta|sozinho|jalidos (a pergunta dos trechos já lidos) · &papel=membro · &lang=en ·
+// Uso: ?estado=atrasado|emdia|semmeta|sozinho|espera (o grupo ainda não começou)|jalidos (a pergunta dos trechos já lidos) · &papel=membro · &lang=en ·
 //      &escopo=bible|ot|nt|books
 import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../src/index.css'
 import GrupoMeta from '../src/components/comunidade/GrupoMeta'
 import GrupoPessoas from '../src/components/comunidade/GrupoPessoas'
+import WeekdayChipRow from '../src/components/WeekdayChipRow'
 import LeituraEmGrupo from '../src/components/LeituraEmGrupo'
 import FolhaTrechosJaLidos from '../src/components/FolhaTrechosJaLidos'
 import { alreadyReadOptions } from '../src/plan/planRereadMath'
@@ -36,7 +37,7 @@ const diasAFrente = n => { const d = new Date(hoje); d.setDate(d.getDate() + n);
 const metaInicial = estado === 'semmeta' ? null : {
   groupId: 'g1', groupName: 'Jovens da Igreja Central', scope: escopo,
   books: escopo === 'books' ? ['Rute', 'Jonas', 'Ester', 'Daniel'] : [],
-  startKey: diasAtras(40), endKey: diasAFrente(325),
+  startKey: estado === 'espera' ? diasAFrente(6) : diasAtras(40), endKey: diasAFrente(325),
 }
 // O que "a pessoa" já leu: atrasada lê só 60 capítulos; em dia, o bastante.
 const livros = metaInicial ? groupGoalBooks(metaInicial) : []
@@ -46,8 +47,9 @@ for (const b of livros) for (let c = 1; c <= (counts[b] ?? 0) && lidos.size < al
 
 function Preview() {
   const [meta, setMeta] = useState(metaInicial)
-  const [groupReading, setGroupReading] = useState(estado === 'sozinho' || !metaInicial ? null : { groupId: 'g1', saved: { mode: 'canonical', customOrder: null } })
-  const [minutos, setMinutos] = useState(10)
+  const [groupReading, setGroupReading] = useState(estado === 'sozinho' || !metaInicial ? null : estado === 'espera' ? { groupId: 'g1', waiting: true } : { groupId: 'g1', saved: { mode: 'canonical', customOrder: null } })
+  // Trocar os dias mostra a regra: muda o tempo de cada dia, não a data.
+  const [dias, setDias] = useState([true, true, true, true, true, false, false])
   // O progresso PRÓPRIO da leitura do grupo: começa do zero, mesmo que a
   // pessoa já tenha lido esses capítulos antes (`lidos`). &grupo=N começa com N.
   const [lidosNoGrupo, setLidosNoGrupo] = useState(() => new Set([...lidos].slice(0, Number(q.get('grupo') ?? 0))))
@@ -67,17 +69,17 @@ function Preview() {
         <p style={titulo}>Desafio do grupo · meta</p>
         <GrupoMeta key={meta ? meta.endKey + meta.scope : 'nada'} lang={lang} groupId="g1" isModerator={moderador} chapterCounts={counts} blocks={blocks}
           schedule={schedule} readingWithThisGroup={!!groupReading} onReadTogether={() => setGroupReading({ groupId: 'g1', saved: null })} api={goalApi}
-          groupProgress={lidosNoGrupo} planDays={[true, false, true, false, true, false, false]} onOpenBible={(book, ch) => alert(`abrir a Bíblia: ${book} ${ch}`)}
+          groupProgress={lidosNoGrupo} planDays={dias} onOpenBible={(book, ch) => alert(`abrir a Bíblia: ${book} ${ch}`)}
           onMarkRead={async keys => { await new Promise(r => setTimeout(r, 200)); setLidosNoGrupo(prev => new Set([...prev, ...keys])) }}
           onUnmarkRead={async keys => { await new Promise(r => setTimeout(r, 200)); setLidosNoGrupo(prev => new Set([...prev].filter(k => !keys.includes(k)))) }} />
       </div>
       <div style={col}>
         <p style={titulo}>Ajustar meu plano · como você lê</p>
-        <LeituraEmGrupo lang={lang} groupReading={groupReading} schedule={schedule} completedSet={lidos}
-          weeklyDays={[true, true, true, true, true, false, false]} readingMinutes={minutos}
-          onChoose={async id => setGroupReading(id ? { groupId: id, saved: null } : null)} onUseMinutes={setMinutos}
+        <LeituraEmGrupo lang={lang} groupReading={groupReading} schedule={schedule} completedSet={lidosNoGrupo}
+          weeklyDays={dias} groupProgress={{ g1: lidosNoGrupo }}
+          onChoose={async id => setGroupReading(id ? { groupId: id, saved: null } : null)}
           api={{ goals: async () => (meta ? [meta] : []) }} />
-        <p style={{ fontFamily: 'var(--font-bento)', fontSize: 12, color: '#555' }}>Tempo de leitura no rascunho: {minutos} min</p>
+        <WeekdayChipRow days={dias} onChange={setDias} lang={lang} tone="ajustar" />
       </div>
       <div style={{ ...col, height: 640, overflow: 'hidden', borderRadius: 24 }}>
         <GrupoPessoas lang={lang} groupId="g1" groupName="Jovens da Igreja Central" members={membros} isModerator={moderador} myUserId="u0" createdBy="u0"

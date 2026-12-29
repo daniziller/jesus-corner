@@ -5,12 +5,15 @@
 // de leitura" (datas, dias, pausas e "Mudar só hoje"), que ficou complexa
 // demais. Vale para o grátis e para o Premium. Push, sem barra de abas.
 // A previsão é a mesma conta do resto do app (src/plan/readingProjection.js).
+// Lendo com o grupo, a data é a do grupo: aqui se escolhem só os dias, e o
+// tempo de cada um é calculado (groupPlanMath.js).
 import { useMemo, useState } from 'react'
 import AppIcon from '../icons/AppIcon'
 import WeekdayChipRow from '../components/WeekdayChipRow'
 import { t } from '../i18n'
 import { resolveMinutes } from '../meuPlano/meuPlanoMath'
 import { computeProjection, formatYearsMonths } from '../plan/readingProjection'
+import { planPace } from '../plan/readingTimes'
 import { DAILY_MINUTES_MIN, DAILY_MINUTES_MAX, DAILY_MINUTES_STEP, daysPerWeekText } from '../plan/readingGoalMath'
 
 const FONT = 'var(--font-bento)'
@@ -30,9 +33,12 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
   const [days, setDays] = useState(() => (stepDays?.reading?.some(Boolean) ? [...stepDays.reading] : ALL_DAYS))
   const weeklyDays = days
   const noDays = !days.some(Boolean)
+  const groupGoal = session.groupPlanGoal ?? null
+  const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
+  const groupMinutes = groupGoal && !noDays ? planPace({ cap: minutes, completedSet, books: planBooks ?? null, groupGoal, weeklyDays: days, readingDoneToday: session.readingDoneToday })?.average ?? null : null
   const proj = useMemo(
-    () => computeProjection({ completedSet, readingMinutesPerDay: minutes, weeklyDays, lang, books: planBooks ?? null, readingDoneToday: session.readingDoneToday }),
-    [completedSet, minutes, weeklyDays, lang, planBooks, session.readingDoneToday, session.readingWpm],
+    () => computeProjection({ completedSet, readingMinutesPerDay: minutes, weeklyDays, lang, books: planBooks ?? null, readingDoneToday: session.readingDoneToday, groupGoal }),
+    [groupGoal, completedSet, minutes, weeklyDays, lang, planBooks, session.readingDoneToday, session.readingWpm],
   )
   const finished = proj.chaptersRemaining === 0
 
@@ -47,7 +53,7 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
     setSaving(true)
     setError(false)
     try {
-      await onSave?.({ minutes, readingDays: days })
+      await onSave?.({ minutes: groupGoal ? null : minutes, readingDays: days })
       onBack?.()
     } catch (err) {
       console.error('[tempo de leitura] salvar', err)
@@ -66,10 +72,14 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
       </div>
 
       <div style={s.body}>
-        <p style={s.intro}>{T('intro')}</p>
+        <p style={s.intro}>{groupGoal ? G('tempoIntro') : T('intro')}</p>
 
         <div style={s.card}>
           <p style={s.label}>{T('perDayLabel')}</p>
+          {groupGoal ? <>
+            <p style={s.value} aria-live="polite" data-tempo-do-grupo={groupMinutes ?? ''}>{groupMinutes ?? '—'}<span style={s.unit}> {T('min')}</span></p>
+            <p style={s.groupHint}>{G('timeHint')}</p>
+          </> : <>
           <div style={s.stepper}>
             <button type="button" style={{ ...s.stepBtn, opacity: minutes <= DAILY_MINUTES_MIN ? 0.35 : 1 }} onClick={() => step(-1)} disabled={minutes <= DAILY_MINUTES_MIN} aria-label={T('less')}>
               <AppIcon name="Minus" size={18} strokeWidth={2.4} color="var(--bento-ink)" />
@@ -86,6 +96,7 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
               </button>
             ))}
           </div>
+          </>}
         </div>
 
         <div style={s.card}>
@@ -97,11 +108,17 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
         </div>
 
         <div style={s.result}>
-          <p style={s.resultLabel}>{T(planBooks ? 'resultLabelBooks' : 'resultLabel')}</p>
+          <p style={s.resultLabel}>{proj.byGroup ? G('finishLabel') : T(planBooks ? 'resultLabelBooks' : 'resultLabel')}</p>
           {noDays ? (
             <p style={s.resultMsg}>{T('noDays')}</p>
           ) : finished ? (
             <p style={s.resultMsg}>{T('finished')}</p>
+          ) : proj.byGroup ? (
+            <>
+              <p style={s.big}>{proj.finishDayLabel}</p>
+              <p style={s.resultLine}>{G('finishSub')}</p>
+              <p style={s.resultLine}>{T('chaptersLeft', { n: Number(proj.chaptersRemaining).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR') })}</p>
+            </>
           ) : proj.finishDateLabel ? (
             <>
               <p style={s.big}>{formatYearsMonths(proj.monthsRemaining, lang)}</p>
@@ -113,13 +130,13 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
           )}
         </div>
 
-        <p style={s.help}>{T('help')}</p>
+        <p style={s.help}>{groupGoal ? G('tempoHelp') : T('help')}</p>
         {error && <p style={s.error} role="alert">{T('saveError')}</p>}
       </div>
 
       <div style={s.footer}>
         <button type="button" style={{ ...s.save, opacity: saving || noDays ? 0.6 : 1 }} onClick={save} disabled={saving || noDays}>
-          {saving ? T('saving') : T('save')}
+          {saving ? T('saving') : groupGoal ? G('tempoSave') : T('save')}
         </button>
       </div>
     </div>
@@ -141,6 +158,7 @@ const s = {
   stepBtn: { width: 52, height: 52, flexShrink: 0, borderRadius: 17, border: 'none', background: 'var(--bento-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   value: { fontFamily: FONT, fontSize: 40, fontWeight: 800, lineHeight: 1, letterSpacing: '-1.5px', color: 'var(--bento-ink)', margin: 0 },
   unit: { fontSize: 15, fontWeight: 700, letterSpacing: 0, color: 'var(--bento-t3)' },
+  groupHint: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t2)', margin: '10px 0 0' },
   quick: { display: 'flex', gap: 6, marginTop: 14 },
   chip: { flex: 1, minWidth: 0, height: 44, borderRadius: 13, border: 'none', background: 'var(--bento-line)', padding: 0, fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: 'var(--bento-ink)', cursor: 'pointer' },
   chipOn: { background: 'var(--bento-ink)', color: '#fff' },

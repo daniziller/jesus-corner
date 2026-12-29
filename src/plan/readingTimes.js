@@ -19,6 +19,7 @@ import { chapterRunsLabel } from '../data/dynamicSessions.js'
 import { keysMinutes, planReadOf } from './dayReadingMath.js'
 import { remainingReading, todayOverride, activeGoal, parseGoalDateKey, goalMonthLabel } from './readingGoalMath.js'
 import { computeProjection } from './readingProjection.js'
+import { groupDayPace } from '../groups/groupPlanMath.js'
 
 // Os minutos de um trecho (sessão de leitura com `words`). null quando não
 // é uma leitura com palavras contadas (reflexão de fim de livro, convite
@@ -144,7 +145,11 @@ export function nextReadingMinutes({ upcoming = null, readingDoneToday = false, 
 // O ritmo do plano com sessões de até `cap` minutos: a média de um dia
 // comum e o dia mais longo. Com o tempo de hoje trocado (goal.today), o
 // ritmo que vale é o dos OUTROS dias. null sem nada para ler.
-export function planPace({ cap, goal = null, completedSet, books = null, from = new Date() }) {
+// `groupGoal`: lendo com o grupo, o tempo por dia sai da data do grupo e dos
+// dias da semana da pessoa (`weeklyDays`), não do tempo que ela escolheu.
+export function planPace({ cap, goal = null, completedSet, books = null, from = new Date(), groupGoal = null, weeklyDays = null, readingDoneToday = false }) {
+  const group = groupGoal ? groupDayPace({ goal: groupGoal, weeklyDays, completedSet, books, today: from, readingDoneToday }) : null
+  if (group) return { average: group.minutes, longest: group.minutes, sessions: group.days }
   const override = todayOverride(goal, from)
   const longest = override && Number.isFinite(override.others) && override.others > 0 ? override.others : cap
   if (!(longest > 0)) return null
@@ -158,8 +163,8 @@ export function planPace({ cap, goal = null, completedSet, books = null, from = 
 // leitura que ainda vale, a data combinada; sem meta, a projeção das
 // sessões (readingProjection.js). Mesmo formato de computeProjection, com
 // `byGoal` dizendo de onde veio a data.
-export function planFinish({ goal = null, completedSet, readingMinutesPerDay, weeklyDays, lang = 'pt', from = new Date(), books = null, readingDoneToday = false }) {
-  const proj = computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang, from, books, readingDoneToday })
+export function planFinish({ goal = null, completedSet, readingMinutesPerDay, weeklyDays, lang = 'pt', from = new Date(), books = null, readingDoneToday = false, groupGoal = null }) {
+  const proj = computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang, from, books, readingDoneToday, groupGoal })
   const active = activeGoal(goal, from)
   const end = active ? parseGoalDateKey(active.endKey) : null
   if (!end || !proj.chaptersRemaining) return { ...proj, byGoal: false }

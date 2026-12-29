@@ -55,7 +55,7 @@ import { getReadingGoal } from '../plan/readingGoalStore'
 import { goalProgress, goalHomeLine, pauseOn, todayOnlyPause, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 import { minutesForToday } from '../plan/readingTimes'
 import TrialBanner from '../components/TrialBanner'
-import { groupBehindLine, groupTodayLine } from '../groups/groupGoalMath'
+import { groupBehindLine, groupTogetherLine } from '../groups/groupGoalMath'
 
 
 // "Terça, 2 de setembro" / "Tuesday, September 2" — mesmo formato de
@@ -505,9 +505,9 @@ export default function HomeScreen({
   // leitura do grupo, 0117): um aviso acima do plano, que leva a ajustar o
   // ritmo.
   const groupBehind = session.groupSchedule?.status === 'behind' ? session.groupSchedule : null
-  // A parte de hoje no grupo, em capítulos (a mesma do Desafio): o plano
-  // abaixo fala em minutos, e sem isto as duas medidas não se encontravam.
-  const groupTodayText = groupTodayLine(session.groupToday, lang, { behind: !!groupBehind })
+  // O plano abaixo já é a parte de hoje do grupo; a linha diz que todos
+  // terminam na mesma data (com atraso, fica só o aviso do atraso).
+  const groupTogetherText = groupBehind ? '' : groupTogetherLine(session.groupToday, lang)
   const blocoPlano = (
     <>
       {groupBehind && (
@@ -516,9 +516,9 @@ export default function HomeScreen({
           <button type="button" style={styles.groupBehindBtn} onClick={() => onNavigate?.('adjustPlan')}>{translate('groupGoal.homeBehindAction', undefined, lang)}</button>
         </div>
       )}
-      {groupTodayText && (
-        <div style={styles.groupBehind} role="status" data-aviso-grupo="hoje">
-          <p style={styles.groupBehindText}>{groupTodayText}</p>
+      {groupTogetherText && (
+        <div style={styles.groupBehind} role="status" data-aviso-grupo="junto">
+          <p style={styles.groupBehindText}>{groupTogetherText}</p>
           {onOpenGroupReading && <button type="button" style={styles.groupBehindBtn} onClick={onOpenGroupReading}>{translate('groupGoal.homeTodayAction', undefined, lang)}</button>}
         </div>
       )}

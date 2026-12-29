@@ -9,6 +9,8 @@ import { useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { chapterRunsLabel } from '../data/dynamicSessions'
+import { keysToRanges } from '../groups/groupGoalMath'
+import { bookNameFor } from '../utils/progress'
 
 export default function PhysicalReadingScreen({ session, done: doneProp, onMarkDone, onReadInApp, onBack }) {
   const { lang, guided } = session
@@ -25,17 +27,28 @@ export default function PhysicalReadingScreen({ session, done: doneProp, onMarkD
   const [marked, setMarked] = useState(false)
   const done = doneProp || marked
 
+  // Lendo com o grupo, a parte de hoje pode passar de um livro para outro:
+  // cada capítulo por ler, com o livro dele ({ id: 'Jonas:1', … }).
+  const [parts] = useState(() => {
+    const left = (session.todayParts ?? []).flatMap(p => p.keys).filter(k => !session.planCompletedSet?.has(k))
+    return left.length > 0 ? keysToRanges(left) : null
+  })
   const book = lang === 'en' ? (todaySession?.bookEn || todaySession?.book) : todaySession?.book
   const chStart = todaySession?.chStart
   const chEnd = todaySession?.chEnd ?? chStart
   // (Capítulos já lidos no meio do trecho ficam de fora: `runs`.)
   const runs = chStart == null ? [] : todaySession.runs ?? [[chStart, chEnd]]
-  const chapters = runs.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i))
-  const reference = chStart == null ? book : `${book} ${chapterRunsLabel(runs)}`
+  const chapters = parts
+    ? parts.flatMap(r => Array.from({ length: r.chEnd - r.chStart + 1 }, (_, i) => ({ id: `${r.book}:${r.chStart + i}`, label: `${bookNameFor(r.book, lang)} ${r.chStart + i}` })))
+    : runs.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => ({ id: a + i, label: a + i, ref: `${book} ${a + i}` })))
+  const reference = parts ? parts.map(r => `${bookNameFor(r.book, lang)} ${chapterRunsLabel([[r.chStart, r.chEnd]])}`).join(' · ')
+    : chStart == null ? book : `${book} ${chapterRunsLabel(runs)}`
   const chapterCount = chapters.length
   // Até onde leu: o trecho inteiro, a não ser que a pessoa diga que parou
   // antes — o plano segue do capítulo seguinte.
-  const [upTo, setUpTo] = useState(chEnd)
+  const lastId = chapters.length ? chapters[chapters.length - 1].id : chEnd
+  const [upTo, setUpTo] = useState(lastId)
+  const nextChapter = chapters[chapters.findIndex(c => c.id === upTo) + 1] ?? null
 
   function handleMark() {
     if (done) return
@@ -74,10 +87,10 @@ export default function PhysicalReadingScreen({ session, done: doneProp, onMarkD
             <p style={styles.upToLabel}>{L('upToLabel')}</p>
             <div style={styles.chips}>
               {chapters.map(ch => (
-                <button key={ch} type="button" aria-pressed={upTo === ch} style={{ ...styles.chip, ...(upTo === ch ? styles.chipOn : null) }} onClick={() => setUpTo(ch)}>{ch}</button>
+                <button key={ch.id} type="button" aria-pressed={upTo === ch.id} style={{ ...styles.chip, ...(upTo === ch.id ? styles.chipOn : null) }} onClick={() => setUpTo(ch.id)}>{ch.label}</button>
               ))}
             </div>
-            {upTo < chEnd && <p style={styles.upToSub}>{L('upToSub', { next: `${book} ${chapters.find(ch => ch > upTo)}` })}</p>}
+            {nextChapter && <p style={styles.upToSub}>{L('upToSub', { next: nextChapter.ref ?? nextChapter.label })}</p>}
           </div>
         )}
 

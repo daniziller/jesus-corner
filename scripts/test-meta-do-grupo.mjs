@@ -4,10 +4,11 @@
 // para grupos grandes (300+ pessoas).
 import { readFileSync } from 'node:fs'
 import {
-  groupGoalBooks, goalFromRow, groupSchedule, groupPace, joinGroupReading, leaveGroupReading,
+  groupGoalBooks, goalFromRow, groupSchedule, joinGroupReading, leaveGroupReading,
   groupQueueOutdated, validateGroupGoalForm, defaultGroupGoalForm, groupChaptersPerDay,
-  groupGoalScopeText, groupScheduleLine, groupBehindLine, roundPaceMinutes, chaptersIn,
+  groupGoalScopeText, groupScheduleLine, groupBehindLine, chaptersIn,
 } from '../src/groups/groupGoalMath.js'
+import { groupDayPace } from '../src/groups/groupPlanMath.js'
 import { challengeBoard, visibleMembers } from '../src/comunidade/comunidadeMath.js'
 import { computeBookChapterCounts } from '../src/utils/progress.js'
 import { SESSIONS_BY_PLAN } from '../src/data/bibleBlocks.js'
@@ -69,13 +70,12 @@ check('esperado nunca diminui com o passar dos dias', (() => { let prev = -1; fo
 
 // ── Ritmo nos dias da pessoa ──
 const todos = [true, true, true, true, true, true, true]
-const p1 = groupPace({ goal: { scope: 'nt', startKey: '2027-01-01', endKey: '2027-12-31' }, weeklyDays: todos, completedSet: read([]), today: d(2027, 1, 1) })
-check('NT em um ano todo dia: conta dá minutos', [p1.status, p1.minutes > 0 && p1.minutes < 30], ['ok', true])
-const p2 = groupPace({ goal: { scope: 'nt', startKey: '2027-01-01', endKey: '2027-12-31' }, weeklyDays: [true, false, false, false, false, false, false], completedSet: read([]), today: d(2027, 1, 1) })
+const nt = { scope: 'nt', startKey: '2027-01-01', endKey: '2027-12-31' }
+const p1 = groupDayPace({ goal: nt, weeklyDays: todos, completedSet: read([]), today: d(2027, 1, 1) })
+check('NT em um ano todo dia: conta dá minutos', p1.minutes > 0 && p1.minutes < 30, true)
+const p2 = groupDayPace({ goal: nt, weeklyDays: [true, false, false, false, false, false, false], completedSet: read([]), today: d(2027, 1, 1) })
 check('um dia por semana pede mais tempo que todo dia', p2.minutes > p1.minutes, true)
-check('sem dias marcados: noDays', groupPace({ goal: { scope: 'bible', startKey: '2027-01-01', endKey: '2028-01-01' }, weeklyDays: [false, false, false, false, false, false, false], completedSet: read([]), today: d(2027, 1, 1) }).status, 'noDays')
-check('meta que já acabou: sem ritmo', groupPace({ goal: rute, weeklyDays: todos, completedSet: read([]), today: d(2027, 4, 1) }), null)
-check('arredonda o ritmo para cima no passo de 5', [roundPaceMinutes(11), roundPaceMinutes(15), roundPaceMinutes(2), roundPaceMinutes(0)], [15, 15, 5, null])
+check('meta que já acabou: sem ritmo', groupDayPace({ goal: rute, weeklyDays: todos, completedSet: read([]), today: d(2027, 4, 1) }), null)
 
 // ── Sozinho ↔ com o grupo ──
 const j = joinGroupReading({ goal: rute, groupId: 'g1', current: { mode: 'chronological', customOrder: null } })
@@ -152,13 +152,13 @@ const groupsStore = readFileSync(new URL('../src/groups/groupsStore.js', import.
 const challengesStore = readFileSync(new URL('../src/groups/challengesStore.js', import.meta.url), 'utf8')
 const store = readFileSync(new URL('../src/groups/groupGoalStore.js', import.meta.url), 'utf8')
 check('a troca sozinho/grupo grava ordem, livros e escolha de uma vez', /updateRow\(\{\s*bible_order_mode: mode, custom_book_order: customOrder \?\? null, group_reading: groupReading \?\? null,\s*\.\.\.\(planPosition \? \{ reading_plan_position: planPosition \} : null\),\s*\}\)/.test(store), true)
-check('grava antes de mexer na tela (falhou, nada muda)', app.indexOf('await saveGroupReadingChoice({ mode: \'custom\'') < app.indexOf('setGroupReadingOf({ userId, value })'), true)
+check('grava antes de mexer na tela (falhou, nada muda)', /await saveGroupReadingChoice\(\{ mode: 'custom'[\s\S]{0,300}setGroupReadingOf\(\{ userId, value \}\)/.test(app) && /await setMyGroupReading\(value\)\n\s*setGroupReadingOf\(\{ userId, value \}\)/.test(app), true)
 check('sem meta para a pessoa (saiu, removida, grupo apagado, meta tirada): volta a ler sozinha, só com resposta confirmada', /else if \(confirmed\) chooseGroupReading\(null\)/.test(app), true)
 check('falha de rede não tira ninguém da leitura em grupo', /getGroupReadingGoal[\s\S]*?if \(error\) throw/.test(store) && /confirmed: \(meRes\.data \?\? \[\]\)\.length === 1/.test(store), true)
 check('a meta é buscada de novo quando os grupos da pessoa mudam', /\[groupReading\?\.groupId, todayKey, myGroups, groupGoalVersion\]/.test(app), true)
 check('a escolha vale só para a conta que a fez', app.includes('groupReadingOf.userId === authUser?.id'), true)
 check('mudar a ordem à mão sai da leitura em grupo', app.includes('onSaveBibleOrderMode={saveBibleOrderModeByHand} onSaveCustomBookOrder={saveCustomBookOrderByHand}'), true)
-check('sem Premium ou sem plano, não há aviso do grupo', app.includes("const groupReadingOn = hasPremium && planId !== 'none' ? groupReading : null"), true)
+check('sem Premium ou sem plano, não há aviso do grupo', app.includes("const groupReadingOn = hasPremium && (planId !== 'none' || groupReading?.waiting) ? groupReading : null"), true)
 check('o cronograma usa os dias de leitura da pessoa', app.includes('weeklyDays: stepDays?.reading ?? weeklyDays'), true)
 check('voltar a sozinho devolve "Minha ordem" mesmo quando era a padrão (null)', leaveGroupReading({ groupId: 'g', saved: { mode: 'custom', customOrder: null } }), { mode: 'custom', customOrder: null, start: null, groupReading: null })
 check('App passa a escolha para o Ajustar', app.includes('onChooseGroupReading={chooseGroupReading}'), true)

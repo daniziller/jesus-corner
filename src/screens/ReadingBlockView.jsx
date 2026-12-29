@@ -63,7 +63,7 @@ import { unreadPassageMinutes, minutesForToday } from '../plan/readingTimes'
 import { sessionKeys } from '../utils/progress'
 import { chapterSession, passageUpTo, passageKey, firstUnreadChapter, chapterPlace, alreadyReadChapters, nextPlanEntry, stopOptions, planReadOf, passageReadNow } from '../plan/dayReadingMath'
 
-export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialPassage = null, planReadSet = null, initialTextOpen, initialFocusVerse, initialNoteKey = null, onBack, onCelebrateNow, onGoToReflection, onFinishBookReflection, onApplicationChanged, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
+export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialPassage = null, planReadSet = null, initialTextOpen, initialFocusVerse, initialNoteKey = null, onBack, onCelebrateNow, onGoToReflection, onFinishBookReflection, onApplicationChanged, onOpenGroupRoom, onMovePlan, onOpenTodayPart = null, forceChapterContext = false }) {
   const { lang, hasPremium, hasAI } = session
   // A leitura é sempre de tela cheia (redesign 1b): cabeçalho que some ao
   // rolar, o texto num cartão e o rodapé fixo, sem barra de navegação. É
@@ -186,6 +186,13 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const passageDone = !!passage && sessionKeys(passage).every(k => readSet.has(k))
   // O capítulo dentro do trecho: "1 de 4", o anterior e o próximo.
   const place = passage && passage.type !== 'reflection' ? chapterPlace(passage, opened.page, opened.skip) : null
+
+  // Lendo com o grupo, a parte de hoje pode passar para outro livro: o outro
+  // trecho de hoje que ainda falta ler, para seguir nele em vez de concluir.
+  const todayParts = passage && !opened.reread ? session.todayParts : null
+  const nextPart = todayParts?.some(p => p.passage.book === passage.book && p.passage.chStart <= passage.chEnd && passage.chStart <= p.passage.chEnd)
+    ? todayParts.find(p => p.passage.book !== passage.book && p.keys.some(k => !readSet.has(k))) ?? null
+    : null
 
   // O que está na tela: na leitura livre, o capítulo aberto; na do plano, o
   // capítulo da vez (ou a página do fim do livro). Texto, contexto, notas,
@@ -580,6 +587,16 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     else onToggleSession(passage, true, { plan: true, keepReading: true, openedOn: opened.day })
     keepClockOnNextSessionChange.current = true
     featureSession(next)
+  }
+
+  // Fecha este livro e segue no próximo da parte de hoje: o dia só fica feito
+  // com todos lidos (closesToday, dayReadingMath.js).
+  function goToNextPart() {
+    const next = nextPart
+    if (!next) return
+    recordPaceSampleIfNeeded()
+    onToggleSession(passage, true, { plan: true, keepReading: true, openedOn: opened.day })
+    onOpenTodayPart(next)
   }
 
   function handleFinishHere() {
@@ -1404,6 +1421,11 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
           {place.next != null ? (
             <button type="button" style={styles.chapterEndBtn} onClick={goToNextChapter}>
               <span style={{ flex: 1, minWidth: 0 }}>{t('reading.planChapterNext', { ref: `${heroBookDisplayName} ${place.next}` }, lang)}</span>
+              <AppIcon name="ChevronRight" size={17} strokeWidth={2.4} color="var(--bento-accent)" />
+            </button>
+          ) : nextPart && onOpenTodayPart ? (
+            <button type="button" style={styles.chapterEndBtn} onClick={goToNextPart} data-proximo-livro={nextPart.passage.book}>
+              <span style={{ flex: 1, minWidth: 0 }}>{t('reading.planChapterNext', { ref: `${bookNameFor(nextPart.passage.book, lang)} ${nextPart.passage.chStart}` }, lang)}</span>
               <AppIcon name="ChevronRight" size={17} strokeWidth={2.4} color="var(--bento-accent)" />
             </button>
           ) : (
