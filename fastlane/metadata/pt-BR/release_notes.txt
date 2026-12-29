@@ -1,6 +1,13 @@
 Novidades nesta versão:
-• Um começo mais rápido: menos perguntas antes de você começar a ler.
-• Tempo de leitura mais claro: os minutos do plano são uma média, porque cada dia termina no fim de um capítulo ou de um livro.
-• O modo mãos-livres agora lê exatamente a leitura do dia.
-• Logo atualizado em todo o app.
-• Melhorias de estabilidade.
+• A leitura do dia mais clara: o app mostra o que falta ler hoje e, no fim do capítulo, leva você ao próximo.
+• Anote uma pregação sem sair da leitura da Bíblia.
+• Convites de amigos abrem direto no app.
+• Cartões novos para compartilhar a sua leitura, a sua semana e as suas conquistas.
+
+No Premium:
+• Estudo de cada capítulo e as palavras no original, em hebraico e grego, explicadas de um jeito simples.
+• Estudos por tema mais completos, dia a dia.
+• Comunidade para a sua igreja: leitura em grupo, estudos sugeridos e desafios.
+• O modo mãos-livres segue sozinho do começo ao fim, também com a tela bloqueada.
+
+E muitas correções e melhorias em todo o app.

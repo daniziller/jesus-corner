@@ -1,6 +1,13 @@
 What's new:
-• A quicker start: fewer questions before you begin reading.
-• Clearer reading time: your plan's minutes are an average, since each day ends at the end of a chapter or a book.
-• Hands-free mode now reads exactly today's reading.
-• Updated logo throughout the app.
-• Stability improvements.
+• Clearer daily reading: the app shows what is left to read today and, at the end of a chapter, takes you to the next one.
+• Take sermon notes without leaving the Bible.
+• Friend invitations open right in the app.
+• New cards to share your reading, your week and your achievements.
+
+In Premium:
+• A study of each chapter, and the original Hebrew and Greek words explained in plain language.
+• Fuller topical studies, day by day.
+• A community for your church: group reading, suggested studies and challenges.
+• Hands-free mode runs on its own from start to finish, even with the screen locked.
+
+Plus many fixes and improvements throughout the app.
