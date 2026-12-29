@@ -21,6 +21,8 @@ import { dateKey } from '../../utils/dateKey'
 import { getComments } from '../../groups/commentsStore'
 import { getChallengesForGroup, getChallengeLeaderboard } from '../../groups/challengesStore'
 import { getGroupActiveChallenge } from '../../groups/groupChallengesStore'
+import { getGroupSuggestedStudies } from '../../groups/groupStudiesStore'
+import { newestStudyFor } from '../../groups/groupStudiesMath'
 import { orarPor } from '../../pedidos/orei'
 import { plural, readingProgress, challengeBoard, groupTiles, markPrayed } from '../../comunidade/comunidadeMath'
 import { groupGoalTodayChapter, groupReadingRelation, groupGoalScopeText, groupGoalDates, groupScheduleLine, groupOwnProgress, groupDailyPlan, groupDayRangesText, groupDayLabel, groupGoalBooks, chaptersReadIn } from '../../groups/groupGoalMath'
@@ -29,8 +31,8 @@ import { bookNameFor } from '../../utils/progress'
 
 const FONT = 'var(--font-bento)'
 const TONES = ['var(--bento-accent)', 'var(--bento-sand)', 'var(--bento-mark)']
-const TILE_ICONS = { prayer: 'Heart', talk: 'MessageCircle', challenge: 'Award', people: 'Users' }
-const TILE_NAMES = { prayer: 'tilePrayerName', talk: 'tileTalkName', challenge: 'tileChallengeLabel', people: 'tilePeopleName' }
+const TILE_ICONS = { prayer: 'Heart', talk: 'MessageCircle', challenge: 'Award', studies: 'BookOpen', people: 'Users' }
+const TILE_NAMES = { prayer: 'tilePrayerName', talk: 'tileTalkName', challenge: 'tileChallengeLabel', studies: 'tileStudiesName', people: 'tilePeopleName' }
 const realApi = {
   roomStats: getRoomStats,
   // "Orei hoje" pelo dia do APARELHO (as próprias marcas), como a tela
@@ -48,6 +50,7 @@ const realApi = {
   challenges: getChallengesForGroup,
   leaderboard: getChallengeLeaderboard,
   current: getGroupActiveChallenge,
+  studies: getGroupSuggestedStudies,
   pray: orarPor,
   keptSeparate: keptGroupReadingSeparate,
   keepSeparate: keepGroupReadingSeparate,
@@ -56,10 +59,10 @@ const realApi = {
 }
 
 export default function GrupoInicio({
-  lang, groupId, groupName, goalLabel = null, members, pinnedNotice, myUserId, chapterCounts, joinRequests = 0,
+  lang, groupId, groupName, goalLabel = null, members, pinnedNotice, description = null, myUserId, chapterCounts, joinRequests = 0,
   // A meta de leitura do grupo: undefined enquanto carrega, null sem meta.
   goal, isModerator = false, readingWithThisGroup = false, groupSchedule = null, groupProgress = null, planDays = null, planReadingDone = false, onReadTogether, onOpenBible,
-  onBack, onInvite, onOpen, onWrite, onOpenRoom, onLeave, api = realApi,
+  onBack, onInvite, onOpen, onWrite, onOpenRoom, onLeave, onOpenStudy, onOpenPanel, api = realApi,
 }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const say = piece => t(piece.key, piece.vars, lang)
@@ -70,6 +73,8 @@ export default function GrupoInicio({
   const [challenge, setChallenge] = useState(undefined) // undefined = buscando; null = nenhum em andamento
   const [otherChallenge, setOtherChallenge] = useState(null)
   const [writeOpen, setWriteOpen] = useState(false)
+  // null enquanto carrega e quando o banco ainda não tem os estudos do grupo.
+  const [studies, setStudies] = useState(null)
 
   // A leitura do grupo é a da META, pelo calendário dela: a mesma para
   // todos, sem olhar onde cada um está no próprio plano.
@@ -103,6 +108,7 @@ export default function GrupoInicio({
     let alive = true
     api.prayers(groupId).then(list => { if (alive) setPrayers(list) }).catch(err => { console.error('[grupo] pedidos', err); if (alive) setPrayers([]) })
     api.comments(groupId).then(list => { if (alive) setComments(list) }).catch(err => { console.error('[grupo] recados', err); if (alive) setComments([]) })
+    Promise.resolve(api.studies?.(groupId) ?? null).then(list => { if (alive) setStudies(list) }).catch(err => console.error('[grupo] estudos', err))
     api.challenges(groupId).then(async list => {
       const active = list.find(c => c.active) ?? null
       const board = active ? challengeBoard(active, await api.leaderboard(active.id), chapterCounts, myUserId) : null
@@ -134,7 +140,10 @@ export default function GrupoInicio({
     : myNext?.isToday ? L('groupReadingMyToday', { ref: groupDayRangesText(myNext.ranges, lang) })
     : myNext ? L('groupReadingMyNext', { day: groupDayLabel(myNext.dateKey, lang), ref: groupDayRangesText(myNext.ranges, lang) }) : null
   const ownGoal = own ? { percent: own.percent, name: groupGoalScopeText(goal, lang) } : null
-  const tiles = groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent: challenge?.myPercent, members, otherChallengeTitle: otherChallenge, joinRequests, goal: ownGoal })
+  const tiles = groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent: challenge?.myPercent, members, otherChallengeTitle: otherChallenge, joinRequests, goal: ownGoal, studies, isModerator })
+  const newStudy = newestStudyFor(studies)
+  const about = (description ?? '').trim()
+  const notice = (pinnedNotice ?? '').trim()
   const progress = readingProgress(roomStats)
   // O pedido mais recente ainda aberto e o recado mais recente (os recados
   // chegam do mais antigo pro mais novo).
@@ -164,6 +173,19 @@ export default function GrupoInicio({
       </Cabecalho>
 
       <div style={s.body}>
+        {(about || notice || (isModerator && onOpenPanel)) && (
+          <section aria-label={groupName} style={s.church} data-grupo="igreja">
+            {about && <p style={s.churchAbout}>{about}</p>}
+            {notice && (
+              <div style={s.churchNotice} data-aviso-da-lideranca>
+                <p style={{ ...s.prayerLabel, display: 'flex', alignItems: 'center', gap: 6 }}><AppIcon name="Megaphone" size={13} strokeWidth={2.2} color="var(--bento-sand-ink)" />{L('churchNoticeLabel')}</p>
+                <p style={s.churchNoticeText}>{notice}</p>
+              </div>
+            )}
+            {!about && !notice && <p style={{ ...s.emptyText, color: 'var(--bento-t2)' }}>{L('churchAboutNone')}</p>}
+            {isModerator && onOpenPanel && <button type="button" style={{ ...s.noteLink, margin: '-4px 0 -8px' }} onClick={onOpenPanel} data-acao="painel-da-lideranca">{L('churchPanel')}</button>}
+          </section>
+        )}
         {goal === null && isModerator && (
           <section aria-label={L('groupReadingLabel')} style={s.readingNone} data-grupo="sem-leitura">
             <p style={s.noteLabel}>{L('groupReadingLabel')}</p>
@@ -240,9 +262,21 @@ export default function GrupoInicio({
           </section>
         )}
 
+        {newStudy && (
+          <section aria-label={t('groupStudies.newLabel', undefined, lang)} style={s.prayer} data-grupo="estudo-novo">
+            <p style={s.prayerLabel}>{t('groupStudies.newLabel', undefined, lang)}</p>
+            <div>
+              <p style={s.studyTitle}>{newStudy.title}</p>
+              <p style={{ ...s.prayerAuthor, marginTop: 5 }}>{[say(plural('groupStudies.days', newStudy.passages.length)), newStudy.people > 0 ? say(plural('groupStudies.people', newStudy.people)) : null].filter(Boolean).join(' · ')}</p>
+            </div>
+            {newStudy.note && <p style={{ ...s.emptyText, color: 'var(--bento-sand-ink-strong)' }}>“{newStudy.note}”</p>}
+            <button type="button" style={{ ...s.prayBtn, alignSelf: 'flex-start' }} onClick={() => onOpenStudy(newStudy)} data-acao="ver-estudo-novo">{t('groupStudies.see', undefined, lang)}</button>
+          </section>
+        )}
+
         <nav aria-label={L('partsLabel')} style={s.tiles}>
-          {tiles.map(tile => (
-            <button key={tile.id} type="button" style={s.tile} onClick={() => onOpen(tile.id)} data-quadro={tile.id}>
+          {tiles.map((tile, i) => (
+            <button key={tile.id} type="button" style={{ ...s.tile, ...(i === tiles.length - 1 && tiles.length % 2 ? { gridColumn: '1 / -1' } : null) }} onClick={() => onOpen(tile.id)} data-quadro={tile.id}>
               <span style={s.tileName}>
                 <AppIcon name={TILE_ICONS[tile.id]} size={15} strokeWidth={2.2} color="var(--bento-now-text)" />
                 {L(TILE_NAMES[tile.id])}
@@ -349,6 +383,12 @@ const s = {
   tileName: { display: 'flex', alignItems: 'center', gap: 7, fontFamily: FONT, fontSize: 13.5, fontWeight: 800 },
   tileValue: { fontFamily: FONT, fontSize: 28, fontWeight: 800, lineHeight: 1, letterSpacing: '-1.2px' },
   tileSub: { minHeight: 15, fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.3, color: 'var(--bento-t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+
+  church: { borderRadius: 24, background: 'var(--bento-card)', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12 },
+  churchAbout: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-quote-ink)', margin: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere' },
+  churchNotice: { borderRadius: 18, background: 'var(--bento-sand)', padding: '13px 15px', display: 'flex', flexDirection: 'column', gap: 7 },
+  churchNoticeText: { fontFamily: FONT, fontSize: 14.5, fontWeight: 700, lineHeight: 1.45, color: 'var(--bento-sand-ink-strong)', margin: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere' },
+  studyTitle: { fontFamily: FONT, fontSize: 19, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-.5px', color: 'var(--bento-sand-ink-strong)', margin: 0 },
 
   prayer: { borderRadius: 24, background: 'var(--bento-sand)', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 },
   prayerLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-sand-ink)', margin: 0 },

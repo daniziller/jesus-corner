@@ -16,6 +16,7 @@ export function noticeTarget(notice, summaries = []) {
     case 'access_granted': return { kind: 'upgrade' }
     case 'group_encouragement':
     case 'group_joined': return { kind: 'group', groupId: notice.group_id ?? null }
+    case 'group_study': return { kind: 'group', groupId: notice.group_id ?? null, view: 'studies' }
     // As duas linhas de quem modera (não são avisos gravados).
     case 'join_requests': return { kind: 'group', groupId: notice.group_id, view: 'people' }
     case 'group_reports': return { kind: 'groupAdmin', groupId: notice.group_id }

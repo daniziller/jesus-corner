@@ -116,6 +116,8 @@ import { getStepMinutes, setStepMinutes as persistStepMinutes } from './plan/ste
 import { getWeeklyDays, setWeeklyDays as persistWeeklyDays } from './routine/weeklyDaysStore'
 import { getThemePlans, saveThemePlan, generateThemePlan, regenerateThemePassage } from './themePlans/themePlansStore'
 import { publishStudy, recordStudyUse } from './studies/publicStudiesStore'
+import { startGroupStudy } from './groups/groupStudiesStore'
+import { groupStudyPreview } from './groups/groupStudiesMath'
 import { saveAiStudy, getAiStudies } from './studies/aiStudiesStore'
 import { getInductiveStudies } from './studies/inductiveStudiesStore'
 import { libraryStudyDestination, savedStudyPreview, startingSessions, studyFinished } from './studies/meusEstudosMath'
@@ -834,7 +836,9 @@ export default function App() {
       navigateTo('groups')
     }
   }
-  function openGroupAdmin(groupId) {
+  // `back`: aberto de dentro do grupo — voltar cai no grupo, não na lista.
+  function openGroupAdmin(groupId, { back = false } = {}) {
+    if (back) setGroupsEntryTarget({ type: 'group', groupId, view: 'home' })
     setAdminGroupId(groupId)
     goToTab('groupAdmin')
   }
@@ -3301,6 +3305,13 @@ export default function App() {
     goToTab('studyProposalNew')
   }
 
+  // Um estudo sugerido no grupo da igreja: a mesma prévia. Voltar cai no
+  // grupo, na parte de onde a pessoa veio.
+  function openGroupStudy(groupId, study, view = 'studies') {
+    setGroupsEntryTarget({ type: 'group', groupId, view })
+    handleOpenStudyPreview(groupStudyPreview(study, groupId))
+  }
+
   // Um estudo tocado na Biblioteca (cartão Estudos ou busca) abre ele
   // mesmo, não a lista (item N15) — destino em libraryStudyDestination,
   // os mesmos caminhos da tela Estudos. Relê as listas na hora (a busca
@@ -3331,6 +3342,12 @@ export default function App() {
   // mesmo caminho da prévia, com a cópia da própria pessoa.
   async function startStudyFrom(draft) {
     if (!authUser) return
+    // Estudo do grupo da igreja: conta que a pessoa começou (só o número
+    // aparece no grupo). Falhar aqui não impede de começar.
+    if (draft.groupStudyId) {
+      setGroupsEntryTarget(null)
+      startGroupStudy(draft.groupStudyId).catch(err => console.error('Failed to record group study start', err))
+    }
     // Já existe uma cópia em andamento deste estudo (adotado antes, aberto
     // de novo pelo cartão de origem): só ativa e abre. Regravar substituía
     // as sessões pelas do cartão — sem os dias concluídos, sem as notas —
@@ -5325,7 +5342,7 @@ export default function App() {
     verseNote: <NotaDeVersiculoScreen lang={session.lang} groups={myGroups} highlightId={verseNoteTarget.highlightId ?? null} onClose={goBack} />,
     groups:  !meetsMinAge ? <MinAgeRestricted lang={session.lang} />
       : !hasPremium ? <PremiumRequired feature="groups" lang={session.lang} onNavigate={navigateTo} />
-      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} onOpenGroupAdmin={openGroupAdmin} onOpenAdjustPlan={() => navigateTo('adjustPlan')} onGroupGoalChanged={() => setGroupGoalVersion(n => n + 1)} onChooseGroupReading={chooseGroupReading} groupGoalProgress={groupGoalProgress} onMarkGroupReading={markGroupDayRead} onUnmarkGroupReading={unmarkGroupDayRead} readingDays={stepDays?.reading ?? weeklyDays} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
+      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} onOpenGroupAdmin={openGroupAdmin} onOpenGroupStudy={openGroupStudy} onOpenAdjustPlan={() => navigateTo('adjustPlan')} onGroupGoalChanged={() => setGroupGoalVersion(n => n + 1)} onChooseGroupReading={chooseGroupReading} groupGoalProgress={groupGoalProgress} onMarkGroupReading={markGroupDayRead} onUnmarkGroupReading={unmarkGroupDayRead} readingDays={stepDays?.reading ?? weeklyDays} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
     // Caixa de mensagens (33b) — página própria, aberta pelo sino de 33a;
     // "Ver" num grupo/pedido de amizade volta pra Comunidade (groups) já
     // no lugar certo, via groupsEntryTarget acima.
