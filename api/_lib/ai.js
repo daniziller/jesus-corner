@@ -25,6 +25,14 @@ import { recordModelUsage } from './aiBudget.js'
 export const DEFAULT_MAX_OUTPUT_TOKENS = 8000
 export const SHORT_MAX_OUTPUT_TOKENS = 2000
 
+// O modelo raciocina antes de escrever, e esse raciocínio CONTA no teto de
+// saída acima. Sem dizer nada, ele usa o nível alto: ao montar um estudo
+// (2026-12-28), gastou os 8 mil tokens só raciocinando, por 82 s, e a
+// resposta foi cortada antes de começar — duas vezes seguidas. Aqui as
+// tarefas são de escolher e escrever textos curtos: o nível baixo basta, sai
+// mais rápido e custa menos. 'none' desliga (ver findThemePassages).
+export const DEFAULT_REASONING = 'low'
+
 // Chamada interrompida (tempo esgotado, AbortSignal): o provedor cobra o
 // que já gerou, mas o SDK não devolve o uso. Conta o pior caso — o prompt
 // inteiro (≈1 token a cada 3 caracteres) mais o teto de saída —, pra
@@ -38,7 +46,7 @@ export function worstCaseUsage(options) {
 }
 
 async function generateText(options) {
-  const opts = { ...options, maxOutputTokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS }
+  const opts = { ...options, maxOutputTokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS, reasoning: options.reasoning ?? DEFAULT_REASONING }
   let result
   try {
     result = await sdkGenerateText(opts)
@@ -52,6 +60,11 @@ async function generateText(options) {
     throw err
   }
   recordModelUsage(opts.model, result.totalUsage ?? result.usage)
+  // Cortada ou interrompida, ler `output` lança só "No output generated": o
+  // motivo fica aqui, no registro.
+  if (opts.output && result.finishReason !== 'stop') {
+    console.error(`[ai] resposta incompleta: motivo ${result.finishReason}, ${result.usage?.outputTokens} tokens de saída, raciocínio ${opts.reasoning}`)
+  }
   return result
 }
 
@@ -144,10 +157,11 @@ function formatPassageList(passages) {
     .join('\n')
 }
 
-async function generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, timeoutMs, signal) {
+async function generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, timeoutMs, signal, reasoning) {
   const { output } = await generateText({
     model: MODEL,
     ...callLimit(timeoutMs, signal),
+    reasoning,
     output: Output.object({ schema: buildThemePassagesSchema(days) }),
     prompt: `Você é um estudioso bíblico ajudando a montar um plano de leitura devocional sobre um assunto específico.
 
@@ -282,7 +296,8 @@ export async function findThemePassages(scope, canonicalBooks, lang, targetWords
   } catch (err) {
     if (signal?.aborted) throw err
     console.error('[findThemePassages] rascunho falhou, tentando de novo:', err?.message)
-    draft = await generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, Math.min(DRAFT_TIMEOUT_MS, left() - 5_000), signal)
+    // A segunda vai sem raciocínio: repetir igual repetia o mesmo corte.
+    draft = await generateDraftPassages(scope, canonicalBooks, lang, targetWords, days, Math.min(DRAFT_TIMEOUT_MS, left() - 5_000), signal, 'none')
   }
   const reviewMs = Math.min(REVIEW_TIMEOUT_MS, left() - 5_000)
   if (reviewMs < MIN_CALL_MS || signal?.aborted) return draft
