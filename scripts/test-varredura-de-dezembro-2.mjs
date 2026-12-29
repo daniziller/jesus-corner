@@ -66,7 +66,7 @@ check('início novo há mais de um ano: não', validateGroupGoalForm(antiga), 's
 check('o formulário passa o início guardado', /keptStartKey = initial\?\.startKey \?\? null/.test(src('src/components/comunidade/FolhaMetaDoGrupo.jsx')), true)
 
 check('só alimenta a leitura dos grupos que a pessoa respondeu e que já começaram',
-  /const answered = groupReadingRef\.current\?\.groupId === goal\.groupId \|\| keptGroupReadingSeparate\(goal\.groupId\)\s*if \(!answered \|\| \(goal\.startKey && goal\.startKey > today\)\) continue/.test(app), true)
+  /const answered = takesPart\(groupReadingRef\.current, goal\.groupId\) \|\| keptGroupReadingSeparate\(goal\.groupId\)\s*if \(!answered \|\| \(goal\.startKey && goal\.startKey > today\)\) continue/.test(app), true)
 check('capítulo que o servidor não contou volta como erro', /'not_counted'/.test(app), true)
 check('marcar no Desafio marca também a Bíblia de quem lê no plano', /onMarkGroupReading=\{markGroupDayRead\} onUnmarkGroupReading=\{unmarkGroupDayRead\}/.test(app), true)
 check('rodada nova refaz "o que reler"', /groupRereadForGoal\(/.test(app) && /goalStamp: groupGoalStamp\(goal\)/.test(app), true)
@@ -80,7 +80,7 @@ check('código da meta por data que nunca era gravado saiu', ['todaySplit', 'goa
 check('opções de "Quanto você lê hoje?" sem uso saíram', existsSync(new URL('../src/plan/todayOptionsMath.js', import.meta.url)), false)
 
 // ── Cancelar a criação do estudo para o servidor ───────────────────────
-check('Cancelar interrompe o pedido', (app.match(/\{ signal: abort\.signal \}/g) ?? []).length === 2 && /abort\.abort\(\)/.test(app), true)
+check('Cancelar interrompe o pedido', /\{ signal: abort\.signal, draft: \{ id: draftId/.test(app) && (app.match(/await buildStudyWaiting\(/g) ?? []).length === 2 && /abort\.abort\(\)/.test(app), true)
 const vercel = JSON.parse(src('vercel.json'))
 check('a função do plano por tema aceita cancelamento', vercel.functions['api/generate-theme-plan.js'].supportsCancellation, true)
 check('o estudo tem tempo além do limite da chamada (150 s)', vercel.functions['api/generate-study.js'].maxDuration >= 160, true)

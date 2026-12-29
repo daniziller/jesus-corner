@@ -203,7 +203,7 @@ const pc = await import('../src/timer/planClockMath.js')
   check('Oração e Reflexão usam o relógio do plano dentro do plano', telas.map(x => /useStepClockInPlan\(\{ active, start, pause, doneRef \}\)/.test(x) && /const toggleClock = plan\.inPlan \? plan\.toggle : toggleRunning/.test(x) && !/onToggle=\{toggleRunning\}/.test(x) && /plan\.inPlan \|\| !/.test(x)), [true, true])
   const leitura = readFileSync(new URL('../src/screens/ReadingBlockView.jsx', import.meta.url), 'utf8')
   check('a Leitura também segue o relógio do plano', [/onToggle=\{toggleReadingClock\}/.test(leitura), /setClockPaused\(!planClock\.running\)/.test(leitura)], [true, true])
-  check('fora do plano, quem flutua é o relógio do passo; dentro, o do plano', [/const floatingTimer = inPlan \? null :/.test(app), /\{inPlan && \(\s*<PlanClockBar/.test(app)], [true, true])
+  check('fora do plano, quem flutua é o relógio do passo; dentro, o do plano', [/const floatingTimer = floatingTimerFor\(\{\s*inPlan,/.test(app), /\{inPlan && \(\s*<PlanClockBar/.test(app)], [true, true])
   check('o relógio do plano para em "Terminar o dia" e zera no Dia concluído', [/if \(nextIdx >= gf\.steps\.length\) planClock\.pause\(\)/.test(app), /activeTab === 'routineComplete'\) planClock\.reset\(\)/.test(app)], [true, true])
 }
 

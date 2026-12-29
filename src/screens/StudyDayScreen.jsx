@@ -22,7 +22,7 @@ import AppIcon from '../icons/AppIcon'
 import { fetchBookText, groupIntoParagraphs } from '../bible-text/bibleTextStore'
 import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
 import { verseLabel } from '../bible-text/versionChoice'
-import { generateStudyDayContent, updateStudyDay, saveStudyDayDraft, completeStudyDay } from '../studies/studyDayStore'
+import { prepareStudyDay, saveStudyDayDraft, completeStudyDay } from '../studies/studyDayStore'
 import { getHighlights, markVerse } from '../highlights/highlightsStore'
 import { highlightOfVerse } from '../highlights/highlightsMath'
 import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS, highlightColorBg } from '../data/highlightColors'
@@ -158,7 +158,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   // Ensino/versículo-âncora/pergunta — gerado uma vez, guardado com o dia.
   // genAttempt: o "Tentar de novo" roda isto outra vez sem sair da tela.
   // Se a geração deu certo e só a gravação falhou, a nova tentativa só
-  // regrava o que já veio (`generated`) — nunca paga outra geração.
+  // regrava o que já veio (prepareStudyDay) — nunca paga outra geração.
   useEffect(() => {
     if (day.teaching) { setGenerating(false); return }
     let cancelled = false
@@ -167,20 +167,14 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     // slice(0, 200) = MAX_SCOPE_LENGTH do servidor — estudos adotados do
     // banco só têm `overview` (2 a 4 frases, passa fácil de 200) e o dia
     // nunca gerava (400 invalid_scope, varredura 2026-10-25).
-    const content = generated
-      ? Promise.resolve(generated)
-      : generateStudyDayContent({ book: day.book, bookEn: day.bookEn, chStart: day.chStart, chEnd: day.chEnd, scope: (study.scope || study.overview || study.title || '').slice(0, 200), lang })
-    content
-      .then(async result => {
+    // O conteúdo é guardado mesmo que a pessoa saia antes de ele chegar
+    // (prepareStudyDay); fora da tela, só o estado dela deixa de mudar.
+    prepareStudyDay(authUser.email, study.id, day.id, { book: day.book, bookEn: day.bookEn, chStart: day.chStart, chEnd: day.chEnd, scope: (study.scope || study.overview || study.title || '').slice(0, 200), lang })
+      .then(({ content, studies, error }) => {
+        if (studies) onStudyUpdated?.(studies)
         if (cancelled) return
-        setGenerated(result)
-        try {
-          const updated = await updateStudyDay(authUser.email, study.id, day.id, result)
-          onStudyUpdated?.(updated)
-        } catch (err) {
-          console.error('Failed to save generated study day content', err)
-          if (!cancelled) setGenError(L('actionError'))
-        }
+        setGenerated(content)
+        if (error) { console.error('Failed to save generated study day content', error); setGenError(L('actionError')) }
       })
       .catch(err => { if (!cancelled) { console.error('Failed to generate study day content', err); setGenError(L('genError')) } })
       .finally(() => { if (!cancelled) setGenerating(false) })

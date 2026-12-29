@@ -16,12 +16,14 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 // detectando quando uma etapa ACTS zera, pra tocar o chime). O hook em si
 // não sabe nada sobre "etapas" — isso continua sendo responsabilidade de
 // cada tela.
-export function useStepTimer({ onTick } = {}) {
+//
+// `initialSeconds`: o tempo já feito hoje, para continuar de onde parou.
+export function useStepTimer({ onTick, initialSeconds = 0 } = {}) {
   const [running, setRunning] = useState(false)
-  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const [elapsedSeconds, setElapsedSeconds] = useState(initialSeconds)
   const intervalRef = useRef(null)
   const startedAtRef = useRef(null)
-  const accumulatedRef = useRef(0)
+  const accumulatedRef = useRef(initialSeconds)
   const wakeLockRef = useRef(null)
   const onTickRef = useRef(onTick)
   onTickRef.current = onTick

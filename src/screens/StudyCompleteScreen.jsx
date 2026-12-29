@@ -17,12 +17,15 @@
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
-import { generateStudySynthesisFor, cardinalWord } from '../studies/estudosStore'
+import { cardinalWord } from '../studies/estudosStore'
+import { prepareStudySynthesis } from '../studies/studyDayStore'
+import { storedSynthesis } from '../studies/studyDayMath'
 import { naturalDayListSentence, WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
 import { fetchChapterStudy, fetchOriginalBook, fetchLexicon } from '../original/originalStore'
 import { bookIndexFor, languagePrefix, glossLabel } from '../original/originalMath'
 import { summaryWords, summaryVoices, studyBooks } from '../studies/studySummaryMath'
 import { studyBookName } from '../studies/studyBookName'
+import FioDasRespostas from '../components/estudo/FioDasRespostas'
 import RespostaDoDia, { FolhaDeGrupos, useRespostaDoDia } from '../components/estudo/RespostaDoDia'
 import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
 import OriginalWordsSheet from './OriginalWordsSheet'
@@ -51,7 +54,8 @@ export default function StudyCompleteScreen({ session, authUser, study, day, day
   const { lang, userName } = session
   const L = (k, vars) => t(`studyComplete.${k}`, vars, lang)
 
-  const [synthesis, setSynthesis] = useState(null)
+  // Já guardada neste estudo, é ela que aparece: nunca gera outra vez.
+  const [synthesis, setSynthesis] = useState(() => storedSynthesis(study))
   const [loadingSynthesis, setLoadingSynthesis] = useState(false)
   // Síntese que falhou cai na frase local (a resposta mais longa), em vez
   // de o cartão do fio simplesmente não aparecer.
@@ -96,11 +100,12 @@ export default function StudyCompleteScreen({ session, authUser, study, day, day
   const firstName = (userName ?? '').split(' ')[0] || ''
 
   useEffect(() => {
-    if (answered.length < 3) return
+    if (answered.length < 3 || synthesis) return
     let cancelled = false
     setLoadingSynthesis(true)
-    generateStudySynthesisFor(answered.map(s => ({ dayIndex: sessions.indexOf(s), text: s.answer })), lang)
-      .then(result => { if (!cancelled) setSynthesis(result) })
+    // Fica guardada no estudo mesmo que a pessoa saia antes de chegar.
+    prepareStudySynthesis(authUser?.email, study.id, answered.map(s => ({ dayIndex: sessions.indexOf(s), text: s.answer })), lang)
+      .then(({ synthesis: result, studies }) => { if (studies) onStudyUpdated?.(studies); if (!cancelled) setSynthesis(result) })
       .catch(err => { console.error('Failed to generate study synthesis', err); if (!cancelled) setSynthesisFailed(true) })
       .finally(() => { if (!cancelled) setLoadingSynthesis(false) })
     return () => { cancelled = true }
@@ -132,7 +137,7 @@ export default function StudyCompleteScreen({ session, authUser, study, day, day
         <div style={s.headTextBlock}>
           <p style={s.conclLabel}>{L('conclLabel')}</p>
           <p style={s.recapLine}>{L('recapLine', { n: cardinalWord(total, lang), theme: tema, name: firstName })}</p>
-          <p style={s.metaLine}>{L('metaLine', { time: formatTotal(totalSeconds, lang), n: answered.length, from: shortDate(sessions[0]?.completedAt, lang), to: shortDate(sessions[total - 1]?.completedAt, lang) })}</p>
+          <p style={s.metaLine}>{L(answered.length === 1 ? 'metaLineOne' : 'metaLine', { time: formatTotal(totalSeconds, lang), n: answered.length, from: shortDate(sessions[0]?.completedAt, lang), to: shortDate(sessions[total - 1]?.completedAt, lang) })}</p>
         </div>
 
         {/* Logo no alto, como nos outros dias: o pedido de oração já vem
@@ -141,22 +146,7 @@ export default function StudyCompleteScreen({ session, authUser, study, day, day
 
         {/* Também durante o carregamento — antes o cartão inteiro (com o
             "preparando…") só existia depois que a síntese chegava. */}
-        {(highlightQuote || loadingSynthesis) && (
-          <div style={s.darkCard}>
-            <div style={s.darkLabelRow}>
-              <span style={s.diamond} />
-              <p style={s.darkLabel}>{L('threadLabel')}</p>
-            </div>
-            {loadingSynthesis && <p style={s.synthesisLoading}>{L('generatingSynthesis')}</p>}
-            {synthesis?.body && <p style={s.synthesisBody}>{synthesis.body}</p>}
-            {highlightQuote && (
-              <div style={s.highlightBox}>
-                <p style={s.highlightLabel}>{L('highlightLabel', { n: highlightDayIndex != null ? highlightDayIndex + 1 : '' })}</p>
-                <p style={s.highlightQuote}>&ldquo;{highlightQuote}&rdquo;</p>
-              </div>
-            )}
-          </div>
-        )}
+        <FioDasRespostas lang={lang} body={synthesis?.body} quote={highlightQuote} dayIndex={highlightDayIndex} loading={loadingSynthesis} />
 
         {/* Palavras que você conheceu — uma por dia, do original. */}
         {words.length > 0 && (
@@ -288,15 +278,6 @@ const s = {
   recapLine: { fontFamily: FONT, fontSize: 26, fontWeight: 800, letterSpacing: '-.7px', lineHeight: 1.2, color: 'var(--bento-ink)', margin: '0 0 8px' },
   metaLine: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t3)', margin: 0 },
 
-  darkCard: { borderRadius: 24, background: 'var(--bento-ink)', padding: '18px 20px' },
-  darkLabelRow: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 },
-  diamond: { width: 10, height: 10, background: 'var(--bento-accent)', transform: 'rotate(45deg)', borderRadius: 2, flexShrink: 0 },
-  darkLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-accent)', margin: 0 },
-  synthesisLoading: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, color: 'rgba(255,255,255,.5)', margin: 0 },
-  synthesisBody: { fontFamily: 'var(--font-bento)', fontWeight: 400, fontSize: 14.5, lineHeight: 1.6, color: 'rgba(255,255,255,.82)', margin: '0 0 14px' },
-  highlightBox: { borderRadius: 16, background: 'rgba(240,102,43,.12)', padding: '14px 16px' },
-  highlightLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--bento-accent)', margin: '0 0 6px' },
-  highlightQuote: { fontFamily: 'var(--font-bento)', fontStyle: 'italic', fontSize: 14.5, lineHeight: 1.4, color: '#fff', margin: 0 },
 
   answersRow: { display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', borderRadius: 22, background: 'var(--bento-card)', padding: '16px 18px', cursor: 'pointer' },
   answersTitle: { fontFamily: FONT, fontSize: 14.5, fontWeight: 700, color: 'var(--bento-ink)', margin: '0 0 2px' },

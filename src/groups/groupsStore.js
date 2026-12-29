@@ -13,6 +13,12 @@ function getUserId() {
 
 // Grupos dos quais já sou membro de verdade (status 'joined').
 export async function getMyGroups() {
+  try { return await loadMyGroups() } catch (err) { console.error('[groupsStore] getMyGroups failed:', err.message); return [] }
+}
+
+// A mesma lista, mas falha de rede LANÇA: na Comunidade, "não consegui
+// carregar" não pode virar "você não está em nenhum grupo".
+export async function loadMyGroups() {
   const userId = await getUserId()
   if (!userId) return []
   const { data, error } = await supabase
@@ -20,7 +26,7 @@ export async function getMyGroups() {
     .select('group_id, role, joined_at, reading_groups(id, name, created_at)')
     .eq('user_id', userId)
     .eq('status', 'joined')
-  if (error) { console.error('[groupsStore] getMyGroups failed:', error.message); return [] }
+  if (error) throw new Error(error.message)
   return (data ?? [])
     .filter(row => row.reading_groups)
     .map(row => ({

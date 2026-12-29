@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import AppIcon from '../../icons/AppIcon'
 import { t } from '../../i18n'
+import { useTelaAcesa } from '../../lib/useTelaAcesa'
 
 const FONT = 'var(--font-bento)'
 // As etapas são só uma indicação do que acontece, trocadas pelo tempo.
@@ -15,6 +16,7 @@ const STEP_MS = 20000
 export default function MontandoEstudo({ lang, onCancel }) {
   const T = (k, vars) => t(`montandoTx.${k}`, vars, lang)
   const [step, setStep] = useState(0)
+  useTelaAcesa()
   useEffect(() => {
     const id = setInterval(() => setStep(n => Math.min(n + 1, STEPS.length - 1)), STEP_MS)
     return () => clearInterval(id)

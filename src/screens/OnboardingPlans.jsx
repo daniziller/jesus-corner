@@ -4,7 +4,9 @@
 // oração, leitura e reflexão e viu uma demonstração — sem saber que parte
 // disso é paga. Esta tela diz, antes do cadastro: o que é grátis para
 // sempre, o que o Premium acrescenta e quanto custa (R$29,90/mês ou R$299,90/ano
-// no Brasil, US$7,99/mês ou US$79,99/ano no resto do mundo).
+// no Brasil, US$7,99/mês ou US$79,99/ano no resto do mundo). No iPhone e no
+// app do Google Play vale só o preço que a loja informa: sem ele, a tela não
+// mostra valor e diz que o preço aparece antes de confirmar.
 //
 // A lista é a mesma da tela de assinatura (billing/planFeatures.js), pra
 // as duas nunca prometerem coisas diferentes. Ninguém assina aqui: a conta
@@ -20,8 +22,10 @@ import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { FREE_FEATURES, PREMIUM_FEATURES } from '../billing/planFeatures'
-import { paidPlanCents, annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
-import { formatAmount } from '../billing/formatAmount'
+import { currencyForCountry } from '../billing/storeTiers'
+import { priceTexts } from '../billing/storePriceMath'
+import { useStoreContext } from '../billing/useStoreContext'
+import { useStorePrices } from '../billing/useStorePrices'
 import { apiUrl } from '../lib/apiUrl'
 import { TRIAL_DAYS } from '../billing/trialMath'
 import OnboardingStepBar from '../components/OnboardingStepBar'
@@ -41,10 +45,9 @@ export default function OnboardingPlans({ lang, onContinue, onBack, trial = fals
     }).catch(() => {})
     return () => { cancelled = true }
   }, [lang])
-  const price = formatAmount(paidPlanCents(currency, 'month'), currency)
-  const annualPrice = formatAmount(paidPlanCents(currency, 'year'), currency)
-  const freeMonths = annualFreeMonths(currency)
-  const annualLine = L('plansOrAnnual', { amount: annualPrice, free: B(freeMonths === 1 ? 'freeMonthsOne' : 'freeMonthsMany', { n: freeMonths }) })
+  const storeContext = useStoreContext()
+  const { storePrices } = useStorePrices(storeContext)
+  const price = priceTexts({ storeContext, storePrices, currency, lang })
 
   if (trial) {
     const timeline = [
@@ -95,7 +98,7 @@ export default function OnboardingPlans({ lang, onContinue, onBack, trial = fals
                 <p style={s.rowTextDark}>{B(`features.${key}`)}</p>
               </div>
             ))}
-            <p style={s.trialAfter}>{L('trialAfterPrice', { price: `${price}${B('perMonth')}` })} {annualLine}</p>
+            <p style={s.trialAfter}>{price ? `${L('trialAfterPrice', { price: `${price.month}${B('perMonth')}` })} ${price.annualLine}` : L('trialAfterNoPrice')}</p>
           </section>
 
           <section style={s.freeCard} aria-labelledby="plano-gratis">
@@ -152,9 +155,9 @@ export default function OnboardingPlans({ lang, onContinue, onBack, trial = fals
         <section style={s.premiumCard} aria-labelledby="plano-premium">
           <div style={s.cardTop}>
             <p style={s.premiumLabel} id="plano-premium">{B('tiers.premium')}</p>
-            <p style={s.premiumPrice}>{price}<span style={s.premiumUnit}>{B('perMonth')}</span></p>
+            {price && <p style={s.premiumPrice}>{price.month}<span style={s.premiumUnit}>{B('perMonth')}</span></p>}
           </div>
-          <p style={s.premiumOr}>{annualLine}</p>
+          <p style={price ? s.premiumOr : s.premiumNoPrice}>{price ? price.annualLine : B('priceBeforeConfirm')}</p>
           <p style={s.premiumLead}>{L('plansPremiumLead')}</p>
           {PREMIUM_FEATURES.map(key => (
             <div key={key} style={s.row}>
@@ -194,6 +197,7 @@ const s = {
   premiumLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, lineHeight: 1, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-accent)', margin: 0 },
   premiumPrice: { fontFamily: FONT, fontSize: 22, fontWeight: 900, lineHeight: 1, letterSpacing: '-.6px', color: '#fff', margin: 0, display: 'flex', alignItems: 'baseline', gap: 2 },
   premiumUnit: { fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,.5)' },
+  premiumNoPrice: { fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.4, color: 'rgba(255,255,255,.6)', margin: '0 0 10px' },
   premiumOr: { fontFamily: FONT, fontSize: 12, fontWeight: 700, lineHeight: 1.3, color: 'var(--bento-accent)', margin: '-2px 0 10px', textAlign: 'right' },
   premiumLead: { fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.4, color: 'rgba(255,255,255,.55)', margin: '0 0 4px' },
 

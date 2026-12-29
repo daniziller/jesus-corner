@@ -113,9 +113,11 @@ check('6 cópias locais sem prazo removidas (dia do estudo, trocar passagem)',
 
 // ── 7. Cancelar a espera do estudo para o servidor ──
 const store = src('src/themePlans/themePlansStore.js')
-check('7 generateThemePlan aceita signal opcional', store.includes('export async function generateThemePlan(scope, paceId, lang, days, { signal } = {})'), true)
+check('7 generateThemePlan aceita signal opcional', store.includes('export async function generateThemePlan(scope, paceId, lang, days, { signal, draft } = {})'), true)
 check('7 o sinal aborta o fetch e vira erro cancelled', /signal\?\.addEventListener\?\.\('abort', onCancel/.test(store) && /err\.code = 'cancelled'/.test(store) && /if \(cancelled\) throw cancelledError\(\)/.test(store), true)
 const plano = src('api/generate-theme-plan.js')
+// Desde 2026-12-29 isso vale só sem study_drafts (app antigo): com a linha,
+// a conexão cair não cancela mais (scripts/test-estudo-guardado.mjs).
 check('7 servidor percebe a desconexão e passa o sinal ao modelo', /res\.on\?\.\('close', onClientGone\)/.test(plano) && /if \(!res\.writableEnded\) clientGone\.abort\(\)/.test(plano) && plano.includes('{ signal: clientGone.signal }'), true)
 const iCancel = plano.indexOf('if (clientGone.signal.aborted)')
 const iConta = plano.indexOf('await recordStudyGeneration(')

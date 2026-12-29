@@ -7,11 +7,13 @@
 //
 // As contas e o formato do que se grava: biblia/bookRecapMath.js. As
 // respostas se gravam sozinhas (pausa na digitação, sair da página ou do
-// app) na anotação do fim do livro, que a Biblioteca já lista. Os campos só
-// abrem depois de carregar o que já estava guardado: sem isso, escrever
-// por cima de uma leitura que falhou apagaria respostas antigas.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getNotes, saveNote } from '../../notes/notesStore'
+// app) na anotação do fim do livro, que a Biblioteca já lista, e ficam no
+// aparelho até a conta confirmar (notes/useGravaNota.js). Os campos só abrem
+// depois de carregar o que já estava guardado, ou com o que ficou no
+// aparelho.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { loadNotesWithPending, pendingEntry } from '../../notes/notasPendentesStore'
+import { useGravaNota } from '../../notes/useGravaNota'
 import { getHighlights } from '../../highlights/highlightsStore'
 import { getAllChapterReadRows } from '../../bible/chapterReadLog'
 import { getAllSessions } from '../../metrics/sessionDurationStore'
@@ -19,19 +21,17 @@ import { bookInfo, blockColorVar } from '../../data/gamificationBlocks'
 import { bookNameFor } from '../../utils/progress'
 import {
   bookFinished, bookReadingDays, bookRecapNotes, bookRecapStats, bookSummary,
-  reflectionAnswersOf, reflectionEntry, splitQa,
+  reflectionAnswersOf, splitQa,
 } from '../../biblia/bookRecapMath'
-import { dailyApplicationKeyFor, getPinnedApplicationPhrase, setPinnedApplicationPhrase } from '../../reflection/applicationPhraseStore'
+import { dailyApplicationKeyFor, getPinnedApplicationPhrase, pinPhraseWhenPossible } from '../../reflection/applicationPhraseStore'
 import { noteTextOf } from '../../notes/noteKeys'
 import CampoQueCresce from '../passos/CampoQueCresce'
 import { t } from '../../i18n'
 
 const FONT = 'var(--font-bento)'
-const SAVE_MS = 900
-const RETRY_MS = 5000
 const SHOWN = 3
 
-const defaultApi = { getPinned: getPinnedApplicationPhrase, setPinned: setPinnedApplicationPhrase, getNotes, saveNote, getHighlights, getChapterRows: getAllChapterReadRows, getSessions: getAllSessions }
+const defaultApi = { getPinned: getPinnedApplicationPhrase, pin: pinPhraseWhenPossible, getNotes: loadNotesWithPending, pendingEntry, getHighlights, getChapterRows: getAllChapterReadRows, getSessions: getAllSessions }
 
 // `hasPremium`: só ele abre a Biblioteca, então só ele lê que as respostas
 // também estão lá. `nome`: o livro (nome dos dados, português). `info`: bookInfo no idioma.
@@ -53,7 +53,8 @@ export default function RecapDoLivro({ nome, info, lang, email, completedSet, ha
   const [loadError, setLoadError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [form, setForm] = useState(null)
-  const [saveState, setSaveState] = useState('idle') // 'idle' | 'saving' | 'saved' | 'error'
+  // O que já estava guardado quando os campos abriram: { answers, phrase }.
+  const openedRef = useRef(null)
 
   useEffect(() => {
     let alive = true
@@ -65,68 +66,49 @@ export default function RecapDoLivro({ nome, info, lang, email, completedSet, ha
       .then(([notes, highlights, chapterRows, sessionRows]) => {
         if (!alive) return
         setData({ notes, highlights, chapterRows, sessionRows })
-        setForm({ ...reflectionAnswersOf(notes[noteKey], questions.length), phrase: noteTextOf(notes[phraseKey]), pin: true })
+        // "Tentar de novo" com o que já foi escrito na tela: fica como está
+        // (a gravação soma ao que há na conta).
+        if (!openedRef.current) open(notes[noteKey], notes[phraseKey])
       })
-      .catch(err => { console.error('[RecapDoLivro] carregar notas', err); if (alive) setLoadError(true) })
+      .catch(err => {
+        console.error('[RecapDoLivro] carregar notas', err)
+        if (!alive) return
+        setLoadError(true)
+        // Sem conexão, o que ficou só no aparelho continua à vista.
+        const kept = [api.pendingEntry?.(noteKey), api.pendingEntry?.(phraseKey)]
+        if (!openedRef.current && kept.some(Boolean)) open(...kept)
+      })
+    function open(entry, phraseEntry) {
+      const saved = reflectionAnswersOf(entry, questions.length)
+      openedRef.current = { answers: saved, phrase: noteTextOf(phraseEntry) }
+      setForm({ ...saved, phrase: openedRef.current.phrase, pin: true })
+    }
     return () => { alive = false }
   }, [api, email, noteKey, phraseKey, questions.length, attempt])
 
-  // ── Gravar sozinho ──
-  const pendingRef = useRef(null)
-  const timerRef = useRef(null)
+  // ── Gravar sozinho (e no aparelho, até a conta confirmar) ──
+  const grava = useGravaNota(api.store)
   const phraseTouchedRef = useRef(false)
-  const mountedRef = useRef(true)
-  const flush = useCallback(() => {
-    clearTimeout(timerRef.current)
-    const pending = pendingRef.current
-    if (!pending) return Promise.resolve()
-    pendingRef.current = null
-    if (mountedRef.current) setSaveState('saving')
-    const { text, extra } = reflectionEntry(questions, pending.answers, pending.free)
-    // A frase só se grava se foi mexida aqui: um campo intocado não apaga
-    // a de hoje.
-    return api.saveNote(email, noteKey, text, extra)
-      .then(() => (phraseTouchedRef.current ? api.saveNote(email, phraseKey, pending.phrase) : null))
-      .then(() => { if (mountedRef.current && !pendingRef.current) setSaveState('saved') })
-      .catch(err => {
-        console.error('[RecapDoLivro] gravar', err)
-        // O que se escreveu continua na fila, a não ser que já haja algo
-        // mais novo nela.
-        pendingRef.current = pendingRef.current ?? pending
-        if (!mountedRef.current) return
-        setSaveState('error')
-        clearTimeout(timerRef.current)
-        timerRef.current = setTimeout(flush, RETRY_MS)
-      })
-  }, [api, email, noteKey, phraseKey, questions])
-  const flushRef = useRef(flush)
-  flushRef.current = flush
-  useEffect(() => {
-    mountedRef.current = true
-    const onHide = () => { if (document.visibilityState === 'hidden') flushRef.current() }
-    document.addEventListener('visibilitychange', onHide)
-    return () => {
-      document.removeEventListener('visibilitychange', onHide)
-      mountedRef.current = false
-      flushRef.current()
-    }
-  }, [])
-
   function change(next) {
     setForm(next)
-    pendingRef.current = next
-    clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(flush, SAVE_MS)
+    grava.change(noteKey, { kind: 'book', questions, known: [openedRef.current.answers], answers: next.answers, free: next.free })
+  }
+  // A frase só se grava se foi mexida aqui: um campo intocado não apaga a de
+  // hoje.
+  function changePhrase(phrase) {
+    phraseTouchedRef.current = true
+    setForm({ ...form, phrase })
+    grava.change(phraseKey, { kind: 'text', known: [openedRef.current.phrase], text: phrase })
   }
   if (finishRef) {
     finishRef.current = async () => {
-      await flush()
+      const saving = grava.flush()
       const phrase = form?.phrase.trim()
-      if (!phraseOn || !phraseTouchedRef.current || !phrase) return
+      if (!phraseOn || !phraseTouchedRef.current || !phrase) { await saving; return }
       // A mesma regra da Reflexão: a primeira frase de todas fixa sozinha;
       // havendo outra, só com a escolha da pessoa ligada.
-      if (!form.pin && (await api.getPinned(email))) return
-      await api.setPinned(email, form.phrase)
+      // Sem conexão, a escolha vai junto e vale quando for enviada.
+      await Promise.all([saving, api.pin(form.phrase, { ifEmpty: !form.pin })])
       onApplicationChanged?.()
     }
   }
@@ -143,7 +125,7 @@ export default function RecapDoLivro({ nome, info, lang, email, completedSet, ha
     stats.spanLabel && { value: stats.spanLabel, caption: L('spanCaption') },
     stats.timeLabel && { value: stats.timeLabel, caption: L('timeCaption') },
   ].filter(Boolean)
-  const saveLabel = { saving: L('saving'), saved: L('saved'), error: L('saveError') }[saveState] ?? ''
+  const saveLabel = grava.state === 'idle' ? '' : t(`salvarTx.${grava.state}`, undefined, lang)
 
   return (
     <div style={s.wrap}>
@@ -232,7 +214,7 @@ export default function RecapDoLivro({ nome, info, lang, email, completedSet, ha
             <CampoQueCresce
               className="passo-campo" style={s.field} minHeight={76}
               placeholder={L('phraseHint')} aria-label={L('phraseHint')}
-              value={form.phrase} onChange={phrase => { phraseTouchedRef.current = true; change({ ...form, phrase }) }}
+              value={form.phrase} onChange={changePhrase}
             />
             {form.phrase.trim() && (
               <label style={s.pin}>

@@ -4,7 +4,7 @@
 // vez, no primeiro dia em que a pessoa abre o app no mês seguinte, e pode ir
 // pra Biblioteca. Só mostra números que subiram; um mês ruim vira "Você
 // voltou" em vez de tabela de zeros. Os dados vêm de
-// src/recap/monthlyRecapStore.js.
+// src/recap/monthlyRecapStore.js; título e números, de monthlyRecapMath.js.
 import { useState, useEffect } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
@@ -12,6 +12,7 @@ import BrandMark from '../components/BrandMark'
 import BrandLogo from '../components/BrandLogo'
 import { fetchBookText } from '../bible-text/bibleTextStore'
 import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
+import { recapSummary, recapTiles } from '../recap/monthlyRecapMath'
 
 const FONT = 'var(--font-bento)'
 
@@ -21,35 +22,12 @@ export function monthLabel(monthKey, lang) {
   return raw.charAt(0).toUpperCase() + raw.slice(1)
 }
 
-function hoursLabel(seconds) {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  return { h, m }
-}
-
-// Título e números que sobem — compartilhado com o texto salvo na Biblioteca.
-export function recapSummary(recap, lang, bookLabel) {
-  const L = (k, vars) => t(`recap.${k}`, vars, lang)
-  const title = recap.booksFinished.length
-    ? L('titleBook', { book: bookLabel(recap.booksFinished[recap.booksFinished.length - 1]) })
-    : recap.chapters === 1 ? L('titleChapter')
-    : recap.chapters > 1 ? L('titleChapters', { n: recap.chapters })
-    : L('titleBack')
-  const parts = []
-  if (recap.chapters > 0) parts.push(`${recap.chapters} ${L(recap.chapters === 1 ? 'chaptersOne' : 'chapters')}`)
-  if (recap.seconds >= 60) { const { h, m } = hoursLabel(recap.seconds); parts.push(`${h ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`} ${L('reading')}`) }
-  if (recap.weeksMet > 0) parts.push(`${recap.weeksMet}/${recap.weeksTotal} ${L('weeks')}`)
-  if (recap.highlights > 0) parts.push(`${recap.highlights} ${L(recap.highlights === 1 ? 'highlightsOne' : 'highlights')}`)
-  if (recap.applicationsWritten > 0) parts.push(`${recap.applicationsWritten} ${L(recap.applicationsWritten === 1 ? 'applicationsOne' : 'applications')}`)
-  return { title, parts }
-}
-
 export default function MonthRecapScreen({ recap, lang, nextBook, bookLabel, onClose, onSave, onShare }) {
   const L = (k, vars) => t(`recap.${k}`, vars, lang)
   const [verseText, setVerseText] = useState('')
   const [saved, setSaved] = useState(false)
   const { title } = recapSummary(recap, lang, bookLabel)
-  const { h, m } = hoursLabel(recap.seconds)
+  const tiles = recapTiles(recap, lang)
 
   useEffect(() => {
     const tv = recap.topVerse
@@ -62,15 +40,6 @@ export default function MonthRecapScreen({ recap, lang, nextBook, bookLabel, onC
     }).catch(() => {})
     return () => { cancelled = true }
   }, [recap.topVerse, lang])
-
-  const tiles = []
-  if (recap.chapters > 0) tiles.push({ key: 'chapters', num: <>{recap.chapters}</>, label: L(recap.chapters === 1 ? 'chaptersOne' : 'chapters') })
-  if (recap.seconds >= 60) tiles.push({ key: 'reading', num: h ? <>{h}<span style={s.tileUnit}>h</span>{String(m).padStart(2, '0')}</> : <>{m}<span style={s.tileUnit}>min</span></>, label: L('reading') })
-  if (recap.weeksMet > 0) tiles.push({ key: 'weeks', accent: true, num: <>{recap.weeksMet}<span style={{ ...s.tileUnit, color: 'rgba(240,102,43,.6)' }}>/{recap.weeksTotal}</span></>, label: L('weeks') })
-  if (recap.highlights > 0) tiles.push({ key: 'highlights', num: <>{recap.highlights}</>, label: L(recap.highlights === 1 ? 'highlightsOne' : 'highlights') })
-  // "Frases do dia escritas" — item extra do quadro 17b, além do mockup
-  // original (ver comentário em monthlyRecapStore.js).
-  if (recap.applicationsWritten > 0) tiles.push({ key: 'applications', num: <>{recap.applicationsWritten}</>, label: L(recap.applicationsWritten === 1 ? 'applicationsOne' : 'applications') })
 
   const topRef = recap.topVerse ? `${bookLabel(recap.topVerse.book, recap.topVerse.bookEn)} ${recap.topVerse.chapter}:${recap.topVerse.verse}` : null
 
@@ -99,7 +68,7 @@ export default function MonthRecapScreen({ recap, lang, nextBook, bookLabel, onC
             <div style={s.grid}>
               {tiles.map(tile => (
                 <div key={tile.key} style={{ ...s.tile, ...(tile.accent ? { background: 'rgba(240,102,43,.16)' } : {}) }}>
-                  <p style={{ ...s.tileNum, ...(tile.accent ? { color: 'var(--bento-accent)' } : {}) }}>{tile.num}</p>
+                  <p style={{ ...s.tileNum, ...(tile.accent ? { color: 'var(--bento-accent)' } : {}) }}>{tile.num}{tile.unit && <span style={{ ...s.tileUnit, ...(tile.accent ? { color: 'rgba(240,102,43,.6)' } : {}) }}>{tile.unit}</span>}{tile.rest}</p>
                   <p style={s.tileLabel}>{tile.label}</p>
                 </div>
               ))}

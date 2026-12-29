@@ -9,30 +9,54 @@ import { t } from '../../i18n'
 import FolhaDeConfirmacao from '../FolhaDeConfirmacao'
 import FolhaMetaDoGrupo from './FolhaMetaDoGrupo'
 import GrupoLeituraPorDia from './GrupoLeituraPorDia'
+import VoltarAoMeuPlano from './VoltarAoMeuPlano'
 import { e, Esqueleto } from './estilos'
 import { getGroupReadingGoal, setGroupReadingGoal, clearGroupReadingGoal } from '../../groups/groupGoalStore'
 import { groupGoalScopeText, groupGoalDates, groupChaptersPerDay, groupScheduleLine, groupOwnProgress } from '../../groups/groupGoalMath'
+import { goalOver, goalAllRead } from '../../groups/groupReadingChoiceMath'
+import { dateKey } from '../../utils/dateKey'
 
 const realApi = { get: getGroupReadingGoal, set: setGroupReadingGoal, clear: clearGroupReadingGoal }
 
-export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, blocks, schedule = null, readingWithThisGroup = false, onReadTogether, onChanged, groupProgress = null, onMarkRead, onUnmarkRead, planDays = null, planReadingDone = false, onOpenBible, dayApi, joinedKey = null, api = realApi }) {
+export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, blocks, schedule = null, readingWithThisGroup = false, onReadTogether, onChanged, groupProgress = null, onMarkRead, onUnmarkRead, planDays = null, planReadingDone = false, onOpenBible, dayApi, joinedKey = null, startNew = false, onLeaveReading, api = realApi }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   // undefined enquanto carrega; null sem meta.
   const [goal, setGoal] = useState(undefined)
+  // Não deu para saber se há desafio: nunca vira "Definir desafio" — salvar
+  // por cima de um que existe zera o progresso de todos.
+  const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState(false)
+  // Vindo de "Definir o próximo desafio": o formulário abre direto.
+  const [starting, setStarting] = useState(startNew)
   const [removing, setRemoving] = useState(false)
 
   async function reload() {
-    try { setGoal(await api.get(groupId)) } catch (err) { console.error('[grupo] meta', err); setGoal(null) }
+    setFailed(false)
+    try { setGoal(await api.get(groupId)) } catch (err) { console.error('[grupo] meta', err); setFailed(true) }
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { reload() }, [groupId])
+  useEffect(() => { setGoal(undefined); reload() }, [groupId])
 
+  if (failed) {
+    return (
+      <section style={e.card} role="alert" data-meta-do-grupo="erro">
+        <p style={e.empty}>{G('loadFailed')}</p>
+        <button type="button" style={{ ...e.small, marginTop: 12 }} onClick={() => { setGoal(undefined); reload() }}>{t('community.retry', undefined, lang)}</button>
+      </section>
+    )
+  }
   if (goal === undefined) return <Esqueleto heights={[150]} />
 
   const perDay = goal ? groupChaptersPerDay(goal, chapterCounts) : null
   // O quanto da leitura do grupo a pessoa já leu (progresso próprio, 0121).
   const own = goal && groupProgress ? groupOwnProgress(goal, groupProgress, chapterCounts) : null
+  // Acabou: quem modera define o próximo, em branco. Acabou ou já leu tudo:
+  // não há mais o que pôr no plano.
+  const over = goalOver(goal, dateKey())
+  const finished = over || goalAllRead(goal, groupProgress, chapterCounts)
+  const isNew = !goal || over
+  const formOpen = editing || (starting && isModerator && isNew)
+  const closeForm = () => { setEditing(false); setStarting(false) }
   return (
     <>
       <section style={goal ? e.sandCard : e.card} data-meta-do-grupo={goal ? goal.scope : 'nenhuma'}>
@@ -47,7 +71,8 @@ export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, b
             {own && <p style={s.status} data-meu-progresso={own.done}>{G('ownProgress', { done: own.done.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR'), total: own.total.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR'), percent: own.percent })}</p>}
             {readingWithThisGroup && schedule && <p style={{ ...s.status, ...(schedule.status === 'ended' ? s.statusLate : null) }} data-cronograma={schedule.status}>{groupScheduleLine(schedule, lang)}</p>}
             <p style={s.meta} data-moderador-ve>{G('moderatorSees')}</p>
-            {!readingWithThisGroup && (onReadTogether
+            {finished && <VoltarAoMeuPlano lang={lang} reading={readingWithThisGroup} onLeave={onLeaveReading} textStyle={{ ...s.meta, marginTop: 10 }} buttonStyle={{ ...e.small, marginTop: 10, background: 'var(--bento-ink)', color: '#fff' }} />}
+            {!readingWithThisGroup && !finished && (onReadTogether
               ? <button type="button" style={{ ...e.small, marginTop: 12, background: 'var(--bento-ink)', color: '#fff' }} onClick={() => onReadTogether(goal)} data-ler-com-o-grupo>{G('readTogether')}</button>
               : <p style={s.meta}>{G('howToFollow')}</p>)}
           </>
@@ -56,7 +81,7 @@ export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, b
         )}
         {isModerator && (
           <div style={s.actions}>
-            <button type="button" style={e.small} onClick={() => setEditing(true)} data-acao="definir-meta">{G(goal ? 'edit' : 'set')}</button>
+            <button type="button" style={e.small} onClick={() => setEditing(true)} data-acao="definir-meta">{over ? t('community.challengeSetNext', undefined, lang) : G(goal ? 'edit' : 'set')}</button>
             {goal && <button type="button" style={e.textBtn} onClick={() => setRemoving(true)} data-acao="tirar-meta">{G('remove')}</button>}
           </div>
         )}
@@ -68,11 +93,11 @@ export default function GrupoMeta({ lang, groupId, isModerator, chapterCounts, b
           readingWithThisGroup={readingWithThisGroup} joinedKey={joinedKey} onOpenBible={onOpenBible} {...(dayApi ? { api: dayApi } : {})}
         />
       )}
-      {editing && (
+      {formOpen && (
         <FolhaMetaDoGrupo
-          lang={lang} blocks={blocks} chapterCounts={chapterCounts} initial={goal}
-          onClose={() => setEditing(false)}
-          onSave={async form => { await api.set(groupId, form); setEditing(false); await reload(); onChanged?.() }}
+          lang={lang} blocks={blocks} chapterCounts={chapterCounts} initial={isNew ? null : goal} endedStartKey={over ? goal.startKey : null}
+          onClose={closeForm}
+          onSave={async form => { await api.set(groupId, form); closeForm(); await reload(); onChanged?.() }}
         />
       )}
       {removing && (

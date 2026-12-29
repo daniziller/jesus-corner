@@ -2,7 +2,8 @@
 // passagem, nunca apaga o que já estava guardado (src/passos/reflexaoMath.js).
 // node scripts/test-reflexao-do-dia.mjs
 import { readFileSync } from 'node:fs'
-import { combineQaText, mergeDayNote, mergeFreeNote } from '../src/passos/reflexaoMath.js'
+import { combineQaText, mergeDayNote } from '../src/passos/reflexaoMath.js'
+import { juntarTexto } from '../src/notes/notasPendentesMath.js'
 import { reflectionBlocks } from '../src/biblioteca/tiposMath.js'
 let failures = 0
 function check(label, got, want) {
@@ -28,12 +29,14 @@ check('nota livre antiga, já guardada, fica no começo', mergeDayNote('Escrevi 
 check('primeira resposta do dia', mergeDayNote('', {}, [{ question: 'E agora?', answer: ' Sigo. ' }]), { text: 'E agora?\nSigo.', written: { 'E agora?': 'Sigo.' } })
 check('um pedaço no meio de outra resposta não é confundido com o bloco', mergeDayNote('P?\nVejo Q?\nsim e não', { 'Q?': 'sim' }, [{ question: 'Q?', answer: 'talvez' }]).text, 'P?\nVejo Q?\nsim e não\n\nQ?\ntalvez')
 
-check('folha livre: a nota que a pessoa está editando é trocada', mergeFreeNote('Oi', 'Oi', 'Oi, Deus'), 'Oi, Deus')
-check('folha livre: nota que chegou depois não se perde', [mergeFreeNote('De manhã', null, 'De tarde'), mergeFreeNote('De manhã', '', 'De tarde')], ['De manhã\n\nDe tarde', 'De manhã\n\nDe tarde'])
-check('folha livre: sem escrever nada, fica o que está guardado', [mergeFreeNote('De manhã', '', ''), mergeFreeNote('De manhã', null, '')], ['De manhã', 'De manhã'])
+check('folha livre: a nota que a pessoa está editando é trocada', juntarTexto('Oi', ['Oi'], 'Oi, Deus'), 'Oi, Deus')
+check('folha livre: nota que chegou depois não se perde', [juntarTexto('De manhã', [], 'De tarde'), juntarTexto('De manhã', [''], 'De tarde')], ['De manhã\n\nDe tarde', 'De manhã\n\nDe tarde'])
+check('folha livre: sem escrever nada, fica o que está guardado', [juntarTexto('De manhã', [''], ''), juntarTexto('De manhã', [], '')], ['De manhã', 'De manhã'])
 
 const tela = src('src/screens/ReflectionScreen.jsx')
-check('a tela grava pela soma, na mesma vez da fila', [/updateNote\(/.test(tela), /mergeDayNote\(/.test(tela), /mergeFreeNote\(/.test(tela)], [true, true, true])
+// A gravação passou para a cópia pendente (notes/notasPendentesStore.js), que
+// soma na vez da fila; a tela só escreve por ela, nunca por cima da nota.
+check('a tela grava pela soma, na mesma vez da fila', [/useGravaNota\(\)/.test(tela), /kind: 'day'/.test(tela), /saveNote\(/.test(tela), /withRowLock\([\s\S]*?applyChanges\(/.test(src('src/notes/notasPendentesStore.js'))], [true, true, false, true])
 
 console.log(failures === 0 ? '\nTudo certo.' : `\n${failures} falha(s).`)
 if (failures) process.exit(1)

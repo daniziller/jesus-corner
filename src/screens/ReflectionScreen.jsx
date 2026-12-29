@@ -19,11 +19,14 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { getReflectionMethod } from '../reflection/reflectionMethodStore'
 import { fetchReflectionQuestionPair } from '../aiChat/reflectionQuestionsStore'
-import { getNotes, saveNote, updateNote, noteTextOf } from '../notes/notesStore'
+import { noteTextOf } from '../notes/noteKeys'
+import { loadNotesWithPending, pendingEntry } from '../notes/notasPendentesStore'
+import { useGravaNota, useTextoDaNota } from '../notes/useGravaNota'
+import { withTimeout } from '../audio/playbackWatch'
 import { getHighlights } from '../highlights/highlightsStore'
 import { fetchBookText } from '../bible-text/bibleTextStore'
 import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
-import { getPinnedApplicationPhrase, setPinnedApplicationPhrase, dailyApplicationKeyFor } from '../reflection/applicationPhraseStore'
+import { getPinnedApplicationPhrase, pinPhraseWhenPossible, dailyApplicationKeyFor } from '../reflection/applicationPhraseStore'
 import { dateKey } from '../utils/dateKey'
 import { logSessionSeconds } from '../metrics/sessionDurationStore'
 import { useStepTimer } from '../timer/useStepTimer'
@@ -31,8 +34,8 @@ import { usePlanTotalToday } from '../timer/usePlanTotalToday'
 import { useStepClockInPlan } from '../timer/useStepClockInPlan'
 import { resolveMinutes, stepName } from '../meuPlano/meuPlanoMath'
 import { bookNameFor } from '../utils/progress'
-import { dayBarSegments, dayBarAria, stepSubtitle } from '../passos/passosMath'
-import { reflectionQuestions, reflectionView, reflectionFinishLabel, passageCard, mergeDayNote, mergeFreeNote, withStudyQuestion } from '../passos/reflexaoMath'
+import { dayBarSegments, dayBarAria, stepSubtitle, resumeStep } from '../passos/passosMath'
+import { reflectionQuestions, reflectionView, reflectionFinishLabel, passageCard, withStudyQuestion } from '../passos/reflexaoMath'
 import { chaptersStudiedToday } from '../original/chapterStudyToday'
 import { fetchChapterStudy } from '../original/originalStore'
 import { bookIndexFor } from '../original/originalMath'
@@ -73,7 +76,9 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   const hasChapter = !!lastReadChapterInfo?.book
   const chapterLabel = hasChapter ? `${bookNameFor(lastReadChapterInfo.book, lang)} ${verseSpan(lastReadChapterInfo.chStart, lastReadChapterInfo.chEnd)}` : ''
 
-  const { running, elapsedSeconds: elapsed, start, toggle: toggleRunning, pause, computeElapsed } = useStepTimer()
+  // Reaberta no mesmo dia, continua do tempo já feito (resumeStep).
+  const [resumed] = useState(() => resumeStep(session.todayRoutine, 'reflection'))
+  const { running, elapsedSeconds: elapsed, start, toggle: toggleRunning, pause, computeElapsed } = useStepTimer({ initialSeconds: resumed.elapsed })
   const planPriorSeconds = usePlanTotalToday()
   const planSeconds = planPriorSeconds + elapsed
   // Dentro do plano guiado, o relógio da Reflexão anda junto com o do
@@ -123,18 +128,15 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [email, withQuestions, lastReadChapterInfo?.book, lastReadChapterInfo?.chStart, lastReadChapterInfo?.chEnd])
 
-  const noteKey = `reflection:${dateKey()}`
+  // O dia em que a tela abriu: passar da meia-noite escrevendo não leva o
+  // texto para o dia seguinte (o App remonta a tela no dia novo).
+  const [noteKey] = useState(() => `reflection:${dateKey()}`)
 
-  // Só grava o que a pessoa mexeu NESTA visita: as respostas das perguntas
-  // geradas não voltam da nota ao reabrir a tela (as perguntas são outras),
-  // e gravar um campo intocado vazio apagaria a nota do dia da Biblioteca.
-  const qaTouchedRef = useRef(false)
-  const q3TouchedRef = useRef(false)
-  // O que esta visita já gravou na nota do dia ({ pergunta: resposta }) e as
-  // perguntas trocadas, cuja resposta sai dela: a gravação soma ao que já
-  // estava guardado e só mexe nisso (ver mergeDayNote).
-  const writtenRef = useRef({})
-  const droppedRef = useRef([])
+  // Tudo o que se escreve aqui se grava sozinho e fica no aparelho até a
+  // conta confirmar (ver notes/useGravaNota.js). Cada gravação soma ao que
+  // já estava guardado e só mexe no que ESTA visita escreveu: refletir duas
+  // vezes no mesmo dia, ou trocar de trecho, deixa as duas.
+  const grava = useGravaNota()
 
   // ── As duas perguntas geradas ───────────────────────────────────────
   const [questions, setQuestions] = useState(null)
@@ -161,10 +163,8 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     if (!withQuestions || !hasChapter) return undefined
     // O trecho mudou (a pessoa voltou e leu outro): as perguntas do trecho
     // anterior saem, e só a resposta do trecho atual vale.
-    // O que já foi respondido sobre o anterior fica guardado antes de sair.
+    // O que já foi respondido sobre o anterior continua guardado na nota.
     let cancelled = false
-    saveNoteText()
-    qaTouchedRef.current = false
     setQ1Text('')
     setQ2Text('')
     setQuestionsError('')
@@ -190,14 +190,10 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   }, [withQuestions, hasChapter, lastReadChapterInfo?.book, lastReadChapterInfo?.chStart, lastReadChapterInfo?.chEnd])
 
   // ── A pergunta fixa — sempre a mesma, vira a frase de aplicação ─────
-  const applicationPhraseKey = dailyApplicationKeyFor()
-  const [q3Text, setQ3Text] = useState('')
+  const [applicationPhraseKey] = useState(() => dailyApplicationKeyFor())
+  const phrase = useTextoDaNota(grava, applicationPhraseKey)
+  const q3Text = phrase.text
   const [pendingPin, setPendingPin] = useState(null)
-  useEffect(() => {
-    if (!email) return
-    getNotes(email).then(map => { if (!q3TouchedRef.current) setQ3Text(noteTextOf(map[applicationPhraseKey])) }).catch(() => {})
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email])
 
   // ── Uma pergunta por vez (S4) ───────────────────────────────────────
   const list = reflectionQuestions(questions, L('question3Fixed'), fromStudyIndex)
@@ -208,8 +204,8 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   const view = reflectionView({ questions: list, current, answers, todaysSteps: session.todaysSteps, dayEntry: session.todayRoutine, lang })
 
   function setAnswer(text) {
-    if (list[view.index].fixed) { q3TouchedRef.current = true; setQ3Text(text); return }
-    qaTouchedRef.current = true
+    if (list[view.index].fixed) { phrase.write(text); return }
+    grava.change(noteKey, { kind: 'day', blocks: [{ question: questions[view.index], known: [], text }] })
     if (view.index === 0) setQ1Text(text)
     else setQ2Text(text)
   }
@@ -223,10 +219,9 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     setQuestionsError('')
     try {
       const pair = await fetchPair()
-      droppedRef.current = [...droppedRef.current, questions[idx]]
+      if (answers[idx].trim()) grava.change(noteKey, { kind: 'day', blocks: [{ question: questions[idx], known: [answers[idx]], text: '' }] })
       setQuestions(prev => prev.map((q, i) => (i === idx ? (pair[idx] ?? pair[0]) : q)))
       if (idx === fromStudyIndex) setFromStudyIndex(-1)
-      qaTouchedRef.current = true
       if (idx === 0) setQ1Text('')
       else setQ2Text('')
     } catch (err) {
@@ -235,66 +230,9 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     setSwapping(false)
   }
 
-  // Grava o texto cru na Biblioteca — a nota do dia (as perguntas geradas
-  // respondidas, ou a folha livre) e a frase de aplicação de hoje. Sem
-  // mexer na frase fixada no Início (ver finishQuestions).
-  // Quem reflete de novo no mesmo dia soma à nota: o que já estava guardado
-  // não sai (mergeDayNote/mergeFreeNote). Sem perguntas na tela, não há
-  // resposta a gravar.
-  // `keepExisting` (livre: rede de segurança de Voltar/Terminar o dia)
-  // nunca grava texto VAZIO — saveNote apaga a chave quando o texto é
-  // vazio (varredura 2026-10-25: reabrir a Reflexão depois de um reload e
-  // tocar Voltar apagava a nota do dia da Biblioteca). O "Salvar"
-  // explícito da folha livre continua podendo limpar de propósito.
-  async function saveNoteText({ keepExisting = false } = {}) {
-    try {
-      if (withQuestions) {
-        if (qaTouchedRef.current && questions) await saveDayAnswers()
-        if (q3TouchedRef.current) await saveNote(email, applicationPhraseKey, q3Text)
-      } else {
-        if (!keepExisting || freeText.trim()) {
-          let saved = freeText
-          await updateNote(email, noteKey, stored => { saved = mergeFreeNote(stored, freeKnownRef.current, freeText); return saved })
-          // A folha passa a mostrar a nota inteira (com o que já havia nela).
-          if (saved !== freeText) setFreeText(cur => (cur.startsWith(freeText) ? saved + cur.slice(freeText.length) : `${saved}\n${cur}`))
-          freeKnownRef.current = saved
-        }
-      }
-    } catch (err) {
-      console.error('Failed to persist reflection note', err)
-    }
-  }
-
-  async function saveDayAnswers() {
-    const entries = [
-      ...droppedRef.current.filter(q => !questions.includes(q)).map(question => ({ question, answer: '' })),
-      ...questions.map((question, i) => ({ question, answer: i === 0 ? q1Text : i === 1 ? q2Text : '' })),
-    ]
-    const before = writtenRef.current
-    try {
-      await updateNote(email, noteKey, saved => {
-        const merged = mergeDayNote(saved, writtenRef.current, entries)
-        writtenRef.current = merged.written
-        return merged.text
-      })
-    } catch (err) {
-      // Não gravou: a próxima vez tenta de novo.
-      writtenRef.current = before
-      throw err
-    }
-  }
-
-  // Com perguntas, o texto é salvo ao pausar e ao avançar (S4).
-  const wasRunningRef = useRef(false)
-  useEffect(() => {
-    if (withQuestions && wasRunningRef.current && !running) saveNoteText()
-    wasRunningRef.current = running
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running])
-
   const bodyRef = useRef(null)
   function goToQuestion(idx) {
-    saveNoteText()
+    grava.flush()
     setCurrent(idx)
     bodyRef.current?.scrollTo?.(0, 0)
   }
@@ -304,7 +242,7 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     setPendingPin(null)
     if (!accept || !text) return
     try {
-      await setPinnedApplicationPhrase(email, text)
+      await withTimeout(pinPhraseWhenPossible(text), 4000)
       // Bug real (2026-09-14, "salvei a aplicação do dia, mas não trocou")
       // — sem isto a Home nunca sabia que a frase fixada mudou.
       onApplicationChanged?.()
@@ -312,31 +250,19 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   }
 
   // ── Livre (37b) ─────────────────────────────────────────────────────
-  const [freeText, setFreeText] = useState('')
-  const [saveState, setSaveState] = useState('idle') // 'idle' | 'saving' | 'saved'
-  // Se a pessoa começou a digitar antes da nota do dia chegar (rede lenta),
-  // não troca o que ela escreveu: junta a nota já salva na frente — senão
-  // "Terminar o dia" gravaria só o texto novo por cima da nota anterior.
-  const freeTouchedRef = useRef(false)
-  // A nota guardada que a folha já mostra (null = ainda não chegou).
-  const freeKnownRef = useRef(null)
+  const free = useTextoDaNota(grava, noteKey)
+  // O que já estava guardado. Sem conexão, o que ficou só no aparelho.
   useEffect(() => {
-    if (!email || effectiveMethod !== 'free') return
-    getNotes(email).then(map => {
-      const saved = noteTextOf(map[noteKey])
-      freeKnownRef.current = saved
-      setFreeText(cur => (!freeTouchedRef.current ? saved : (saved && !cur.includes(saved) ? `${saved}\n${cur}` : cur)))
-    }).catch(() => {})
+    let cancelled = false
+    loadNotesWithPending().then(notes => key => notes[key], () => pendingEntry).then(entryOf => {
+      if (cancelled) return
+      const [savedPhrase, savedNote] = [entryOf(applicationPhraseKey), entryOf(noteKey)]
+      if (savedPhrase || !phrase.touchedRef.current) phrase.loaded(noteTextOf(savedPhrase))
+      if (effectiveMethod === 'free' && (savedNote || !free.touchedRef.current)) free.loaded(noteTextOf(savedNote))
+    })
+    return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [email, effectiveMethod])
-  function handleFreeChange(text) { freeTouchedRef.current = true; setFreeText(text) }
-  // Botão "Salvar" explícito da folha livre.
-  async function persistAnswers() {
-    setSaveState('saving')
-    await saveNoteText()
-    setSaveState('saved')
-    setTimeout(() => setSaveState('idle'), 1800)
-  }
 
   // finishingRef: o save é assíncrono e os botões continuavam ativos —
   // dois toques gravavam os segundos 2x e fechavam o passo 2x
@@ -351,12 +277,14 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     doneRef.current = true
     pause()
     try {
-      await saveNoteText({ keepExisting: true })
+      // O texto já está no aparelho: sem conexão, o passo se conclui e ele
+      // vai para a conta depois.
+      const saving = grava.flush()
       const logged = logSessionSeconds('reflection', elapsed).catch(err => console.error('Failed to log reflection session seconds', err))
       // Fora do plano guiado, "Dia concluído" abre na hora e lê as sessões
-      // do dia uma vez só — espera a gravação (no máximo 2 s, offline) para
-      // os minutos da Reflexão não faltarem lá.
-      if (!guided) await Promise.race([logged, new Promise(r => setTimeout(r, 2000))])
+      // do dia uma vez só — espera as gravações (no máximo 2 s, offline) para
+      // os minutos da Reflexão e a frase de hoje não faltarem lá.
+      await Promise.race([Promise.all([saving, guided ? null : logged]), new Promise(r => setTimeout(r, 2000))])
       onReflectionCompleted?.()
     } catch (err) {
       doneRef.current = false
@@ -374,14 +302,17 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   const checkingPinRef = useRef(false)
   async function finishQuestions() {
     if (checkingPinRef.current || finishingRef.current || doneRef.current) return
-    if (q3Text.trim() && q3TouchedRef.current) {
+    if (q3Text.trim() && phrase.touchedRef.current) {
       checkingPinRef.current = true
       try {
-        const currentPinned = await getPinnedApplicationPhrase(email)
-        if (!currentPinned) { await setPinnedApplicationPhrase(email, q3Text); onApplicationChanged?.() }
-        else if (currentPinned !== q3Text) { saveNoteText(); setPendingPin(q3Text); return }
+        const currentPinned = await withTimeout(getPinnedApplicationPhrase(email), 4000)
+        if (!currentPinned) { await withTimeout(pinPhraseWhenPossible(q3Text, { ifEmpty: true }), 4000); onApplicationChanged?.() }
+        else if (currentPinned !== q3Text) { grava.flush(); setPendingPin(q3Text); return }
       } catch (err) {
         console.error('Failed to persist application phrase', err)
+        // Sem conexão não dá para saber se já há outra fixada: ao enviar,
+        // esta só entra se não houver.
+        pinPhraseWhenPossible(q3Text, { ifEmpty: true }).catch(() => {})
       } finally {
         checkingPinRef.current = false
       }
@@ -402,10 +333,9 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   useEffect(() => { onTimerRunningChange?.(running) }, [running]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sair sem terminar o dia (Voltar) também não pode perder o que foi
-  // escrito — mesma rede de segurança de finishDay, sem esperar a volta
-  // do servidor antes de navegar (saveNoteText roda em paralelo).
+  // escrito — envia sem esperar a volta do servidor antes de navegar.
   function handleBack() {
-    saveNoteText({ keepExisting: true })
+    grava.flush()
     // onExitGuided só zera o fluxo, não navega — a seta parecia morta no
     // 1º toque em modo guiado (varredura 2026-10-25).
     if (guided) onExitGuided?.()
@@ -415,6 +345,8 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   // O teclado passa por cima da página: o fundo da tela sobe com ele, e o
   // rodapé e o campo ficam à vista.
   const keyboardInset = useKeyboardInset()
+
+  const saveLabel = grava.state === 'idle' ? '' : t(`salvarTx.${grava.state}`, undefined, lang)
 
   if (withQuestions) {
     const card = passageCard(passage ?? {}, lang)
@@ -460,6 +392,7 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
             </>
           )}
 
+          <p style={styles.saveLine} role="status" aria-live="polite">{saveLabel}</p>
           <p style={styles.privacyLine}>{P('privacyReflection')}</p>
         </div>
 
@@ -514,13 +447,14 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
           <textarea
             style={styles.freeWriteTextarea}
             placeholder={L('freeWritePlaceholder')}
-            value={freeText}
-            onChange={e => handleFreeChange(e.target.value)}
+            value={free.text}
+            onChange={e => free.write(e.target.value)}
           />
           <div style={styles.saveRow}>
-            <button type="button" style={{ ...styles.saveBtn, ...(saveState === 'saved' ? styles.saveBtnSaved : {}) }} onClick={persistAnswers} disabled={saveState === 'saving'}>
-              {saveState === 'saved' && <AppIcon name="Check" size={13} strokeWidth={3} color="var(--bento-ink)" />}
-              <span>{saveState === 'saved' ? L('savedAnswersBtn') : saveState === 'saving' ? t('groups.loading', undefined, lang) : L('saveAnswersBtn')}</span>
+            <p style={styles.saveNotice} role="status" aria-live="polite">{grava.state === 'kept' || grava.state === 'error' ? saveLabel : ''}</p>
+            <button type="button" style={{ ...styles.saveBtn, ...(grava.state === 'saved' ? styles.saveBtnSaved : {}) }} onClick={() => grava.flush({ show: true })} disabled={grava.state === 'saving'}>
+              {grava.state === 'saved' && <AppIcon name="Check" size={13} strokeWidth={3} color="var(--bento-ink)" />}
+              <span>{grava.state === 'saved' || grava.state === 'saving' ? saveLabel : L('saveAnswersBtn')}</span>
             </button>
           </div>
         </div>
@@ -566,7 +500,9 @@ const styles = {
   body: { flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '14px 20px 4px', display: 'flex', flexDirection: 'column', gap: 10 },
   optionalTag: { fontFamily: FONT, fontSize: 11.5, fontWeight: 600, color: 'var(--bento-t4)', margin: 0 },
 
-  saveRow: { display: 'flex', justifyContent: 'flex-end', marginTop: 10 },
+  saveRow: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 10 },
+  saveNotice: { flex: 1, fontFamily: FONT, fontSize: 11.5, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-t2)', margin: 0 },
+  saveLine: { flexShrink: 0, minHeight: 16, fontFamily: FONT, fontSize: 11.5, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-t2)', margin: '0 2px', textAlign: 'center' },
   saveBtn: { height: 36, padding: '0 16px', borderRadius: 12, border: 'none', background: 'var(--bento-line)', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: 'var(--bento-t2)' },
   saveBtnSaved: { background: 'var(--bento-accent)', color: 'var(--bento-ink)' },
 

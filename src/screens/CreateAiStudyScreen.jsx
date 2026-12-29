@@ -15,6 +15,8 @@
 // (groupGoalMath.js), definida no painel do moderador ou em Desafio.
 import { useState, useEffect, useRef } from 'react'
 import { t } from '../i18n'
+import { studyErrorText } from '../studies/studyErrors'
+import EstudoEsperando from '../components/estudos/EstudoEsperando'
 import AppIcon from '../icons/AppIcon'
 import { buildBookPlan, allBooksFlat } from '../themePlans/bookPlan'
 import { CREATE_STUDY_DURATION_CHIPS, DEFAULT_STUDY_DAYS } from '../studies/studyDurationOptions'
@@ -37,7 +39,7 @@ function getSpeechRecognition() {
   return typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null
 }
 
-export default function CreateAiStudyScreen({ session, quota, initialText = '', onBack, onGeneratePersonal }) {
+export default function CreateAiStudyScreen({ session, quota, initialText = '', waitingStudy = null, onOpenWaiting, onBack, onGeneratePersonal }) {
   const lang = session.lang
   const L = (k, vars) => t(`createStudy.${k}`, vars, lang)
 
@@ -108,11 +110,7 @@ export default function CreateAiStudyScreen({ session, quota, initialText = '', 
       await onGeneratePersonal?.({ scope: trimmed, format, days, publicToBank })
     } catch (err) {
       console.error('Failed to generate study', err)
-      setError(
-        err.message === 'ai_budget_reached' ? t('aiChat.budgetReached') : err.message === 'subscription_required' ? L('errorSubscription')
-        : err.message === 'plan_limit_reached' ? L('errorLimit')
-        : L('errorGeneric')
-      )
+      setError(studyErrorText(err, lang))
     } finally {
       setGenerating(false)
     }
@@ -131,6 +129,7 @@ export default function CreateAiStudyScreen({ session, quota, initialText = '', 
       </div>
 
       <div style={s.body}>
+        <EstudoEsperando lang={lang} waiting={waitingStudy} onOpen={onOpenWaiting} />
         {/* Cartão do limite (41b, primeiro do corpo) — quadrado com o teto
             + a frase por extenso ("Este é o terceiro de setembro..."). */}
         <div style={s.limitCard}>
@@ -234,7 +233,7 @@ export default function CreateAiStudyScreen({ session, quota, initialText = '', 
               <p style={s.rowSub}>{L('publicToggleSub')}</p>
             </div>
             <button
-              role="switch" aria-checked={publicToBank}
+              role="switch" aria-checked={publicToBank} aria-label={L('publicToggleTitle')}
               onClick={() => setPublicToBank(v => !v)}
               style={{ ...s.switch, background: publicToBank ? 'var(--bento-accent)' : 'var(--bento-line)', justifyContent: publicToBank ? 'flex-end' : 'flex-start' }}
             >

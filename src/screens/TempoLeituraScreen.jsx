@@ -37,8 +37,8 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   const groupMinutes = groupGoal && !noDays ? planPace({ cap: minutes, completedSet, books: planBooks ?? null, groupGoal, weeklyDays: days, readingDoneToday: session.readingDoneToday })?.average ?? null : null
   const proj = useMemo(
-    () => computeProjection({ completedSet, readingMinutesPerDay: minutes, weeklyDays, lang, books: planBooks ?? null, readingDoneToday: session.readingDoneToday, groupGoal }),
-    [groupGoal, completedSet, minutes, weeklyDays, lang, planBooks, session.readingDoneToday, session.readingWpm],
+    () => computeProjection({ completedSet, readingMinutesPerDay: minutes, weeklyDays, lang, books: planBooks ?? null, start: session.planStart, readingDoneToday: session.readingDoneToday, groupGoal }),
+    [groupGoal, completedSet, minutes, weeklyDays, lang, planBooks, session.planStart?.book, session.planStart?.chapter, session.readingDoneToday, session.readingWpm],
   )
   const finished = proj.chaptersRemaining === 0
 

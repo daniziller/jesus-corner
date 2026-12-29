@@ -103,14 +103,23 @@ export default function BuscaScreen({
 
   // O índice do texto (um por versão, guardado em memória depois da
   // primeira vez) começa a carregar ao abrir a tela, antes da primeira
-  // tecla. null = carregando; [] = não deu para carregar.
+  // tecla. null = carregando; false = não deu para carregar (a tela avisa:
+  // é diferente de não haver versículo com a palavra).
   const [entries, setEntries] = useState(null)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let cancelled = false
     setEntries(null)
-    loadSearchIndex(lang).then(data => { if (!cancelled) setEntries(data) }).catch(() => { if (!cancelled) setEntries([]) })
+    loadSearchIndex(lang).then(data => { if (!cancelled) setEntries(data) }).catch(() => { if (!cancelled) setEntries(false) })
     return () => { cancelled = true }
-  }, [lang])
+  }, [lang, attempt])
+  const versesFailed = entries === false
+  useEffect(() => {
+    if (!versesFailed) return undefined
+    const again = () => setAttempt(n => n + 1)
+    window.addEventListener('online', again)
+    return () => window.removeEventListener('online', again)
+  }, [versesFailed])
   // As notas e marcações da própria pessoa, uma vez.
   const [mine, setMine] = useState(EMPTY_NOTES)
   useEffect(() => {
@@ -159,7 +168,7 @@ export default function BuscaScreen({
   const idle = !term || (!matcher && !interpretation)
   // Nada encontrado: há o que procurar, o índice já chegou, e não há nem
   // referência nem resultado nenhum.
-  const nothing = !!matcher && !loadingVerses && !anyResult && !primary
+  const nothing = !!matcher && !loadingVerses && !versesFailed && !anyResult && !primary
 
   // Versículos: os quatro primeiros em "Tudo"; todos, em páginas de 30, no
   // filtro "Versículos" — a página seguinte entra quando o fim da lista
@@ -234,7 +243,7 @@ export default function BuscaScreen({
     )
   }
   const countAt = n => <span style={s.count}>{n}</span>
-  const empty = nothing || (anyResult && counts.all === 0)
+  const empty = nothing || (anyResult && counts.all === 0 && !versesFailed)
     ? emptyMessage(query, findBibleVersion(versionId)?.short ?? '', anyResult ? testament : 'all', lang)
     : null
 
@@ -350,6 +359,14 @@ export default function BuscaScreen({
               </div>
             )}
 
+            {matcher && versesFailed && (
+              <div style={s.empty} role="status">
+                <p style={s.emptyTitle}>{K('versesFailedTitle')}</p>
+                <p style={s.emptySub}>{K('versesFailedText')}</p>
+                <button type="button" style={s.retry} onClick={() => setAttempt(n => n + 1)}>{K('retry')}</button>
+              </div>
+            )}
+
             {show('books') && found.books.length > 0 && (
               <>
                 <GrupoRotulo right={countAt(found.books.length)}>{K('booksLabel')}</GrupoRotulo>
@@ -459,6 +476,7 @@ const s = {
   testamentOn: { background: 'var(--bento-line)', color: 'var(--bento-ink)', fontWeight: 800 },
   empty: { borderRadius: 24, background: 'var(--bento-card)', padding: '18px 18px 17px', flexShrink: 0 },
   emptyTitle: { fontFamily: FONT, fontSize: 13.5, fontWeight: 700, lineHeight: 1.25, color: 'var(--bento-ink)', margin: '0 0 4px' },
+  retry: { height: 40, marginTop: 12, padding: '0 18px', borderRadius: 14, border: 'none', background: 'var(--bento-line)', fontFamily: FONT, fontSize: 12.5, fontWeight: 800, lineHeight: 1, color: 'var(--bento-ink)', cursor: 'pointer' },
   emptySub: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t3)', margin: 0 },
   verses: { borderRadius: 24, background: 'var(--bento-card)', padding: '4px 18px 0', flexShrink: 0 },
   verse: { width: '100%', display: 'block', padding: '12px 0', border: 'none', background: 'none', textAlign: 'left', cursor: 'pointer' },

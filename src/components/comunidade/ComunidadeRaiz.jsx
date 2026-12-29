@@ -20,7 +20,7 @@ const FRIEND_TONES = ['var(--bento-accent)', 'var(--bento-sand)', 'var(--bento-m
 
 export default function ComunidadeRaiz({
   session, authUser, avatarUrl, onAvatarChange, photoApi,
-  loaded, groups, memberCounts, goalLabels = {}, messagesSummary, messages, planInvites, groupInvites, friendRequests, moderation, friends,
+  loaded, loadFailed = false, onRetry, groups, memberCounts, goalLabels = {}, messagesSummary, messages, planInvites, groupInvites, friendRequests, moderation, friends,
   onOpenModeration, onOpenMessages, onOpenProfile, onOpenGroup, onOpenFriends, onCreateGroup, onJoinWithCode, onAnswer,
 }) {
   const { lang } = session
@@ -61,7 +61,15 @@ export default function ComunidadeRaiz({
       </header>
 
       <div style={wide ? s.bodyWide : s.body}>
-        {!loaded && <Skeleton />}
+        {!loaded && !loadFailed && <Skeleton />}
+        {/* Sem a lista, nem "primeira vez" nem grupos: a tela diz que não
+            conseguiu carregar e deixa tentar de novo. */}
+        {!loaded && loadFailed && (
+          <section style={s.hero} role="alert" data-comunidade="raiz-erro">
+            <p style={s.heroText}>{L('listLoadError')}</p>
+            <button type="button" style={{ ...s.newsBtn, height: 52, borderRadius: 17, fontSize: 14.5 }} onClick={onRetry}>{L('retry')}</button>
+          </section>
+        )}
 
         {loaded && !empty && (
           <CartaoDePerfil

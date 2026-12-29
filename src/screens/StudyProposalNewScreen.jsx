@@ -16,6 +16,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
+import { useConfirmacao } from '../components/FolhaDeConfirmacao'
+import { studyErrorText } from '../studies/studyErrors'
 import { fetchChapterStudy, fetchOriginalBook, fetchLexicon } from '../original/originalStore'
 import { bookIndexFor, languagePrefix, glossLabel } from '../original/originalMath'
 import { passageWord, passageReadings } from '../studies/studySummaryMath'
@@ -25,11 +27,12 @@ import ChapterStudySheet from './ChapterStudySheet'
 
 const FONT = 'var(--font-bento)'
 
-export default function StudyProposalNewScreen({ session, plan, mode = 'generate', hasPremium = false, onUpgrade, onBack, onRefazer, onSwapDay, onSaveForLater, onStart }) {
+export default function StudyProposalNewScreen({ session, plan, mode = 'generate', hasPremium = false, quota = null, onUpgrade, onBack, onDiscard = null, onRefazer, onSwapDay, onSaveForLater, onStart }) {
   const lang = session.lang
   const L = (k, vars) => t(`studyProposal.${k}`, vars, lang)
   const [swappingIndex, setSwappingIndex] = useState(null)
   const [refazing, setRefazing] = useState(false)
+  const [perguntar, folha] = useConfirmacao(lang)
   const [starting, setStarting] = useState(false)
   const [savingForLater, setSavingForLater] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -60,7 +63,7 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
       await onSwapDay?.(index)
     } catch (err) {
       console.error('Failed to swap study day', err)
-      setActionError(L('actionError'))
+      setActionError(err.message === 'ai_budget_reached' || err.message === 'subscription_required' ? studyErrorText(err, lang) : L('actionError'))
     } finally {
       setSwappingIndex(null)
     }
@@ -68,15 +71,33 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
 
   async function handleRefazer() {
     if (!canRegenerate || refazing) return
-    setRefazing(true)
     setActionError('')
+    // Outra proposta gasta mais um estudo do mês: diz antes. Conta da
+    // equipe (`quota` nulo) não tem limite.
+    if (quota?.exhausted) { setActionError(L('refazerNoQuota', { max: quota.max })); return }
+    const ok = await perguntar({
+      title: L('refazerAskTitle'), confirmLabel: L('refazerBtn'),
+      text: quota ? L('refazerAskText', { max: quota.max, left: quota.remaining - 1 }) : L('refazerAskTextFree'),
+    })
+    if (!ok) return
+    setRefazing(true)
     try {
       await onRefazer?.()
     } catch (err) {
       console.error('Failed to redo study proposal', err)
-      setActionError(L('actionError'))
+      setActionError(studyErrorText(err, lang))
     } finally {
       setRefazing(false)
+    }
+  }
+
+  async function handleDiscard() {
+    if (!(await perguntar({ title: L('discardAskTitle'), text: L('discardAskText'), confirmLabel: L('discardBtn') }))) return
+    try {
+      await onDiscard()
+    } catch (err) {
+      console.error('Failed to discard study proposal', err)
+      setActionError(L('actionError'))
     }
   }
 
@@ -129,12 +150,12 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
         <div style={s.darkCard}>
           <div style={s.darkLabelRow}>
             <span style={s.diamond} />
-            <p style={s.darkLabel}>{L('metaLabel', { kind: kindLabel, n: passages.length, min: totalMinutes })}</p>
+            <p style={s.darkLabel}>{L(passages.length === 1 ? 'metaLabelOne' : 'metaLabel', { kind: kindLabel, n: passages.length, min: totalMinutes })}</p>
           </div>
           <p style={s.planTitle}>{plan.title}</p>
           {plan.overview && <p style={s.planOverview}>{plan.overview}</p>}
         </div>
-        {actionError && <p style={s.errorText}>{actionError}</p>}
+        {actionError && <p style={s.errorText} role="alert">{actionError}</p>}
 
         {passages.map((p, i) => (
           <div key={p.id ?? i} style={s.dayRow}>
@@ -172,6 +193,12 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
             <p style={s.sandText}>{L('meanwhileTextIndependent')}</p>
           </div>
         )}
+        {mode === 'generate' && onDiscard && (
+          <>
+            <p style={s.waitsHint}>{L('waitsHint')}</p>
+            <button type="button" style={s.discardBtn} onClick={handleDiscard}>{L('discardBtn')}</button>
+          </>
+        )}
       </div>
 
       <div style={s.footer}>
@@ -186,6 +213,7 @@ export default function StudyProposalNewScreen({ session, plan, mode = 'generate
           </>
         )}
       </div>
+      {folha}
       {originalOpen && (
         <OriginalWordsSheet
           lang={lang} book={originalOpen.book} chapter={originalOpen.chapter} verses={[originalOpen.verse]}
@@ -259,6 +287,8 @@ function DayExtras({ passage, themeText, lang, L, onOpenWord, onOpenReadings }) 
 }
 
 const s = {
+  waitsHint: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t3)', textAlign: 'center', margin: '6px 12px 0' },
+  discardBtn: { alignSelf: 'center', flexShrink: 0, height: 44, padding: '0 18px', border: 'none', background: 'none', fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-t2)', cursor: 'pointer' },
   screen: { height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bento-bg)' },
   header: { flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 14px' },
   backBtn: { width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none', background: 'var(--bento-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },

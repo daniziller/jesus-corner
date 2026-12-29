@@ -122,6 +122,13 @@ const POLICIES = [
     reason: 'uso mensal da escrita assistida por recurso — 13 meses',
   },
   {
+    table: 'study_drafts',
+    days: 30,
+    // Estudo montado que a pessoa não salvou, não começou nem descartou
+    // (0132). A tela da proposta avisa que ele fica guardado 30 dias.
+    reason: 'propostas de estudo sem decisão — 30 dias',
+  },
+  {
     table: 'friend_email_requests',
     days: 2,
     // Só conta as tentativas de pedido de amizade por e-mail do último dia

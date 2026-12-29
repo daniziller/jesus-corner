@@ -8,7 +8,8 @@ import { useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import WeekPickerSheet from '../components/WeekPickerSheet'
-import { weekRangeLabel, chaptersRangeLabel, weekGoalView } from '../recap/weeklySummaryMath'
+import { weekRangeLabel, chaptersRangeLabel, weekGoalView, SUMMARY_STEPS } from '../recap/weeklySummaryMath'
+import { shownMinutes } from '../metrics/sessionDurationMath'
 import { WEEKDAY_ABBR3, WEEKDAY_FULL } from '../routine/weeklyDaysMath'
 
 const FONT = 'var(--font-bento)'
@@ -66,7 +67,9 @@ export default function WeeklySummaryNumbersScreen({ session, weeklyDays, summar
     ? L('streakLine', { met: current.weeksMetStreak.met, of: current.weeksMetStreak.of })
     : ''
 
-  const totalStepSeconds = (current.stepSeconds.prayer ?? 0) + (current.stepSeconds.reading ?? 0) + (current.stepSeconds.reflection ?? 0)
+  // Sem estudo na semana, a linha dele não aparece (nem todo mundo estuda).
+  const steps = SUMMARY_STEPS.filter(step => step !== 'study' || current.stepSeconds.study > 0)
+  const totalStepSeconds = steps.reduce((sum, step) => sum + (current.stepSeconds[step] ?? 0), 0)
   const stepPct = (seconds) => totalStepSeconds > 0 ? Math.round((seconds / totalStepSeconds) * 100) : 0
   const chaptersLabel = chaptersRangeLabel(current.chapters, lang)
 
@@ -94,11 +97,11 @@ export default function WeeklySummaryNumbersScreen({ session, weeklyDays, summar
         <div style={s.darkCard}>
           <div style={s.darkHeadRow}>
             <p style={s.darkLabel}>{L('goalLabel')}</p>
-            <span style={s.markedTag}>{L('daysMarkedTag', { n: week.marked.length })}</span>
+            <span style={s.markedTag}>{L(week.marked.length === 1 ? 'daysMarkedTagOne' : 'daysMarkedTag', { n: week.marked.length })}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, margin: '0 0 16px' }}>
             <p style={s.bigNumber}>{L('metOfTotal', { met: week.count, total: week.goal })}</p>
-            <p style={s.bigNumberSub}>{L('daysMetSuffix')}</p>
+            <p style={s.bigNumberSub}>{L(week.goal === 1 ? 'daysMetSuffixOne' : 'daysMetSuffix')}</p>
           </div>
           <div style={{ display: 'flex', gap: 8, margin: '0 0 14px' }}>
             {week.marked.map(({ done, index }) => (
@@ -133,13 +136,13 @@ export default function WeeklySummaryNumbersScreen({ session, weeklyDays, summar
         <div style={s.card}>
           <div style={s.cardHeadRow}>
             <p style={s.cardLabel}>{L('timePerStepLabel')}</p>
-            <span style={s.cardHeadValue}>{L('totalTimeLabel', { min: fmtMin(totalStepSeconds) })}</span>
+            <span style={s.cardHeadValue}>{L('totalTimeLabel', { min: shownMinutes(current.stepSeconds) })}</span>
           </div>
-          {['prayer', 'reading', 'reflection'].map(step => (
+          {steps.map(step => (
             <div key={step} style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '0 0 10px' }}>
               <span style={s.stepName}>{L(`step_${step}`)}</span>
-              <div style={s.barTrack}><div style={{ ...s.barFill, width: `${stepPct(current.stepSeconds[step])}%` }} /></div>
-              <span style={s.stepValue}>{L('minutesValue', { n: fmtMin(current.stepSeconds[step]) })}</span>
+              <div style={s.barTrack}><div style={{ ...s.barFill, width: `${stepPct(current.stepSeconds[step] ?? 0)}%` }} /></div>
+              <span style={s.stepValue}>{L('minutesValue', { n: fmtMin(current.stepSeconds[step] ?? 0) })}</span>
             </div>
           ))}
         </div>

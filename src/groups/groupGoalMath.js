@@ -237,12 +237,16 @@ export function groupQueueOutdated(goal, customOrder) {
 // início, o limite de "no máximo um ano atrás" não vale — senão, depois de
 // um ano, dar mais prazo ou pôr um livro exigia mudar o início, o que
 // começa uma rodada nova e zera todo mundo (migration 0125).
-export function validateGroupGoalForm({ scope, books, startKey, endKey, today = new Date(), keptStartKey = null }) {
+// `endedStartKey`: o início do desafio que já acabou, quando se define o
+// próximo. Para o banco, o mesmo início é a mesma rodada: o grupo não era
+// avisado e já amanhecia devendo capítulos. Por isso não vale repetir.
+export function validateGroupGoalForm({ scope, books, startKey, endKey, today = new Date(), keptStartKey = null, endedStartKey = null }) {
   if (!GROUP_GOAL_SCOPES.includes(scope)) return 'scope'
   if (scope === 'books' && (!Array.isArray(books) || books.length === 0)) return 'books'
   const start = parseGoalDateKey(startKey)
   const end = parseGoalDateKey(endKey)
   if (!start || !end) return 'dates'
+  if (endedStartKey && startKey === endedStartKey) return 'sameRound'
   if (daysBetween(start, end) <= 0) return 'endBeforeStart'
   if (daysBetween(start, end) > GROUP_GOAL_MAX_DAYS) return 'tooLong'
   if (startKey !== keptStartKey && daysBetween(start, today) > GROUP_GOAL_MAX_BACKDATE_DAYS) return 'startTooOld'

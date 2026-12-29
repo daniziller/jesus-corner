@@ -194,7 +194,7 @@ export default function StudyProposalScreen({ session, plan, onBack, onRefazer, 
         <div style={s.darkCard}>
           <div style={s.darkLabelRow}>
             <span style={s.diamond} />
-            <p style={s.darkLabel}>{L('metaLabel', { kind: kindLabel, n: texts.length, min: totalMinutes })}</p>
+            <p style={s.darkLabel}>{L(texts.length === 1 ? 'metaLabelOne' : 'metaLabel', { kind: kindLabel, n: texts.length, min: totalMinutes })}</p>
           </div>
           <p style={s.planTitle}>{currentPlan.title}</p>
           {currentPlan.overview && <p style={s.planOverview}>{currentPlan.overview}</p>}

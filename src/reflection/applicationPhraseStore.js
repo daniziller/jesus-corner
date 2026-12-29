@@ -9,6 +9,7 @@
 //   confirma que quer trocar (ver ReflectionScreen.jsx) — a primeira frase
 //   de todas fixa sozinha, sem perguntar, já que não tem o que comparar.
 import { getNotes, saveNote, noteTextOf, noteSessionTitleOf, noteReminderRequestedOf, parseNoteKey } from '../notes/notesStore'
+import { keepNote, sendNote } from '../notes/notasPendentesStore'
 import { dateKey } from '../utils/dateKey'
 
 export const PINNED_APPLICATION_KEY = 'application:pinned'
@@ -24,6 +25,14 @@ export async function getPinnedApplicationPhrase(email) {
 
 export function setPinnedApplicationPhrase(email, text) {
   return saveNote(email, PINNED_APPLICATION_KEY, text)
+}
+
+// Fixa a frase mesmo sem conexão: fica no aparelho e vai depois. `ifEmpty`:
+// só se ainda não houver nenhuma fixada (a primeira de todas fixa sozinha).
+export function pinPhraseWhenPossible(text, { ifEmpty = false } = {}) {
+  const now = new Date().toISOString()
+  keepNote(PINNED_APPLICATION_KEY, { visit: 'fixar', kind: 'set', at: now, when: now, text, ifEmpty })
+  return sendNote(PINNED_APPLICATION_KEY)
 }
 
 // A frase fixada + de qual dia do histórico ela veio, para o cartão da frase

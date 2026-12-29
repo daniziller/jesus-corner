@@ -3,6 +3,9 @@
 // Testamento, ou livros escolhidos) e de quando a quando. As regras (o que
 // falta preencher, capítulos por dia) são de groupGoalMath.js; o banco
 // confere de novo (set_group_reading_goal, migration 0117).
+//
+// `initial`: o desafio que está sendo mudado. `endedStartKey`: o início do
+// que já acabou, quando se define o próximo (formulário em branco).
 import { useState } from 'react'
 import FolhaInferior from '../FolhaInferior'
 import { t } from '../../i18n'
@@ -10,7 +13,7 @@ import { GROUP_GOAL_SCOPES, validateGroupGoalForm, defaultGroupGoalForm, groupCh
 
 const FONT = 'var(--font-bento)'
 
-export default function FolhaMetaDoGrupo({ lang, blocks, chapterCounts, initial = null, onClose, onSave }) {
+export default function FolhaMetaDoGrupo({ lang, blocks, chapterCounts, initial = null, endedStartKey = null, onClose, onSave }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   const [form, setForm] = useState(() => (initial ? { scope: initial.scope, books: [...(initial.books ?? [])], startKey: initial.startKey, endKey: initial.endKey } : defaultGroupGoalForm()))
   const [busy, setBusy] = useState(false)
@@ -18,11 +21,11 @@ export default function FolhaMetaDoGrupo({ lang, blocks, chapterCounts, initial 
   const set = patch => { setForm(f => ({ ...f, ...patch })); setError(null) }
   const toggle = book => set({ books: form.books.includes(book) ? form.books.filter(b => b !== book) : [...form.books, book] })
   const keptStartKey = initial?.startKey ?? null
-  const perDay = validateGroupGoalForm({ ...form, keptStartKey }) ? null : groupChaptersPerDay(form, chapterCounts)
+  const perDay = validateGroupGoalForm({ ...form, keptStartKey, endedStartKey }) ? null : groupChaptersPerDay(form, chapterCounts)
 
   async function submit(ev) {
     ev.preventDefault()
-    const problem = validateGroupGoalForm({ ...form, keptStartKey })
+    const problem = validateGroupGoalForm({ ...form, keptStartKey, endedStartKey })
     if (problem) { setError(G(`err_${problem}`)); return }
     setBusy(true)
     try {
@@ -87,6 +90,7 @@ export default function FolhaMetaDoGrupo({ lang, blocks, chapterCounts, initial 
         {initial?.startKey && form.startKey && form.startKey !== initial.startKey && (
           <p style={{ ...s.hint, color: 'var(--bento-ink)', fontWeight: 700 }} role="status" data-aviso="rodada-nova">{G('formNewRound')}</p>
         )}
+        {endedStartKey && <p style={s.hint} data-aviso="desafio-novo">{G('formAfterEnded')}</p>}
 
         {error && <p style={s.error} role="alert">{error}</p>}
         <button type="submit" style={{ ...s.primary, ...(busy ? { opacity: 0.5 } : null) }} disabled={busy}>{busy ? G('formSaving') : G('formSave')}</button>

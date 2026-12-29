@@ -133,7 +133,7 @@ export function planButton(kind, lang = 'pt', todayTime = false) {
 
 // Título: a leitura de hoje ("Gênesis 42" — depois de feita, o que foi
 // lido); em dia de estudo, o nome do estudo; sem leitura nem estudo hoje,
-// o nome do primeiro passo.
+// o nome do primeiro passo por fazer.
 export function planTitle(kind, state, ctx, lang = 'pt') {
   if (kind === 'rest') return tx(lang, 'restTitle')
   if (kind === 'noPlan') return tx(lang, 'noPlanTitle')
@@ -141,7 +141,7 @@ export function planTitle(kind, state, ctx, lang = 'pt') {
   const reading = state.steps.find(s => s.key === 'reading')
   if (reading) return (reading.status === 'done' ? ctx.readingDonePassage : ctx.readingPassage) || stepName('reading', lang)
   if (state.steps.some(s => s.key === 'study')) return ctx.study?.title || stepName('study', lang)
-  return stepName(state.steps[0].key, lang)
+  return stepName((state.steps.find(s => s.status !== 'done') ?? state.steps[0]).key, lang)
 }
 
 // A linha solta abaixo do título: "Volta quinta." no descanso (o próximo

@@ -149,25 +149,50 @@ export function splitQa(text) {
   })
 }
 
+// Os planos que percorrem livros inteiros: o da Bíblia (em qualquer ordem, e
+// com o grupo) e o cronológico. Num plano por tema a leitura é de trechos.
+const BOOK_PLANS = ['fixed', 'chrono']
+
 // A reflexão do dia e a do livro numa só (pedido dela, 2026-12-29): quem
-// chegou ao fim de um livro no plano da Bíblia e ainda tem a Reflexão de
-// hoje por fazer faz as duas na página do fim do livro. Devolve
-// { book, blockId, sessionId } da reflexão do livro, ou null (nada a juntar).
-// `current`: onde o plano está ({ session, block, finished } de
-// findPlanSession) — com a Bíblia toda lida ele fica parado na última
-// reflexão, já feita, e aí não há o que juntar.
-export function mergedBookReflection({ current, planKind, hasNoPlan = false, todaysSteps, todayRoutine }) {
-  const s = current?.session
-  if (hasNoPlan || planKind !== 'fixed' || s?.type !== 'reflection' || current.finished || s.status === 'done') return null
+// terminou um livro na leitura de hoje e ainda tem a Reflexão de hoje por
+// fazer faz as duas na página do fim do livro. Devolve
+// { book, blockId, passage } da reflexão do livro, ou null (nada a juntar).
+// `finished`: o livro que a leitura de hoje terminou (bookFinishedToday).
+export function mergedBookReflection({ finished, planKind, hasNoPlan = false, todaysSteps, todayRoutine }) {
+  const s = finished?.session
+  if (hasNoPlan || !BOOK_PLANS.includes(planKind) || s?.type !== 'reflection' || s.status === 'done') return null
   if (!(todaysSteps ?? []).includes('reflection') || todayRoutine?.reflection) return null
-  return { book: s.book, blockId: current.block.id, passage: s }
+  return { book: s.book, blockId: finished.block.id, passage: s }
 }
 
-// Lendo com o grupo, um dia pode passar por mais de um livro, e a reflexão de
-// livro que ficou para trás não volta depois: a que se junta com a de hoje é
-// a do último livro que a leitura de HOJE terminou (`planRead`: os capítulos
-// lidos hoje no plano). `ordered`: a fila (orderedPlanSessions). Devolve
-// { session, block, finished } para mergedBookReflection, ou null.
+// A reflexão que espera pela pessoa, para a linha discreta do Meu Plano: a do
+// livro MAIS RECENTE que ela terminou pelo plano e ainda não refletiu. Não
+// ocupa dia nenhum nem é cobrada. Sai do que cada dia guardou como leitura do
+// plano (planRead), então livro marcado à mão não entra — e dias de antes
+// desse registro também não. Um livro foi terminado pelo plano no dia em que
+// o plano leu o capítulo que o fecha: o último ou, com o ponto de partida no
+// meio dele, o de antes do ponto (a leitura volta ao começo no fim da fila).
+// `reflectionOf(book)`: { session, block } da reflexão do livro.
+// Devolve { book, blockId, passage } ou null.
+export function pendingBookReflection({ dailyRoutine, completedSet, start = null, planKind, hasNoPlan = false, reflectionOf }) {
+  if (hasNoPlan || !BOOK_PLANS.includes(planKind)) return null
+  for (const day of Object.keys(dailyRoutine ?? {}).sort().reverse()) {
+    const read = dailyRoutine[day]?.planRead
+    if (!Array.isArray(read)) continue
+    const book = read.map(k => ({ name: k.slice(0, k.lastIndexOf(':')), chapter: Number(k.slice(k.lastIndexOf(':') + 1)) }))
+      .filter(({ name, chapter }) => chapter === bookInfo(name)?.capitulos || (start?.book === name && chapter === start.chapter - 1))
+      .map(e => e.name).filter(name => bookFinished(name, completedSet)).pop()
+    if (!book) continue
+    const entry = completedSet.has(`${book}:reflection`) ? null : reflectionOf(book)
+    return entry ? { book, blockId: entry.block.id, passage: entry.session } : null
+  }
+  return null
+}
+
+// O último livro que a leitura de HOJE terminou (`planRead`: os capítulos
+// lidos hoje no plano) — um dia pode passar por mais de um. `ordered`: a fila
+// (orderedPlanSessions). Devolve { session, block, finished } da reflexão do
+// livro para mergedBookReflection, ou null.
 export function bookFinishedToday(ordered, planRead) {
   const books = new Set((planRead ?? []).map(k => k.slice(0, k.lastIndexOf(':'))))
   const unread = new Set(ordered.filter(e => e.session.type !== 'reflection' && e.session.status !== 'done').map(e => e.session.book))

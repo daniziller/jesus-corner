@@ -20,8 +20,9 @@
 // de tela cheia.
 import { useEffect, useMemo, useState } from 'react'
 import { useIsWide } from '../utils/useIsDesktop'
+import EstudoEsperando from '../components/estudos/EstudoEsperando'
 import AppIcon from '../icons/AppIcon'
-import { totalsByStep } from '../metrics/sessionDurationMath'
+import { totalsByStep, withStudyRows, shownMinutes } from '../metrics/sessionDurationMath'
 import { t as translate } from '../i18n'
 import { getPinnedApplicationEntry } from '../reflection/applicationPhraseStore'
 import { getShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
@@ -37,6 +38,8 @@ import { getReflectionMethod } from '../reflection/reflectionMethodStore'
 import { computeMeuPlano, resolveMinutes, tomorrowCard } from '../meuPlano/meuPlanoMath'
 import { loadActiveStudy } from '../meuPlano/activeStudy'
 import CartaoPlano from '../components/hoje/CartaoPlano'
+import PlanoTerminado from '../components/plano/PlanoTerminado'
+import { modulesFor } from '../plan/planEndMath'
 import CartaoTrilha from '../components/hoje/CartaoTrilha'
 import ParaHoje from '../components/hoje/ParaHoje'
 import CartaoFrase from '../components/hoje/CartaoFrase'
@@ -86,10 +89,10 @@ function weekdayIndexMonday(date) {
 
 export default function HomeScreen({
   session, authUser, completedSet, stepMinutes,
-  onNavigate, onReadToday, onOpenProfile, onOpenGroupReading, onOpenGroupActivities, challengeInvite = null,
+  onNavigate, onReadToday, onLeaveGroupReading, onOpenProfile, onOpenGroupReading, onOpenGroupActivities, challengeInvite = null,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
   applicationRefreshKey, todayKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
-  bell = null, primeirosPassos = null,
+  bell = null, primeirosPassos = null, waitingStudy = null, onOpenWaiting,
   active = true, pedidosApi = realPedidosApi,
 }) {
   const {
@@ -177,12 +180,14 @@ export default function HomeScreen({
 
   async function handleMarkChallengeDone() {
     if (!groupChallenge || groupChallenge.doneToday) return
+    setMarkFailed(false)
     setGroupChallenge(c => ({ ...c, doneToday: true }))
     try {
       await markGroupChallengeDayDone(groupChallenge.id, groupChallenge.dayIndex)
     } catch (err) {
       console.error('Failed to mark challenge day done', err)
       setGroupChallenge(c => (c ? { ...c, doneToday: false } : c))
+      setMarkFailed(true)
     }
   }
 
@@ -296,7 +301,8 @@ export default function HomeScreen({
   // aparece — pedido dela, 2026-12-15. Ver buildFreePlanCard em hojeMath.js.
   const freePlan = !session.hasPremium
   const cardModules = useMemo(() => (freePlan ? ['reading'] : routineModules), [freePlan, routineModules])
-  const todayModules = cardModules
+  // Plano terminado: hoje não há leitura a pedir (planEndMath.js).
+  const todayModules = useMemo(() => modulesFor(cardModules, session.readingOver), [cardModules, session.readingOver])
   const planState = useMemo(
     () => (stepDays ? computeMeuPlano({ routineModules: todayModules, stepDays, minutes: todayMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx, hasActiveStudy: !!activeStudyId }) : null),
     [todayModules, stepDays, todayMinutes, planDayEntry, todayWeekdayIdx, activeStudyId],
@@ -316,11 +322,11 @@ export default function HomeScreen({
   // O que o plano considera lido (sem o que ele ainda vai reler).
   const planSet = session.planCompletedSet ?? completedSet
   const freeGoalLine = useMemo(() => {
-    if (!freePlan || hasNoPlan || !stepDays) return ''
+    if (!freePlan || hasNoPlan || !stepDays || session.planFinished) return ''
     if (readingGoal) return goalHomeLine(goalProgress({ goal: readingGoal, minutes: planMinutes.reading, weeklyDays: stepDays.reading, completedSet: planSet, books: session.planBooks ?? null }), lang)
-    const { finishDateLabel } = computeProjection({ completedSet: planSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks ?? null, readingDoneToday: session.readingDoneToday })
+    const { finishDateLabel } = computeProjection({ completedSet: planSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks ?? null, start: session.planStart, readingDoneToday: session.readingDoneToday })
     return finishDateLabel ? translate('hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
-  }, [freePlan, hasNoPlan, stepDays, readingGoal, planSet, planMinutes.reading, session.planBooks, session.readingDoneToday, lang])
+  }, [freePlan, hasNoPlan, stepDays, readingGoal, planSet, planMinutes.reading, session.planBooks, session.planStart?.book, session.planStart?.chapter, session.planFinished, session.readingDoneToday, lang])
   const pauseToday = freePlan && readingGoal ? pauseOn(readingGoal.pauses) : null
   // Só o que falta ler do trecho (readingTimes.js) — o par dos minutos.
   const todayReadingTitle = session.todayReadingTitle ?? ''
@@ -348,7 +354,7 @@ export default function HomeScreen({
       // dão dias menores que o tamanho da sessão).
       readingMinutes: session.todayReadingMinutes ?? null,
     },
-    nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: cardModules, stepDays, minutes: planMinutes, todayIdx: todayWeekdayIdx })?.weekdayIdx ?? null) : null,
+    nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: modulesFor(cardModules, session.readingOver, 'tomorrow'), stepDays, minutes: planMinutes, todayIdx: todayWeekdayIdx })?.weekdayIdx ?? null) : null,
     lang,
   })
   // O botão do cartão: 'start' é a MESMA função do botão do Meu Plano
@@ -398,11 +404,16 @@ export default function HomeScreen({
     getGroupActivities(null, todayKeyStr).then(list => { if (alive) setActivities(list ?? []) }).catch(err => console.error('[hoje] desafios do grupo', err))
     return () => { alive = false }
   }, [active, inGroups, todayKeyStr, session.accountVersion])
+  // A marca que não foi gravada volta atrás; sem o aviso, parecia que o
+  // toque não tinha funcionado.
+  const [markFailed, setMarkFailed] = useState(false)
   async function markActivity(id) {
+    setMarkFailed(false)
     setActivities(list => withMark(list, id, todayKeyStr, true))
     try { await markGroupActivity(id, true, todayKeyStr) } catch (err) {
       console.error('[hoje] marcar desafio', err)
       setActivities(list => withMark(list, id, todayKeyStr, false))
+      setMarkFailed(true)
     }
   }
 
@@ -483,9 +494,9 @@ export default function HomeScreen({
   // sessões que a carga da gamificação já trouxe — nenhuma leitura a mais.
   const totalSeconds = useMemo(() => {
     if (!gami) return null
-    const byStep = totalsByStep(gami.stats.sessionRows ?? [])
-    return byStep.prayer + byStep.reading + byStep.reflection
-  }, [gami])
+    // Com o tempo de estudo, que fica no dia: o mesmo total das Métricas.
+    return shownMinutes(totalsByStep(withStudyRows(gami.stats.sessionRows, dailyRoutine))) * 60
+  }, [gami, dailyRoutine])
 
   const blocoBiblia = (
     // Bloco 1 — SUA CAMINHADA (handoff-hoje-50 §3): o cartão da Bíblia
@@ -512,6 +523,7 @@ export default function HomeScreen({
   const challengeMark = challengeOnToday({ plan: session.groupToday, schedule: session.groupSchedule, groupName: session.groupPlanGoal ? session.groupChallengeName : '', lang })
   const blocoPlano = (
     <>
+      <EstudoEsperando lang={lang} waiting={waitingStudy} onOpen={onOpenWaiting} />
       {challengeInvite && (
         <section style={styles.invite} aria-label={challengeInvite.label} data-convite="desafio">
           <p style={styles.inviteLabel}><AppIcon name="Award" size={13} strokeWidth={2.4} color="var(--bento-sand-ink)" />{challengeInvite.label}</p>
@@ -523,13 +535,18 @@ export default function HomeScreen({
           </div>
         </section>
       )}
-      <CartaoPlano
+      <PlanoTerminado
+        end={session.planEnd} group={session.planEndGroup} wholeBible={!session.planBooks} hasPremium={session.hasPremium}
+        lang={lang} onNavigate={onNavigate} onLeaveGroup={onLeaveGroupReading}
+      />
+      {/* Só havia a leitura no dia, e o plano terminou: o cartão acima basta. */}
+      {todayModules.length > 0 || cardModules.length === 0 ? <CartaoPlano
         wide={wide} card={planCard}
         challenge={challengeMark && {
           ...challengeMark, action: translate(challengeMark.behind ? 'groupGoal.homeBehindAction' : 'groupGoal.homeTodayAction', undefined, lang),
           onOpen: challengeMark.behind ? () => onNavigate?.('adjustPlan') : onOpenGroupReading,
         }}
-        onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} />
+        onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} /> : null}
     </>
   )
   // Bloco 3 — SUA TRILHA, com esqueleto enquanto a carga não vem. A trilha
@@ -556,7 +573,10 @@ export default function HomeScreen({
   )
   // Bloco 4 — PARA HOJE (handoff-hoje-50 §6).
   const blocoParaHoje = paraHoje.length > 0 && (
-    <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
+    <div>
+      <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
+      {markFailed && <p style={styles.markFailed} role="alert">{translate('groupActivities.markFailed', undefined, lang)}</p>}
+    </div>
   )
   const blocoFrase = phrase && <CartaoFrase phrase={phrase} wide={wide} onOpen={() => onNavigate?.('applicationPhrases')} />
   // Teste grátis de 3 dias (TrialBanner): só enquanto vale.
@@ -659,6 +679,7 @@ function recapPeriodLabel(summary, lang) {
 const FONT = 'var(--font-bento)'
 const styles = {
   // O convite para o desafio de leitura do grupo.
+  markFailed: { fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-now-text)', margin: '8px 4px 0' },
   invite: { flexShrink: 0, borderRadius: 24, background: 'var(--bento-sand)', padding: '16px 18px' },
   inviteLabel: { display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-bento)', fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--bento-sand-ink)', margin: 0 },
   inviteTitle: { fontFamily: 'var(--font-bento)', fontSize: 19, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-.5px', color: 'var(--bento-sand-ink-strong)', margin: '8px 0 0' },

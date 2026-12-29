@@ -20,6 +20,7 @@ import { computeWeekRows, daysWithSomething, countDaysWithSomething, paceSentenc
 import { BIBLE_CHAPTERS, bookInfo } from '../data/gamificationBlocks'
 import { blockName } from '../biblia/bibliaMath'
 import { bookNameFor } from '../utils/progress'
+import { modulesFor } from '../plan/planEndMath'
 
 const FONT = 'var(--font-bento)'
 
@@ -61,12 +62,13 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
       minutes: pace ? { ...minutes, reading: pace.average } : minutes,
       todayMinutes: minutesForToday(minutes, session),
       nextReading: hasNoPlan ? null : session.nextReadingMinutes ?? null,
+      readingOver: session.readingOver ?? null,
     }) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stepDays, routineModules, minutes, pace, session.todayReadingMinutes, session.nextReadingMinutes, hasNoPlan, dailyRoutine, lang],
+    [stepDays, routineModules, minutes, pace, session.todayReadingMinutes, session.nextReadingMinutes, session.readingOver, hasNoPlan, dailyRoutine, lang],
   )
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
-  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday, groupGoal }) : null
+  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, start: session.planStart, readingDoneToday: session.readingDoneToday, groupGoal }) : null
   // Com meta de leitura, a data é a combinada (e a tela diz se está em dia).
   const goalInfo = goal && !groupGoal && stepDays && !hasNoPlan ? goalProgress({ goal, minutes: minutes.reading, weeklyDays: stepDays.reading, completedSet, books: session.planBooks ?? null }) : null
   const goalDate = goal ? formatGoalDate(parseGoalDateKey(goal.endKey), lang) : ''
@@ -104,7 +106,12 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
           {/* Esqueleto só enquanto os dias carregam; carregados sem projeção
               (sem plano, sem dia de leitura), nada — antes o esqueleto
               pulsava para sempre. Sem dia marcado, diz isso. */}
-          {goalInfo ? (
+          {session.planFinished ? (
+            <>
+              <div style={s.divider} />
+              <p style={s.finish}>{t(session.planBooks ? 'planEnd.planTitle' : 'planEnd.bibleTitle', undefined, lang)}</p>
+            </>
+          ) : goalInfo ? (
             <>
               <div style={s.divider} />
               <p style={s.finish}>{goalInfo.status === 'done' ? goalStatus : P('goalFinish', { date: goalDate })}</p>
@@ -132,7 +139,7 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
         <div style={s.weekCard}>
           <div style={{ ...s.cardHead, marginBottom: 0 }}>
             <p style={s.label}>{P('yourWeek')}</p>
-            <p style={s.planName}>{daysWithSomething(countDaysWithSomething(stepDays, routineModules), lang)}</p>
+            <p style={s.planName}>{daysWithSomething(countDaysWithSomething(stepDays, modulesFor(routineModules, session.readingOver)), lang)}</p>
           </div>
           {rows.length === 0 ? (
             <div className="rb-context-skeleton" style={{ height: 300, borderRadius: 12, background: 'var(--bento-line)', margin: '14px 0' }} />

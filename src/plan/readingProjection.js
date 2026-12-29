@@ -63,9 +63,10 @@ export function countMarkedDays(weeklyDays) {
 // amanhã. (Contar hoje de novo adiantava a data um dia, e ela voltava na
 // manhã seguinte.) Num dia sem ler, a conta recomeça do dia seguinte com o
 // mesmo tanto por ler: a data de término anda junto.
+// `start`: o ponto de partida do plano, se há (remainingReading).
 // `groupGoal`: lendo com o grupo, a data é a do grupo, com os dias que forem
 // (groupPlanMath.js); o que muda é quanto se lê em cada dia.
-export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang = 'pt', from = new Date(), books = null, readingDoneToday = false, groupGoal = null }) {
+export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang = 'pt', from = new Date(), books = null, readingDoneToday = false, groupGoal = null, start: planStart = null }) {
   const daysPerWeek = countMarkedDays(weeklyDays)
   if (!readingMinutesPerDay || readingMinutesPerDay <= 0 || daysPerWeek === 0) {
     return { chaptersRemaining: null, chaptersPerDay: null, monthsRemaining: null, finishDate: null, finishDateLabel: null }
@@ -76,7 +77,7 @@ export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDa
   // quantas sessões faltam — a mesma conta da meta de leitura
   // (readingGoalMath.js). Dividir as palavras pelos minutos dava uma data
   // mais cedo do que a pessoa chega de verdade, e diferente da meta.
-  const left = remainingReading({ minutes: readingMinutesPerDay, completedSet, books })
+  const left = remainingReading({ minutes: readingMinutesPerDay, completedSet, books, start: planStart })
   const chaptersRemaining = left.chapters
   const group = groupGoal ? groupDayPace({ goal: groupGoal, weeklyDays, completedSet, books, today: from, readingDoneToday }) : null
   if (group) {
@@ -92,8 +93,10 @@ export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDa
       byGroup: true,
     }
   }
+  // Tudo lido: não há mais data de término a prometer (antes saía a de hoje).
+  if (left.sessions === 0) return { chaptersRemaining, chaptersPerDay: 0, monthsRemaining: 0, finishDate: null, finishDateLabel: null, finishDayLabel: null }
   const start = new Date(from)
-  if (readingDoneToday && left.sessions > 0) start.setDate(start.getDate() + 1)
+  if (readingDoneToday) start.setDate(start.getDate() + 1)
   const calendarDaysNeeded = daysForReadingDays(left.sessions, weeklyDays, start)
 
   // O último dia de leitura (o dia da próxima leitura conta como o dia 1).
@@ -101,7 +104,7 @@ export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDa
   finishDate.setDate(finishDate.getDate() + Math.max(0, calendarDaysNeeded - 1))
 
   const monthsRemaining = calendarDaysNeeded / 30.44 // média de dias por mês
-  const chaptersPerDay = left.sessions > 0 ? left.chapters / left.sessions : 0
+  const chaptersPerDay = left.chapters / left.sessions
 
   return {
     chaptersRemaining,

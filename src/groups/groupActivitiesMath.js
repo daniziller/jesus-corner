@@ -58,12 +58,24 @@ export function activityVerseRef(activity, lang = 'pt') {
   return `${bookNameFor(activity.book, lang)} ${activity.chapter}:${verses}`
 }
 
+// O texto para a recusa do banco ao sugerir ou publicar um desafio ou um
+// estudo (a mesma chave nas duas telas). Quem está silenciado no grupo
+// precisa saber que não é a conexão.
+export function suggestErrorKey(message) {
+  const msg = String(message ?? '')
+  if (/too_many_pending/.test(msg)) return 'errPending'
+  if (/group_(activities|studies)_full/.test(msg)) return 'errFull'
+  if (/não pode publicar neste grupo/.test(msg)) return 'errSilenced'
+  return 'actionFailed'
+}
+
 // Quando: "Dia 3 de 7 · você fez 2", "Até 12 de janeiro", "Começa em …".
 export function activityWhen(activity, todayKey, lang = 'pt') {
   const L = (k, vars) => tr(lang, `groupActivities.${k}`, vars)
   const st = activityState(activity, todayKey)
   const date = key => dayMonthLong(parseLocalDateKey(key), lang)
-  if (st.status === 'pending') return [L('starts', { date: date(activity.startsOn) }), trN(lang, 'groupActivities.days', activity.days)].join(' · ')
+  // Sugestão que esperou além da data: o banco começa no dia da aprovação.
+  if (st.status === 'pending') return [activity.startsOn < todayKey ? L('startsWhenApproved') : L('starts', { date: date(activity.startsOn) }), trN(lang, 'groupActivities.days', activity.days)].join(' · ')
   if (st.status === 'upcoming') return L('starts', { date: date(activity.startsOn) })
   if (st.status === 'over') {
     const end = L('ended', { date: date(st.endKey) })
