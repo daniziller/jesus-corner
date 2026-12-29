@@ -38,7 +38,9 @@ import Cabecalho from '../components/comunidade/Cabecalho'
 import { apiUrl } from '../lib/apiUrl'
 import { checkoutErrorKey } from '../billing/checkoutErrors'
 
-export default function UpgradeScreen({ session, subscription, onSubscriptionRefreshed, onBack }) {
+// `direct`: vem da tela do fim do teste, que já mostrou as vantagens — vai
+// direto à escolha do pagamento, sem repetir o comparativo.
+export default function UpgradeScreen({ session, subscription, onSubscriptionRefreshed, onBack, direct = false }) {
   const { lang } = session
   const [currency, setCurrency] = useState(() => currencyForCountry(null, lang))
   const currencyTouchedRef = useRef(false)
@@ -268,6 +270,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
           <p style={s.heroSub}>{t('billing.heroSub', undefined, lang)}</p>
         </div>
 
+        {!direct && (<>
         {/* O plano em cada versão: o grátis tem o plano de leitura com meta;
             o Premium, o plano guiado. É a diferença que mais confunde. */}
         <div style={s.card}>
@@ -302,6 +305,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
             </div>
           ))}
         </div>
+        </>)}
 
         {isLifetime && (
           <div style={s.statusCard}>
