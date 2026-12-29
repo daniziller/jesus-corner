@@ -39,6 +39,11 @@ check('grava ao esconder o app e ao voltar a internet', ['visibilitychange', 'pa
 check('sair avisa quando há texto que não chegou à conta', [/hasPendingNotes\(/.test(app), /onLogout=\{requestLogout\}/.test(app)], [true, true])
 check('os avisos existem nos dois idiomas', ['pt', 'en'].flatMap(l => ['saving', 'saved', 'kept', 'error', 'logoutTitle', 'logoutText', 'logoutConfirm'].filter(k => !STRINGS[l].salvarTx?.[k])), [])
 
+// Um set… de estado que já não existia parava a limpeza no meio: rotina, abas e
+// buscas recentes de quem saiu ficavam para a conta seguinte.
+const limpeza = app.slice(app.indexOf('function resetSessionState()'), app.indexOf('function refreshSocialState()'))
+check('sair limpa tudo: cada set… da limpeza existe', [...new Set(limpeza.match(/\bset[A-Z]\w*(?=\()/g))].filter(n => !new RegExp(`(, ${n}\\] =|function ${n}\\(|const ${n} =)`).test(app)), [])
+
 // ── Bíblia em áudio e trava de tela ──
 const audio = src('src/audio/BibleListenProvider.jsx')
 check('o pedido do áudio tem limite de tempo', /withTimeout\(recordedChapterLink\([\s\S]{0,60}?LINK_TIMEOUT_MS\)/.test(audio), true)

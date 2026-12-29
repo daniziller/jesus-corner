@@ -3846,7 +3846,6 @@ export default function App() {
     setMyGroups([])
     setGroupPlans([])
     setPendingGroupPlanInvites([])
-    setGeneratedGroupPlan(null)
     setReaderGroupPlan(null)
     setChapterRoom(null)
     setMonthRecap(null)
