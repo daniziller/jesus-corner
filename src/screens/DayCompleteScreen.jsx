@@ -28,7 +28,7 @@ import { t } from '../i18n'
 
 const FONT = 'var(--font-bento)'
 
-export default function DayCompleteScreen({ session, authUser, completedSet, steps, readingSession, onBack }) {
+export default function DayCompleteScreen({ session, authUser, completedSet, steps, readingSession, readingDone = '', onBack }) {
   const { lang, dailyRoutine, weeklyGoalDays, activeStudyId } = session
   const email = authUser?.email
 
@@ -81,7 +81,7 @@ export default function DayCompleteScreen({ session, authUser, completedSet, ste
   }
 
   const headline = minutesHeadline(daySeconds(seconds), lang)
-  const rows = dayRows({ steps, seconds, reading: readingLabel(readingSession, lang), study, lang })
+  const rows = dayRows({ steps, seconds, reading: readingLabel(readingSession, lang) || readingDone, study, lang })
   const numbers = dayNumbers({ week, book, study: hasStudyStep ? study : null, biblePercent, lang })
   const P = k => t(`passosTx.${k}`, undefined, lang)
   const quote = dayPhrase(phrase)

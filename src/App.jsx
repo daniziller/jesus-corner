@@ -92,9 +92,9 @@ import { isAtLeast } from './utils/age'
 import { getPrayerStats } from './prayer/prayerStatsStore'
 import { readWhenSaved } from './backend/userDataStore'
 import { canRefreshAccount, awayLongEnough } from './backend/refreshMath'
-import { getDailyRoutine, setStepDone, setThemePicks, setStepProgress, setPlanRead, addStudySeconds } from './routine/dailyRoutineStore'
+import { getDailyRoutine, setStepDone, setThemePicks, setStepProgress, setPlanRead, setBookReflectionDay, addStudySeconds } from './routine/dailyRoutineStore'
 import { dayStepsFor, afterReadingPath, historyBackToReading } from './passos/passosDoDiaMath'
-import { planBaseSet, planReadOf, withPlanReadEntry, dayReading, passageUpTo, closesToday, closesReadingDay, keysReadNow, keysMinutes } from './plan/dayReadingMath'
+import { planBaseSet, planReadOf, withPlanReadEntry, dayReading, doneReadingLabel, bookReflectionLabel, bookReflectionDayComplete, withBookReflection, passageUpTo, closesToday, closesReadingDay, keysReadNow, keysMinutes } from './plan/dayReadingMath'
 import { DEFAULT_ROUTINE_MODULES, computeWeekGoalProgress, computeWeeksInGoal, DEFAULT_WEEKLY_GOAL_DAYS } from './routine/routineStreak'
 import { getWeeklyGoalDays } from './routine/weeklyGoalStore'
 import { getRoutineModules, setRoutineModules as persistRoutineModules } from './routine/routineModulesStore'
@@ -2331,7 +2331,8 @@ export default function App() {
   // Todos os capítulos da leitura de hoje já concluídos? (usado pra saber
   // se o passo "Leitura" da rotina guiada pode avançar — marcar 1 de 3
   // capítulos não conta.)
-  function guidedReadingComplete(set) {
+  // `plan`: o que se marcou agora é leitura do plano.
+  function guidedReadingComplete(set, { plan = false } = {}) {
     // Plano por tema com os textos de hoje definidos, ou a parte de hoje do
     // grupo: todos eles lidos.
     const todayKeys = sessionRef.current?.activePlan?.todayKeys
@@ -2344,7 +2345,8 @@ export default function App() {
       })
     }
     const ts = sessionRef.current?.todaySession
-    if (!ts || ts.needsThemePick || ts.chStart == null || ts.type === 'reflection') return true
+    if (!ts || ts.needsThemePick || ts.type !== 'reflection' && ts.chStart == null) return true
+    if (ts.type === 'reflection') return bookReflectionDayComplete(ts, set, plan)
     for (let ch = ts.chStart; ch <= ts.chEnd; ch++) {
       if (!set.has(`${ts.book}:${ch}`)) return false
     }
@@ -4517,6 +4519,13 @@ export default function App() {
     if (done) recordChallengeProgressForKeys(plan ? keys.filter(k => !readToday.includes(k)) : keys)
     const inToday = isTodaysPassage(session)
     if (session.type !== 'reflection' && (!done || plan || inToday)) trackPlanRead(readNow, done)
+    // A leitura do plano hoje era a reflexão do livro: o dia guarda qual.
+    const ts0 = sessionRef.current?.todaySession
+    if (session.type === 'reflection' && (!done || (ts0?.type === 'reflection' && ts0.book === session.book))) {
+      const day = dateKey()
+      setDailyRoutine(prev => ({ ...prev, [day]: withBookReflection(prev[day], session.book, done) }))
+      setBookReflectionDay(session.book, done).catch(err => console.error('Failed to persist the book reflection', err))
+    }
     // Traço de auditoria com data (chapters_read, origem 'sessao') — sem
     // isso "capítulos lidos" em 30 dias/este ano (métricas, 30b) não tem
     // como filtrar por período (completed_keys não guarda quando cada
@@ -4530,7 +4539,7 @@ export default function App() {
       // O tempo gravado é o do trecho de hoje inteiro — o mesmo de fechar
       // capítulo a capítulo (toggleChapter) —, não só o que faltava ler.
       // Terminou por aqui: o tempo é o do que foi lido.
-      const complete = guidedReadingComplete(planNext)
+      const complete = guidedReadingComplete(planNext, { plan })
       const closesDay = closesReadingDay({ complete, stop, inToday, openedOn, today: dateKey() })
       if (closesDay) {
         const ts = sessionRef.current?.todaySession
@@ -4595,14 +4604,15 @@ export default function App() {
       // Um capítulo avulso não fecha a leitura do dia: só o trecho de hoje
       // inteiro lido (decisão dela, 2026-12-19). Fechando capítulo a
       // capítulo, o tempo gravado é o do trecho todo, não o do último.
-      if (guidedReadingComplete(planNext)) {
+      const complete = guidedReadingComplete(planNext, { plan })
+      if (complete) {
         const ts = sessionRef.current?.todaySession
         const parts = sessionRef.current?.todayParts
         markRoutineStep('reading', true, { readingMinutes: parts ? keysMinutes(parts.flatMap(p => p.keys)) : ts && key.startsWith(`${ts.book}:`) ? passageMinutes(ts) : null })
       }
       setLastReadPosition(session.book, chapter)
       setLastReadPositionState({ book: session.book, chapter })
-      if (guidedReadingComplete(planNext) && !keepReading) advanceGuided('reading')
+      if (complete && !keepReading) advanceGuided('reading')
     }
   }
 
@@ -4876,7 +4886,8 @@ export default function App() {
     if (partsLeft?.length) session.todayReadingMinutes = keysMinutes(partsLeft.flatMap(p => p.keys).filter(k => !planCompletedSet.has(k)))
     // O título do trecho de hoje, só com o que falta ler.
     session.todayReadingTitle = session.todaySession && !session.todaySession.needsThemePick && session.todaySession.type !== 'reflection'
-      ? unreadPassageTitle(session.todaySession, planCompletedSet, session.lang) : ''
+      ? unreadPassageTitle(session.todaySession, planCompletedSet, session.lang)
+      : session.todaySession?.type === 'reflection' && !entry?.reading ? bookReflectionLabel(session.todaySession.book, session.lang) : ''
     if (session.todayParts && session.todayReadingTitle) {
       session.todayReadingTitle = (partsLeft?.length ? partsLeft : session.todayParts).map(p => unreadPassageTitle(p.passage, planCompletedSet, session.lang)).join(' · ')
     }
@@ -4887,7 +4898,7 @@ export default function App() {
     // a etapa fica de fora (antes lia e marcava o trecho de amanhã).
     session.readingDoneToday = !!entry?.reading
     // O que foi lido hoje no plano ("Êxodo 37–39"), para o passo já feito.
-    session.readingDonePassage = dayReading(entry, session.lang)?.label ?? ''
+    session.readingDonePassage = doneReadingLabel(entry, session.lang)
     session.readingDayToday = stepDays?.reading?.[(new Date().getDay() + 6) % 7] !== false
     // Plano por tema com vários textos hoje: o mãos-livres lê todos, na
     // ordem, só os capítulos que faltam (antes lia um só e o dia ficava
@@ -5426,6 +5437,7 @@ export default function App() {
           completedSet={completedSet}
           steps={routineCompleteInfo.steps}
           readingSession={dayReading(dailyRoutine[routineCompleteInfo.day], session.lang)}
+          readingDone={doneReadingLabel(dailyRoutine[routineCompleteInfo.day], session.lang)}
           onBack={() => { setRoutineCompleteInfo(null); goToTab('home') }}
         />
       : null,

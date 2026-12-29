@@ -104,6 +104,10 @@ export function unreadPassageTitle(session, completedSet = null, lang = 'pt') {
   return `${name} ${chapterRunsLabel(runs)}`
 }
 
+// A reflexão do fim de um livro: os minutos dela (makeReflection), não o
+// tempo de leitura do plano.
+export const BOOK_REFLECTION_MINUTES = 10
+
 // Os minutos da leitura de HOJE.
 //   dayEntry.planRead — com a leitura de hoje feita (a "sessão de hoje" já
 //     é a de amanhã), os minutos de TUDO o que foi lido: quem continua lendo
@@ -117,6 +121,7 @@ export function todayReadingMinutes({ todaySession = null, dayEntry = null, fall
   const read = dayEntry?.reading ? keysMinutes(planReadOf(dayEntry)) : null
   if (read) return read
   if (dayEntry?.reading && Number.isFinite(dayEntry.readingMinutes) && dayEntry.readingMinutes > 0) return dayEntry.readingMinutes
+  if (!dayEntry?.reading && todaySession?.type === 'reflection') return BOOK_REFLECTION_MINUTES
   return unreadPassageMinutes(todaySession, completedSet) ?? fallback
 }
 

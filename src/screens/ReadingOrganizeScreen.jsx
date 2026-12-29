@@ -107,7 +107,7 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
   const paceSub = inGroup ? L('paceToggleGroupSub')
     : !useLearnedPace ? L('paceToggleOffSub')
     : estimateReadingPace(samplesBefore(paceSessions, dateKey())).isColdStart ? L('paceToggleWaitSub')
-    : !session.readingDoneToday && session.todayReadingTitle && session.todayReadingMinutes ? L('paceToggleOnSub', { block: session.todayReadingTitle, min: session.todayReadingMinutes })
+    : !session.readingDoneToday && session.todayPassage && session.todayReadingTitle && session.todayReadingMinutes ? L('paceToggleOnSub', { block: session.todayReadingTitle, min: session.todayReadingMinutes })
     : L('paceToggleOnDoneSub')
 
   const versionId = getSelectedVersionId(lang)

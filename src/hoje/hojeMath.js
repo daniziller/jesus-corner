@@ -138,7 +138,7 @@ export function planTitle(kind, state, ctx, lang = 'pt') {
   if (kind === 'noPlan') return tx(lang, 'noPlanTitle')
   if (kind === 'error') return tx(lang, 'errorTitle')
   const reading = state.steps.find(s => s.key === 'reading')
-  if (reading) return (reading.status === 'done' ? ctx.readingDonePassage : null) || ctx.readingPassage || stepName('reading', lang)
+  if (reading) return (reading.status === 'done' ? ctx.readingDonePassage : ctx.readingPassage) || stepName('reading', lang)
   if (state.steps.some(s => s.key === 'study')) return ctx.study?.title || stepName('study', lang)
   return stepName(state.steps[0].key, lang)
 }
@@ -157,7 +157,7 @@ export function planLine(kind, nextWeekdayIdx, lang = 'pt') {
 export function planSteps(state, ctx, lang = 'pt') {
   return state.steps.map(step => {
     const done = step.status === 'done'
-    const detailCtx = step.key === 'reading' && done && ctx.readingDonePassage ? { ...ctx, readingPassage: ctx.readingDonePassage } : ctx
+    const detailCtx = step.key === 'reading' && done ? { ...ctx, readingPassage: ctx.readingDonePassage ?? '' } : ctx
     const name = stepName(step.key, lang)
     return {
       key: step.key, name, done,

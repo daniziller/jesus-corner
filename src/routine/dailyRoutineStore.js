@@ -4,7 +4,7 @@
 // backend (ver src/backend/userDataStore.js).
 import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
 import { dateKey } from '../utils/dateKey'
-import { withPlanReadEntry } from '../plan/dayReadingMath'
+import { withPlanReadEntry, withBookReflection } from '../plan/dayReadingMath'
 
 export async function getDailyRoutine() {
   const row = await fetchRow()
@@ -52,6 +52,18 @@ export function setPlanRead(keys, done = true) {
     const current = row?.daily_routine ?? {}
     const key = dateKey()
     const next = { ...current, [key]: withPlanReadEntry(current[key], keys, done) }
+    const updated = await updateRow({ daily_routine: next })
+    return updated?.daily_routine ?? next
+  })
+}
+
+// A leitura de hoje foi a reflexão do fim deste livro (dayReadingMath.js).
+export function setBookReflectionDay(book, done = true) {
+  return withRowLock(async () => {
+    const row = await fetchRow()
+    const current = row?.daily_routine ?? {}
+    const key = dateKey()
+    const next = { ...current, [key]: withBookReflection(current[key], book, done) }
     const updated = await updateRow({ daily_routine: next })
     return updated?.daily_routine ?? next
   })

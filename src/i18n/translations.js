@@ -66,7 +66,7 @@ export const STRINGS = {
     bookRecap: {
       mergedTitle: 'Hoje, uma reflexão só',
       mergedText: 'Você chegou ao fim de {book}. Por isso, a sua reflexão do dia e a do livro viram uma só: esta. Ao concluir aqui, as duas ficam feitas.',
-      conclude: 'Concluir a reflexão', planLine: 'junto com a do livro de {book}',
+      conclude: 'Concluir a reflexão', planLine: 'junto com a do livro de {book}', dayLabel: 'Reflexão do livro de {book}', openReflection: 'Abrir a reflexão do livro',
       phraseLabel: 'Sua frase de hoje', phraseHint: 'Em uma frase: o que você leva deste livro para a sua vida?', phrasePin: 'Mostrar esta frase na aba Hoje',
       kicker: 'Fim do livro', title: 'Você terminou {book}', titleOpen: 'Reflexão: {book}',
       chapterWordOne: 'capítulo', chapterWordMany: 'capítulos',
@@ -5169,7 +5169,7 @@ export const STRINGS = {
     bookRecap: {
       mergedTitle: 'One reflection today',
       mergedText: "You've reached the end of {book}. So your daily reflection and the book reflection become one: this one. When you finish here, both are done.",
-      conclude: 'Finish the reflection', planLine: 'together with the one for {book}',
+      conclude: 'Finish the reflection', planLine: 'together with the one for {book}', dayLabel: 'Book reflection: {book}', openReflection: 'Open the book reflection',
       phraseLabel: 'Your phrase for today', phraseHint: 'In one sentence: what do you take from this book into your life?', phrasePin: 'Show this phrase on the Today tab',
       kicker: 'End of the book', title: 'You finished {book}', titleOpen: 'Reflection: {book}',
       chapterWordOne: 'chapter', chapterWordMany: 'chapters',

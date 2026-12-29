@@ -98,6 +98,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   const readingPassage = hasNoPlan ? '' : session.todayReadingTitle || positionPassage
   const ctx = {
     prayerMethod: methods.prayer, reflectionMethod: methods.reflection, readingPassage,
+    readingIsReflection: !hasNoPlan && session.todaySession?.type === 'reflection',
     study: activeStudy, studyToday: isStudyOnlyDay(state),
     bookReflection: session.bookReflection ? bookNameFor(session.bookReflection.book, lang) : null,
   }
@@ -142,7 +143,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   // plano, não o próximo (que é o do cartão "Seu plano") nem o último texto
   // aberto na aba Bíblia.
   function passageFor(key) {
-    if (key === 'reading') return session.readingDonePassage || readingPassage
+    if (key === 'reading') return session.readingDonePassage ?? ''
     if (key === 'study') return activeStudy?.reference ?? ''
     return ''
   }
@@ -205,7 +206,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
                           laranja de ponta a ponta com o outro embaixo. */}
                       <div style={wide ? s.actionsWide : undefined}>
                         <button type="button" style={wide ? s.ctaWide : s.cta} onClick={() => onStartGuided?.()}>
-                          <span>{buttonLabel(state, lang)}</span>
+                          <span>{st.key === 'reading' && ctx.readingIsReflection ? t('bookRecap.openReflection') : buttonLabel(state, lang)}</span>
                           <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-ink)" />
                         </button>
                         <button type="button" style={wide ? s.listenWide : s.listen} onClick={() => onNavigate?.('handsFree')}>
