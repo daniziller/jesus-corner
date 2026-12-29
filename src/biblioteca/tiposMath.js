@@ -339,26 +339,10 @@ export const emptyReflections = (lang = 'pt') => tx(lang, 'emptyReflections')
 
 // ── Aplicações (§5) ─────────────────────────────────────────────────────
 
-// "9 frases · 4 cumpridas"
-export function applicationsSummary(items, lang = 'pt') {
-  const n = items.length
-  const done = items.filter(i => i.fulfilled).length
-  return `${txN(lang, 'phrases', n)} · ${txN(lang, 'fulfilled', done)}`
-}
+// "9 frases"
+export const applicationsSummary = (items, lang = 'pt') => txN(lang, 'phrases', items.length)
 
-// Todas · Cumpridas · Em aberto, com a contagem.
-export function applicationFilters(items, lang = 'pt') {
-  const done = items.filter(i => i.fulfilled).length
-  return [
-    { key: 'all', label: tx(lang, 'allFem'), count: formatInt(items.length, lang) },
-    { key: 'done', label: tx(lang, 'filter_done'), count: formatInt(done, lang) },
-    { key: 'open', label: tx(lang, 'filter_open'), count: formatInt(items.length - done, lang) },
-  ]
-}
-
-export function applicationList(items, filter = 'all') {
-  return byRecent(filter === 'done' ? items.filter(i => i.fulfilled) : filter === 'open' ? items.filter(i => !i.fulfilled) : items)
-}
+export const applicationList = items => byRecent(items)
 
 // "1 set" · "1 set 2025" — o dia de uma frase.
 function shortDate(dateKeyStr, now, lang) {
@@ -368,16 +352,16 @@ function shortDate(dateKeyStr, now, lang) {
 }
 
 // O cartão preto de uma frase: a frase entre aspas e "Frase do dia ·
-// {data} · cumprida" (ou "em aberto").
+// {data}".
 export function applicationCard(item, { now = new Date(), lang = 'pt' } = {}) {
   return {
     key: item.key,
     quote: `"${oneLine(item.text)}"`,
-    meta: tx(lang, 'phraseMeta', { date: shortDate(item.date, now, lang), state: tx(lang, item.fulfilled ? 'stateDone' : 'stateOpen') }),
+    meta: tx(lang, 'phraseMeta', { date: shortDate(item.date, now, lang) }),
   }
 }
 
-export const emptyApplications = (filter, lang = 'pt') => tx(lang, filter === 'done' ? 'emptyApplicationsDone' : filter === 'open' ? 'emptyApplicationsOpen' : 'emptyApplications')
+export const emptyApplications = (lang = 'pt') => tx(lang, 'emptyApplications')
 
 // ── Perguntas (§5) ──────────────────────────────────────────────────────
 

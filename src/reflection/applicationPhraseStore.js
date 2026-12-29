@@ -26,13 +26,11 @@ export function setPinnedApplicationPhrase(email, text) {
   return saveNote(email, PINNED_APPLICATION_KEY, text)
 }
 
-// A frase fixada + de qual dia do histórico ela veio, pro cartão "SUA
-// APLICAÇÃO DE ONTEM" da Home (34a) — precisa da CHAVE de origem
-// (application:{data}) pra marcar "cumpri" na entrada certa, não só do
-// texto. A frase fixada em si não guarda essa referência (ver comentário
-// em ApplicationPhrasesScreen.jsx/syncPinnedIfMatches) — acha a entrada
-// diária mais recente com o MESMO texto, mesmo padrão de comparação já
-// usado ali, em vez de duplicar outra convenção.
+// A frase fixada + de qual dia do histórico ela veio, para o cartão da frase
+// no Hoje. A frase fixada em si não guarda essa referência (ver comentário
+// em ApplicationPhrasesScreen.jsx/syncPinnedIfMatches): acha a entrada
+// diária mais recente com o MESMO texto. (O "Cumpri" saiu em 2026-12-29, a
+// pedido dela; o `fulfilled` das frases antigas fica guardado, sem uso.)
 export async function getPinnedApplicationEntry(email) {
   const notes = await getNotes(email)
   const pinnedText = noteTextOf(notes[PINNED_APPLICATION_KEY])
@@ -50,21 +48,5 @@ export async function getPinnedApplicationEntry(email) {
     date: best?.date ?? null,
     sessionTitle: best?.entry ? noteSessionTitleOf(best.entry) : null,
     reminderRequested: best?.entry ? noteReminderRequestedOf(best.entry) : false,
-    fulfilled: !!(best?.entry && typeof best.entry === 'object' && best.entry.fulfilled),
   }
-}
-
-// "Cumpri" (34a) — marca a entrada de ORIGEM da frase fixada (não a
-// fixada em si, que é só uma cópia) como cumprida, preservando os campos
-// que já existiam nela (sessionTitle/reminderRequested — saveNote troca o
-// objeto `extra` inteiro, nunca faz merge raso, então omitir um campo
-// aqui apagaria de verdade uma preferência real, ex: "me lembrar às
-// 18h" já marcada). Idempotente.
-export async function markPinnedApplicationFulfilled(email, entry) {
-  if (!entry?.key || !entry?.text) return
-  await saveNote(email, entry.key, entry.text, {
-    sessionTitle: entry.sessionTitle ?? null,
-    reminderRequested: !!entry.reminderRequested,
-    fulfilled: true,
-  })
 }

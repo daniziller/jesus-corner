@@ -58,7 +58,7 @@
 //      · &grupos=0|2|3 · &grupo=escolhido · &teclado=aberto · &rede=fora · &persistir=sim · &estado=carregando|erro
 //      tela=nota — a nota em um versículo (N4). &nota=exemplo|nova|marcacao|comnota|escolher|sumiu · &grupos=0|2|3
 //      · &grupo=escolhido · &teclado=aberto · &rede=fora · &persistir=sim · tela=biblioteca&nova=abrir&rascunho=domingo|semtitulo (N1)
-//      Para hoje: &aplicacao=ontem|cumprida|hoje|nenhuma · &resumo=novo|lido|nenhum · &parahoje=todas (as cinco linhas,
+//      Para hoje: &aplicacao=ontem|hoje|nenhuma · &resumo=novo|lido|nenhum · &parahoje=todas (as quatro linhas,
 //      com o desafio do grupo) · a linha "Pedidos de oração": &pedidos=3|0|7|erro (3: "2 de 3 esperando"; erro: genérica) · barra de abas: &msgs=0|1|9|99|100 · &pendente=1 (bolinha de pedidos/convites)
 //      &livro=Jonas (G10/G8) &bloco=poeticos (G9 rolada até a prateleira)
 //      &estado=exemplo|nova|inteira|carregando &modo=livros|capitulos
@@ -241,7 +241,7 @@ function seedGuestTables(estado) {
     const frase = 'Hoje eu espero sem cobrar resposta.'
     const quando = dateKey(new Date(Date.now() - (aplicacao === 'hoje' ? 0 : 86400000)))
     notes['application:pinned'] = { text: frase, updatedAt: day(1) }
-    notes[`application:${quando}`] = { text: frase, updatedAt: day(1), fulfilled: aplicacao === 'cumprida' }
+    notes[`application:${quando}`] = { text: frase, updatedAt: day(1) }
   }
   // Dia concluído (S5): a frase escrita hoje na reflexão (a do quadro).
   if (tela === 'dia') {
@@ -1308,13 +1308,12 @@ function Preview() {
   } else if (screen === 'suaBiblia') {
     body = <SuaBibliaPreview onBack={() => setScreen('hoje')} />
   } else if (params.get('parahoje') === 'todas') {
-    // As cinco linhas de "Para hoje" juntas (o desafio do grupo depende de
+    // As quatro linhas de "Para hoje" juntas (o desafio do grupo depende de
     // um grupo de verdade, então a lista é montada aqui com paraHojeRows).
     const rows = paraHojeRows({
       challenge: { title: 'Romanos em 16 dias', ref: 'Romanos 8', dayTitle: 'Nenhuma condenação', done: false },
       summary: { seen: false, period: '25 a 31 de agosto' },
       verse: { text: 'O Senhor estava com José e lhe mostrou sua fiel bondade.', bookPt: 'Gênesis', chapter: 39, verseNum: 21 },
-      application: { text: 'Hoje eu espero sem cobrar resposta — ligo para o meu irmão e não falo do processo.', fulfilled: false, writtenToday: false, visible: true },
     })
     body = (
       <div style={{ background: 'var(--bento-bg)', height: '100%', padding: '14px 20px', boxSizing: 'border-box' }}>

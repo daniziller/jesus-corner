@@ -145,8 +145,8 @@ export function weekShareCard({ summary, weeklyDays, chaptersLabel, theme, range
   if (notes > 0) tiles.push({ num: String(notes), label: L(notes === 1 ? 'notesLabelOne' : 'notesLabel') })
   const prayed = summary.prayer?.prayedForCount ?? 0
   if (prayed > 0) tiles.push({ num: String(prayed), label: L(prayed === 1 ? 'cardPrayedForOne' : 'cardPrayedFor') })
-  const apps = summary.applicationsFulfilled ?? 0
-  if (apps > 0) tiles.push({ num: String(apps), unit: summary.applicationsTotal ? `/${summary.applicationsTotal}` : undefined, label: L('applicationsLabel').replace(/\n/g, ' ') })
+  const apps = summary.applicationsTotal ?? 0
+  if (apps > 0) tiles.push({ num: String(apps), label: L(apps === 1 ? 'applicationsLabelOne' : 'applicationsLabel').replace(/\n/g, ' ') })
 
   // Os 7 dias: cumprido, marcado e não cumprido, ou fora da meta.
   const days = dayLabels && daysMet.length === 7

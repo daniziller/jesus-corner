@@ -5061,7 +5061,7 @@ export default function App() {
     if (monthRecap.weeksMet > 0) tiles.push({ num: String(monthRecap.weeksMet), unit: `/${monthRecap.weeksTotal}`, label: L('weeks'), accent: true })
     if (monthRecap.highlights > 0) tiles.push({ num: String(monthRecap.highlights), label: L('highlights') })
     // Mesma ordem da tela (MonthRecapScreen): faltava na imagem compartilhada.
-    if (monthRecap.applicationsFulfilled > 0) tiles.push({ num: String(monthRecap.applicationsFulfilled), label: L('applications') })
+    if (monthRecap.applicationsWritten > 0) tiles.push({ num: String(monthRecap.applicationsWritten), label: L(monthRecap.applicationsWritten === 1 ? 'applicationsOne' : 'applications') })
     const tv = monthRecap.topVerse
     const verse = tv && verseText ? { label: L('topVerse'), text: verseText, ref: `${lang === 'en' ? (tv.bookEn || tv.book) : tv.book} ${tv.chapter}:${tv.verse}` } : null
     const month = monthLabel(monthRecap.month, lang)

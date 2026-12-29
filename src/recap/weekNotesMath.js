@@ -92,18 +92,19 @@ export const MAX_QUOTES = 3
 //   notesTotal                quantas anotações (com as pregações);
 //   noteQuotes                até 3 trechos, para "O que você anotou";
 //   notesText                 o que vai para o texto escrito;
-//   application               a frase que ficou (a cumprida mais recente,
-//                             senão a mais recente);
-//   applicationsFulfilledCount / applicationsTotalCount.
+//   application               a frase que ficou (a mais recente);
+//   applicationsTotalCount    quantas frases escreveu;
+//   applicationsFulfilledCount  as marcadas com "Cumpri", só para o app
+//                             antigo do iPhone, que ainda tem o botão.
 export function collectWeekNotes(row, startKey, endKey, lang = 'pt') {
   const { items, applications } = weekWritings(row, startKey, endKey)
   const written = items.map(item => ({ item, out: writtenIn(item, lang) })).filter(x => x.out)
-  const application = [...applications].reverse().find(a => a.fulfilled) ?? applications[applications.length - 1] ?? null
+  const application = applications[applications.length - 1] ?? null
   return {
     notesTotal: items.length,
     noteQuotes: written.slice(0, MAX_QUOTES).map(({ item, out }) => ({ date: item.day, text: oneLine(out.text), ref: out.ref || null })),
     notesText: [...written].reverse().map(({ item, out }) => lineFor(item, out)).join('\n'),
-    application: application ? { date: application.day, text: application.text, fulfilled: application.fulfilled } : null,
+    application: application ? { date: application.day, text: application.text } : null,
     applicationsFulfilledCount: applications.filter(a => a.fulfilled).length,
     applicationsTotalCount: applications.length,
   }

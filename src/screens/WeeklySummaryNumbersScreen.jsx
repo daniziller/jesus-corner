@@ -124,9 +124,9 @@ export default function WeeklySummaryNumbersScreen({ session, weeklyDays, summar
           </div>
           <div style={{ ...s.statCard, background: 'var(--bento-sand)' }}>
             <p style={{ ...s.statNumber, color: 'var(--bento-sand-icon)' }}>
-              {current.applicationsFulfilled}<span style={s.statNumberSub}>/{current.applicationsTotal}</span>
+              {current.applicationsTotal ?? 0}
             </p>
-            <p style={{ ...s.statLabel, color: 'var(--bento-sand-ink)' }}>{L('applicationsLabel')}</p>
+            <p style={{ ...s.statLabel, color: 'var(--bento-sand-ink)' }}>{L(current.applicationsTotal === 1 ? 'applicationsLabelOne' : 'applicationsLabel')}</p>
           </div>
         </div>
 
@@ -199,7 +199,6 @@ const s = {
 
   statCard: { flex: 1, borderRadius: 20, background: 'var(--bento-card)', padding: '14px 13px' },
   statNumber: { fontFamily: FONT, fontSize: 26, fontWeight: 800, letterSpacing: '-1.1px', color: 'var(--bento-ink)', margin: '0 0 6px' },
-  statNumberSub: { fontSize: 15, color: 'var(--bento-t5)' },
   statLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 600, lineHeight: 1.25, color: 'var(--bento-t3)', margin: 0, whiteSpace: 'pre-line' },
 
   card: { borderRadius: 24, background: 'var(--bento-card)', padding: '16px 20px' },

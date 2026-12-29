@@ -56,7 +56,7 @@ check('weekRangeLabel pt: vira o mês', weekRangeLabel('2025-12-29', '2026-01-04
 
 
 // Cartão de compartilhar a semana.
-const Lw = (k, v) => ({ step_prayer: 'Oração', step_reading: 'Leitura', step_reflection: 'Reflexão', notesLabel: 'notas', notesLabelOne: 'nota', cardPrayedFor: 'pedidos orados', cardPrayedForOne: 'pedido orado', applicationsLabel: 'aplicações\ncumpridas', streakLine: `meta em ${v?.met} de ${v?.of}`, daysMetSuffix: 'dias cumpridos', cardWithGod: 'com Deus', chaptersLabel: 'capítulos', chaptersLabelOne: 'capítulo', pageTitle: 'Sua semana', cardReadLine: `Li ${v?.chapters}.` })[k]
+const Lw = (k, v) => ({ step_prayer: 'Oração', step_reading: 'Leitura', step_reflection: 'Reflexão', notesLabel: 'notas', notesLabelOne: 'nota', cardPrayedFor: 'pedidos orados', cardPrayedForOne: 'pedido orado', applicationsLabel: 'frases do dia\nescritas', streakLine: `meta em ${v?.met} de ${v?.of}`, daysMetSuffix: 'dias cumpridos', cardWithGod: 'com Deus', chaptersLabel: 'capítulos', chaptersLabelOne: 'capítulo', pageTitle: 'Sua semana', cardReadLine: `Li ${v?.chapters}.` })[k]
 const semana = { daysMet: [true, true, false, true, false, false, false], stepSeconds: { prayer: 300, reading: 1200, reflection: 420 }, chapters }
 const marcados = [true, true, true, true, true, false, false]
 const cartao = weekShareCard({ summary: semana, weeklyDays: marcados, chaptersLabel: 'Gênesis 38 a 41', theme: 'Sua semana foi sobre confiar em Deus na espera. Você leu muito.', rangeLabel: '25 a 31 de agosto', L: Lw })
@@ -67,7 +67,7 @@ check('cartão da semana: os capítulos embaixo', cartao.next, ['Li Gênesis 38 
 const semTema = weekShareCard({ summary: semana, weeklyDays: marcados, chaptersLabel: 'Gênesis 38 a 41', theme: null, rangeLabel: 'x', L: Lw })
 check('cartão da semana sem resumo escrito: título com os capítulos', [semTema.title, semTema.next], ['Li Gênesis 38 a 41.', []])
 const cheio = weekShareCard({ summary: { ...semana, notesCount: 4, prayer: { prayedForCount: 1 }, applicationsFulfilled: 2, applicationsTotal: 3, weeksMetStreak: { met: 3, of: 4 } }, weeklyDays: marcados, chaptersLabel: 'Gênesis 38 a 41', theme: null, rangeLabel: 'x', dayLabels: ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'], L: Lw })
-check('cartão cheio: notas, pedido orado e aplicações (sem quebra de linha)', cheio.tiles.slice(3).map(t => `${t.num}${t.unit ?? ''} ${t.label}`), ['4 notas', '1 pedido orado', '2/3 aplicações cumpridas'])
+check('cartão cheio: notas, pedido orado e frases (sem quebra de linha)', cheio.tiles.slice(3).map(t => `${t.num}${t.unit ?? ''} ${t.label}`), ['4 notas', '1 pedido orado', '3 frases do dia escritas'])
 check('cartão cheio: os 7 dias (feito, faltou, fora da meta)', cheio.days.state, ['done', 'done', 'missed', 'done', 'missed', 'off', 'off'])
 check('cartão cheio: minutos de cada passo', cheio.steps.map(x => x.minutes), [5, 20, 7])
 check('cartão cheio: sequência de semanas embaixo', cheio.next, ['meta em 3 de 4'])

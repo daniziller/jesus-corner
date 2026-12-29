@@ -23,7 +23,7 @@ import { useIsWide } from '../utils/useIsDesktop'
 import AppIcon from '../icons/AppIcon'
 import { totalsByStep } from '../metrics/sessionDurationMath'
 import { t as translate } from '../i18n'
-import { getPinnedApplicationEntry, markPinnedApplicationFulfilled } from '../reflection/applicationPhraseStore'
+import { getPinnedApplicationEntry } from '../reflection/applicationPhraseStore'
 import { getShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
 import { getActiveGroupChallenge, getMyGroupChallengeProgress, markGroupChallengeDayDone } from '../groups/groupChallengesStore'
 import { getHomeVerse } from '../home/homeVerseStore'
@@ -39,6 +39,7 @@ import { loadActiveStudy } from '../meuPlano/activeStudy'
 import CartaoPlano from '../components/hoje/CartaoPlano'
 import CartaoTrilha from '../components/hoje/CartaoTrilha'
 import ParaHoje from '../components/hoje/ParaHoje'
+import CartaoFrase from '../components/hoje/CartaoFrase'
 import FolhaVersiculo from '../components/hoje/FolhaVersiculo'
 import { computeTrilha } from '../gamification/trilhaMath'
 import CartaoBiblia from '../components/hoje/CartaoBiblia'
@@ -47,7 +48,7 @@ import { computeBibleProgress } from '../gamification/bibleProgressMath'
 import { bookInfo } from '../data/gamificationBlocks'
 import { loadGamificationStats } from '../gamification/evaluate'
 import { recentSeals } from '../gamification/sealDetails'
-import { bibleFinishedIso, buildPlanCard, paraHojeRows, requestsSummary, requestsLine } from '../hoje/hojeMath'
+import { bibleFinishedIso, buildPlanCard, homePhrase, paraHojeRows, requestsSummary, requestsLine } from '../hoje/hojeMath'
 import { pedidosApi as realPedidosApi } from '../pedidos/pedidosApi'
 import { bookNameFor } from '../utils/progress'
 import { computeProjection } from '../plan/readingProjection'
@@ -362,27 +363,10 @@ export default function HomeScreen({
   }
 
   // ── Bloco 4 — PARA HOJE (handoff-hoje-50 §6) ──
-  // A frase escrita (ou trocada) na Reflexão de HOJE aparece como "Sua
-  // aplicação de hoje" — pedido dela (2026-11-18): ao trocar a frase ela
-  // sumia até o dia seguinte. A preferência de mostrar/esconder (Perfil →
-  // ProfileSheet, por dispositivo, applicationCardVisibilityStore.js)
-  // continua valendo.
-  const wroteApplicationToday = pinnedEntry?.key === `application:${todayKeyStr}`
-
-  // "Cumpri": exatamente o que o botão do cartão antigo fazia — a mesma
-  // chamada, o mesmo dado gravado. Marca sem navegar.
-  async function handleFulfillApplication() {
-    if (!pinnedEntry?.key || pinnedEntry.fulfilled) return
-    const entry = pinnedEntry
-    setPinnedEntry(prev => prev ? { ...prev, fulfilled: true } : prev)
-    try {
-      await markPinnedApplicationFulfilled(email, entry)
-    } catch (err) {
-      console.error('Failed to mark application phrase as fulfilled', err)
-      // Desfaz o "cumprida" mostrado antes da hora — só se ainda é a mesma frase.
-      setPinnedEntry(prev => (prev && prev.key === entry.key ? { ...prev, fulfilled: false } : prev))
-    }
-  }
+  // A frase da pessoa tem o próprio cartão, no alto da tela (pedido dela,
+  // 2026-12-29). A preferência de mostrar/esconder (Perfil, por
+  // dispositivo, applicationCardVisibilityStore.js) continua valendo.
+  const phrase = pinnedEntry ? homePhrase({ text: pinnedEntry.text, date: pinnedEntry.date, visible: getShowApplicationCard(), todayKey: todayKeyStr, lang }) : null
 
   // Pedidos de oração no Hoje (pedido dela, 2026-12-16): um botão só deles
   // — chega-se aos pedidos sem passar pelo plano — que diz quantos ainda
@@ -410,19 +394,16 @@ export default function HomeScreen({
     } : null,
     summary: latestSummary ? { seen: !!latestSummary.seen, period: recapPeriodLabel(latestSummary, lang) } : null,
     verse: verseData, verseLoading: loading,
-    application: pinnedEntry ? { text: pinnedEntry.text, fulfilled: !!pinnedEntry.fulfilled, writtenToday: wroteApplicationToday, visible: getShowApplicationCard() } : null,
     lang, free: !session.hasPremium,
   })
   function handleParaHojeOpen(key) {
     if (key === 'challenge') onOpenBiblePassage?.(challengeDay.book, challengeDay.chStart)
     else if (key === 'summary') onOpenWeeklySummary?.(latestSummary.weekKey)
     else if (key === 'verse') { if (verseData.text) setVerseOpen(true) }
-    else if (key === 'application') onNavigate?.('applicationPhrases')
     else if (key === 'sermon') onOpenSermonNote?.()
   }
   function handleParaHojeAction(key) {
     if (key === 'challenge') handleMarkChallengeDone()
-    else if (key === 'application') handleFulfillApplication()
   }
 
   // ── Bloco 1 — SUA CAMINHADA (handoff-hoje-50 §3) ──
@@ -553,6 +534,7 @@ export default function HomeScreen({
   const blocoParaHoje = paraHoje.length > 0 && (
     <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
   )
+  const blocoFrase = phrase && <CartaoFrase phrase={phrase} wide={wide} onOpen={() => onNavigate?.('applicationPhrases')} />
   // Teste grátis de 3 dias (TrialBanner): só enquanto vale.
   const faixaTeste = <TrialBanner trial={session.trial} lang={lang} onSubscribe={() => onNavigate?.('upgrade')} />
 
@@ -579,6 +561,7 @@ export default function HomeScreen({
       {wide ? (
         <div style={styles.bodyWide}>
           {faixaTeste}
+          {blocoFrase}
           {/* Sua caminhada em evidência: a roda da Bíblia e os quatro
               números numa faixa de ponta a ponta, antes do plano. */}
           <div style={styles.walkHead}>
@@ -607,6 +590,7 @@ export default function HomeScreen({
       ) : (
         <div style={styles.body}>
           {faixaTeste}
+          {blocoFrase}
           {primeirosPassos}
           <div data-tour="progress" style={styles.tourWrap}>{blocoBiblia}</div>
           {blocoQuadrados}
