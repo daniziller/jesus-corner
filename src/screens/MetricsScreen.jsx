@@ -112,7 +112,7 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
     return () => { alive = false }
   }, [session.readingGoalVersion])
   const projection = weeklyDays
-    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet: session.planCompletedSet ?? completedSet, readingMinutesPerDay, weeklyDays, lang, books: planBooks, readingDoneToday: session.readingDoneToday, groupGoal: session.groupPlanGoal ?? null })
+    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet: session.planCompletedSet ?? completedSet, readingMinutesPerDay, weeklyDays, lang, books: planBooks, start: session.planStart, readingDoneToday: session.readingDoneToday, groupGoal: session.groupPlanGoal ?? null })
     : null
 
   const avgSeconds = useMemo(() => averageSessionSeconds(sessionRows, sinceDate, untilDate), [sessionRows, sinceDate, untilDate])

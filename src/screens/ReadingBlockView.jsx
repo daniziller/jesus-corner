@@ -92,7 +92,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     setVersionId(id)
     setCompareId(getCompareVersionId(lang))
   }
-  const autoHeroSession = sessions.find(s => s.status === 'current') ?? sessions.find(s => s.status !== 'done') ?? sessions[0]
+  // A reflexão de um livro que ficou por fazer não passa na frente da leitura.
+  const autoHeroSession = sessions.find(s => s.type !== 'reflection' && s.status !== 'done') ?? sessions.find(s => s.status !== 'done') ?? sessions[0]
   const bookInfoSource = lang === 'en' ? BOOK_INFO_EN : BOOK_INFO
 
   const scrollRef = useRef(null)
@@ -553,8 +554,9 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   }
 
   // A página do fim do livro JÁ é uma reflexão: concluir não passa por
-  // "Antes de refletir" nem abre outra. Junta com a do dia (`merged`), fecha
-  // as duas; reaberta depois de feita, só volta para onde a pessoa estava.
+  // "Antes de refletir" nem abre outra. Junta com a do dia, fecha as duas;
+  // a que ficou esperando, ou reaberta depois de feita, só volta para onde a
+  // pessoa estava: não conta como a leitura de hoje.
   const recapFinishRef = useRef(null)
   const recapDoneRef = useRef(null)
   async function finishBookReflection() {
@@ -564,9 +566,9 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     // seguida e lê a frase de hoje uma vez só.
     const saved = Promise.resolve(recapFinishRef.current?.()).catch(err => console.error('Failed to save book reflection', err))
     await Promise.race([saved, new Promise(r => setTimeout(r, 2000))])
-    if (heroSession.status === 'done' && !mergedReflection) { onBack?.(); return }
     if (heroSession.status !== 'done') onToggleSession(passage, true, { keepReading: true })
-    onFinishBookReflection({ merged: mergedReflection })
+    if (mergedReflection) onFinishBookReflection()
+    else onBack?.()
   }
 
   function finishReadingStep({ stop = false } = {}) {
@@ -1300,9 +1302,11 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     : null
   // Com a leitura de hoje já feita, a página do fim do livro é o passo da
   // Reflexão na barra do dia.
-  const barStep = mergedReflection && session.todayRoutine?.reading ? 'reflection' : 'reading'
+  // A reflexão de um livro que ficou esperando não é passo nenhum de hoje.
+  const barStep = heroSession?.type === 'reflection' && !mergedReflection ? null
+    : mergedReflection && session.todayRoutine?.reading ? 'reflection' : 'reading'
   const thread = bookProgress
-    ? readingThread(bookProgress, freeReading ? { free: !freeCard, lang } : { step: stepSubtitle(session.todaysSteps, barStep, undefined, lang), lang })
+    ? readingThread(bookProgress, freeReading ? { free: !freeCard, lang } : { step: barStep ? stepSubtitle(session.todaysSteps, barStep, undefined, lang) : '', lang })
     : null
   // Altura do rodapé, medida — vira o respiro de baixo da rolagem (ver o
   // JSX). 90 = a barra dos quadros B3 e S3 (14 + 54 + 22); o cartão de
@@ -1348,8 +1352,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
           clock: showReadingClock
             ? <RelogioDoPasso lang={lang} totalSeconds={targetClockSeconds} elapsedSeconds={stepElapsedSeconds} running={!clockPaused} onToggle={toggleReadingClock} flash={zeroFlash} />
             : null,
-          daySegments: dayBarSegments({ todaysSteps: session.todaysSteps, minutes: minutesForToday(resolveMinutes(stepMinutes, session.plan), session), dayEntry: session.todayRoutine, current: barStep }),
-          dayLabel: dayBarAria(session.todaysSteps, barStep, lang),
+          daySegments: barStep ? dayBarSegments({ todaysSteps: session.todaysSteps, minutes: minutesForToday(resolveMinutes(stepMinutes, session.plan), session), dayEntry: session.todayRoutine, current: barStep }) : null,
+          dayLabel: barStep ? dayBarAria(session.todaysSteps, barStep, lang) : undefined,
         })}
       />
       {/* "Relembre onde a história parou" (follow-up, turno 39) — em cima

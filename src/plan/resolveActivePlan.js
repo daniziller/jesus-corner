@@ -226,7 +226,7 @@ export function resolveActivePlanSessions(activeAltPlan, themePlans, completedSe
   // Lendo com o grupo (planOrder.groupKeys, ver groupPlanMath.js): a leitura
   // de hoje é a parte de hoje do grupo, que pode ter mais de um livro.
   const groupKeys = planOrder?.groupKeys ?? null
-  const queue = planOrder?.readingOnly ? { ...queueOf('fixed'), readingOnly: true } : queueOf('fixed')
+  const queue = queueOf('fixed')
   // Só os livros do plano contam (em "minha ordem" a pessoa escolhe quais).
   const { done: doneCount, total: totalCount } = planTotals({ blocks, sessionsByBlock, ...queue })
   return {

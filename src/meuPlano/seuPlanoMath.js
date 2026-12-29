@@ -4,6 +4,7 @@
 // algo", a frase do ritmo e o título da leitura. Mesmas regras de dias por
 // trilha e de meta semanal do pacote 35 (stepDaysMath.js).
 import { STEP_KEYS, stepsScheduledForWeekday, stepSatisfiedDays, countMarkedWeekdays } from '../routine/stepDaysMath.js'
+import { modulesFor } from '../plan/planEndMath.js'
 import { mondayOf } from '../routine/routineStreak.js'
 import { dateKey } from '../utils/dateKey.js'
 import { WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath.js'
@@ -35,7 +36,9 @@ export function countDaysWithSomething(stepDays, routineModules) {
 // `nextReading`: os minutos da próxima leitura de verdade (o cartão "Amanhã"
 // do Meu Plano); vale no primeiro dia de leitura depois de hoje, e os
 // seguintes ficam com a média.
-export function computeWeekRows({ stepDays, routineModules, minutes, todayMinutes = null, nextReading = null, dailyRoutine, today = new Date(), lang = 'pt' }) {
+// `readingOver` ('today' | 'tomorrow' | null): de quando em diante o plano não
+// tem mais leitura (planEndMath.js) — os dias que já passaram não mudam.
+export function computeWeekRows({ stepDays, routineModules, minutes, todayMinutes = null, nextReading = null, dailyRoutine, today = new Date(), lang = 'pt', readingOver = null }) {
   const enabled = new Set(routineModules ?? [])
   const active = STEP_KEYS.filter(k => enabled.has(k))
   const monday = mondayOf(today)
@@ -48,7 +51,8 @@ export function computeWeekRows({ stepDays, routineModules, minutes, todayMinute
     const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)
     const key = dateKey(d)
     const isToday = key === todayKey
-    const scheduled = stepDays ? stepsScheduledForWeekday(stepDays, active, i) : []
+    const marked = stepDays ? stepsScheduledForWeekday(stepDays, active, i) : []
+    const scheduled = key < todayKey ? marked : modulesFor(marked, readingOver, isToday ? 'today' : 'tomorrow')
     const entry = dailyRoutine?.[key] ?? {}
     let nowAssigned = false
     const chips = scheduled.map(k => {
