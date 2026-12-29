@@ -129,9 +129,10 @@ export function readingDaysUntil(end, weeklyDays, from = new Date(), pauses = nu
 }
 
 // Quantas sessões de leitura ainda faltam, com sessões de `minutes` por dia.
-// A divisão segue de onde a pessoa está (`completedSet`), igual à do plano:
-// cada sessão é toda lida ou toda por ler. `books`: os livros do plano (null
-// = a Bíblia inteira). Também devolve capítulos e palavras que faltam.
+// A divisão segue de onde a pessoa está (`completedSet`), igual à do plano;
+// de uma sessão que passa por cima de capítulos já lidos, contam só os que
+// faltam. `books`: os livros do plano (null = a Bíblia inteira). Também
+// devolve capítulos e palavras que faltam.
 // `wpm`: a velocidade que monta o plano da pessoa (readingSpeed.js); as
 // contas da meta passam a de sempre, igual para todos do grupo.
 export function remainingReading({ minutes, completedSet, books = null, wpm = readingWpm() }) {
@@ -147,7 +148,7 @@ export function remainingReading({ minutes, completedSet, books = null, wpm = re
     booksLeft++
     sessions += left.length
     for (const s of left) {
-      chapters += s.chEnd - s.chStart + 1
+      for (let ch = s.chStart; ch <= s.chEnd; ch++) if (!completedSet.has(`${book}:${ch}`)) chapters++
       words += s.words
     }
   }

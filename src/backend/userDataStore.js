@@ -14,6 +14,7 @@
 // a mesma assinatura de chamada das telas, sem uso real.
 import { supabase } from '../lib/supabaseClient'
 import { computeGuestMergePatch, ONBOARDING_FIELDS } from './guestMergeMath'
+import { createWriteTracker } from './refreshMath'
 
 // Exportada (Bloco 2 do redesign) pra que as tabelas novas fora de
 // user_data (session_seconds, chapters_read — ver src/backend/
@@ -181,8 +182,21 @@ export async function fetchRow() {
 // leitura de uma chamada só aconteça depois da escrita da anterior.
 let writeQueue = Promise.resolve()
 
+const writes = createWriteTracker()
+
+// Relê a conta com o app aberto (refreshAccount em App.jsx) sem apagar nada
+// da tela: espera as gravações da fila e devolve null se outra começou
+// enquanto lia, se alguma falhou, ou sem conta (o convidado só tem o aparelho).
+export async function readWhenSaved(load) {
+  await writeQueue
+  const seen = writes.seen()
+  if (seen == null || !(await getUserId())) return null
+  const value = await load()
+  return writes.seen() === seen ? value : null
+}
+
 export function withRowLock(operation) {
-  const result = writeQueue.then(operation, operation)
+  const result = writes.track(writeQueue.then(operation, operation))
   writeQueue = result.then(() => undefined, () => undefined)
   return result
 }
@@ -199,7 +213,11 @@ export function withRowLock(operation) {
 // A UI mostrava salvo na hora; na próxima abertura do app, o dado real
 // (sem a mudança) sobrescrevia o que parecia salvo — perda silenciosa.
 // Agora lança o erro; quem chama passa a receber a rejeição de verdade.
-export async function updateRow(patch) {
+export function updateRow(patch) {
+  return writes.track(writeRow(patch))
+}
+
+async function writeRow(patch) {
   const userId = await getUserId()
   if (!userId) {
     const current = getGuestRow() ?? {}

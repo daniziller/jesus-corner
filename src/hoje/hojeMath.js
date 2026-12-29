@@ -98,8 +98,8 @@ export function planHeaderRight(kind, state, lang = 'pt') {
 }
 
 // O botão do cartão. `primary` = o laranja (um só na tela); `action` diz
-// a quem chama o que fazer: 'plan' vai pra aba Meu Plano, 'read' é a
-// leitura livre, 'adjust' abre o Ajustar, 'retry' recarrega os dias.
+// a quem chama o que fazer: 'plan' vai pra aba Meu Plano, 'read' abre o
+// texto de hoje, 'adjust' abre o Ajustar, 'retry' recarrega os dias.
 // Antes e durante o plano o laranja NÃO começa direto (pedido dela,
 // 2026-12-09): leva ao Meu Plano, onde a pessoa vê/ajusta o dia e escolhe
 // como fazer; `extras` acrescenta embaixo dois botões menores, lado a

@@ -32,7 +32,7 @@ import { useStepClockInPlan } from '../timer/useStepClockInPlan'
 import { resolveMinutes, stepName } from '../meuPlano/meuPlanoMath'
 import { bookNameFor } from '../utils/progress'
 import { dayBarSegments, dayBarAria, stepSubtitle } from '../passos/passosMath'
-import { reflectionQuestions, reflectionView, passageCard, combineQaText, withStudyQuestion } from '../passos/reflexaoMath'
+import { reflectionQuestions, reflectionView, reflectionFinishLabel, passageCard, combineQaText, withStudyQuestion } from '../passos/reflexaoMath'
 import { chaptersStudiedToday } from '../original/chapterStudyToday'
 import { fetchChapterStudy } from '../original/originalStore'
 import { bookIndexFor } from '../original/originalMath'
@@ -491,7 +491,7 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
 
       <div style={styles.footer}>
         <button style={{ ...styles.nextBtn, flex: 1 }} onClick={finishDay}>
-          <span>{L('finishDayBtn')}</span>
+          <span>{reflectionFinishLabel(session.todaysSteps, session.todayRoutine, lang)}</span>
           <span><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
         </button>
       </div>

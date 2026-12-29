@@ -131,7 +131,8 @@ export function chapterSession(passage, chapter) {
 // inteiro (o plano por tema acha o texto por ele).
 export function passageUpTo(passage, chapter) {
   const chEnd = Math.min(passage.chEnd, Math.max(passage.chStart, chapter))
-  return { ...passage, ...makeSession(passage.id, passage.book, passage.chStart, chEnd, getChapterWords(passage.book)), whole: passage.whole ?? passage }
+  const { chapters: _all, ...rest } = passage
+  return { ...rest, ...makeSession(passage.id, passage.book, passage.chStart, chEnd, getChapterWords(passage.book)), whole: passage.whole ?? passage }
 }
 
 // O trecho sem os primeiros capítulos lidos em outro dia (texto do plano por
@@ -150,6 +151,26 @@ export function passageKey(passage) {
   return passage.type === 'reflection' ? `${passage.book}:reflection` : `${passage.book}:${passage.chStart}-${passage.chEnd}`
 }
 
+// O trecho seguinte do plano ("Continuar lendo"). `ordered`: a fila do plano
+// (orderedPlanSessions). O trecho aberto pode já não estar na divisão — ela
+// muda conforme a pessoa lê —, então a seguinte é a primeira por ler DEPOIS do
+// fim dele: antes voltava ao capítulo que ela acabou de ler ("Êxodo 6–7"
+// depois de Êxodo 4–6). Uma sessão que começa dentro do trecho entra cortada.
+export function nextPlanEntry(ordered, passage) {
+  const at = ordered.findIndex(e => passageKey(e.session) === passageKey(passage))
+  if (at !== -1) return ordered[at + 1] ?? null
+  if (!passage || passage.type === 'reflection') return ordered.find(e => e.session.status !== 'done') ?? null
+  const isChapter = e => e.session.type !== 'reflection' && e.session.book === passage.book
+  let last = -1
+  ordered.forEach((e, i) => { if (isChapter(e) && e.session.chStart <= passage.chEnd && e.session.chEnd >= passage.chStart) last = i })
+  const inside = ordered[last]
+  if (inside && inside.session.chEnd > passage.chEnd && inside.session.status !== 'done') {
+    const { chapters: _all, ...session } = inside.session
+    return { ...inside, session: { ...session, ...makeSession(session.id, session.book, passage.chEnd + 1, session.chEnd, getChapterWords(session.book)) } }
+  }
+  return ordered.slice(last + 1).find(e => e.session.status !== 'done') ?? null
+}
+
 // Em qual capítulo o trecho abre: o primeiro por ler (todo lido, o primeiro).
 export function firstUnreadChapter(passage, readSet) {
   for (let ch = passage.chStart; ch <= passage.chEnd; ch++) {
@@ -158,14 +179,22 @@ export function firstUnreadChapter(passage, readSet) {
   return passage.chStart
 }
 
+// Os capítulos do trecho que a pessoa já tinha lido em outro dia (o plano
+// passa por cima deles). Trecho todo já lido: nenhum — é releitura.
+export function alreadyReadChapters(passage, readSet, todayKeys = []) {
+  const all = Array.from({ length: passage.chEnd - passage.chStart + 1 }, (_, i) => passage.chStart + i)
+  const old = all.filter(ch => readSet?.has(`${passage.book}:${ch}`) && !todayKeys.includes(`${passage.book}:${ch}`))
+  return old.length === all.length ? [] : old
+}
+
 // "Capítulo 2 de 4", o anterior e o próximo dentro do trecho (null na ponta).
-export function chapterPlace(passage, chapter) {
-  return {
-    n: chapter - passage.chStart + 1,
-    total: passage.chEnd - passage.chStart + 1,
-    prev: chapter > passage.chStart ? chapter - 1 : null,
-    next: chapter < passage.chEnd ? chapter + 1 : null,
-  }
+// `skip`: os capítulos já lidos em outro dia (alreadyReadChapters), que a
+// leitura pula; o capítulo aberto conta sempre.
+export function chapterPlace(passage, chapter, skip = []) {
+  const all = []
+  for (let ch = passage.chStart; ch <= passage.chEnd; ch++) if (ch === chapter || !skip.includes(ch)) all.push(ch)
+  const i = all.indexOf(chapter)
+  return { n: i + 1, total: all.length, prev: all[i - 1] ?? null, next: all[i + 1] ?? null }
 }
 
 // "Terminar a leitura por aqui": até onde a pessoa pode dizer que leu.
@@ -177,8 +206,24 @@ export function chapterPlace(passage, chapter) {
 export function stopOptions(passage, chapter, readSet, todayKeys = null) {
   let far = passage.chStart - 1
   while (far < passage.chEnd && readSet?.has(`${passage.book}:${far + 1}`)) far++
+  // Os últimos já eram lidos de outro dia: a pessoa parou no de antes deles.
+  if (todayKeys?.some(k => k.startsWith(`${passage.book}:`))) {
+    let mine = far
+    while (mine >= passage.chStart && !todayKeys.includes(`${passage.book}:${mine}`)) mine--
+    if (mine >= passage.chStart) far = mine
+  }
   const through = Math.max(chapter, far)
   return { through, before: far >= passage.chStart && far < through && (!todayKeys || todayKeys.includes(`${passage.book}:${far}`)) ? far : null }
+}
+
+// Concluir um trecho fecha a leitura de hoje?
+//   complete — tudo o que era de hoje está lido;
+//   stop     — "Terminar a leitura por aqui", num texto de hoje (`inToday`);
+//   openedOn — o dia em que a pessoa abriu o trecho. Virou a meia-noite no
+//     meio da leitura: o plano já montou outro trecho para o dia novo, mas
+//     quem leu o seu até o fim fez a leitura do dia em que terminou.
+export function closesReadingDay({ complete, stop = false, inToday = false, openedOn = null, today }) {
+  return complete || (inToday && (stop || (!!openedOn && openedOn !== today)))
 }
 
 // Encerrar um trecho fecha a leitura de HOJE quando ele é (parte d)a leitura

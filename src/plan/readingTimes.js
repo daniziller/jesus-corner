@@ -15,6 +15,8 @@
 // Puro, sem I/O — testado em scripts/test-tempos-leitura.mjs.
 import { readingWpm } from './readingSpeed.js'
 import { getChapterWords } from '../data/chapterWordCounts.js'
+import { chapterRunsLabel } from '../data/dynamicSessions.js'
+import { keysMinutes, planReadOf } from './dayReadingMath.js'
 import { remainingReading, todayOverride, activeGoal, parseGoalDateKey, goalMonthLabel } from './readingGoalMath.js'
 import { computeProjection } from './readingProjection.js'
 
@@ -61,43 +63,58 @@ export function unreadPassageRange(session, completedSet = null) {
   return first == null ? whole : { chStart: first, chEnd: last }
 }
 
+// Os pedaços por ler de um trecho, sem os capítulos já lidos no meio dele:
+// [[1, 1], [3, 4]]. Vazio com o trecho todo lido.
+export function unreadRuns(session, completedSet = null) {
+  const runs = []
+  for (let ch = session.chStart; ch <= (session.chEnd ?? session.chStart); ch++) {
+    if (completedSet?.has(`${session.book}:${ch}`)) continue
+    const last = runs[runs.length - 1]
+    if (last && last[1] === ch - 1) last[1] = ch
+    else runs.push([ch, ch])
+  }
+  return runs
+}
+
 // A leitura de HOJE como a leitura do dia mostra (pedido dela, 2026-12-24:
 // "no mãos-livres a leitura precisa ser exatamente igual à leitura do
 // dia"): o trecho com só os capítulos que faltam e os minutos dele, na
 // mesma conta do Meu Plano (readingWpm). null quando hoje não há
-// trecho para ler (escolher o tema, reflexão de fim de livro).
+// trecho para ler (escolher o tema, reflexão de fim de livro). `runs`: os
+// pedaços a ler, só quando há capítulo já lido no meio.
 export function todayPassage(session, completedSet = null) {
   if (!session || session.needsThemePick || session.type === 'reflection' || session.chStart == null) return null
   const range = unreadPassageRange(session, completedSet)
-  return { ...range, minutes: unreadPassageMinutes(session, completedSet) }
+  const runs = unreadRuns(session, completedSet)
+  return { ...range, minutes: unreadPassageMinutes(session, completedSet), ...(runs.length > 1 ? { runs } : {}) }
 }
 
 // O título do que FALTA ler de um trecho: "Gênesis 12–18" quando o trecho
 // é 10–18 e os capítulos 10 e 11 já foram lidos — o par do tempo acima
-// (do primeiro ao último capítulo por ler). Com o trecho inteiro por ler,
-// todo lido, ou sem capítulos para conferir, é o título do trecho.
+// (só os capítulos por ler: "Êxodo 1, 3–4" se o 2 já foi lido). Com o trecho
+// inteiro por ler, todo lido, ou sem capítulos para conferir, é o título do
+// trecho.
 export function unreadPassageTitle(session, completedSet = null, lang = 'pt') {
   const whole = (lang === 'en' ? session?.titleEn : null) || session?.title || ''
   if (!whole || !completedSet || session.type === 'reflection' || !session.book || session.chStart == null || session.chEnd == null) return whole
-  let first = null
-  let last = null
-  for (let ch = session.chStart; ch <= session.chEnd; ch++) {
-    if (completedSet.has(`${session.book}:${ch}`)) continue
-    if (first == null) first = ch
-    last = ch
-  }
-  if (first == null || (first === session.chStart && last === session.chEnd)) return whole
+  const runs = unreadRuns(session, completedSet)
+  if (!runs.length || (runs.length === 1 && runs[0][0] === session.chStart && runs[0][1] === session.chEnd)) return whole
   const name = (lang === 'en' ? session.bookEn : null) || session.book
-  return `${name} ${first === last ? first : `${first}–${last}`}`
+  return `${name} ${chapterRunsLabel(runs)}`
 }
 
 // Os minutos da leitura de HOJE.
-//   dayEntry.readingMinutes — gravado quando a leitura de hoje foi feita
-//     (depois disso a "sessão de hoje" já é a de amanhã);
+//   dayEntry.planRead — com a leitura de hoje feita (a "sessão de hoje" já
+//     é a de amanhã), os minutos de TUDO o que foi lido: quem continua lendo
+//     vê o tempo crescer junto com o texto ("Êxodo 1–6");
+//   dayEntry.readingMinutes — o gravado ao fechar a leitura, para os dias
+//     sem a lista do que foi lido;
 //   todaySession — o trecho que falta ler hoje;
 //   fallback — o teto da sessão, para quando não há trecho (sem plano).
 //   completedSet — para descontar os capítulos do trecho já lidos.
 export function todayReadingMinutes({ todaySession = null, dayEntry = null, fallback = null, completedSet = null } = {}) {
+  const read = dayEntry?.reading ? keysMinutes(planReadOf(dayEntry)) : null
+  if (read) return read
   if (dayEntry?.reading && Number.isFinite(dayEntry.readingMinutes) && dayEntry.readingMinutes > 0) return dayEntry.readingMinutes
   return unreadPassageMinutes(todaySession, completedSet) ?? fallback
 }

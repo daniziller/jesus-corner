@@ -48,11 +48,14 @@ const FONT = 'var(--font-bento)'
 // sem ela, cai em studyQuota só dos planos desta tela (mesmo mês e mesma
 // regra de origin, só sem os ai_studies). Antes contava 30 dias corridos
 // e todo plano, de qualquer origem — o contador discordava do servidor.
-export default function ThemePlanScreen({ session, authUser, completedSet, plans, quota, isAdmin, onPlansChanged, autoOpenPlanId, autoOpenKeys, onToggleSession, onToggleChapter, onNavigate, onCreateStudy, onGoToReflectionFrom, onTextOpenChange, onBack }) {
+export default function ThemePlanScreen({ session, authUser, stepMinutes, completedSet, plans, quota, isAdmin, onPlansChanged, autoOpenPlanId, autoOpenKeys, onToggleSession, onToggleChapter, onNavigate, onCreateStudy, onGoToReflectionFrom, onApplicationChanged, onOpenGroupRoom, onTextOpenChange, onExitReading, onBack }) {
   const { lang } = session
   const L = (k, vars) => t(`themePlan.${k}`, vars, lang)
   const [perguntar, folha] = useConfirmacao(lang)
   const [activePlanId, setActivePlanId] = useState(autoOpenPlanId ?? null)
+  // O texto foi aberto por esta lista: a seta volta para ela. Aberto pela
+  // leitura de hoje, a seta volta para onde a pessoa estava.
+  const [openedFromList, setOpenedFromList] = useState(false)
   // Apagar que falhou — antes só ia pro console e o plano ficava ali
   // como se a pessoa não tivesse pedido nada.
   const [deleteFailed, setDeleteFailed] = useState(false)
@@ -75,7 +78,7 @@ export default function ThemePlanScreen({ session, authUser, completedSet, plans
   // (ex: "Continuar sessão" clicado de novo com essa aba já montada) —
   // mesmo padrão de JourneyScreen.jsx pra entryMode/initialBlockId.
   useEffect(() => {
-    if (autoOpenPlanId) setActivePlanId(autoOpenPlanId)
+    if (autoOpenPlanId) { setActivePlanId(autoOpenPlanId); setOpenedFromList(false) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpenPlanId])
 
@@ -126,6 +129,7 @@ export default function ThemePlanScreen({ session, authUser, completedSet, plans
         key={`${activePlan.id}:${(restrictKeys ?? []).join(',')}`}
         session={session}
         authUser={authUser}
+        stepMinutes={stepMinutes}
         onNavigate={onNavigate}
         blockId={syntheticBlock.id}
         blocks={[syntheticBlock]}
@@ -134,7 +138,9 @@ export default function ThemePlanScreen({ session, authUser, completedSet, plans
         completedSet={completedSet}
         onToggleSession={onToggleSession}
         onToggleChapter={onToggleChapter}
-        onBack={() => setActivePlanId(null)}
+        onBack={() => (openedFromList || !onExitReading ? setActivePlanId(null) : onExitReading())}
+        onApplicationChanged={onApplicationChanged}
+        onOpenGroupRoom={onOpenGroupRoom}
         onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'themePlan', planId: activePlan.id, keys: [themeTextKey(heroSession.whole ?? heroSession)], book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
       />
     )
@@ -181,7 +187,7 @@ export default function ThemePlanScreen({ session, authUser, completedSet, plans
               const progress = themePlanProgress(plan, completedSet)
               return (
                 <div key={plan.id} style={{ ...s.planRow, borderBottom: i === plans.length - 1 ? 'none' : '1px solid var(--bento-line)' }}>
-                  <button style={s.planRowMain} onClick={() => setActivePlanId(plan.id)}>
+                  <button style={s.planRowMain} onClick={() => { setOpenedFromList(true); setActivePlanId(plan.id) }}>
                     <span style={s.planIcon}><AppIcon name="Sparkles" size={15} color="var(--bento-accent)" /></span>
                     <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                       <p style={s.planTitle}>{themePlanTitle(plan)}</p>

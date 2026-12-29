@@ -113,13 +113,57 @@ export function readingEstimateMinutes(session) {
   return Math.max(1, (Number.isFinite(chapters) && chapters > 0 ? chapters : 1) * 4)
 }
 
+// O que a pessoa mudou à mão no mãos-livres, e só isso: { v: 2, enabled,
+// minutes }. O formato antigo guardava a tela inteira a cada toque, e os
+// minutos ficavam parados quando ela mudava o plano — dele valem as etapas,
+// não os minutos.
+export function handsFreePrefs(saved) {
+  let raw = saved
+  if (typeof raw === 'string') { try { raw = JSON.parse(raw) } catch { raw = null } }
+  if (!raw || typeof raw !== 'object') raw = {}
+  return { v: 2, enabled: { ...(raw.enabled ?? null) }, minutes: raw.v === 2 ? { ...(raw.minutes ?? null) } : {} }
+}
+
+// Por que uma etapa (Oração ou Reflexão) começa desligada hoje: 'done' — já
+// foi feita; 'rest' — hoje não é dia dela no plano; null — é dia dela.
+// `todaysSteps`: os passos de hoje; `ready`: os dias do plano já chegaram.
+export function handsFreeOffToday(step, { todayRoutine = null, routineModules = null, todaysSteps = null, ready = true } = {}) {
+  if (todayRoutine?.[step]) return 'done'
+  return ready && (routineModules ?? []).includes(step) && !(todaysSteps ?? []).includes(step) ? 'rest' : null
+}
+
+// O tempo que tocou de verdade em cada etapa: pausado não conta, e um
+// intervalo longo sem sinal (o aparelho dormiu) conta no máximo `maxGapSec`.
+// `take` devolve os segundos até agora e zera — nada é somado duas vezes.
+export function createPlayedClock(maxGapSec = 90) {
+  let step = null
+  let seconds = 0
+  let last = null
+  const tick = now => {
+    if (step && last != null) { seconds += Math.min(maxGapSec, Math.max(0, (now - last) / 1000)); last = now }
+  }
+  return {
+    start(nextStep, now, running = true) { step = nextStep; seconds = 0; last = running ? now : null },
+    tick,
+    pause(now) { tick(now); last = null },
+    resume(now) { if (step) last = now },
+    take(now, { keepGoing = false } = {}) {
+      tick(now)
+      const played = { step, seconds }
+      seconds = 0
+      if (!keepGoing) { step = null; last = null }
+      return played
+    },
+    get step() { return step },
+    get seconds() { return seconds },
+  }
+}
+
 // As escolhas da tela, a partir do que ficou salvo (JSON ou objeto) e dos
 // padrões do plano: { enabled: {prayer, reading, reflection}, minutes:
 // {prayer, reflection} }. Salvo inválido ou parcial: completa com o padrão.
 export function handsFreeChoices(saved, defaults) {
-  let raw = saved
-  if (typeof raw === 'string') { try { raw = JSON.parse(raw) } catch { raw = null } }
-  if (!raw || typeof raw !== 'object') raw = {}
+  const raw = handsFreePrefs(saved)
   const enabled = {}
   for (const s of HANDS_FREE_STEPS) {
     enabled[s] = typeof raw.enabled?.[s] === 'boolean' ? raw.enabled[s] : !!defaults.enabled?.[s]

@@ -17,7 +17,7 @@ import { computeCurrentWeekGoal } from '../gamification/weeksMath'
 import { computeBibleProgress } from '../gamification/bibleProgressMath'
 import { bookInfo, blockColorVar } from '../data/gamificationBlocks'
 import { loadActiveStudy } from '../meuPlano/activeStudy'
-import { minutesHeadline, readingLabel, dayRows, dayNumbers, dayPhrase } from '../passos/diaConcluidoMath'
+import { minutesHeadline, daySeconds, readingLabel, dayRows, dayNumbers, dayPhrase } from '../passos/diaConcluidoMath'
 import { dateKey } from '../utils/dateKey'
 import AppIcon from '../icons/AppIcon'
 import BarraDoDia from '../components/passos/BarraDoDia'
@@ -35,7 +35,11 @@ export default function DayCompleteScreen({ session, authUser, completedSet, ste
   // A frase de hoje (pergunta 3 da reflexão), os segundos reais de cada
   // passo hoje, o histórico da meta semanal e o estudo ativo.
   const [phrase, setPhrase] = useState('')
-  const [seconds, setSeconds] = useState({ prayer: 0, reading: 0, reflection: 0 })
+  const [logged, setSeconds] = useState({ prayer: 0, reading: 0, reflection: 0 })
+  // O estudo não tem linha em session_seconds: o tempo dele vem do registro do
+  // dia (studySeconds). Leitura na Bíblia física não tem relógio nenhum.
+  const studySeconds = dailyRoutine?.[dateKey()]?.studySeconds ?? 0
+  const seconds = useMemo(() => ({ ...logged, study: studySeconds }), [logged, studySeconds])
   const [goalHistory, setGoalHistory] = useState(null)
   const [study, setStudy] = useState(null)
   useEffect(() => {
@@ -76,7 +80,7 @@ export default function DayCompleteScreen({ session, authUser, completedSet, ste
     return <DayShareScreen session={session} readingSession={readingSession} phrase={phrase} minutes={seconds} book={book} week={week} reads={reads} biblePercent={biblePercent} onBack={() => setSharing(false)} />
   }
 
-  const headline = minutesHeadline(seconds.prayer + seconds.reading + seconds.reflection, lang)
+  const headline = minutesHeadline(daySeconds(seconds), lang)
   const rows = dayRows({ steps, seconds, reading: readingLabel(readingSession, lang), study, lang })
   const numbers = dayNumbers({ week, book, study: hasStudyStep ? study : null, biblePercent, lang })
   const P = k => t(`passosTx.${k}`, undefined, lang)

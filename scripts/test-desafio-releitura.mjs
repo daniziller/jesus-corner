@@ -37,8 +37,8 @@ check('releitura vem antes de qualquer marcação', app.indexOf('if (rereadOnly)
 // ── A tela de leitura registra a releitura ──────────────────────────────
 const rbv = ler('src/screens/ReadingBlockView.jsx')
 check('concluir ou "Continuar lendo" num trecho já lido conta a releitura', [
-  /if \(opened\.reread\) onToggleSession\(passage, true, \{ rereadOnly: true \}\)\n\s*else onToggleSession\(passage, true, \{ plan: true, stop \}\)/.test(rbv),
-  /if \(opened\.reread\) onToggleSession\(passage, true, \{ rereadOnly: true \}\)\n\s*else onToggleSession\(passage, true, \{ plan: true, keepReading: true \}\)/.test(rbv),
+  /if \(opened\.reread\) onToggleSession\(passage, true, \{ rereadOnly: true \}\)\n\s*else onToggleSession\(passage, true, \{ plan: true, stop, openedOn: opened\.day \}\)/.test(rbv),
+  /if \(opened\.reread\) onToggleSession\(passage, true, \{ rereadOnly: true \}\)\n\s*else onToggleSession\(passage, true, \{ plan: true, keepReading: true, openedOn: opened\.day \}\)/.test(rbv),
 ], [true, true])
 check('as telas de leitura repassam a função como veio (a opção chega ao App)', ['BookChapterScreen', 'ChronologicalPlanScreen', 'GroupPlanReaderScreen', 'JourneyScreen', 'ThemePlanScreen'].filter(f => !/onToggleSession=\{onToggleSession\}/.test(ler(`src/screens/${f}.jsx`))), [])
 check('o desafio não grava quando nada muda', /const merged = mergeChallengeKeys\(row\.completed_keys, newKeys\)\n\s*if \(!merged\) return/.test(ler('src/groups/challengesStore.js')), true)

@@ -77,6 +77,22 @@ export function setStepProgress(step, patch) {
   })
 }
 
+// O tempo de estudo de HOJE (`studySeconds`), somado visita a visita. O
+// tempo do dia do estudo (durationSeconds) junta todos os dias em que ele foi
+// aberto, então não serve para dizer quanto foi hoje.
+export function addStudySeconds(seconds) {
+  const n = Math.max(0, Math.round(seconds ?? 0))
+  if (!n) return Promise.resolve(null)
+  return withRowLock(async () => {
+    const row = await fetchRow()
+    const current = row?.daily_routine ?? {}
+    const key = dateKey()
+    const next = { ...current, [key]: { ...current[key], studySeconds: (current[key]?.studySeconds ?? 0) + n } }
+    const updated = await updateRow({ daily_routine: next })
+    return updated?.daily_routine ?? next
+  })
+}
+
 // Quais textos de um plano por tema a pessoa escolheu ler HOJE (ver
 // src/themePlans/themeTexts.js/PlanScreen.jsx) — mesmo mapa data → entrada
 // do dia de setStepDone acima, só que guardando `themePicks` em vez de um

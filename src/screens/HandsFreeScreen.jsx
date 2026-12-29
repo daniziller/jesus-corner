@@ -23,8 +23,10 @@
 //   dura o que a gravação dura (estimativa pelas palavras). Sem escolha
 //   salva, vale o plano: as etapas ligadas em "Meu Plano"
 //   (session.routineModules) e os minutos das telas dedicadas
-//   (jc_prayer_minutes / jc_reflection_minutes). As escolhas ficam salvas
-//   neste aparelho (jc_hands_free_prefs) pra próxima vez.
+//   (jc_prayer_minutes / jc_reflection_minutes). O que a pessoa muda fica
+//   salvo neste aparelho (jc_hands_free_prefs) pra próxima vez; o resto
+//   segue o plano. O que já foi feito hoje, ou não é de hoje, começa
+//   desligado.
 // - Os minutos se dividem em etapas pelo mesmo phaseMinutesFor do ACTS /
 //   roteiro de Reflexão.
 // - Reaproveita o padrão de wake lock do PrayerScreen (mantém a tela ligada
@@ -32,6 +34,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
+import { dateKey } from '../utils/dateKey'
 import { ACTS_DATA, phaseMinutesFor as actsPhaseMinutes } from '../components/acts/ActsCard'
 import { REFLECTION_DATA, phaseMinutesFor as reflPhaseMinutes } from '../data/reflectionGuide'
 import { getSavedPrayerMinutes } from '../prayer/prayerDurationStore'
@@ -44,9 +47,11 @@ import { useBibleListen } from '../audio/BibleListenProvider'
 import { recordedAudioFor, chapterIdsFor, playRecordedChapters, recordedAvailable } from '../audio/recordedBible'
 import {
   phaseGuidance, readingRef, minutesLabel, lastMinuteWarns, HANDS_FREE_STEPS, HANDS_FREE_LIMITS,
-  clampStepMinutes, readingEstimateMinutes, handsFreeChoices, handsFreeSteps, handsFreeTotal, totalLabel,
+  clampStepMinutes, readingEstimateMinutes, handsFreeChoices, handsFreePrefs, handsFreeOffToday, handsFreeSteps, handsFreeTotal, totalLabel, createPlayedClock,
 } from '../audio/onTheGoMath'
 import { keepAwake } from '../audio/playbackWatch'
+import { logSessionSeconds } from '../metrics/sessionDurationStore'
+import { addReadingSeconds } from '../reading/readingTimeStore'
 import {
   isSpeechSupported, speakSequence, say, stopSpeaking, primeSpeech, splitIntoChunks,
   pauseSpeech, resumeSpeech,
@@ -79,27 +84,40 @@ const fmt = s => {
   return `${m}:${sec}`
 }
 
-export default function HandsFreeScreen({ session, stepMinutes = null, onExit, onMarkRoutineStep, onFinishReading, onChapterRead, onNavigate }) {
+export default function HandsFreeScreen({ session, stepMinutes = null, onExit, onMarkRoutineStep, onFinishReading, onChapterRead, onNavigate, onDayComplete }) {
   const { lang, routineModules, todaySession, plan } = session
   const L = k => t(`handsFree.${k}`, undefined, lang)
   // A Bíblia em áudio usa o mesmo <audio>: para ao começar o mãos-livres.
   const listen = useBibleListen()
 
-  // As escolhas da tela de começar (etapas ligadas e minutos), salvas
-  // neste aparelho; sem escolha salva, o plano.
-  const [choices, setChoices] = useState(() => {
+  // As escolhas da tela de começar (etapas ligadas e minutos): o que a
+  // pessoa mudou, salvo neste aparelho; no resto, o plano.
+  const [prefs, setPrefs] = useState(() => {
     let saved = null
     try { saved = localStorage.getItem(PREFS_KEY) } catch { /* sem storage */ }
-    return handsFreeChoices(saved, {
-      enabled: Object.fromEntries(HANDS_FREE_STEPS.map(s => [s, (routineModules ?? []).includes(s)])),
-      minutes: {
-        // Os minutos do Meu Plano (os mesmos da Oração e da Reflexão); os
-        // valores guardados no aparelho são de antes e só valem sem eles.
-        prayer: stepMinutes?.prayer ?? getSavedPrayerMinutes() ?? plan.prayerMinutes ?? 10,
-        reflection: stepMinutes?.reflection ?? getSavedReflectionMinutes() ?? plan.reflectionMinutes ?? 8,
-      },
-    })
+    return handsFreePrefs(saved)
   })
+  // Oração e Reflexão já feitas hoje, ou que não são de hoje, começam
+  // desligadas; ligar de novo vale só para agora (`extraToday`), não vira
+  // preferência.
+  const [extraToday, setExtraToday] = useState({})
+  const stepOff = s => (s === 'reading' ? null : handsFreeOffToday(s, { todayRoutine: session.todayRoutine, routineModules, todaysSteps: session.todaysSteps, ready: session.stepDaysReady }))
+  const prayerOff = stepOff('prayer')
+  const reflectionOff = stepOff('reflection')
+  const planPrayerMinutes = stepMinutes?.prayer ?? getSavedPrayerMinutes() ?? plan.prayerMinutes ?? 10
+  const planReflectionMinutes = stepMinutes?.reflection ?? getSavedReflectionMinutes() ?? plan.reflectionMinutes ?? 8
+  const choices = useMemo(() => {
+    const own = handsFreeChoices(prefs, {
+      enabled: Object.fromEntries(HANDS_FREE_STEPS.map(s => [s, (routineModules ?? []).includes(s)])),
+      // Os minutos do Meu Plano (os mesmos da Oração e da Reflexão); os
+      // valores guardados no aparelho são de antes e só valem sem eles.
+      minutes: { prayer: planPrayerMinutes, reflection: planReflectionMinutes },
+    })
+    const enabled = { ...own.enabled }
+    if (prayerOff) enabled.prayer = !!extraToday.prayer
+    if (reflectionOff) enabled.reflection = !!extraToday.reflection
+    return { ...own, enabled }
+  }, [prefs, extraToday, routineModules, planPrayerMinutes, planReflectionMinutes, prayerOff, reflectionOff])
   // A leitura é EXATAMENTE a da leitura do dia (pedido dela, 2026-12-24):
   // só os capítulos que faltam do trecho de hoje e os minutos do Meu Plano
   // (session.todayPassage, montado em App.jsx com readingTimes.js) — não o
@@ -134,12 +152,15 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   const queueRef = () => playableQueue.map(rs => readingRef(rs, lang)).join(', ')
   const liveSteps = useMemo(() => handsFreeSteps(choices, readingMin), [choices, readingMin])
   const steps = startedRef.current?.steps ?? liveSteps
-  function updateChoices(next) {
-    setChoices(next)
+  function updatePrefs(next) {
+    setPrefs(next)
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)) } catch { /* sem storage */ }
   }
-  const toggleStep = s => updateChoices({ ...choices, enabled: { ...choices.enabled, [s]: !choices.enabled[s] } })
-  const bumpMinutes = (s, delta) => updateChoices({ ...choices, minutes: { ...choices.minutes, [s]: clampStepMinutes(s, choices.minutes[s] + delta) } })
+  const toggleStep = s => {
+    if (stepOff(s)) { setExtraToday(prev => ({ ...prev, [s]: !prev[s] })); return }
+    updatePrefs({ ...prefs, enabled: { ...prefs.enabled, [s]: !choices.enabled[s] } })
+  }
+  const bumpMinutes = (s, delta) => updatePrefs({ ...prefs, minutes: { ...prefs.minutes, [s]: clampStepMinutes(s, choices.minutes[s] + delta) } })
 
   // 'intro' | 'running' | 'done' | 'unsupported'
   const [screen, setScreen] = useState(isSpeechSupported() ? 'intro' : 'unsupported')
@@ -171,6 +192,25 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   // perder e deixar a tela "rodando" sem nada acontecer.
   const timeoutsRef = useRef(new Set())
   const pendingRef = useRef(null)
+
+  // O tempo que tocou em cada etapa, registrado como o da Oração, da leitura
+  // e da Reflexão fora daqui: é o que o Dia concluído e as métricas somam.
+  // A leitura vai em lotes (é longa); as outras, ao terminar, pular ou sair.
+  const [played] = useState(() => createPlayedClock())
+  const playedBookRef = useRef(null)
+  const logPlayed = useCallback(({ keepGoing = false } = {}) => {
+    const { step, seconds } = played.take(Date.now(), { keepGoing })
+    if (!step || seconds < 1) return
+    if (step === 'reading') addReadingSeconds(seconds).catch(() => {})
+    logSessionSeconds(step, seconds, undefined, playedBookRef.current).catch(err => console.error('Failed to log hands-free seconds', err))
+  }, [played])
+  useEffect(() => {
+    const id = setInterval(() => {
+      played.tick(Date.now())
+      if (played.step === 'reading' && played.seconds >= 60) logPlayed({ keepGoing: true })
+    }, 5000)
+    return () => { clearInterval(id); logPlayed() }
+  }, [played, logPlayed])
 
   runningRef.current = running
   const currentStep = steps[stepIdx]
@@ -284,6 +324,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   const advance = useCallback(() => {
     if (advanceGuardRef.current) return
     advanceGuardRef.current = true
+    logPlayed()
     runIdRef.current++
     clearPending()
     clearInterval(tickRef.current)
@@ -308,7 +349,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
       afterAnnounce(ctl, () => runStep(next))
       return next
     })
-  }, [steps, lang, releaseWakeLock, stopSpeakNow, clearPending, announce, afterAnnounce]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [steps, lang, releaseWakeLock, stopSpeakNow, clearPending, announce, afterAnnounce, logPlayed]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── roda um passo pelo índice ──
   const runStep = useCallback((idx) => {
@@ -333,6 +374,8 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     accumRef.current = 0
     startedAtRef.current = Date.now()
     announcedPhaseRef.current = -1
+    playedBookRef.current = null
+    played.start(kind, Date.now(), runningRef.current)
 
     // A primeira etapa vem logo depois do aviso do passo, sem outro som:
     // a voz lê a orientação dela.
@@ -368,6 +411,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
 
       if (now >= total) {
         clearInterval(tickRef.current)
+        logPlayed()
         onMarkRoutineStep?.(kind)
         const ctl = announce(kind === 'prayer' ? L('prayerDone') : L('reflectionDone'))
         speakCtlRef.current = ctl
@@ -402,13 +446,17 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     const wanted = recordedAudioFor(lang) ? chapterIdsFor(rs) : []
     const ids = wanted.length && await recordedAvailable(wanted) ? wanted : []
     if (runId !== runIdRef.current) return
+    playedBookRef.current = rs.book
+    played.start('reading', Date.now(), runningRef.current)
 
     function finishReading() {
       if (runId !== runIdRef.current) return
+      logPlayed()
       // Marca o texto ouvido; a leitura do dia só fica feita quando o trecho
       // de hoje inteiro foi lido (toggleSession → guidedReadingComplete) —
       // no plano por tema, um texto dos vários do dia não fecha o dia.
-      onFinishReading?.(rs)
+      // (Quem ouve passando da meia-noite: o último texto fecha o dia novo.)
+      onFinishReading?.(rs, { openedOn: qIdx + 1 >= readingQueue.length ? startedRef.current?.day : null })
       // Ainda há texto de hoje na fila: um sinal e o próximo.
       if (qIdx + 1 < readingQueue.length) {
         playChime()
@@ -495,7 +543,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   // ── controles ──
   function handleStart() {
     listen.stop()
-    startedRef.current = { steps, queue: readingQueue }
+    startedRef.current = { steps, queue: readingQueue, day: dateKey() }
     keepAwake(true)
     primeSpeech() // destrava o áudio no iOS (precisa ser dentro do gesto)
     primeChime()
@@ -528,11 +576,13 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
       // pausar
       accumRef.current = Math.min(accumRef.current + (Date.now() - (startedAtRef.current ?? Date.now())) / 1000, totalSecs || Infinity)
       startedAtRef.current = null
+      played.pause(Date.now())
       pauseSpeech()
       releaseWakeLock()
     } else {
       // retomar
       startedAtRef.current = Date.now()
+      played.resume(Date.now())
       resumeSpeech()
       requestWakeLock()
       keepAwake(true)
@@ -545,6 +595,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   }
 
   function handleExit() {
+    logPlayed()
     runIdRef.current++
     runningRef.current = false
     clearPending()
@@ -630,6 +681,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
               const on = choices.enabled[s] && available
               const name = L(`step_${s}`)
               const timed = s === 'prayer' || s === 'reflection'
+              const off = on ? null : s === 'prayer' ? prayerOff : s === 'reflection' ? reflectionOff : null
               const lim = HANDS_FREE_LIMITS[s]
               return (
                 <div key={s} style={{ ...styles.pickRow, borderTop: i ? '1px solid rgba(255,255,255,.08)' : 'none' }}>
@@ -646,7 +698,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
                         <AppIcon name={STEP_ICON[s]} size={15} color="white" /> {name}
                       </span>
                       <span style={styles.pickDetail}>
-                        {s === 'reading' ? (available ? `${readingRefText} · ${L('readingAuto')}` : readingOff === 'done' ? L('readingOffDone') : readingOff === 'rest' ? L('readingOffRest') : L('readingNone')) : null}
+                        {s === 'reading' ? (available ? `${readingRefText} · ${L('readingAuto')}` : readingOff === 'done' ? L('readingOffDone') : readingOff === 'rest' ? L('readingOffRest') : L('readingNone')) : off === 'done' ? L('stepOffDone') : off === 'rest' ? L('stepOffRest') : null}
                       </span>
                     </span>
                   </button>
@@ -678,13 +730,17 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   }
 
   if (screen === 'done') {
+    // O dia inteiro feito: o próximo é o Dia concluído, como fora daqui.
+    const dayDone = (session.todaysSteps ?? []).length > 0 && session.todaysSteps.every(k => session.todayRoutine?.[k])
     return (
       <div style={styles.wrap}>
         <div style={styles.center}>
           <span style={styles.doneIcon}><AppIcon name="Check" size={34} color="white" /></span>
           <p style={styles.bigLabel}>{L('doneTitle')}</p>
           <p style={styles.sub}>{L('doneBody')}</p>
-          <button style={styles.primaryBtn} onClick={() => onNavigate?.('metrics')}>{L('seeProgress')}</button>
+          {dayDone && onDayComplete
+            ? <button style={styles.primaryBtn} onClick={onDayComplete}>{L('seeMyDay')}</button>
+            : <button style={styles.primaryBtn} onClick={() => onNavigate?.('metrics')}>{L('seeProgress')}</button>}
           <button style={styles.exitBtn} onClick={handleExit}>{L('finish')}</button>
         </div>
       </div>

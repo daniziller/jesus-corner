@@ -21,7 +21,7 @@ const bothLangs = key => (tr.match(new RegExp(`\\b${key}:`, 'g')) || []).length
 // ── Estudos ──
 const dia = src('src/screens/StudyDayScreen.jsx')
 check('"Ler este capítulo" no dia do estudo abre o livro da referência (não o do dia)', [(dia.match(/passageReadTarget\(ref\)/g) || []).length, /onOpenBiblePassage\?\.\(day\.book, ref/.test(dia)], [2, false])
-check('modo guiado: depois da leitura segue para o estudo (37e oferece "Começar o estudo")', [/gf\.steps\[nextIdx\] === 'study' && !studyStepChains\(\)/.test(app), /onBeginStudy=\{guidedFlow\?\.steps\[guidedFlow\.idx\] === 'study' \? beginStudyFromSummary : null\}/.test(app), bothLangs('beginStudyBtn')], [true, true, 2])
+check('modo guiado: depois da leitura segue para o estudo (37e oferece "Começar o estudo")', [/gf\.steps\[nextIdx\] === 'study' && !studyStepChains\(\)/.test(app), /onGo=\{leaveReadingSummary\}/.test(app) && /study: 'beginStudyBtn'/.test(src('src/screens/ReadingSummaryScreen.jsx')), bothLangs('beginStudyBtn')], [true, true, 2])
 check('modo guiado pula passos já feitos hoje (advanceGuided, Oração e leitura)', (app.match(/nextUndoneGuidedIdx\(gf, dailyRoutine\[dateKey\(\)\]\)/g) || []).length, 3)
 check('cache do "No original" com versão nova (dados refeitos)', /const BIBLE_STUDY_CACHE = 'bible-study-cache-v2'/.test(src('src/sw.js')), true)
 const proposta = src('src/screens/StudyProposalNewScreen.jsx')
