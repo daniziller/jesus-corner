@@ -21,10 +21,13 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import {
   startCheckout, isPremiumActive, isCancelScheduled, getManageSubscriptionUrl,
-  getDigitalGoodsService, getPlaySkuDetails, startPlayBillingPurchase, restorePlayPurchases, restoreIOSPurchases, recoverIOSPurchases,
-  isIOSApp, getIOSProducts, startIOSPurchase,
+  getDigitalGoodsService, startPlayBillingPurchase, restorePlayPurchases, restoreIOSPurchases, recoverIOSPurchases,
+  isIOSApp, startIOSPurchase,
 } from '../billing/subscriptionStore'
-import { PAID_PLANS, GOOGLE_PLAY_PRODUCT_IDS, paidPlanCents, annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
+import { PAID_PLANS, annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
+import { planPrice } from '../billing/storePriceMath'
+import { useStorePrices } from '../billing/useStorePrices'
+import { trialTextKey } from '../billing/trialStore'
 import { FREE_FEATURES, PREMIUM_FEATURES } from '../billing/planFeatures'
 import { formatAmount } from '../billing/formatAmount'
 import { isPlayApp, PLAY_STORE_URL } from '../billing/playApp'
@@ -59,7 +62,8 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   // pra ninguém cair no Stripe com um toque rápido.
   const [storeContext, setStoreContext] = useState(() => (isPlayApp() ? 'google_play_update' : 'stripe'))
   const [storeDetected, setStoreDetected] = useState(false)
-  const [storePrices, setStorePrices] = useState({}) // productId -> preço real da loja
+  // productId -> preço real da loja; `unavailable` quando ela não respondeu.
+  const { storePrices, unavailable: storePricesUnavailable } = useStorePrices(storeContext)
 
   // A assinatura do Stripe só aparece no banco quando o webhook chega, e a
   // checagem do retorno do checkout (App.jsx) desiste depois de poucos
@@ -107,23 +111,6 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
     return () => { cancelled = true }
   }, [])
 
-  useEffect(() => {
-    if (storeContext !== 'google_play' && storeContext !== 'apple') return
-    let cancelled = false
-    async function loadStorePrices() {
-      if (storeContext === 'google_play') {
-        // Um produto por plano; o Digital Goods API devolve um item por produto.
-        const details = await getPlaySkuDetails(GOOGLE_PLAY_PRODUCT_IDS)
-        if (!cancelled) setStorePrices(details)
-      } else {
-        const details = await getIOSProducts(Object.values(PAID_PLANS).map(pl => pl.appleProductId))
-        if (!cancelled) setStorePrices(details)
-      }
-    }
-    loadStorePrices()
-    return () => { cancelled = true }
-  }, [storeContext])
-
   // Compra do Play que não chegou a ser confirmada (o app fechou no meio,
   // caiu a rede): ao abrir esta tela sem Premium, o Play lista o que esta
   // conta Google já assina e o servidor confere e libera.
@@ -153,12 +140,8 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   // Na loja, o preço que aparece é o que a loja vai cobrar; fora dela, o
   // de PAID_PLANS na moeda escolhida.
   function priceOf(iv) {
-    const option = PAID_PLANS[iv]
-    const storeKey = storeContext === 'google_play' ? option.googlePlayProductId : option.appleProductId
-    const storePrice = isStoreContext ? storePrices[storeKey] : null
-    const cur = storePrice?.currency ? storePrice.currency.toLowerCase() : currency
-    const cents = storePrice ? Math.round(parseFloat(storePrice.value) * 100) : paidPlanCents(currency, iv)
-    return formatAmount(cents, cur)
+    const price = planPrice({ interval: iv, storeContext, storePrices, currency })
+    return formatAmount(price.cents, price.currency)
   }
   const plan = PAID_PLANS[interval]
   const priceLabel = priceOf(interval)
@@ -254,6 +237,8 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
   const unit = t(interval === 'year' ? 'billing.perYear' : 'billing.perMonth', undefined, lang)
   const submitLabel = submitting
     ? t('billing.redirecting', undefined, lang)
+    // Sem o preço da loja, o botão não promete um valor.
+    : storePricesUnavailable ? t('billing.subscribeBtnPlain', undefined, lang)
     : t('billing.subscribeBtn', { amount: priceLabel, unit }, lang)
 
   return (
@@ -269,9 +254,9 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
             coisa que a pessoa precisa saber aqui. */}
         {session.trial && !isLifetime && !isRecurringActive && !isFreeGrant && (
           <div style={s.statusCard}>
-            <p style={s.statusLabel}>{t('trial.upgradeLabel', undefined, lang)}</p>
-            <p style={s.statusTitle}>{t('trial.upgradeTitle', undefined, lang)}</p>
-            <p style={s.statusSub}>{t('trial.upgradeSub', { date: new Date(session.trial.endsAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'long' }) }, lang)}</p>
+            <p style={s.statusLabel}>{t(trialTextKey('upgradeLabel'), undefined, lang)}</p>
+            <p style={s.statusTitle}>{t(trialTextKey('upgradeTitle'), undefined, lang)}</p>
+            <p style={s.statusSub}>{t(trialTextKey('upgradeSub'), { date: new Date(session.trial.endsAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'long' }) }, lang)}</p>
           </div>
         )}
 
@@ -422,6 +407,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
                 {submitLabel}
               </button>
             )}
+            {isStoreContext && storePricesUnavailable && <p style={s.priceNote} role="status">{t(`billing.storePriceUnavailable.${storeContext}`, undefined, lang)}</p>}
             <p style={s.cancelNote}>{t('billing.cancelAnytime', undefined, lang)}</p>
             {isStoreContext && <p style={s.autoRenewNote}>{t(`billing.autoRenewNote.${storeContext}`, undefined, lang)}</p>}
           </>
@@ -543,6 +529,7 @@ const s = {
 
   errorMsg:    { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'var(--bento-accent)', margin: 0, textAlign: 'center' },
   disclaimer:  { fontFamily: FONT, fontSize: 10, fontWeight: 500, color: 'var(--bento-t4)', textAlign: 'center', lineHeight: 1.5 },
+  priceNote: { fontFamily: FONT, fontSize: 13, fontWeight: 600, lineHeight: 1.45, color: 'var(--bento-ink)', textAlign: 'center', margin: '0 0 4px', textWrap: 'pretty' },
   autoRenewNote: { fontFamily: FONT, fontSize: 10.5, fontWeight: 500, color: 'var(--bento-t4)', textAlign: 'center', lineHeight: 1.5, margin: '0 8px' },
   legalRow:    { display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, margin: '-4px 0 0', fontFamily: FONT, fontSize: 11, color: 'var(--bento-t4)' },
   legalLink:   { border: 'none', background: 'none', padding: 4, fontFamily: FONT, fontSize: 11, fontWeight: 700, color: 'var(--bento-t3)', textDecoration: 'underline', cursor: 'pointer' },

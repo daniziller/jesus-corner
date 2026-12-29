@@ -25,19 +25,12 @@ async function authorized(path, { method = 'POST', body } = {}) {
   return res
 }
 
-// Baixa um JSON com tudo que o app guarda sobre a pessoa. O download é
-// disparado aqui mesmo — o endpoint já manda Content-Disposition.
-export async function exportMyData() {
+// Um JSON com tudo que o app guarda sobre a pessoa. Só busca; quem salva é
+// useDataExport.js, do jeito de cada aparelho.
+export async function fetchMyData() {
   const res = await authorized('/api/export-my-data')
   const blob = await res.blob()
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `jesus-corner-meus-dados-${new Date().toISOString().slice(0, 10)}.json`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  return { blob, fileName: `jesus-corner-meus-dados-${new Date().toISOString().slice(0, 10)}.json` }
 }
 
 // Exclui a conta em definitivo. `confirmEmail` precisa bater com o email da

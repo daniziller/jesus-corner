@@ -206,6 +206,10 @@ import { applyPendingTrialAndLoad, trialEndSeen, markTrialEndSeen, savePendingTr
 import { checkAdminRole } from './admin/adminStore'
 import { applyPendingInvite } from './invites/inviteStore'
 import { savePendingFriendUsername, takePendingFriendLink } from './friends/inviteLinkStore'
+import { friendUsernameFromPath, friendUsernameFromUrl, showsInvitePage } from './friends/friendLinkMath'
+import { onAppLink } from './native/appInfo'
+import { isNativeApp } from './lib/apiUrl'
+import FriendInvitePage from './screens/FriendInvitePage'
 import FriendLinkSheet from './components/FriendLinkSheet'
 import TrialEndedScreen from './screens/TrialEndedScreen'
 import { applyPendingOnboardingChoices } from './onboarding/pendingOnboardingChoices'
@@ -558,6 +562,11 @@ export default function App() {
   // Link de amigo aberto (/d/usuario): a folha que pergunta antes de mandar
   // o pedido (SH7, ver FriendLinkSheet e takePendingFriendLink).
   const [friendLink, setFriendLink] = useState(null)
+  // Convite de amigo aberto no navegador do iPhone: antes do site, uma
+  // página que oferece abrir no app (FriendInvitePage.jsx).
+  const [inviteLanding, setInviteLanding] = useState(() => (
+    !isNativeApp() && showsInvitePage(navigator.userAgent) ? friendUsernameFromPath(window.location.pathname) : null
+  ))
   // Abriu sem conseguir falar com o servidor e há uma conta salva neste
   // aparelho: mostra "Sem conexão" em vez da tela de entrar (ver OfflineScreen).
   const [offlineAtStart, setOfflineAtStart] = useState(false)
@@ -1713,14 +1722,6 @@ export default function App() {
     return () => { cancelled = true }
   }, [])
 
-  // Na tela "Sem conexão", a internet voltar recarrega o app sozinho.
-  useEffect(() => {
-    if (!offlineAtStart) return
-    const onOnline = () => window.location.reload()
-    window.addEventListener('online', onOnline)
-    return () => window.removeEventListener('online', onOnline)
-  }, [offlineAtStart])
-
   // A sessão pode cair sem a pessoa tocar em "Sair": saiu em outra aba deste
   // aparelho, token revogado ou expirado. ("Sair" vale só para o aparelho
   // onde a pessoa tocou — ver logout() em authStore.) Antes nada no App percebia — a tela seguia mostrando a
@@ -2125,11 +2126,29 @@ export default function App() {
   // mandar o pedido (FriendLinkSheet) — cobre tanto quem já estava logado
   // quanto quem precisa criar conta/entrar primeiro.
   useEffect(() => {
-    const match = /^\/d\/([a-z0-9_]{3,20})\/?$/i.exec(window.location.pathname)
-    if (!match) return
+    const username = friendUsernameFromPath(window.location.pathname)
+    if (!username) return
     window.history.replaceState({}, '', '/')
-    savePendingFriendUsername(match[1])
+    savePendingFriendUsername(username)
   }, [])
+
+  // O mesmo convite aberto direto no app de iPhone (link do site ou botão
+  // "Abrir no app"): não muda o endereço, chega por um aviso do próprio app.
+  // Com a pessoa já dentro da conta, a pergunta abre na hora; sem conta, o
+  // nome fica guardado até ela entrar, como acima.
+  const [appLinkCount, setAppLinkCount] = useState(0)
+  useEffect(() => onAppLink(url => {
+    const username = friendUsernameFromUrl(url)
+    if (!username) return
+    savePendingFriendUsername(username)
+    setAppLinkCount(n => n + 1)
+  }), [])
+  useEffect(() => {
+    if (!appLinkCount || !authUser?.id) return
+    takePendingFriendLink(authUser.id)
+      .then(link => { if (link) setFriendLink(link) })
+      .catch(err => console.error('Failed to read the friend link', err))
+  }, [appLinkCount, authUser?.id])
 
   // Depois de voltar do Stripe Checkout (success_url leva pra cá com
   // ?checkout=success) — o webhook grava a assinatura de forma assíncrona,
@@ -3730,6 +3749,9 @@ export default function App() {
   // readingOrder), então a próxima sessão sugerida já reflete a nova ordem
   // na hora, sem perder nada do progresso já lido.
   function selectReadingOrder(order) {
+    // Quem deixou o Premium com "minha ordem" ou a ordem livre continuaria
+    // nela sem ter como sair: escolher aqui volta à ordem da Bíblia.
+    if (!hasPremium && (bibleOrderMode === 'custom' || bibleOrderMode === 'free')) saveBibleOrderMode('canonical')
     setReadingOrderState(order)
     if (authUser) {
       persistReadingOrder(authUser.email, order).catch(err => console.error('Failed to persist reading order', err))
@@ -4286,6 +4308,15 @@ export default function App() {
     chooseThemeTexts(readingAltPlan.planId, keys)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUser?.id, readingAltPlan, dailyRoutine, themePlans, stepMinutes, todayKey])
+
+  if (inviteLanding) {
+    return (
+      <>
+        <FriendInvitePage username={inviteLanding} onStayWeb={() => setInviteLanding(null)} />
+        <Analytics />
+      </>
+    )
+  }
 
   if (!bootstrapped) {
     return (

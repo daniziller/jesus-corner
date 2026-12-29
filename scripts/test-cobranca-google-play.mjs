@@ -30,7 +30,7 @@ check('base plans ativos no Play Console (o anual é premium-yearly desde 12/12/
 check('productId → plano', GOOGLE_PLAY_PRODUCT_IDS.map(id => findTierByGooglePlayProductId(id)?.interval), ['month', 'year'])
 const tela = ler('src/screens/UpgradeScreen.jsx')
 check('a tela compra o produto do plano escolhido', /startPlayBillingPurchase\(\{ sku: plan\.googlePlayProductId/.test(tela), true)
-check('a tela pede o preço dos dois produtos', /getPlaySkuDetails\(GOOGLE_PLAY_PRODUCT_IDS\)/.test(tela), true)
+check('a tela pede o preço dos dois produtos', [/useStorePrices\(storeContext\)/.test(tela), /getPlaySkuDetails\(GOOGLE_PLAY_PRODUCT_IDS\)/.test(ler('src/billing/useStorePrices.js'))], [true, true])
 check('o produto único antigo saiu do código', /GOOGLE_PLAY_SUBSCRIPTION_ID/.test(tela + ler('src/billing/storeTiers.js') + ler('src/billing/subscriptionStore.js')), false)
 
 // ── Acknowledge ─────────────────────────────────────────────────────────

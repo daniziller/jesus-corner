@@ -17,6 +17,13 @@ export function trialOffered() {
   return !isIOSApp()
 }
 
+// O texto de quem está no teste (ou acabou de sair dele). No iPhone, quem
+// começou o teste pelo site vê só até quando o Premium vale: o app não fala
+// em teste grátis nem oferece um, porque lá ele não existe.
+export function trialTextKey(key) {
+  return isIOSApp() ? `trial.ios.${key}` : `trial.${key}`
+}
+
 // A linha do teste de quem está logado (RLS: só a própria) ou null. Sem a
 // tabela no banco ainda (migração não aplicada), volta null sem quebrar.
 export async function getMyTrial() {

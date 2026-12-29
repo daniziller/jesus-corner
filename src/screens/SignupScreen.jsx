@@ -196,7 +196,7 @@ export default function SignupScreen({ planId, readingMinutes = 0, days = 0, onA
         <div style={styles.card}>
           <AccountField label={L('nameLabel')} value={name} onChange={setName} height={50} marginBottom={14} autoComplete="name" />
           <AccountField label={L('emailLabel')} type="email" value={email} onChange={setEmail} height={50} marginBottom={14} autoComplete="email" inputMode="email" />
-          <AccountPasswordField label={L('passwordLabel')} value={password} onChange={setPassword} height={50} autoComplete="new-password" hint={L('passwordHint')} />
+          <AccountPasswordField label={L('passwordLabel')} value={password} onChange={setPassword} height={50} autoComplete="new-password" rules />
         </div>
 
         <ConsentChoices value={consent} onChange={setConsent} lang={lang} campaign={!!campaignCode} />

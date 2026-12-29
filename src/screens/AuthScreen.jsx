@@ -182,7 +182,7 @@ function ForceChangePasswordStep({ onDone }) {
       <p style={s.title}>{t(fromRecovery ? 'auth.recoveryChangeTitle' : 'auth.forceChangeTitle')}</p>
       <p style={s.subtitle}>{t(fromRecovery ? 'auth.recoveryChangeBody' : 'auth.forceChangeBody')}</p>
 
-      <AccountPasswordField label={t('auth.newPasswordLabel')} value={password} onChange={setPassword} height={50} marginBottom={16} autoComplete="new-password" hint={t('account.passwordHint', undefined, lang)} />
+      <AccountPasswordField label={t('auth.newPasswordLabel')} value={password} onChange={setPassword} height={50} marginBottom={16} autoComplete="new-password" rules lang={lang} />
       <AccountPasswordField label={t('auth.confirmNewPasswordLabel')} value={confirm} onChange={setConfirm} height={50} marginBottom={16} autoComplete="new-password" />
 
       <AccountError text={error} />

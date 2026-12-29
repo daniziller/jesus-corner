@@ -143,7 +143,7 @@ export default function ForgotPasswordScreen({ onAuthenticated, onBack, onGoLogi
           <form onSubmit={saveNewPassword} style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={styles.card}>
               <AccountField label={L('codeLabel')} value={code} onChange={v => setCode(v.replace(/\D/g, '').slice(0, CODE_LENGTH))} height={52} marginBottom={16} inputMode="numeric" autoComplete="one-time-code" maxLength={CODE_LENGTH} />
-              <AccountPasswordField label={L('newPasswordLabel')} value={password} onChange={setPassword} height={52} autoComplete="new-password" hint={L('passwordHint')} />
+              <AccountPasswordField label={L('newPasswordLabel')} value={password} onChange={setPassword} height={52} autoComplete="new-password" rules />
               <AccountError text={error} />
             </div>
             <AccountPrimaryButton type="submit" label={loading ? t('auth.loading', undefined, lang) : L('saveNewPasswordBtn')} disabled={loading} />
