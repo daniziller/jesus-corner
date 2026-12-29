@@ -4,7 +4,8 @@
 // pelo calendário e a sala do capítulo ficam numa linha menor. Depois, a
 // apresentação da igreja e o aviso da liderança, o estudo novo, os quadros
 // das partes do grupo (Oração, Conversa, Estudos, Pessoas; Desafio só sem
-// desafio de leitura, por causa dos antigos), o último pedido de oração, o
+// desafio de leitura, por causa dos antigos), os desafios variados logo
+// abaixo do de leitura, o último pedido de oração, o
 // último recado, "Escrever no grupo" e "Sair do grupo".
 //
 // Busca o que mostra (sala, pedidos, recados, desafio em andamento); as
@@ -25,6 +26,9 @@ import { getChallengesForGroup, getChallengeLeaderboard } from '../../groups/cha
 import { getGroupActiveChallenge } from '../../groups/groupChallengesStore'
 import { getGroupSuggestedStudies } from '../../groups/groupStudiesStore'
 import { newestStudyFor } from '../../groups/groupStudiesMath'
+import { DesafiosNoGrupo } from './GrupoDesafiosVariados'
+import { useDesafiosDoGrupo, activitiesApi } from './useDesafiosDoGrupo'
+import { activityGroups } from '../../groups/groupActivitiesMath'
 import { orarPor } from '../../pedidos/orei'
 import { plural, readingProgress, challengeBoard, groupTiles, markPrayed } from '../../comunidade/comunidadeMath'
 import { groupGoalTodayChapter, groupReadingRelation, groupGoalScopeText, groupGoalDates, groupOwnProgress, groupDailyPlan, groupDayRangesText, groupDayLabel, groupGoalBooks, chaptersReadIn, chaptersADay } from '../../groups/groupGoalMath'
@@ -34,8 +38,8 @@ import { keptGroupReadingSeparate, keepGroupReadingSeparate, groupReadingDays, g
 import { bookNameFor } from '../../utils/progress'
 
 const FONT = 'var(--font-bento)'
-const TILE_ICONS = { prayer: 'Heart', talk: 'MessageCircle', challenge: 'Award', studies: 'BookOpen', people: 'Users' }
-const TILE_NAMES = { prayer: 'tilePrayerName', talk: 'tileTalkName', challenge: 'tileChallengeLabel', studies: 'tileStudiesName', people: 'tilePeopleName' }
+const TILE_ICONS = { prayer: 'Heart', talk: 'MessageCircle', challenge: 'BookMarked', activities: 'Award', studies: 'BookOpen', people: 'Users' }
+const TILE_NAMES = { prayer: 'tilePrayerName', talk: 'tileTalkName', challenge: 'tileChallengeLabel', activities: 'tileActivitiesName', studies: 'tileStudiesName', people: 'tilePeopleName' }
 const realApi = {
   roomStats: getRoomStats,
   // "Orei hoje" pelo dia do APARELHO (as próprias marcas), como a tela
@@ -54,12 +58,16 @@ const realApi = {
   leaderboard: getChallengeLeaderboard,
   current: getGroupActiveChallenge,
   studies: getGroupSuggestedStudies,
+  activities: activitiesApi,
   pray: orarPor,
   keptSeparate: keptGroupReadingSeparate,
   keepSeparate: keepGroupReadingSeparate,
   days: groupReadingDays,
   dayStart: groupDayStartDone,
 }
+
+// Pré-visualização sem desafios: a parte não aparece.
+const NO_ACTIVITIES = { list: async () => null }
 
 export default function GrupoInicio({
   lang, groupId, groupName, members, pinnedNotice, description = null, myUserId, chapterCounts, joinRequests = 0,
@@ -81,6 +89,7 @@ export default function GrupoInicio({
   const [writeOpen, setWriteOpen] = useState(false)
   // null enquanto carrega e quando o banco ainda não tem os estudos do grupo.
   const [studies, setStudies] = useState(null)
+  const desafios = useDesafiosDoGrupo(groupId, api.activities ?? NO_ACTIVITIES)
 
   // A leitura do grupo é a da META, pelo calendário dela: a mesma para
   // todos, sem olhar onde cada um está no próprio plano.
@@ -150,7 +159,10 @@ export default function GrupoInicio({
     else onOpenBible?.(card.ranges[0].book, card.ranges[0].from)
   }
   const ownGoal = own ? { percent: own.percent, name: groupGoalScopeText(goal, lang) } : null
-  const tiles = groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent: challenge?.myPercent, members, otherChallengeTitle: otherChallenge, joinRequests, goal: ownGoal, studies, isModerator })
+  const byStatus = desafios.activities && activityGroups(desafios.activities, desafios.todayKey)
+  const tiles = groupTiles({
+    activities: byStatus && { open: byStatus.open.length, pending: byStatus.pending.length },
+    prayers, comments, pinnedNotice, challenge, myPercent: challenge?.myPercent, members, otherChallengeTitle: otherChallenge, joinRequests, goal: ownGoal, studies, isModerator })
     // Com desafio de leitura, ele já é o cartão do alto.
     .filter(tile => tile.id !== 'challenge' || goal === null)
   const newStudy = newestStudyFor(studies)
@@ -260,6 +272,8 @@ export default function GrupoInicio({
             )}
           </section>
         )}
+
+        <DesafiosNoGrupo lang={lang} desafios={desafios} onOpen={() => onOpen('activities')} />
 
         {(about || notice || (isModerator && onOpenPanel)) && (
           <section aria-label={groupName} style={s.church} data-grupo="igreja">

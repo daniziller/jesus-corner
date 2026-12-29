@@ -195,7 +195,7 @@ export function aiChallengeDayRef(day, lang = 'pt') {
 // Os quatro quadros da tela do grupo: Oração, Conversa, Desafio e Pessoas
 // — o número grande e a linha de apoio de cada um. `value` nulo = sem
 // número (nenhum desafio em andamento).
-export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent, members, otherChallengeTitle = null, joinRequests = 0, goal = null, studies = null, isModerator = false }) {
+export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPercent, members, otherChallengeTitle = null, joinRequests = 0, goal = null, studies = null, activities = null, isModerator = false }) {
   const open = (prayers ?? []).filter(p => p.status !== 'closed').length
   const talk = (comments ?? []).length
   const moderators = (members ?? []).filter(m => m.role === 'moderator').length
@@ -206,6 +206,13 @@ export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPerce
   const studiesTile = studies === null ? [] : [{
     id: 'studies', value: suggested,
     sub: waiting > 0 ? plural('community.tileStudiesPending', waiting) : suggested === 0 ? { key: 'community.tileStudiesNone', vars: {} } : plural('community.tileStudies', suggested),
+  }]
+  // Os desafios variados: `activities` é { open, pending } em número (null:
+  // carregando, ou o banco não tem a 0131 — sem quadro).
+  const toApprove = isModerator ? activities?.pending ?? 0 : 0
+  const activitiesTile = !activities ? [] : [{
+    id: 'activities', value: activities.open,
+    sub: toApprove > 0 ? plural('community.tileStudiesPending', toApprove) : activities.open === 0 ? { key: 'community.tileActivitiesNone', vars: {} } : plural('community.tileActivities', activities.open),
   }]
   return [
     { id: 'prayer', value: open, sub: plural('community.tilePrayer', open) },
@@ -222,6 +229,7 @@ export function groupTiles({ prayers, comments, pinnedNotice, challenge, myPerce
         ? { id: 'challenge', value: null, sub: { key: 'community.tileChallengeName', vars: { name: otherChallengeTitle } } }
         : { id: 'challenge', value: null, sub: { key: 'community.tileChallengeNone', vars: {} } },
     // Para quem modera, pedido de entrada esperando resposta vem antes.
+    ...activitiesTile,
     ...studiesTile,
     { id: 'people', value: (members ?? []).length, sub: joinRequests > 0 ? plural('community.tileRequests', joinRequests) : plural('community.tilePeople', moderators) },
   ]

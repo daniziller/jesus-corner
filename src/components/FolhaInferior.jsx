@@ -27,7 +27,7 @@ import { useKeyboardInset } from '../passos/useKeyboardInset'
 import { useBackHandler } from '../navigation/systemBack'
 
 const DRAG_CLOSE_PX = 80
-const FOCUSABLE = 'button:not([disabled]), textarea, input'
+const FOCUSABLE = 'button:not([disabled]), textarea, input, select'
 
 export default function FolhaInferior({ onClose, labelledBy, fixed = false, form = false, focusField = false, over = false, children }) {
   const sheetRef = useRef(null)

@@ -325,7 +325,7 @@ export function homePhrase({ text, date = null, visible = true, todayKey, lang =
 // `free`: a conta está no grátis — a linha do Premium (anotar uma pregação,
 // da Biblioteca) não aparece (pedido dela, 2026-12-15: nada do Premium no
 // Hoje de quem está no grátis).
-export function paraHojeRows({ challenge, summary, verse, verseLoading, lang = 'pt', free = false }) {
+export function paraHojeRows({ challenge, activities = [], summary, verse, verseLoading, lang = 'pt', free = false }) {
   const rows = []
   if (challenge) {
     rows.push({
@@ -334,6 +334,9 @@ export function paraHojeRows({ challenge, summary, verse, verseLoading, lang = '
       right: challenge.done ? { kind: 'done', label: tx(lang, 'challengeRead') } : { kind: 'button', label: tx(lang, 'challengeMark') },
     })
   }
+  // Os desafios variados da igreja de que a pessoa participa: linhas
+  // prontas de todayRow (groupActivitiesMath.js).
+  rows.push(...activities)
   if (summary && !summary.seen) {
     rows.push({ key: 'summary', title: tx(lang, 'summaryTitle'), subtitle: tx(lang, 'summaryReady', { period: summary.period }), right: { kind: 'chevron' } })
   }

@@ -57,6 +57,8 @@ import { goalProgress, goalHomeLine, pauseOn, todayOnlyPause, formatGoalDate, pa
 import { minutesForToday } from '../plan/readingTimes'
 import TrialBanner from '../components/TrialBanner'
 import { challengeOnToday } from '../groups/groupChallengeMath'
+import { activitiesOnToday, todayRow, withMark } from '../groups/groupActivitiesMath'
+import { getGroupActivities, markGroupActivity } from '../groups/groupActivitiesStore'
 
 
 // "Terça, 2 de setembro" / "Tuesday, September 2" — mesmo formato de
@@ -84,7 +86,7 @@ function weekdayIndexMonday(date) {
 
 export default function HomeScreen({
   session, authUser, completedSet, stepMinutes,
-  onNavigate, onReadToday, onOpenProfile, onOpenGroupReading, challengeInvite = null,
+  onNavigate, onReadToday, onOpenProfile, onOpenGroupReading, onOpenGroupActivities, challengeInvite = null,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
   applicationRefreshKey, todayKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
   bell = null, primeirosPassos = null,
@@ -385,6 +387,25 @@ export default function HomeScreen({
     return () => { alive = false }
   }, [active, session.hasPremium, pedidosApi])
 
+  // Os desafios variados da igreja de que a pessoa participa (migration
+  // 0131): linhas da lista "Para hoje", com o botão de marcar.
+  const [activities, setActivities] = useState([])
+  const inGroups = session.hasPremium && (session.myGroups ?? []).length > 0
+  useEffect(() => {
+    if (!inGroups) { setActivities([]); return }
+    if (!active) return
+    let alive = true
+    getGroupActivities(null, todayKeyStr).then(list => { if (alive) setActivities(list ?? []) }).catch(err => console.error('[hoje] desafios do grupo', err))
+    return () => { alive = false }
+  }, [active, inGroups, todayKeyStr, session.accountVersion])
+  async function markActivity(id) {
+    setActivities(list => withMark(list, id, todayKeyStr, true))
+    try { await markGroupActivity(id, true, todayKeyStr) } catch (err) {
+      console.error('[hoje] marcar desafio', err)
+      setActivities(list => withMark(list, id, todayKeyStr, false))
+    }
+  }
+
   const latestSummary = (weeklySummaries ?? [])[0]
   const challengeDay = groupChallenge?.day
   const paraHoje = paraHojeRows({
@@ -392,18 +413,21 @@ export default function HomeScreen({
       title: groupChallenge.title, dayTitle: challengeDay.dayTitle, done: groupChallenge.doneToday,
       ref: `${lang === 'en' ? (challengeDay.bookEn ?? challengeDay.book) : challengeDay.book} ${challengeDay.chStart === challengeDay.chEnd ? challengeDay.chStart : `${challengeDay.chStart}-${challengeDay.chEnd}`}`,
     } : null,
+    activities: activitiesOnToday(activities, todayKeyStr).map(a => todayRow(a, todayKeyStr, lang)),
     summary: latestSummary ? { seen: !!latestSummary.seen, period: recapPeriodLabel(latestSummary, lang) } : null,
     verse: verseData, verseLoading: loading,
     lang, free: !session.hasPremium,
   })
   function handleParaHojeOpen(key) {
     if (key === 'challenge') onOpenBiblePassage?.(challengeDay.book, challengeDay.chStart)
+    else if (key.startsWith('activity:')) onOpenGroupActivities?.(activities.find(a => `activity:${a.id}` === key)?.groupId)
     else if (key === 'summary') onOpenWeeklySummary?.(latestSummary.weekKey)
     else if (key === 'verse') { if (verseData.text) setVerseOpen(true) }
     else if (key === 'sermon') onOpenSermonNote?.()
   }
   function handleParaHojeAction(key) {
     if (key === 'challenge') handleMarkChallengeDone()
+    else if (key.startsWith('activity:')) markActivity(key.slice('activity:'.length))
   }
 
   // ── Bloco 1 — SUA CAMINHADA (handoff-hoje-50 §3) ──
