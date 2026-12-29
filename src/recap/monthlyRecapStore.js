@@ -1,13 +1,15 @@
 // Retrospectiva do mês (quadro 17b) — "só mostra números que subiram".
 //
-// Não existe data por capítulo lido, então o app guarda um snapshot dos
-// totais no primeiro uso de cada mês (user_data.monthly_snapshots, migration
-// 0045). A retrospectiva do mês P é a diferença entre o snapshot tirado na
-// entrada de P+1 e o tirado na entrada de P. Aparece uma vez (__shown) no
-// primeiro dia em que a pessoa abre o app no mês seguinte.
+// O primeiro uso de cada mês deixa uma marca (user_data.monthly_snapshots,
+// migration 0045): só quem já usava o app em P recebe a retrospectiva de P,
+// uma vez (__shown), no primeiro dia em que abre o app no mês seguinte. Os
+// números saem dos registros com data (monthlyRecapMath.js), não da
+// diferença entre duas marcas; os totais continuam gravados nela por causa
+// das versões instaladas que ainda fazem essa conta.
 import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
 import { computeWeekCapsules } from '../gamification/weeksMath'
 import { parseLocalDateKey } from '../utils/dateKey'
+import { monthTotals } from './monthlyRecapMath'
 
 export function monthKeyOf(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
@@ -21,8 +23,10 @@ function prevMonthKey(key) {
 // Garante o snapshot do mês corrente e devolve a retrospectiva do mês
 // anterior, se ela ainda não foi mostrada. `totals` vem do estado já
 // carregado do app (ver App.jsx): { chaptersRead, readingSeconds,
-// completedBooks: [nomes], highlights: [...], dailyRoutine, weeklyGoalDays,
-// notes: {...} }.
+// completedBooks: [nomes], completedKeys, chapterReadRows, sessionRows,
+// highlights: [...], dailyRoutine, weeklyGoalDays, notes: {...} }.
+// Registros que não carregaram vêm null: nada é mostrado agora, e a próxima
+// abertura tenta de novo — melhor que um mês de zeros, que só aparece uma vez.
 export async function ensureSnapshotAndGetDueRecap(totals, today = new Date()) {
   const key = monthKeyOf(today)
   const prev = prevMonthKey(key)
@@ -41,8 +45,8 @@ export async function ensureSnapshotAndGetDueRecap(totals, today = new Date()) {
     }
 
     const base = snaps[prev]
-    if (!base || shown.has(prev)) return null
-    const cur = snaps[key]
+    if (!base || shown.has(prev) || !totals.chapterReadRows || !totals.sessionRows) return null
+    const month = monthTotals({ monthKey: prev, chapterReadRows: totals.chapterReadRows, sessionRows: totals.sessionRows, dailyRoutine: totals.dailyRoutine, completedKeys: totals.completedKeys })
     const [py, pm] = prev.split('-').map(Number)
     const monthStart = new Date(py, pm - 1, 1)
     const monthEnd = new Date(py, pm, 0, 23, 59, 59)
@@ -72,7 +76,6 @@ export async function ensureSnapshotAndGetDueRecap(totals, today = new Date()) {
         topVerse = { book, bookEn: bookEn || null, chapter: Number(chapter), verse: Number(verse), n: e.n, last: e.last }
       }
     }
-    const booksFinished = (cur.books ?? []).filter(b => !(base.books ?? []).includes(b))
 
     // As frases do dia escritas no mês (application:{data}, ver
     // applicationPhraseStore.js). application:pinned não é um dia, fica de
@@ -88,13 +91,13 @@ export async function ensureSnapshotAndGetDueRecap(totals, today = new Date()) {
 
     return {
       month: prev,
-      chapters: Math.max(0, (cur.chapters ?? 0) - (base.chapters ?? 0)),
-      seconds: Math.max(0, (cur.seconds ?? 0) - (base.seconds ?? 0)),
+      chapters: month.chapters,
+      seconds: month.seconds,
       weeksMet: weeks.filter(w => w.met).length,
       weeksTotal: weeks.length,
       highlights: highlightsInMonth.length,
       applicationsWritten,
-      booksFinished,
+      booksFinished: month.booksFinished,
       topVerse,
     }
   })

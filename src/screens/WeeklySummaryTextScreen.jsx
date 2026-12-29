@@ -64,7 +64,7 @@ export default function WeeklySummaryTextScreen({ session, summaries, selectedIn
               <p style={s.cardLabel}>{L('readingLabel')}</p>
               <span style={s.cardHeadValue}>{L('minutesReadingValue', { n: readingMinutes })}</span>
             </div>
-            <p style={s.readingTitle}>{L('chaptersCountLabel', { n: current.chapters.length })}{chaptersLabel ? ` · ${chaptersLabel}` : ''}</p>
+            <p style={s.readingTitle}>{L(current.chapters.length === 1 ? 'chaptersCountLabelOne' : 'chaptersCountLabel', { n: current.chapters.length })}{chaptersLabel ? ` · ${chaptersLabel}` : ''}</p>
             {/* Segmentos simples (não é "dias marcados" — ver 31a pra isso):
                 cada capítulo lido vira um segmento, até 7, só pra dar uma
                 textura visual de progresso; sem quadro que peça mais precisão. */}

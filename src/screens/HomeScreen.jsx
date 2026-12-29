@@ -21,7 +21,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useIsWide } from '../utils/useIsDesktop'
 import AppIcon from '../icons/AppIcon'
-import { totalsByStep } from '../metrics/sessionDurationMath'
+import { totalsByStep, withStudyRows, shownMinutes } from '../metrics/sessionDurationMath'
 import { t as translate } from '../i18n'
 import { getPinnedApplicationEntry } from '../reflection/applicationPhraseStore'
 import { getShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
@@ -483,9 +483,9 @@ export default function HomeScreen({
   // sessões que a carga da gamificação já trouxe — nenhuma leitura a mais.
   const totalSeconds = useMemo(() => {
     if (!gami) return null
-    const byStep = totalsByStep(gami.stats.sessionRows ?? [])
-    return byStep.prayer + byStep.reading + byStep.reflection
-  }, [gami])
+    // Com o tempo de estudo, que fica no dia: o mesmo total das Métricas.
+    return shownMinutes(totalsByStep(withStudyRows(gami.stats.sessionRows, dailyRoutine))) * 60
+  }, [gami, dailyRoutine])
 
   const blocoBiblia = (
     // Bloco 1 — SUA CAMINHADA (handoff-hoje-50 §3): o cartão da Bíblia

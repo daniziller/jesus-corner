@@ -26,7 +26,7 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import PremiumLockCard from '../components/PremiumLockCard'
 import { getAllSessions } from '../metrics/sessionDurationStore'
-import { totalsByStep, averageSessionSeconds } from '../metrics/sessionDurationMath'
+import { totalsByStep, averageSessionSeconds, withStudyRows, shownMinutes } from '../metrics/sessionDurationMath'
 import { getAllChapterReadRows } from '../bible/chapterReadLog'
 import { getDailyRoutine } from '../routine/dailyRoutineStore'
 import { getStepDays } from '../routine/stepDaysStore'
@@ -81,9 +81,14 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
 
   const { sinceDate, untilDate } = periodRange(period, customFrom, customTo)
 
-  const totals = useMemo(() => totalsByStep(sessionRows, sinceDate, untilDate), [sessionRows, sinceDate, untilDate])
-  const totalSeconds = totals.prayer + totals.reading + totals.reflection
-  const totalHM = splitHoursMinutes(totalSeconds)
+  // O tempo de estudo fica no dia, não em session_seconds: entra aqui para o
+  // total ser o mesmo do Dia concluído. O número grande é a soma dos minutos
+  // que os cartões mostram.
+  const timeRows = useMemo(() => withStudyRows(sessionRows, dailyRoutine), [sessionRows, dailyRoutine])
+  const totals = useMemo(() => totalsByStep(timeRows, sinceDate, untilDate), [timeRows, sinceDate, untilDate])
+  const totalSeconds = totals.prayer + totals.reading + totals.study + totals.reflection
+  const totalHM = splitHoursMinutes(shownMinutes(totals) * 60)
+  const studyDays = useMemo(() => timeRows.filter(r => r.passo === 'study' && (!sinceDate || r.data >= sinceDate) && (!untilDate || r.data <= untilDate)).length, [timeRows, sinceDate, untilDate])
   const pct = secs => totalSeconds > 0 ? Math.round((secs / totalSeconds) * 100) : 0
 
   const chaptersInPeriod = useMemo(
@@ -115,13 +120,14 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
     ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet: session.planCompletedSet ?? completedSet, readingMinutesPerDay, weeklyDays, lang, books: planBooks, readingDoneToday: session.readingDoneToday, groupGoal: session.groupPlanGoal ?? null })
     : null
 
-  const avgSeconds = useMemo(() => averageSessionSeconds(sessionRows, sinceDate, untilDate), [sessionRows, sinceDate, untilDate])
+  const avgSeconds = useMemo(() => averageSessionSeconds(timeRows, sinceDate, untilDate), [timeRows, sinceDate, untilDate])
   const commonHour = useMemo(() => mostCommonHour(sessionRows, 'reading', sinceDate, untilDate), [sessionRows, sinceDate, untilDate])
   // Todos os capítulos lidos = livro concluído, a mesma conta dos selos.
   const completedBooks = useMemo(() => computeBibleProgress(completedSet).livrosCompletos, [completedSet])
 
   const prayingHM = splitHoursMinutes(totals.prayer)
   const readingHM = splitHoursMinutes(totals.reading)
+  const studyingHM = splitHoursMinutes(totals.study)
   const reflectingHM = splitHoursMinutes(totals.reflection)
 
   return (
@@ -169,17 +175,19 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
           <div style={s.heroBar}>
             <div style={{ ...s.heroSeg, width: `${pct(totals.prayer)}%`, background: 'var(--bento-accent)' }} />
             <div style={{ ...s.heroSeg, width: `${pct(totals.reading)}%`, background: 'var(--bento-sand)' }} />
+            {totals.study > 0 && <div style={{ ...s.heroSeg, width: `${pct(totals.study)}%`, background: 'var(--bento-sand-label)' }} />}
             <div style={{ ...s.heroSeg, width: `${pct(totals.reflection)}%`, background: 'rgba(255,255,255,.3)' }} />
           </div>
           <div style={s.heroLegend}>
             <span style={s.legendItem}><span style={{ ...s.legendDot, background: 'var(--bento-accent)' }} />{L('legendPraying')}</span>
             <span style={s.legendItem}><span style={{ ...s.legendDot, background: 'var(--bento-sand)' }} />{L('legendReading')}</span>
+            {totals.study > 0 && <span style={s.legendItem}><span style={{ ...s.legendDot, background: 'var(--bento-sand-label)' }} />{L('legendStudying')}</span>}
             <span style={s.legendItem}><span style={{ ...s.legendDot, background: 'rgba(255,255,255,.3)' }} />{L('legendReflecting')}</span>
           </div>
           </>}
         </div>
 
-        {full && <div style={s.statsRow}>
+        {full && <div style={{ ...s.statsRow, ...(totals.study > 0 ? s.statsGrid : null) }}>
           <div style={s.statCard}>
             <p style={s.statValue}>{prayingHM.h}<span style={s.statUnit}>h</span>{prayingHM.m}</p>
             <p style={s.statSub}>{L('statPrayingLine1')}<br />{L('statPrayingLine2')}</p>
@@ -188,6 +196,11 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
             <p style={s.statValue}>{readingHM.h}<span style={s.statUnit}>h</span>{readingHM.m}</p>
             <p style={s.statSub}>{L('statReadingLine1')}<br />{L(chaptersInPeriod === 1 ? 'statReadingChapterOne' : 'statReadingChaptersMany', { n: chaptersInPeriod })}</p>
           </div>
+          {/* Só para quem estuda; com quatro, os cartões vão de dois em dois. */}
+          {totals.study > 0 && <div style={s.statCard}>
+            <p style={s.statValue}>{studyingHM.h}<span style={s.statUnit}>h</span>{studyingHM.m}</p>
+            <p style={s.statSub}>{L('statStudyingLine1')}<br />{L(studyDays === 1 ? 'statStudyingDayOne' : 'statStudyingDaysMany', { n: studyDays })}</p>
+          </div>}
           <div style={s.statCard}>
             <p style={s.statValue}>{reflectingHM.h}<span style={s.statUnit}>h</span>{reflectingHM.m}</p>
             <p style={s.statSub}>{L('statReflectingLine1')}<br />{L(reflectionCount === 1 ? 'statReflectingAnswerOne' : 'statReflectingAnswersMany', { n: reflectionCount })}</p>
@@ -201,11 +214,11 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
           </div>
           <div style={s.chaptersNumRow}>
             <p style={s.chaptersBig}>{formatInt(countChaptersRead(completedSet), lang)}</p>
-            <p style={s.chaptersOf}>{L('chaptersReadRemaining', { n: formatInt(chaptersRemaining, lang) })}</p>
+            <p style={s.chaptersOf}>{L(chaptersRemaining === 1 ? 'chaptersReadRemainingOne' : countChaptersRead(completedSet) === 1 ? 'chapterReadRemaining' : 'chaptersReadRemaining', { n: formatInt(chaptersRemaining, lang) })}</p>
           </div>
           <div style={s.chaptersBarTrack}><div style={{ ...s.chaptersBarFill, width: `${chaptersPercent}%` }} /></div>
           {full && projection?.monthsRemaining != null && projection.chaptersRemaining > 0 && (
-            <p style={s.projectionText}>{L(planBooks ? 'projectionTextPlan' : 'projectionText', { n: formatInt(projection.chaptersRemaining, lang), time: formatYearsMonths(projection.monthsRemaining, lang) })}</p>
+            <p style={s.projectionText}>{L(`${planBooks ? 'projectionTextPlan' : 'projectionText'}${projection.chaptersRemaining === 1 ? 'One' : ''}`, { n: formatInt(projection.chaptersRemaining, lang), time: formatYearsMonths(projection.monthsRemaining, lang) })}</p>
           )}
         </div>
 
@@ -277,6 +290,7 @@ const s = {
   legendDot: { width: 8, height: 8, borderRadius: 3, flexShrink: 0 },
 
   statsRow: { display: 'flex', gap: 8 },
+  statsGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr' },
   statCard: { flex: 1, minWidth: 0, borderRadius: 20, background: '#fff', padding: '14px 14px' },
   statValue: { fontFamily: FONT, fontSize: 24, fontWeight: 800, letterSpacing: '-1px', color: 'var(--bento-ink)', margin: '0 0 6px' },
   statUnit: { fontSize: 14 },

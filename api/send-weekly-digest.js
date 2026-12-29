@@ -32,7 +32,7 @@ import webpush from 'web-push'
 import { mondayOf, DEFAULT_WEEKLY_GOAL_DAYS } from '../src/routine/routineStreak.js'
 import { goalForWeek, recentWeeksMet } from '../src/gamification/weeksMath.js'
 import { chaptersReadBetween } from '../src/metrics/metricsSummary.js'
-import { totalsByStep, totalsByDay, averageSessionSeconds } from '../src/metrics/sessionDurationMath.js'
+import { totalsByStep, totalsByDay, averageSessionSeconds, withStudyRows } from '../src/metrics/sessionDurationMath.js'
 import { weekRangeFor, daysMetForWeek, isBlankWeek, longestDayOf } from '../src/recap/weeklySummaryMath.js'
 import { collectWeekNotes, brazilDayOf } from '../src/recap/weekNotesMath.js'
 import { WEEK_SUMMARY_PATH } from '../src/notifications/noticesMath.js'
@@ -258,13 +258,16 @@ export default async function handler(req, res) {
       const summaries = row.weekly_summaries ?? []
       if (summaries.some(s => s.weekKey === weekKey)) { skippedAlreadyDone++; continue }
 
-      const mySessions = sessionByUser.get(row.user_id) ?? []
       // O que foi LIDO na semana: os capítulos do plano em cada dia (a
       // releitura entra por aqui) e os do registro, sem a marcação em lote.
       const dailyRoutine = row.daily_routine ?? {}
       const myChapters = chaptersReadBetween({ chapterReadRows: chaptersByUser.get(row.user_id) ?? [], dailyRoutine, sinceDate: startKey, untilDate: endKey, dayOf: brazilDayOf })
-      const stepSeconds = totalsByStep(mySessions)
-      const dayTotals = totalsByDay(mySessions)
+      // Com o tempo de estudo, que fica no dia: a mesma soma do Dia
+      // concluído e das Métricas. Ele vem do histórico inteiro, então a
+      // semana é cortada aqui (as sessões já chegam só as dela).
+      const myTimes = withStudyRows(sessionByUser.get(row.user_id), dailyRoutine)
+      const stepSeconds = totalsByStep(myTimes, startKey, endKey)
+      const dayTotals = totalsByDay(myTimes, startKey, endKey)
 
       // A contagem não depende do idioma: vem antes, para isBlankWeek. Os
       // trechos levam o nome do livro e saem depois, no idioma da conta.
@@ -327,7 +330,7 @@ export default async function handler(req, res) {
         applicationText: application?.text ?? null,
         noteQuotes,
         stepSeconds,
-        avgSessionSeconds: averageSessionSeconds(mySessions),
+        avgSessionSeconds: averageSessionSeconds(myTimes, startKey, endKey),
         longestDay: longestDayOf(dayTotals, monday),
         aiQuestionsCount: aiQuestionCountByUser.get(row.user_id) ?? 0,
         prayer: {
