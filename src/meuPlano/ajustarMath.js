@@ -76,9 +76,13 @@ function countedSteps(plan, hasActiveStudy) {
 }
 
 // Minutos de cada dia da semana (segunda = 0) a partir do plano.
-export function weekMinutes(plan, hasActiveStudy = true) {
+// `readingAverage`: a média da leitura (planPace); a leitura fecha no fim do
+// capítulo, então um dia comum dá menos que o tempo escolhido, e é a média
+// que Meu Plano e Seu plano mostram.
+export function weekMinutes(plan, hasActiveStudy = true, readingAverage = null) {
   const steps = countedSteps(plan, hasActiveStudy)
-  return Array.from({ length: 7 }, (_, i) => stepsScheduledForWeekday(plan.stepDays, steps, i).reduce((s, k) => s + plan.minutes[k], 0))
+  const of = k => (k === 'reading' && readingAverage > 0 ? readingAverage : plan.minutes[k])
+  return Array.from({ length: 7 }, (_, i) => stepsScheduledForWeekday(plan.stepDays, steps, i).reduce((s, k) => s + of(k), 0))
 }
 
 export function daysWithSomethingCount(plan) {
@@ -233,8 +237,8 @@ export function reconcileDraft(draft, oldSaved, newSaved) {
 // marcado, "Nenhum dia marcado". `customPlan`: "Minha ordem" — a data é a
 // dos livros escolhidos (session.planBooks, como em Meu Plano e Métricas),
 // então o texto fala do plano, não da Bíblia toda.
-export function weekFooter(plan, hasActiveStudy, finishLabel, lang = 'pt', { customPlan = false } = {}) {
-  const mins = weekMinutes(plan, hasActiveStudy)
+export function weekFooter(plan, hasActiveStudy, finishLabel, lang = 'pt', { customPlan = false, readingAverage = null } = {}) {
+  const mins = weekMinutes(plan, hasActiveStudy, readingAverage)
   const total = mins.reduce((s, m) => s + m, 0)
   if (daysWithSomethingCount(plan) === 0) return tx(lang, 'ajNoDays')
   const left = tx(lang, 'ajPerWeek', { total: weekTotalLabel(total) })

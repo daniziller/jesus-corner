@@ -116,7 +116,7 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   const fmt = n => Number(n ?? 0).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR')
   const pace = useMemo(
     () => (goal && !hasNoPlan ? planPace({ cap: minutes.reading, goal, completedSet, books }) : null),
-    [goal, hasNoPlan, minutes.reading, completedSet, books],
+    [goal, hasNoPlan, minutes.reading, completedSet, books, session.readingWpm],
   )
   const facts = goal && stepDays ? [
     // A MÉDIA por dia — o mesmo número de Minha meta de leitura. (Com o
@@ -135,12 +135,12 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   const dayEntry = dailyRoutine?.[dateKey(today)]
   const finishLabel = useMemo(
     () => (stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books, readingDoneToday: session.readingDoneToday }).finishDayLabel : null),
-    [stepDays, hasNoPlan, completedSet, minutes.reading, lang, books, session.readingDoneToday],
+    [stepDays, hasNoPlan, completedSet, minutes.reading, lang, books, session.readingDoneToday, session.readingWpm],
   )
   // A média de verdade dos trechos que faltam (o tempo escolhido é o máximo).
   const leituraPace = useMemo(
     () => (hasNoPlan ? null : planPace({ cap: minutes.reading, goal, completedSet, books })),
-    [hasNoPlan, minutes.reading, goal, completedSet, books],
+    [hasNoPlan, minutes.reading, goal, completedSet, books, session.readingWpm],
   )
   const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({
     minutes: minutes.reading, average: leituraPace?.average ?? null, finishLabel, lang,

@@ -11,10 +11,9 @@ import { t } from '../i18n'
 import { getStepDays } from '../routine/stepDaysStore'
 import { computeProjection } from '../plan/readingProjection'
 import { getReadingGoal } from '../plan/readingGoalStore'
-import { activeGoal, goalProgress, pauseOn, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
+import { formatDailyMinutes, activeGoal, goalProgress, pauseOn, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 import { planPace, minutesForToday } from '../plan/readingTimes'
 import { goalStatusText } from '../meuPlano/planoGratisMath'
-import { getUseLearnedPace } from '../reading/readingPaceStore'
 import { getMyReminderSchedule } from '../notifications/pushStore'
 import { resolveMinutes, stepName, readingPlanName } from '../meuPlano/meuPlanoMath'
 import { computeWeekRows, daysWithSomething, countDaysWithSomething, paceSentence, readingHeadline, readingSubline, reminderLine } from '../meuPlano/seuPlanoMath'
@@ -27,14 +26,12 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
   const { lang, plan, routineModules, dailyRoutine, currentBlock, chaptersRead, hasNoPlan } = session
   const P = (k, vars) => t(`planoTx.${k}`, vars, lang)
   const [stepDays, setStepDays] = useState(null)
-  const [useLearnedPace, setUseLearnedPace] = useState(false)
   const [reminder, setReminder] = useState(null)
   const [goal, setGoal] = useState(null) // a meta de leitura, se ainda vale
 
   useEffect(() => {
     let alive = true
     getStepDays().then(d => { if (alive) setStepDays(d) }).catch(err => console.error('[seu plano] dias', err))
-    getUseLearnedPace().then(v => { if (alive) setUseLearnedPace(!!v) }).catch(() => {})
     getMyReminderSchedule().then(r => { if (alive) setReminder(r) }).catch(() => {})
     return () => { alive = false }
   }, [])
@@ -53,16 +50,17 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
   // (src/plan/readingTimes.js). `minutes.reading` é só o teto da sessão.
   const pace = useMemo(
     () => (hasNoPlan ? null : planPace({ cap: minutes.reading, goal, completedSet, books: session.planBooks ?? null })),
-    [hasNoPlan, minutes.reading, goal, completedSet, session.planBooks],
+    [hasNoPlan, minutes.reading, goal, completedSet, session.planBooks, session.readingWpm],
   )
   const rows = useMemo(
     () => (stepDays ? computeWeekRows({
       stepDays, routineModules, dailyRoutine, lang,
       minutes: pace ? { ...minutes, reading: pace.average } : minutes,
       todayMinutes: minutesForToday(minutes, session),
+      nextReading: hasNoPlan ? null : session.nextReadingMinutes ?? null,
     }) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stepDays, routineModules, minutes, pace, session.todayReadingMinutes, dailyRoutine, lang],
+    [stepDays, routineModules, minutes, pace, session.todayReadingMinutes, session.nextReadingMinutes, hasNoPlan, dailyRoutine, lang],
   )
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
   const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday }) : null
@@ -113,7 +111,7 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
             <>
               <div style={s.divider} />
               <p style={s.finish}>{P('finishesOn', { date: proj.finishDayLabel })}</p>
-              <p style={s.pace}>{paceSentence(proj.chaptersPerDay, useLearnedPace, readingDays, lang)}</p>
+              <p style={s.pace}>{paceSentence(proj.chaptersPerDay, readingDays, lang)}</p>
             </>
           ) : !stepDays ? (
             <>
@@ -172,7 +170,7 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
             <button type="button" style={{ ...s.row, borderBottom: '1px solid var(--bento-line)' }} onClick={() => onNavigate?.('readingGoal')}>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={s.rowTitle}>{P('goalRow')}</span>
-                <span style={s.rowSub}>{P('goalRowTime', { min: minutes.reading })}</span>
+                <span style={s.rowSub}>{pace && pace.average < minutes.reading ? P('mlTimeValueMax', { min: formatDailyMinutes(pace.average), max: formatDailyMinutes(minutes.reading) }) : P('goalRowTime', { min: minutes.reading })}</span>
               </span>
               <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
             </button>

@@ -12,7 +12,7 @@
 //     ler) encontra, na próxima vez, um dia inteiro a partir dali.
 //
 // Puro, sem I/O — testado em scripts/test-leitura-do-dia.mjs.
-import { WORDS_PER_MINUTE } from '../data/bibleBlocks.js'
+import { readingWpm } from './readingSpeed.js'
 import { getChapterWords } from '../data/chapterWordCounts.js'
 import { BOOK_EN_BY_PT, makeSession } from '../data/dynamicSessions.js'
 import { bookNameFor } from '../utils/progress.js'
@@ -57,7 +57,7 @@ export function keysReadNow(keys, planSet, todayKeys = []) {
 // Os minutos de uma lista de capítulos.
 export function keysMinutes(keys) {
   const words = passagesOf(keys).reduce((sum, p) => sum + makeSession(0, p.book, p.chStart, p.chEnd, getChapterWords(p.book)).words, 0)
-  return words ? Math.max(1, Math.round(words / WORDS_PER_MINUTE)) : null
+  return words ? Math.max(1, Math.round(words / readingWpm())) : null
 }
 
 // Os trechos contínuos de uma lista de chaves, na ordem em que cada livro

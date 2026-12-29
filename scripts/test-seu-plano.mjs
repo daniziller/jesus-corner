@@ -31,7 +31,7 @@ const rowsLate = computeWeekRows({ stepDays, routineModules: ALL, minutes, daily
 check('dia passado não cumprido: estado past, chip feito em marrom, os outros por fazer', [rowsLate[0].state, rowsLate[0].chips.map(c => c.state)], ['past', ['done', 'todo', 'todo']])
 check('"6 dias com algo" e singular', [daysWithSomething(6), daysWithSomething(1), countDaysWithSomething(stepDays, ALL)], ['6 dias com algo', '1 dia com algo', 6])
 check('passo desligado não conta nos dias', countDaysWithSomething(stepDays, ['reading']), 3)
-check('ritmo fixo e aprendido', [paceSentence(1.4, false, 3), paceSentence(1.4, true, 3), paceSentence(1, true, 1), paceSentence(2.5, true, 2)], ['Nesse ritmo: um capítulo por dia de leitura, 3 dias por semana', 'Nesse ritmo: cerca de 1,4 capítulos por dia de leitura, 3 dias por semana', 'Nesse ritmo: cerca de 1 capítulo por dia de leitura, 1 dia por semana', 'Nesse ritmo: cerca de 2,5 capítulos por dia de leitura, 2 dias por semana'])
+check('capítulos por dia, os de verdade', [paceSentence(null, 3), paceSentence(1.4, 3), paceSentence(1, 1), paceSentence(2.5, 2)], ['', 'Nesse ritmo: cerca de 1,4 capítulos por dia de leitura, 3 dias por semana', 'Nesse ritmo: cerca de 1 capítulo por dia de leitura, 1 dia por semana', 'Nesse ritmo: cerca de 2,5 capítulos por dia de leitura, 2 dias por semana'])
 check('título e subtítulo da leitura', [readingHeadline('Gênesis', 41, 50), readingSubline('Pentateuco', 40, 1189)], ['Gênesis 41 de 50', 'Pentateuco · 40 de 1.189 capítulos lidos'])
 check('lembrete', [reminderLine({ hour: 6, minute: 30 }), reminderLine({ hour: 19, minute: 5 }), reminderLine(null)], ['6:30 nos dias combinados', '19:05 nos dias combinados', null])
 

@@ -3,7 +3,7 @@
 // números e cada tela pegava um:
 //
 //   • o TRECHO DE HOJE — os minutos da leitura de hoje de verdade (as
-//     palavras da sessão ÷ WORDS_PER_MINUTE). É o que toda tela mostra
+//     palavras da sessão ÷ readingWpm(), readingSpeed.js). É o que toda tela mostra
 //     quando fala de HOJE ou de um dia específico: cartão do Hoje, Meu
 //     Plano, o relógio da leitura, a Bênção, "Amanhã".
 //   • a MÉDIA por dia — o número da meta e do plano ("cerca de 27 min por
@@ -13,7 +13,7 @@
 //     que monta as sessões (deriveProgress), nunca o título de uma tela.
 //
 // Puro, sem I/O — testado em scripts/test-tempos-leitura.mjs.
-import { WORDS_PER_MINUTE } from '../data/bibleBlocks.js'
+import { readingWpm } from './readingSpeed.js'
 import { getChapterWords } from '../data/chapterWordCounts.js'
 import { remainingReading, todayOverride, activeGoal, parseGoalDateKey, goalMonthLabel } from './readingGoalMath.js'
 import { computeProjection } from './readingProjection.js'
@@ -22,7 +22,7 @@ import { computeProjection } from './readingProjection.js'
 // é uma leitura com palavras contadas (reflexão de fim de livro, convite
 // para escolher os textos do plano por tema).
 export function passageMinutes(session) {
-  return session?.words ? Math.max(1, Math.round(session.words / WORDS_PER_MINUTE)) : null
+  return session?.words ? Math.max(1, Math.round(session.words / readingWpm())) : null
 }
 
 // Os minutos do que FALTA ler de um trecho. Quem muda o tamanho da sessão
@@ -41,7 +41,7 @@ export function unreadPassageMinutes(session, completedSet = null) {
     if (!completedSet.has(`${session.book}:${ch}`)) left += w
   }
   if (!total || left === 0 || left === total) return whole
-  return Math.max(1, Math.round(left / WORDS_PER_MINUTE))
+  return Math.max(1, Math.round(left / readingWpm()))
 }
 
 // Os capítulos que FALTAM ler de um trecho: do primeiro ao último por ler
@@ -64,7 +64,7 @@ export function unreadPassageRange(session, completedSet = null) {
 // A leitura de HOJE como a leitura do dia mostra (pedido dela, 2026-12-24:
 // "no mãos-livres a leitura precisa ser exatamente igual à leitura do
 // dia"): o trecho com só os capítulos que faltam e os minutos dele, na
-// mesma conta do Meu Plano (WORDS_PER_MINUTE). null quando hoje não há
+// mesma conta do Meu Plano (readingWpm). null quando hoje não há
 // trecho para ler (escolher o tema, reflexão de fim de livro).
 export function todayPassage(session, completedSet = null) {
   if (!session || session.needsThemePick || session.type === 'reflection' || session.chStart == null) return null
@@ -133,7 +133,7 @@ export function planPace({ cap, goal = null, completedSet, books = null, from = 
   if (!(longest > 0)) return null
   const left = remainingReading({ minutes: longest, completedSet, books })
   if (left.sessions === 0) return null
-  const average = Math.max(1, Math.round(left.words / left.sessions / WORDS_PER_MINUTE))
+  const average = Math.max(1, Math.round(left.words / left.sessions / readingWpm()))
   return { average: Math.min(average, longest), longest, sessions: left.sessions }
 }
 

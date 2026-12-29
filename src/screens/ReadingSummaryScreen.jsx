@@ -25,7 +25,7 @@ import { fetchBookText } from '../bible-text/bibleTextStore'
 import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
 import { formatVerseRanges } from '../utils/verseRanges'
 import { dateKey } from '../utils/dateKey'
-import { WORDS_PER_MINUTE } from '../data/bibleBlocks'
+import { readingWpm } from '../plan/readingSpeed'
 
 function verseSpan(start, end) {
   return start === end ? `${start}` : `${start}-${end}`
@@ -41,7 +41,7 @@ export default function ReadingSummaryScreen({ session, authUser, descriptor, on
   // 2026-11-18 — a conta grátis não usa nada gerado). No grátis a tela
   // mostra o que já é da pessoa (marcações, tempo) e segue pra Reflexão.
   const canSummarize = hasChapter && !!session.hasAI
-  const minutes = Math.max(1, Math.round((descriptor?.words ?? 0) / WORDS_PER_MINUTE))
+  const minutes = Math.max(1, Math.round((descriptor?.words ?? 0) / readingWpm()))
   const chapterLabel = hasChapter ? `${bookNameFor(descriptor.book, lang)} ${verseSpan(descriptor.chStart, descriptor.chEnd)}` : ''
 
   const [summary, setSummary] = useState(null)

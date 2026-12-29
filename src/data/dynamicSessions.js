@@ -12,7 +12,8 @@
 // buildDynamicSessionsByBlock abaixo), em vez dos 4 ritmos fixos
 // (Leve/Padrão/Intensivo — SESSIONS_BY_PLAN em bibleBlocks.js, mantido só
 // pelo plano Livre e por compatibilidade de quem ainda não migrou).
-import { BIBLE_BLOCKS, WORDS_PER_MINUTE } from './bibleBlocks.js'
+import { BIBLE_BLOCKS } from './bibleBlocks.js'
+import { readingWpm } from '../plan/readingSpeed.js'
 import { getChapterWords } from './chapterWordCounts.js'
 
 export const BOOK_EN_BY_PT = Object.fromEntries(
@@ -27,7 +28,7 @@ export function makeSession(id, book, chStart, chEnd, chapterWords) {
     id, book, bookEn, books: [book],
     title: `${book} ${range}`, titleEn: `${bookEn} ${range}`,
     passage: `${book} ${range}`, passageEn: `${bookEn} ${range}`,
-    words, minutes: Math.max(1, Math.round(words / WORDS_PER_MINUTE)),
+    words, minutes: Math.max(1, Math.round(words / readingWpm())),
     chStart, chEnd,
   }
 }
@@ -88,7 +89,7 @@ export function buildBookSessions(book, targetWords, startId, splitAt = null, re
 // `splitPoints` ({ [livro]: capítulo }): onde a divisão de um livro
 // recomeça (ver buildBookSessions). `readSet`: idem, onde o lido termina.
 export function buildDynamicSessionsByBlock(readingMinutesPerDay, splitPoints = null, readSet = null) {
-  const targetWords = readingMinutesPerDay ? readingMinutesPerDay * WORDS_PER_MINUTE : 0
+  const targetWords = readingMinutesPerDay ? readingMinutesPerDay * readingWpm() : 0
   const sessionsByBlock = {}
   for (const block of BIBLE_BLOCKS) {
     let nextId = 1

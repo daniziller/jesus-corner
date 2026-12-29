@@ -68,7 +68,7 @@ export default function ChronologicalPlanScreen({
       const extra = session.activePlan?.kind === 'chrono' ? session.planExtraSplit ?? null : null
       return deriveChronoProgress(completedSet, paceId, base || extra ? { ...(base ?? {}), ...(extra ?? {}) } : null, session.activePlan?.kind === 'chrono' ? session.planReadingMinutes ?? null : null, session.activePlan?.kind === 'chrono' ? session.planBase ?? null : null)
     },
-    [completedSet, paceId, start, session.planExtraSplit, session.planReadingMinutes, session.planBase, session.activePlan?.kind]
+    [completedSet, paceId, start, session.planExtraSplit, session.planReadingMinutes, session.planBase, session.activePlan?.kind, session.readingWpm]
   )
 
   if (activeMovementId != null) {

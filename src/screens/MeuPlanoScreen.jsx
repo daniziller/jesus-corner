@@ -110,7 +110,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
     }
     return minutesForNext(minutes, session)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [minutes, goal, hasNoPlan, completedSet, session.planBooks, session.nextReadingMinutes])
+  }, [minutes, goal, hasNoPlan, completedSet, session.planBooks, session.nextReadingMinutes, session.readingWpm])
   const tomorrow = tomorrowCard({ routineModules, stepDays, minutes: nextMinutes, todayIdx, lang })
   // Sem plano de leitura não há Bíblia a terminar (igual a Seu plano).
   const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday }) : null
@@ -251,7 +251,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   )
   const leituraPace = useMemo(
     () => (hasNoPlan ? null : planPace({ cap: minutes.reading, goal, completedSet, books: session.planBooks ?? null })),
-    [hasNoPlan, minutes.reading, goal, completedSet, session.planBooks],
+    [hasNoPlan, minutes.reading, goal, completedSet, session.planBooks, session.readingWpm],
   )
   const goalPauseNow = goal ? pauseOn(goal.pauses) : null
   const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({

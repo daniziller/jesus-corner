@@ -157,6 +157,8 @@ import { readTutorial, writeTutorial, startTutorial, clearTutorial } from './tut
 import { TAB_TO_ITEM, withItemDone, checklistVisible, tipFor, withTipSeen, shouldAskReminder, reminderDaysFrom } from './tutorial/tutorialMath'
 import { takeLegacyReadingGoal, clearLegacyReadingGoal } from './plan/readingGoalStore'
 import { todayOverride, DAILY_MINUTES_MAX } from './plan/readingGoalMath'
+import { planReadingWpm, setReadingWpm } from './plan/readingSpeed'
+import { getReadingPaceSessions, getUseLearnedPace } from './reading/readingPaceStore'
 import { todayReadingMinutes, nextReadingMinutes, unreadPassageTitle, passageMinutes, todayPassage } from './plan/readingTimes'
 import AjustarPlanoScreen from './screens/AjustarPlanoScreen'
 import { getGroupMessagesSummary } from './groups/messagesStore'
@@ -1457,6 +1459,24 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [bibleOrderMode, customBookOrder, planPosition, readingOrder, todayKey, readingGoalOn, stepMinutes.reading, planBase]
   )
+  // "Montar as leituras pelo meu ritmo" (Organizar a leitura): o plano usa a
+  // velocidade da pessoa (readingSpeed.js) para dividir a leitura e contar os
+  // minutos. Decidida aqui, antes de qualquer conta do plano. Lendo com o
+  // grupo ou num plano por tema, o tamanho da leitura não é dela.
+  const [learnedPace, setLearnedPace] = useState(null)
+  useEffect(() => {
+    if (!authUser?.id) { setLearnedPace(null); return undefined }
+    let alive = true
+    Promise.all([getUseLearnedPace(), getReadingPaceSessions()])
+      .then(([on, samples]) => { if (alive) setLearnedPace({ on, samples }) })
+      .catch(err => console.error('Failed to load reading pace', err))
+    return () => { alive = false }
+  }, [authUser?.id, todayKey])
+  const planWpm = planReadingWpm({
+    on: !!learnedPace?.on && hasPremium, samples: learnedPace?.samples, todayKey,
+    applies: !groupReading && readingAltPlan?.type !== 'theme' && readingAltPlan?.type !== 'group',
+  })
+  setReadingWpm(planWpm)
   const fixedQueue = useMemo(
     () => planQueue('fixed', bibleOrderMode, customBookOrder, planPosition, readingOrder),
     [bibleOrderMode, customBookOrder, planPosition, readingOrder]
@@ -1464,7 +1484,7 @@ export default function App() {
   const { blocks, sessionsByBlock } = useMemo(
     () => deriveProgress(planCompletedSet, planId, readingOrder, stepMinutes.reading, splitPointsFor(fixedQueue.start), planBase),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [planCompletedSet, planBase, planId, readingOrder, stepMinutes.reading, fixedQueue, todayKey]
+    [planCompletedSet, planBase, planId, readingOrder, stepMinutes.reading, planWpm, fixedQueue, todayKey]
   )
   // O progresso de verdade (tudo o que está marcado), para métricas e
   // selos. Sem nada a reler, é o mesmo objeto do plano.
@@ -1473,7 +1493,7 @@ export default function App() {
       ? { blocks, sessionsByBlock }
       : deriveProgress(completedSet, planId, readingOrder, stepMinutes.reading, splitPointsFor(fixedQueue.start), completedSet)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [blocks, sessionsByBlock, planCompletedSet, completedSet, planId, readingOrder, stepMinutes.reading, fixedQueue, todayKey]
+    [blocks, sessionsByBlock, planCompletedSet, completedSet, planId, readingOrder, stepMinutes.reading, planWpm, fixedQueue, todayKey]
   )
   // As próximas leituras do plano de sempre, na ordem da fila — a lista
   // "Próximas leituras" do Meu Plano do grátis (MeuPlanoGratisScreen.jsx).
@@ -1494,7 +1514,7 @@ export default function App() {
         .slice(0, 12).map(e => e.session)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [blocks, sessionsByBlock, fixedQueue, readingAltPlan, themePlans, planCompletedSet, planId, groupPlans, stepMinutes.reading, planOrder]
+    [blocks, sessionsByBlock, fixedQueue, readingAltPlan, themePlans, planCompletedSet, planId, groupPlans, stepMinutes.reading, planWpm, planOrder]
   )
   // Total de capítulos por livro — usado pelo fluxo "onde começar" (28d/28e,
   // Bloco 6) pra saber quantos capítulos tem o livro escolhido, sem
@@ -4429,6 +4449,8 @@ export default function App() {
   // leitura; os dias são os de leitura da pessoa.
   const groupReadingOn = hasPremium && planId !== 'none' ? groupReading : null
   session.groupReading = groupReadingOn
+  // Mudou o ritmo: as telas que guardam contas do plano refazem.
+  session.readingWpm = planWpm
   session.groupGoalProgress = groupGoalProgress
   session.groupPrefsVersion = groupPrefsVersion
   session.groupSchedule = groupGoalProgress && groupReadingOn && groupReadingGoal && groupReadingGoal.groupId === groupReadingOn.groupId
@@ -4735,7 +4757,7 @@ export default function App() {
       ? <AjustarPlanoScreen session={session} onOpenProfile={() => setProfileOpen(true)} completedSet={planCompletedSet} stepMinutes={stepMinutes} draftState={adjustDraft} onDraftChange={setAdjustDraft} onClearDraft={() => setAdjustDraft(null)} onSave={saveAdjustedPlan} onChooseGroupReading={chooseGroupReading} onNavigate={navigateTo} onBack={goBack} initialOpenStep={adjustOpenStep} scrollToDays={!!adjustOpenStep} key={adjustOpenStep ?? 'fechado'} />
       : <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />,
     readingOrganize: hasPremium
-      ? <ReadingOrganizeScreen session={session} completedSet={planCompletedSet} blocks={blocks} bookChapterCounts={bookChapterCounts} stepMinutes={stepMinutes} bibleOrderMode={bibleOrderMode} customBookOrder={customBookOrder} planPosition={planPosition} readingOrder={readingOrder} onSaveBibleOrderMode={saveBibleOrderModeByHand} onSaveCustomBookOrder={saveCustomBookOrderByHand} onReadingDaysChanged={recalcGoalForReadingDays} onSetStartPosition={applyReadingStartPosition} onBack={goBack} draftReading={organizeDraftReading} onDraftReadingDays={setDraftReadingDays} onChooseGroupReading={chooseGroupReading} />
+      ? <ReadingOrganizeScreen session={session} learnedPace={learnedPace} onLearnedPace={on => setLearnedPace(p => ({ samples: [], ...p, on }))} completedSet={planCompletedSet} blocks={blocks} bookChapterCounts={bookChapterCounts} stepMinutes={stepMinutes} bibleOrderMode={bibleOrderMode} customBookOrder={customBookOrder} planPosition={planPosition} readingOrder={readingOrder} onSaveBibleOrderMode={saveBibleOrderModeByHand} onSaveCustomBookOrder={saveCustomBookOrderByHand} onReadingDaysChanged={recalcGoalForReadingDays} onSetStartPosition={applyReadingStartPosition} onBack={goBack} draftReading={organizeDraftReading} onDraftReadingDays={setDraftReadingDays} onChooseGroupReading={chooseGroupReading} />
       : <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />,
     studyOrganize: hasPremium
       ? <StudyOrganizeScreen session={session} onEndStudy={() => selectActiveStudy(null)} onStepDaysChanged={next => setStepDaysState(prev => (prev ? { ...prev, study: next.study } : prev))} onNavigate={navigateTo} onBack={goBack} onOpenStudyDetail={() => goToTab('studyDetail')} />

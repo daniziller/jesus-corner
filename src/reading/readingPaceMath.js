@@ -9,11 +9,15 @@
 // módulo já existe desde o Bloco 1 (35i lê/mostra o ritmo e o interruptor
 // "montar os blocos pelo meu ritmo") pra não ter dois lugares decidindo essa
 // conta depois. Sem nenhuma sessão registrada ainda, tudo aqui cai no cold
-// start (200 palavras/min, "ainda calibrando") — comportamento correto e
+// start (a velocidade com que o plano é montado para
+// todos, WORDS_PER_MINUTE, "ainda calibrando") — comportamento correto e
 // esperado pra toda conta antes do Bloco 3 existir.
-export const COLD_START_WORDS_PER_MINUTE = 200
+export const COLD_START_WORDS_PER_MINUTE = 100
 export const COLD_START_SESSION_COUNT = 3
 export const MOVING_WINDOW = 12
+// Quantas leituras o registro guarda: a janela acima e uma folga, para as de
+// hoje (que só valem amanhã, readingSpeed.js) não empurrarem as anteriores.
+export const STORED_SESSIONS = 20
 export const MIN_ACTIVE_SECONDS = 60
 
 function median(nums) {
@@ -59,33 +63,7 @@ export function chaptersPerSession(wordsPerMinute, minutesPerDay, avgWordsPerCha
 }
 
 // Adiciona uma amostra de sessão ao log, mais recente primeiro, capado em
-// MOVING_WINDOW (o cliente nunca precisa guardar mais que isso).
+// STORED_SESSIONS (o cliente nunca precisa guardar mais que isso).
 export function pushPaceSession(sessions, sample) {
-  return [sample, ...(sessions ?? [])].slice(0, MOVING_WINDOW)
-}
-
-// "Hoje daria Gênesis 41–42 em 15 min" (35i, interruptor "Montar os blocos
-// pelo meu ritmo") — o bloco de capítulos que o ritmo de verdade monta a
-// partir de ONDE a pessoa está, não uma contagem abstrata
-// (chaptersPerSession acima já cobria "1,4 capítulo", mas o quadro pede o
-// intervalo de capítulos em si). Mesma regra de "Montagem do bloco" do
-// HANDOFF: maior conjunto de capítulos consecutivos, a partir de chStart,
-// cujo tempo estimado caiba em minutesPerDay + 15% de tolerância — nunca
-// corta um capítulo ao meio, e um capítulo sozinho que já estoura o tempo
-// vira o bloco inteiro do dia. Nunca cruza pro livro seguinte (mesma regra
-// de buildBookSessions em data/dynamicSessions.js) — para no último
-// capítulo do livro se o ritmo desse pra mais.
-export function previewPaceBlock(chapterWords, chStart, wordsPerMinute, minutesPerDay) {
-  const targetWords = wordsPerMinute * minutesPerDay * 1.15
-  const lastChapter = chapterWords.length
-  if (!lastChapter || chStart > lastChapter) return null
-  let chEnd = chStart
-  let sum = chapterWords[chStart - 1] ?? 0
-  for (let ch = chStart + 1; ch <= lastChapter; ch++) {
-    const next = sum + chapterWords[ch - 1]
-    if (next > targetWords) break
-    sum = next
-    chEnd = ch
-  }
-  return { chStart, chEnd }
+  return [sample, ...(sessions ?? [])].slice(0, STORED_SESSIONS)
 }

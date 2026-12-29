@@ -19,7 +19,8 @@
 // (chave livro:capítulo / livro:reflection), o mesmo compartilhado com a
 // leitura livre e os planos Leve/Padrão/Intensivo — ler Gênesis aqui já
 // conta pro progresso geral da Bíblia.
-import { PLANS, WORDS_PER_MINUTE } from './bibleBlocks.js'
+import { PLANS } from './bibleBlocks.js'
+import { readingWpm } from '../plan/readingSpeed.js'
 import { buildBookSessions } from './dynamicSessions.js'
 import { sessionKeys } from '../utils/progress.js'
 
@@ -99,7 +100,7 @@ function buildChronoSessionsByMovement(planPaceId, splitPoints = null, readingMi
   // em exatamente 1 sessão por capítulo — mesmo comportamento do plano Livre
   // fixo (ver SESSIONS_BY_PLAN.free em bibleBlocks.js).
   const minutes = readingMinutesPerDay > 0 ? readingMinutesPerDay : pace.readingMinutes
-  const targetWords = minutes == null ? 0 : minutes * WORDS_PER_MINUTE
+  const targetWords = minutes == null ? 0 : minutes * readingWpm()
   const sessionsByMovement = {}
   for (const movement of CHRONOLOGICAL_MOVEMENTS) {
     let nextId = 1
