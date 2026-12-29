@@ -81,6 +81,11 @@ check('proposta: palavra e leituras por dia, buscando só quando aparece', [prop
 check('proposta: textos nos dois idiomas', ['wordToWatch', 'wordTimesHere', 'readingsToWatch'].map(k => (src('src/i18n/translations.js').match(new RegExp(`${k}:`, 'g')) || []).length), [2, 2, 2])
 
 const tela = src('src/screens/StudyCompleteScreen.jsx')
+// O último dia tem as mesmas ações dos outros: editar, mandar para o grupo
+// e virar pedido de oração (que nasce ao sair, por qualquer botão).
+const fimDoDia = src('src/screens/StudyDayCompleteScreen.jsx')
+check('a mesma peça da resposta nos dois fechos', [tela, fimDoDia].map(x => x.includes('<RespostaDoDia resposta={resposta} />') && x.includes('<FolhaDeGrupos resposta={resposta} />')), [true, true])
+check('as quatro saídas do último dia gravam o pedido de oração', (tela.match(/onClick=\{leaveBy\(/g) ?? []).length, 4)
 check('tela: palavras, vozes e as folhas', [tela.includes("L('wordsLabel')"), tela.includes("L('voicesLabel')"), tela.includes('<OriginalWordsSheet'), tela.includes('<ChapterStudySheet')], [true, true, true, true])
 const tr = src('src/i18n/translations.js')
 check('textos nos dois idiomas', ['wordsLabel', 'wordsIntro', 'voicesLabel', 'pointsIntro', 'shareWords'].map(k => (tr.match(new RegExp(`${k}:`, 'g')) || []).length), [2, 2, 2, 2, 2])

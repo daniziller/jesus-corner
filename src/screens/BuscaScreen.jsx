@@ -79,7 +79,7 @@ function useReadingTexts(readings, versionId, lang) {
 
 export default function BuscaScreen({
   session, authUser, initialQuery, completedSet, sessionTitle, free,
-  onBack, onOpenChapter, onOpenBook, onOpenTheme, onReadSession, onOpenFree,
+  initialView = null, onBack, onOpenChapter: openChapter, onOpenBook: openBookAt, onOpenTheme, onReadSession, onOpenFree: openFreeAt,
 }) {
   const { lang } = session
   const K = (k, vars) => t(`buscaTx.${k}`, vars, lang)
@@ -88,8 +88,15 @@ export default function BuscaScreen({
   // resultado bater com o que foi achado.
   const versionId = getVersionIdInLanguage(lang)
   const [query, setQuery] = useState(initialQuery ?? '')
-  const [filter, setFilter] = useState('all')
-  const [testament, setTestament] = useState('all')
+  // `initialView`: a busca reaberta pelo "‹" de um texto aberto por ela —
+  // o mesmo termo e os mesmos filtros.
+  const [filter, setFilter] = useState(initialView?.filter ?? 'all')
+  const [testament, setTestament] = useState(initialView?.testament ?? 'all')
+  // Quem abre um resultado leva junto como a busca estava, para a volta.
+  const view = { query, filter, testament }
+  const onOpenChapter = (book, chapter, verse, extra) => openChapter(book, chapter, verse, extra, view)
+  const onOpenBook = book => openBookAt(book, view)
+  const onOpenFree = () => openFreeAt(view)
   const [recents, setRecents] = useState(getRecentSearches)
   const inputRef = useRef(null)
   const term = useDebounced(query, DEBOUNCE_MS).trim()
@@ -204,12 +211,12 @@ export default function BuscaScreen({
   }
   function openTheme(theme) {
     remember({ text: term, sub: themeRecentSub(theme.count, lang) })
-    onOpenTheme(theme.id, query)
+    onOpenTheme(theme.id, view)
   }
   // Nota de versículo: a leitura abre no versículo, com a nota aberta.
   function openNote(note) {
     remember({ text: term, sub: K('note') })
-    onOpenChapter(note.book, note.chapter, note.verse ?? undefined, note.noteId ? { noteId: note.noteId } : undefined)
+    onOpenChapter(note.book, note.chapter, note.verse ?? undefined, note.noteId ? { noteId: note.noteId } : note.noteKey ? { noteKey: note.noteKey } : undefined)
   }
 
   // As pastilhas de tipo: as seis fixas (B5 e "nada encontrado") ou só as
@@ -237,7 +244,7 @@ export default function BuscaScreen({
   return (
     <div style={s.screen}>
       <CabecalhoDeBusca
-        value={query} onChange={setQuery} onClear={() => fill('')} inputRef={inputRef}
+        value={query} onChange={setQuery} onClear={() => fill('')} inputRef={inputRef} autoFocus={!initialView}
         onBack={onBack} backLabel={t('a11y.goBack', undefined, lang)} placeholder={t('bibliaTx.searchHint', undefined, lang)} label={t('bibliaTx.searchBible', undefined, lang)}
       />
 

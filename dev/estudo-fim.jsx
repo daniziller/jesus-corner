@@ -15,15 +15,16 @@ const sessions = [
   d('Mateus', 'Matthew', 6, 34, { answer: 'Eu me preocupo com o amanhã o tempo todo.', keyWord: { strong: 'G3309', chapter: 6, verse: 25 } }),
   d('Filipenses', 'Philippians', 4, 7),
   d('Salmos', 'Psalms', 23, 4),
-  d('1 Pedro', '1 Peter', 5, 7, { answer: 'Entregar não é desistir.' }),
+  d('1 Pedro', '1 Peter', 5, 7),
   d('Isaías', 'Isaiah', 41, 10),
   d('João', 'John', 14, 27),
-  d('Salmos', 'Psalms', 46, 10),
+  d('Salmos', 'Psalms', 46, 10, { answer: 'Quero aprender a ficar em silêncio diante de Deus.' }),
 ]
 createRoot(document.getElementById('root')).render(
   <StudyCompleteScreen
-    session={{ lang, userName: 'Daniela', routineModules: ['prayer', 'reading', 'study', 'reflection'] }}
+    session={{ lang, userName: 'Daniela', myGroups: [{ groupId: 'g1', name: 'Células de quinta' }], routineModules: ['prayer', 'reading', 'study', 'reflection'] }}
     study={{ id: 's1', title: 'Ansiedade e confiança', sessions }} returnedDays={null}
+    day={sessions[6]} dayIndex={6}
     onChooseAnother={() => {}} onOnlyReadingForNow={() => {}} onBackToPlan={() => {}}
   />
 )

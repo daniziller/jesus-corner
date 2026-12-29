@@ -20,7 +20,7 @@
 // grade quando presentes; qualquer outro item (ex: 'audio') vira uma linha
 // cheia abaixo da grade, no mesmo estilo que a linha "Comparar versões"
 // teria — preservando a funcionalidade real sem inventar um 5º card fixo.
-import { useState } from 'react'
+import { useState, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import AppIcon from '../icons/AppIcon'
 import { t } from '../i18n'
@@ -45,8 +45,12 @@ const ROW_STYLE = { bg: 'var(--bento-line)', icon: 'var(--bento-ink)' }
 // da lista (ex: "Perguntar à IA"). subtitle: linha "{livro} {capítulo} ·
 // tudo que era barra lateral" do quadro — montada por quem chama, que é
 // quem sabe a referência da sessão.
-export default function ToolsSheet({ open, onClose, lang, items = [], extra = null, title, subtitle }) {
+export default function ToolsSheet({ open, onClose, lang, items = [], extra = null, title, subtitle, startKey = null }) {
   const [openKey, setOpenKey] = useState(null)
+  // `startKey`: abre já num painel (a nota tocada na Biblioteca), sem passar
+  // pela grade — e a seta fecha a folha, em vez de mostrar a grade que a
+  // pessoa não abriu.
+  useLayoutEffect(() => { if (open && startKey) setOpenKey(startKey) }, [open, startKey])
   if (!open) return null
 
   const active = items.find(i => i.key === openKey) ?? null
@@ -66,7 +70,7 @@ export default function ToolsSheet({ open, onClose, lang, items = [], extra = nu
         {active ? (
           <>
             <div style={styles.panelHead}>
-              <button style={styles.backBtn} onClick={() => setOpenKey(null)} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
+              <button style={styles.backBtn} onClick={openKey === startKey ? close : () => setOpenKey(null)} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
                 <AppIcon name="ArrowLeft" size={17} color="var(--bento-ink)" />
               </button>
               <span style={styles.panelTitle}>{active.label}</span>

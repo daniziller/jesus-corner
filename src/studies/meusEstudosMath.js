@@ -60,21 +60,72 @@ export function savedStudyPreview(study) {
   return { title: study.title, overview: study.overview, format: study.format ?? 'thematic', scope: study.scope ?? null, sessions: study.sessions, sourceStudyId: study.id, origin: study.origin ?? 'created', createdAt: study.createdAt }
 }
 
+// ── O que já foi escrito num estudo ─────────────────────────────────────
+
+const written = text => String(text ?? '').trim()
+
+// Todos os dias feitos (estudo sem dia nenhum não está concluído).
+export function studyFinished(study) {
+  const sessions = study?.sessions ?? []
+  return sessions.length > 0 && sessions.every(d => d?.completedAt)
+}
+
+// As respostas de outras vezes que a pessoa fez aquele dia, da mais nova
+// para a mais antiga: [{ answer, at }]. `previousAnswer` é o formato de
+// antes (só a última, sem data) e continua valendo.
+export function previousAnswersOf(day) {
+  const list = (day?.previousAnswers ?? []).map(p => ({ answer: written(p?.answer), at: p?.at ?? null })).filter(p => p.answer)
+  const legacy = written(day?.previousAnswer)
+  return legacy ? [...list, { answer: legacy, at: null }] : list
+}
+
+// Um dia que tem o que mostrar em leitura (StudyDayReadScreen.jsx): já
+// feito, ou com resposta de outra vez.
+export const dayIsReadable = day => !!day?.completedAt || !!written(day?.answer) || previousAnswersOf(day).length > 0
+
+// O estudo no formato novo (dia com `book`) em que a pessoa já fez algo.
+export function studyHasHistory(study) {
+  return !!study?.sessions?.[0]?.book && study.sessions.some(dayIsReadable)
+}
+
+// "Fazer de novo": os dias voltam a "por fazer" (com `completedAt` em
+// todos, o estudo abria sem dia nenhum para fazer) e a resposta de cada
+// um vai para as de antes, na frente das que já estavam lá.
+export function restartedSessions(sessions) {
+  return (sessions ?? []).map(day => {
+    const { completedAt, status, draft, durationSeconds, skippedQuestion, turnedIntoPrayer, answer, previousAnswer, previousAnswers, ...rest } = day
+    const before = previousAnswersOf(day)
+    const all = written(answer) ? [{ answer: written(answer), at: completedAt ?? null }, ...before] : before
+    return all.length ? { ...rest, previousAnswers: all } : rest
+  })
+}
+
+// As sessões com que um estudo começa. `existing`: a cópia que a pessoa já
+// tem (aberto de novo pelo cartão do banco, do grupo ou do Jesus' Corner,
+// cujas sessões vêm em branco) — é a dela que recomeça, senão as respostas
+// se perdiam.
+export function startingSessions(draftSessions, existing = null) {
+  const base = existing?.sessions?.length ? existing.sessions : draftSessions
+  return studyFinished({ sessions: base }) ? restartedSessions(base) : base
+}
+
 // Onde abre um estudo tocado na Biblioteca (o cartão Estudos ou um
 // resultado da busca), pelo id — os mesmos destinos da tela Estudos (item
 // N15): o em andamento no formato novo, em "O estudo por dentro"
-// ('detail'); o em andamento no formato antigo e os do catálogo, na tela
-// antiga de estudos ('legacy', ver libraryOpenStudyId em App.jsx); os
-// outros da pessoa (criados, adotados, indutivos), na prévia ('preview',
+// ('detail'); um concluído ou parado no meio, por dentro também, em
+// leitura, com o que a pessoa escreveu ('review'); o em andamento no
+// formato antigo e os do catálogo, na tela antiga de estudos ('legacy',
+// ver libraryOpenStudyId em App.jsx); os outros da pessoa (criados, adotados, indutivos), na prévia ('preview',
 // como em Salvos). Sem achar o estudo, a lista ('list').
 export function libraryStudyDestination(studyId, { activeStudyId = null, ai = [], inductive = [], catalog = [] } = {}) {
   if (!studyId) return { kind: 'list' }
   const fromAi = ai.find(s => s?.id === studyId)
   const mine = fromAi ?? inductive.find(s => s?.id === studyId)
   const fromCatalog = catalog.find(s => s?.id === studyId)
-  if (studyId === activeStudyId && fromAi) {
+  if (studyId === activeStudyId && fromAi && !studyFinished(fromAi)) {
     return fromAi.sessions?.[0]?.book ? { kind: 'detail', id: studyId } : { kind: 'legacy', id: studyId }
   }
+  if (fromAi && studyHasHistory(fromAi)) return { kind: 'review', id: studyId }
   if (mine) return { kind: 'preview', draft: savedStudyPreview(mine) }
   if (fromCatalog) return { kind: 'legacy', id: studyId }
   return { kind: 'list' }

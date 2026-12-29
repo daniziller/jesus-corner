@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react'
 import AppIcon from '../icons/AppIcon'
 import { blockColorVar } from '../data/gamificationBlocks'
-import { summarizeSeal, firstHighlightOf, countBookNotes, readingTimeSentence } from '../gamification/sealDetails'
+import { summarizeSeal, firstHighlightOf, bookNotesInLibrary, lastReflectionKey, readingTimeSentence } from '../gamification/sealDetails'
 import { formatInt, dayMonthYearShort } from '../gamification/format'
 import { getAllChapterReadRows } from '../bible/chapterReadLog'
 import { getAllSessions } from '../metrics/sessionDurationStore'
@@ -36,7 +36,7 @@ async function loadVerse(highlight, lang) {
   return { text, ref: `${bookNameFor(highlight.book, lang)} ${highlight.chapter}:${refVerses} · ${version.short}` }
 }
 
-export default function SeloScreen({ nome, session, gamification, onBack, onReadAgain, onOpenNotes }) {
+export default function SeloScreen({ nome, session, gamification, onBack, onReadAgain, onOpenNotes, onOpenReflection }) {
   const { lang } = session
   const C = (k, vars) => t(`conquistasTx.${k}`, vars, lang)
   const displayName = bookNameFor(nome, lang)
@@ -55,8 +55,7 @@ export default function SeloScreen({ nome, session, gamification, onBack, onRead
       let verse = null
       if (highlight) verse = await loadVerse(highlight, lang).catch(() => null)
       const lastDayKey = seal?.completedAt ? dateKey(new Date(seal.completedAt)) : null
-      const hasLastReflection = !!(lastDayKey && notes[`reflection:${lastDayKey}`])
-      if (alive) setDetails({ summary, verse, notesCount: countBookNotes(nome, notes), hasLastReflection })
+      if (alive) setDetails({ summary, verse, notesCount: bookNotesInLibrary(nome, { notes, highlights }), reflectionKey: lastReflectionKey(nome, lastDayKey, notes) })
     })
     return () => { alive = false }
   }, [nome, seal, lang])
@@ -102,18 +101,18 @@ export default function SeloScreen({ nome, session, gamification, onBack, onRead
 
         <div style={s.list}>
           {details?.notesCount > 0 && (
-            <button type="button" style={s.row} onClick={() => onOpenNotes?.()}>
+            <button type="button" style={s.row} onClick={() => onOpenNotes?.(nome)}>
               <span style={s.rowLabel}>{C('yourNotesBook')}</span>
               <span style={s.rowRight}><span style={s.rowCount}>{formatInt(details.notesCount, lang)}</span><span style={s.chevron}><AppIcon name="ChevronRight" size={14} strokeWidth={2.2} style={{ verticalAlign: '-2px' }} /></span></span>
             </button>
           )}
-          {details?.hasLastReflection && (
-            <button type="button" style={{ ...s.row, ...(details?.notesCount > 0 ? s.rowDivider : {}) }} onClick={() => onOpenNotes?.()}>
+          {details?.reflectionKey && (
+            <button type="button" style={{ ...s.row, ...(details?.notesCount > 0 ? s.rowDivider : {}) }} onClick={() => onOpenReflection?.(details.reflectionKey)}>
               <span style={s.rowLabel}>{C('lastReflection')}</span>
               <span style={s.chevron}><AppIcon name="ChevronRight" size={14} strokeWidth={2.2} style={{ verticalAlign: '-2px' }} /></span>
             </button>
           )}
-          <button type="button" style={{ ...s.row, ...((details?.notesCount > 0 || details?.hasLastReflection) ? s.rowDivider : {}) }} onClick={() => onReadAgain?.(nome)}>
+          <button type="button" style={{ ...s.row, ...((details?.notesCount > 0 || details?.reflectionKey) ? s.rowDivider : {}) }} onClick={() => onReadAgain?.(nome)}>
             <span style={s.rowLabel}>{C('readAgain', { book: displayName })}</span>
             <span style={s.chevron}><AppIcon name="ChevronRight" size={14} strokeWidth={2.2} style={{ verticalAlign: '-2px' }} /></span>
           </button>

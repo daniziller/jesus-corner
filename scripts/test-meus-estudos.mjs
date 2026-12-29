@@ -2,7 +2,7 @@
 // que "tirar" quer dizer para cada tipo, os publicados e os convites.
 // node scripts/test-meus-estudos.mjs
 import { readFileSync } from 'node:fs'
-import { savedStudyEntries, removalOf, progressLine, publishedLine, inviteRow, matchesStudyQuery, savedStudyPreview, libraryStudyDestination } from '../src/studies/meusEstudosMath.js'
+import { savedStudyEntries, removalOf, progressLine, publishedLine, inviteRow, matchesStudyQuery, savedStudyPreview, libraryStudyDestination, studyFinished, previousAnswersOf, dayIsReadable, studyHasHistory, restartedSessions, startingSessions } from '../src/studies/meusEstudosMath.js'
 import { STRINGS } from '../src/i18n/translations.js'
 
 let failures = 0
@@ -51,6 +51,34 @@ check('a prévia guarda o formato do próprio estudo (livro não vira temático)
 const biblioteca = readFileSync(new URL('../src/screens/BibliotecaScreen.jsx', import.meta.url), 'utf8')
 check('a Biblioteca abre o estudo pelo id (busca e cartão em andamento)', [/item\.type === 'estudo'\) openStudy\(item\.id\)/.test(biblioteca), /bib\.studies\.active\?\.id/.test(biblioteca)], [true, true])
 check('"Guardadas na Biblioteca" saiu: as respostas ficam no estudo', [STRINGS.pt.studyComplete.savedInLibrary, STRINGS.en.studyComplete.savedInLibrary], ['Suas respostas ficam guardadas neste estudo', 'Your answers are saved in this study'])
+
+// Um estudo já feito abre por dentro, com o que a pessoa escreveu
+const feito = { id: 'feito', title: 'Jó', sessions: [
+  { id: 'd1', book: 'Jó', question: 'P1?', answer: 'Resposta nova', completedAt: '2026-12-01T10:00:00Z', status: 'done', durationSeconds: 60, turnedIntoPrayer: true, previousAnswer: 'Resposta antiga' },
+  { id: 'd2', book: 'Jó', question: 'P2?', answer: null, skippedQuestion: true, completedAt: '2026-12-02T10:00:00Z' },
+] }
+const parado = { id: 'parado', title: 'Amós', sessions: [{ id: 'd1', book: 'Amós', answer: 'Oi', completedAt: '2026-12-01T10:00:00Z' }, { id: 'd2', book: 'Amós' }] }
+const comHistoria = { ...listas, ai: [...listas.ai, feito, parado] }
+check('concluído ou parado no meio: por dentro, em leitura', [libraryStudyDestination('feito', comHistoria), libraryStudyDestination('parado', comHistoria), libraryStudyDestination('feito', { ...comHistoria, activeStudyId: 'feito' })], [{ kind: 'review', id: 'feito' }, { kind: 'review', id: 'parado' }, { kind: 'review', id: 'feito' }])
+check('guardado sem nenhum dia feito continua na prévia', libraryStudyDestination('novo', { ...listas, activeStudyId: null }).kind, 'preview')
+check('concluído; sem dias não é concluído', [studyFinished(feito), studyFinished(parado), studyFinished({ sessions: [] }), studyFinished(null)], [true, false, false, false])
+check('respostas de antes: o formato antigo continua valendo', previousAnswersOf(feito.sessions[0]), [{ answer: 'Resposta antiga', at: null }])
+const refeito = restartedSessions(feito.sessions)
+check('fazer de novo: os dias voltam a "por fazer" e nenhuma resposta se perde', refeito, [
+  { id: 'd1', book: 'Jó', question: 'P1?', previousAnswers: [{ answer: 'Resposta nova', at: '2026-12-01T10:00:00Z' }, { answer: 'Resposta antiga', at: null }] },
+  { id: 'd2', book: 'Jó', question: 'P2?' },
+])
+check('pela terceira vez: as três respostas, da mais nova para a mais antiga', previousAnswersOf(restartedSessions([{ ...refeito[0], answer: 'Terceira', completedAt: 'x' }])[0]).map(p => p.answer), ['Terceira', 'Resposta nova', 'Resposta antiga'])
+check('dia por fazer com resposta de antes também se lê; dia em branco não', [dayIsReadable(refeito[0]), dayIsReadable(refeito[1]), studyHasHistory({ sessions: refeito }), studyHasHistory(novoAtivo)], [true, false, true, false])
+const doBanco = [{ id: 'd1', book: 'Jó' }, { id: 'd2', book: 'Jó' }]
+check('recomeçar pelo cartão do banco usa a cópia da pessoa, com as respostas', startingSessions(doBanco, feito), refeito)
+check('começar pela primeira vez: as sessões do cartão', startingSessions(doBanco, null), doBanco)
+const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+const porDentro = readFileSync(new URL('../src/screens/StudyDetailScreen.jsx', import.meta.url), 'utf8')
+check('App: o estudo feito e o dia feito têm tela', [/studyReview: !hasPremium/.test(app), /studyDayRead: !hasPremium/.test(app), /startingSessions\(draft\.sessions, existing\)/.test(app)], [true, true, true])
+check('o dia feito é um toque, e "Fazer de novo" pergunta antes', [(porDentro.match(/onOpenDoneDay\?\.\(study\.id, i\)/g) ?? []).length, /finished && !\(await perguntar/.test(porDentro)], [3, true])
+const chavesPorDentro = ['doneBadge', 'pausedBadge', 'redoBtn', 'continueBtn', 'redoTitle', 'redoText', 'olderAnswers', 'previousLabel', 'notDoneYet', 'dayOf', 'anchorOfDay']
+check('os textos do estudo por dentro existem nos dois idiomas', chavesPorDentro.filter(k => !STRINGS.pt.studyDetail[k] || !STRINGS.en.studyDetail[k]), [])
 
 // os textos existem nos dois idiomas
 const chaves = ['sectionInvites', 'invitedBy', 'acceptBtn', 'continueBtn', 'sectionPublished', 'publishedPublicNone', 'publishedPublicOne', 'publishedPublicMany', 'publishedInvitedNone', 'publishedInvitedOne', 'publishedInvitedMany', 'withdrawBtn', 'deleteBtn', 'clearBtn', 'progressOne', 'progressMany', 'actionError']

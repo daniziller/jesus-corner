@@ -10,6 +10,7 @@ import { getSelectedVersionId, getCompareVersionId } from '../bible-text/bibleVe
 import BibliaRaiz from '../components/biblia/BibliaRaiz'
 import LapisFlutuante from '../components/biblia/LapisFlutuante'
 import { useReadingSessionToday } from '../biblia/useReadingSessionToday'
+import { originAfterJump, readerBackGoesTo } from '../biblia/origemMath'
 import ReadingBlockView from './ReadingBlockView'
 import { passageKey } from '../plan/dayReadingMath'
 import BookChapterScreen from './BookChapterScreen'
@@ -30,6 +31,10 @@ export default function JourneyScreen({
   // Leitura livre (B4): a marcação que completa livro, bloco ou degrau
   // abre a tela de parabéns na hora (App.jsx, celebrateGamificationNow).
   onCelebrateNow,
+  // O primeiro "‹" de um texto aberto por outra tela (Biblioteca, anotação,
+  // estudo, selo…) devolve a pessoa a ela. `originRef` deixa o App saber a
+  // origem de agora (a anotação começada na leitura volta com ela).
+  onLeaveToOrigin, originRef = null,
 }) {
   const { lang } = session
   // "Sessão de hoje" do cartão preto da raiz (B1) — hook, então fica antes
@@ -40,6 +45,11 @@ export default function JourneyScreen({
   // POR CIMA dela (não substitui: "‹" de 39l volta pra mesma busca).
   const [searchOpen, setSearchOpen] = useState(null)
   const [themeOpenId, setThemeOpenId] = useState(null)
+  // Os filtros da busca ({ filter, testament }), para reabri-la como estava.
+  const [searchView, setSearchView] = useState(null)
+  // De onde veio o que está aberto (ver biblia/origemMath.js).
+  const [origin, setOrigin] = useState(null)
+  if (originRef) originRef.current = origin
   // Seletor de versão (cabeçalho, regra 3 da aba inteira: "vale pra aba
   // toda"), com a versão de comparação — ver BibleVersionChip.jsx.
   const [versionId, setVersionId] = useState(() => getSelectedVersionId(lang))
@@ -63,6 +73,9 @@ export default function JourneyScreen({
   // Busca (B5–B7) e tema (39l): tocar um resultado chega aqui já com um
   // versículo pra focar — ver initialFocusVerse em ReadingBlockView.jsx.
   const [expandedInitialFocusVerse, setExpandedInitialFocusVerse] = useState(null)
+  // A nota de um capítulo, tocada na Biblioteca ou na busca: a leitura abre
+  // com ela na tela.
+  const [expandedInitialNoteKey, setExpandedInitialNoteKey] = useState(null)
 
   // Barra de abas fixa só na raiz — avisa App.jsx assim que a navegação
   // livre sai dela (o livro, ou a leitura aberta de dentro dele),
@@ -110,11 +123,12 @@ export default function JourneyScreen({
   // própria linha (openBook abaixo) quanto por um pulo vindo de fora dela
   // (jumpToBook abaixo). Guarda o bloco real (não um id sintético) pra
   // manter compatível o "onde parei" (gravado por ReadingBlockView.jsx).
-  function expandBook(block, bookName, sessionIdToFeature, textOpen, focusVerse) {
+  function expandBook(block, bookName, sessionIdToFeature, textOpen, focusVerse, noteKey) {
     setExpandedBookKey(`${block.id}:${bookName}`)
     setExpandedInitialSessionId(sessionIdToFeature)
     setExpandedInitialTextOpen(textOpen)
     setExpandedInitialFocusVerse(focusVerse ?? null)
+    setExpandedInitialNoteKey(noteKey ?? null)
   }
 
   // Abre um capítulo/versículo específico vindo de FORA da navegação livre
@@ -122,7 +136,8 @@ export default function JourneyScreen({
   // partir do NOME do livro (`blocks` já é a lista fixa de sempre) e cai
   // direto na leitura, no capítulo certo, com o versículo em foco.
   // `extra.noteId` (resultado "Nas suas notas" da busca): a leitura abre
-  // com a nota daquela marcação aberta.
+  // com a nota daquela marcação aberta; `extra.noteKey`, com a nota do
+  // capítulo.
   function openChapterFromSearch(book, chapter, verse, extra) {
     const block = blocks.find(b => b.books.includes(book))
     if (!block) return
@@ -132,25 +147,25 @@ export default function JourneyScreen({
     setThemeOpenId(null)
     // `extra.scrollOnly`: só leva ao versículo, sem realce (a volta de uma
     // anotação começada na leitura — o mesmo de "Continuar a leitura livre").
-    expandBook(block, book, target?.id ?? null, true, verse != null ? { chapter, verse, openNoteId: extra?.noteId ?? null, ...(extra?.scrollOnly ? { scrollOnly: true } : null) } : null)
+    expandBook(block, book, target?.id ?? null, true, verse != null ? { chapter, verse, openNoteId: extra?.noteId ?? null, ...(extra?.scrollOnly ? { scrollOnly: true } : null) } : null, extra?.noteKey)
   }
 
   // Pulo pra um livro vindo de FORA da lista de livros visível agora
   // ("Continuar leitura", card de "lido recentemente") — limpa a busca
   // (a tela do livro, 18a, não depende da lista continuar visível).
-  function jumpToBook(block, bookName, sessionIdToFeature, textOpen) {
-    expandBook(block, bookName, sessionIdToFeature, textOpen)
+  function jumpToBook(block, bookName, sessionIdToFeature, textOpen, noteKey) {
+    expandBook(block, bookName, sessionIdToFeature, textOpen, null, noteKey)
   }
 
   // Abre direto um capítulo (bloco + sessão da navegação livre) — diferente
   // de abrir um livro do zero, aqui já cai lendo o capítulo exato, sem
   // passar pela grade de números primeiro. Usado pelos pulos vindos de
   // fora (browseJumpTarget, abaixo).
-  function openBrowseChapter(blockId, sessionId) {
+  function openBrowseChapter(blockId, sessionId, noteKey) {
     const block = blocks.find(b => b.id === blockId)
     const targetSession = browseSessionsByBlock[blockId]?.find(s => s.id === sessionId)
     if (!block || !targetSession) return
-    jumpToBook(block, targetSession.book, sessionId, true)
+    jumpToBook(block, targetSession.book, sessionId, true, noteKey)
   }
 
   // Link "ir pro texto" (ex: das anotações, ver App.jsx/openBiblePassage)
@@ -162,10 +177,14 @@ export default function JourneyScreen({
   // Bíblia depois de usar o link uma vez, não só via botão Voltar).
   useEffect(() => {
     if (browseJumpTarget) {
+      // Com a leitura do plano aberta, o texto pedido ("Ler este capítulo"
+      // numa passagem) abre no lugar dela, e o "‹" volta para ela.
+      setOrigin(originAfterJump(origin, browseJumpTarget, expandedBlockId != null ? { blockId: expandedBlockId, passage: openPassage } : null))
+      setExpandedBlockId(null)
       // Um versículo específico (a Biblioteca: trecho marcado, passagem
       // citada) — o mesmo caminho de um resultado da busca.
       if (browseJumpTarget.focus) openChapterFromSearch(browseJumpTarget.focus.book, browseJumpTarget.focus.chapter, browseJumpTarget.focus.verse, { noteId: browseJumpTarget.focus.noteId, scrollOnly: !!browseJumpTarget.focus.scrollOnly })
-      else if (browseJumpTarget.blockId != null) openBrowseChapter(browseJumpTarget.blockId, browseJumpTarget.sessionId)
+      else if (browseJumpTarget.blockId != null) openBrowseChapter(browseJumpTarget.blockId, browseJumpTarget.sessionId, browseJumpTarget.noteKey)
       // Livro inteiro (grade de capítulos), não um capítulo — roda da
       // Bíblia/estante (gamificação, App.openBibleBook).
       else if (browseJumpTarget.bookName) {
@@ -199,6 +218,22 @@ export default function JourneyScreen({
     setExpandedBookKey(null)
     setExpandedInitialSessionId(null)
     setExpandedInitialFocusVerse(null)
+    setExpandedInitialNoteKey(null)
+    setOrigin(null)
+  }
+
+  // Devolve a pessoa ao lugar de onde ela abriu o texto (ou o livro).
+  function leaveToOrigin() {
+    const from = origin
+    closeBook()
+    if (from?.kind === 'busca') {
+      setSearchOpen(from.view?.query ?? '')
+      setSearchView(from.view ?? null)
+      setThemeOpenId(from.themeId ?? null)
+    } else if (from?.kind === 'plano') {
+      setOpenPassage(from.passage)
+      setExpandedBlockId(from.blockId)
+    } else if (from) onLeaveToOrigin?.()
   }
 
   // Toque direto numa sigla de livro (grade de 5f ou busca) — navega pra
@@ -279,11 +314,14 @@ export default function JourneyScreen({
           onOpenSelo={onOpenSelo}
           onCelebrateNow={onCelebrateNow}
           onGoToReflectionFrom={onGoToReflectionFrom}
-          onNavigate={onNavigate}
-          onBack={closeBook}
+          // "Trocar de livro", no seletor de capítulos: a raiz da aba.
+          onNavigate={tab => { if (tab === 'journey') closeBook(); onNavigate?.(tab) }}
+          onBack={origin ? leaveToOrigin : closeBook}
+          onBackFromText={readerBackGoesTo(origin, expandedInitialTextOpen) === 'origem' ? leaveToOrigin : null}
           initialSessionId={expandedInitialSessionId}
           initialTextOpen={expandedInitialTextOpen}
           initialFocusVerse={expandedInitialFocusVerse}
+          initialNoteKey={expandedInitialNoteKey}
           onTextOpenChange={setBookTextOpen}
         />
         <LapisFlutuante lang={lang} authUser={authUser} onOpen={onOpenSermonNote} />
@@ -303,7 +341,10 @@ export default function JourneyScreen({
             theme={theme}
             completedSet={completedSet}
             onBack={() => setThemeOpenId(null)}
-            onOpenChapter={openChapterFromSearch}
+            onOpenChapter={(book, chapter, verse, extra) => {
+              setOrigin({ kind: 'busca', view: { query: searchOpen ?? '', ...searchView }, themeId: themeOpenId })
+              openChapterFromSearch(book, chapter, verse, extra)
+            }}
             onBuildStudy={onBuildThemeStudy}
             onNavigate={onNavigate}
           />
@@ -340,17 +381,18 @@ export default function JourneyScreen({
           session={session}
           authUser={authUser}
           initialQuery={searchOpen}
+          initialView={searchView}
           completedSet={completedSet}
           sessionTitle={sessionTitle}
           free={freeReadSession ? freeReadPos : null}
           onBack={() => setSearchOpen(null)}
-          onOpenChapter={openChapterFromSearch}
-          onOpenBook={nome => { setSearchOpen(null); openBookByName(nome) }}
+          onOpenChapter={(book, chapter, verse, extra, view) => { setOrigin({ kind: 'busca', view }); openChapterFromSearch(book, chapter, verse, extra) }}
+          onOpenBook={(nome, view) => { setOrigin({ kind: 'busca', view }); setSearchOpen(null); openBookByName(nome) }}
           // O tema (39l) abre por cima da busca; guardar o que estava
           // digitado faz o "voltar" de lá cair na mesma busca.
-          onOpenTheme={(id, typed) => { setSearchOpen(typed ?? ''); setThemeOpenId(id) }}
+          onOpenTheme={(id, view) => { setSearchOpen(view?.query ?? ''); setSearchView(view ?? null); setThemeOpenId(id) }}
           onReadSession={onContinueSession}
-          onOpenFree={openFreeReading}
+          onOpenFree={view => { setOrigin({ kind: 'busca', view }); openFreeReading() }}
         />
         <LapisFlutuante lang={lang} authUser={authUser} onOpen={onOpenSermonNote} />
       </>
@@ -364,7 +406,7 @@ export default function JourneyScreen({
       <BibliaRaiz
         lang={lang} completedSet={completedSet} versionId={versionId} compareId={compareId} onChangeVersion={id => { setVersionId(id); setCompareId(getCompareVersionId(lang)) }} onChangeCompare={setCompareId}
         sessionTitle={sessionTitle} free={freeReadSession ? freeReadPos : null} currentBook={session.currentBlock?.book}
-        onOpenSearch={() => setSearchOpen('')}
+        onOpenSearch={() => { setSearchView(null); setSearchOpen('') }}
         onOpenSuaBiblia={onOpenSuaBiblia}
         onRead={onContinueSession}
         onOpenFree={openFreeReading}

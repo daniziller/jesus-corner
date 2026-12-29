@@ -2,7 +2,7 @@ import { Fragment, useState, useEffect, useLayoutEffect, useRef, useMemo, useCal
 import { createPortal } from 'react-dom'
 import { BOOK_INFO } from '../data/bookInfo'
 import { BOOK_INFO_EN } from '../data/bookInfo.en'
-import { getNotes, saveNote, noteKeyFor, noteTextOf } from '../notes/notesStore'
+import { getNotes, saveNote, updateNote, noteKeyFor, noteTextOf, notesForPassage } from '../notes/notesStore'
 import { getHighlights, saveHighlight, updateHighlightText, hideHighlight } from '../highlights/highlightsStore'
 import { getMessages, sendMessage, getDailyLimitStatus } from '../aiChat/aiChatStore'
 import { formatVerseRanges } from '../utils/verseRanges'
@@ -63,7 +63,7 @@ import { unreadPassageMinutes, minutesForToday } from '../plan/readingTimes'
 import { sessionKeys } from '../utils/progress'
 import { chapterSession, passageUpTo, passageKey, firstUnreadChapter, chapterPlace, stopOptions, planReadOf, passageReadNow } from '../plan/dayReadingMath'
 
-export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialPassage = null, planReadSet = null, initialTextOpen, initialFocusVerse, onBack, onCelebrateNow, onGoToReflection, onFinishBookReflection, onApplicationChanged, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
+export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialPassage = null, planReadSet = null, initialTextOpen, initialFocusVerse, initialNoteKey = null, onBack, onCelebrateNow, onGoToReflection, onFinishBookReflection, onApplicationChanged, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
   const { lang, hasPremium, hasAI } = session
   // A leitura é sempre de tela cheia (redesign 1b): cabeçalho que some ao
   // rolar, o texto num cartão e o rodapé fixo, sem barra de navegação. É
@@ -713,26 +713,43 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // abaixo), em estado próprio: abrir ou fechar a IA não mexe no texto.
   const [aiChatOpen, setAiChatOpen] = useState(false)
 
-  const [noteText, setNoteText] = useState('')
   const heroNoteKey = noteKeyFor(heroSession)
-
-  // A nota da sessão em destaque (folha Ferramentas → Notas).
+  // As notas da pessoa (folha Ferramentas → Notas): a deste texto e as de
+  // trechos maiores que passam por ele, cada uma na sua chave (ver
+  // notesForPassage). null = carregando; false = não deu para carregar.
+  const [notesMap, setNotesMap] = useState(null)
+  const [notesAttempt, setNotesAttempt] = useState(0)
   useEffect(() => {
-    // Zera antes de buscar: com a busca lenta ou falhando (offline), a nota
-    // do capítulo ANTERIOR ficava no painel e o Salvar a gravava na chave
-    // deste. `alive` descarta a resposta de uma troca de capítulo já velha.
-    setNoteText('')
+    // Zera antes de buscar: com a busca lenta ou falhando (offline), o painel
+    // não deixa escrever por cima de uma nota que ainda não chegou. `alive`
+    // descarta a resposta de uma troca de capítulo já velha.
+    setNotesMap(null)
     if (!authUser?.email) return undefined
     let alive = true
     getNotes(authUser.email)
-      .then(map => { if (alive) setNoteText(noteTextOf(map[heroNoteKey])) })
-      .catch(err => { console.error('Failed to load notes', err) })
+      .then(map => { if (alive) setNotesMap(map) })
+      .catch(err => { console.error('Failed to load notes', err); if (alive) setNotesMap(false) })
     return () => { alive = false }
-  }, [heroNoteKey, authUser?.email])
+  }, [heroNoteKey, authUser?.email, notesAttempt])
+  const passageNotes = notesMap && heroSession.type !== 'reflection' ? notesForPassage(notesMap, heroSession, initialNoteKey) : []
+  const hasPassageNote = passageNotes.some(n => n.text.trim())
 
-  function handleSaveNote(text) {
-    setNoteText(text)
-    saveNote(authUser?.email, heroNoteKey, text).catch(err => {
+  // Chegar pela nota de um capítulo (Biblioteca, ou "Nas suas notas" da
+  // busca): a folha abre já nela, uma vez só.
+  const [toolsStartKey, setToolsStartKey] = useState(null)
+  const noteKeyToOpenRef = useRef(initialNoteKey)
+  useEffect(() => {
+    const key = noteKeyToOpenRef.current
+    if (!key || !hasPremium || !notesMap || !passageNotes.some(n => n.key === key)) return
+    noteKeyToOpenRef.current = null
+    setToolsStartKey('notas')
+    setToolsOpen(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notesMap])
+
+  function handleSaveNote(key, text) {
+    setNotesMap(prev => ({ ...(prev || {}), [key]: { ...(typeof prev?.[key] === 'object' ? prev[key] : null), text } }))
+    saveNote(authUser?.email, key, text).catch(err => {
       console.error('Failed to persist note', err)
     })
   }
@@ -1090,8 +1107,9 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // aberta (nunca sobrevive a uma troca de capítulo).
   function saveAnswerToNote(question, replyText) {
     const addition = `${question}\n${replyText}`
-    const combined = noteText.trim() ? `${noteText}\n\n${addition}` : addition
-    handleSaveNote(combined)
+    updateNote(authUser?.email, heroNoteKey, saved => (saved.trim() ? `${saved}\n\n${addition}` : addition))
+      .then(map => setNotesMap(prev => ({ ...(prev || map), [heroNoteKey]: map[heroNoteKey] })))
+      .catch(err => { console.error('Failed to persist note', err) })
   }
 
   // Tocar direto numa cor, na etapa de escolha (sem escrever nada) — grifa
@@ -1630,7 +1648,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
         )}
         <ToolsSheet
           open={toolsOpen}
-          onClose={() => setToolsOpen(false)}
+          startKey={toolsStartKey}
+          onClose={() => { setToolsOpen(false); setToolsStartKey(null) }}
           lang={lang}
           title={t('reading.toolsBtn', undefined, lang)}
           subtitle={t('reading.toolsSubtitle', {
@@ -1661,7 +1680,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             ] : []),
             // No fim do livro as anotações são as respostas da própria página
             // (RecapDoLivro) — este painel gravaria por cima delas.
-            ...(hasPremium && heroSession.type !== 'reflection' ? [{ key: 'notas', icon: 'StickyNote', label: t('reading.toolsNotesTitle', undefined, lang), sub: t(noteText.trim() ? 'reading.toolsNotesSubHas' : 'reading.toolsNotesSubEmpty', undefined, lang), node: <NotesPanel value={noteText} onSave={handleSaveNote} lang={lang} /> }] : []),
+            ...(hasPremium && heroSession.type !== 'reflection' ? [{ key: 'notas', icon: 'StickyNote', label: t('reading.toolsNotesTitle', undefined, lang), sub: t(hasPassageNote ? 'reading.toolsNotesSubHas' : 'reading.toolsNotesSubEmpty', undefined, lang), node: <NotesPanel notes={passageNotes} status={notesMap ? 'ready' : notesMap === false ? 'error' : 'loading'} bookName={heroBookDisplayName} onSave={handleSaveNote} onRetry={() => setNotesAttempt(n => n + 1)} lang={lang} /> }] : []),
             ...(heroBooks.length > 0 ? [
               { key: 'curiosidades', icon: 'Lightbulb', label: t('reading.tagTrivia', undefined, lang), sub: t('reading.toolsTriviaSub', { n: heroBooks[0].info.curiosities.length }, lang), node: <InfoPanel type="curiosidades" books={heroBooks} chStart={heroSession.chStart} chEnd={heroSession.chEnd} lang={lang} /> },
             ] : []),
@@ -3135,7 +3154,26 @@ function AiChatPanel({ session, lang }) {
   )
 }
 
-function NotesPanel({ value, onSave, lang }) {
+// As notas do texto aberto: a do capítulo e, se houver, as de um trecho que
+// passa por ele (cada uma com o nome do trecho e o seu Salvar).
+function NotesPanel({ notes, status, bookName, onSave, onRetry, lang }) {
+  if (status !== 'ready') {
+    return (
+      <div style={styles.panel}>
+        <p style={styles.panelBookLabel} role="status">{t(status === 'error' ? 'reading.notesLoadError' : 'groups.loading', undefined, lang)}</p>
+        {status === 'error' && <button style={styles.notesSaveBtn} onClick={onRetry}>{t('reading.notesRetry', undefined, lang)}</button>}
+      </div>
+    )
+  }
+  return notes.map(note => (
+    <NoteEditor
+      key={note.key} value={note.text} onSave={text => onSave(note.key, text)} lang={lang}
+      label={notes.length > 1 ? `${bookName} ${note.chStart}${note.chEnd !== note.chStart ? `–${note.chEnd}` : ''}` : t('reading.notesLabel', undefined, lang)}
+    />
+  ))
+}
+
+function NoteEditor({ value, onSave, label, lang }) {
   const [text, setText] = useState(value)
   const [justSaved, setJustSaved] = useState(false)
 
@@ -3159,9 +3197,10 @@ function NotesPanel({ value, onSave, lang }) {
 
   return (
     <div style={styles.panel}>
-      <p style={styles.panelBookLabel}>{t('reading.notesLabel', undefined, lang)}</p>
+      <p style={styles.panelBookLabel}>{label}</p>
       <textarea
         style={styles.notesTextarea}
+        aria-label={label}
         value={text}
         onChange={e => setText(e.target.value)}
         placeholder={t('reading.notesPlaceholder', undefined, lang)}

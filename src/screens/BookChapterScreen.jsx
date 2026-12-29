@@ -46,7 +46,7 @@ export default function BookChapterScreen({
   session, authUser, block, bookName, displayName,
   browseSessionsByBlock, completedSet,
   onToggleSession, onToggleChapter, onMarkChaptersManually, onGoToReflectionFrom, onNavigate,
-  onBack, onOpenSelo, onCelebrateNow, initialSessionId, initialTextOpen, initialFocusVerse, onTextOpenChange,
+  onBack, onBackFromText = null, onOpenSelo, onCelebrateNow, initialSessionId, initialTextOpen, initialFocusVerse, initialNoteKey = null, onTextOpenChange,
 }) {
   const { lang } = session
   // No laptop: o livro em duas colunas (o selo e as ações de um lado, a
@@ -60,6 +60,8 @@ export default function BookChapterScreen({
   // Busca/tema: tocar um resultado chega aqui já com um versículo pra
   // focar — ver initialFocusVerse em ReadingBlockView.jsx.
   const [openFocusVerse, setOpenFocusVerse] = useState(initialFocusVerse ?? null)
+  // Idem, com a nota de um capítulo para abrir.
+  const [openNoteKey, setOpenNoteKey] = useState(initialNoteKey)
   const [versionId, setVersionId] = useState(() => getSelectedVersionId(lang))
 
   const info = bookInfo(bookName)
@@ -115,6 +117,7 @@ export default function BookChapterScreen({
     setOpenSessionId(target.id)
     setOpenTextOpen(true)
     setOpenFocusVerse(null)
+    setOpenNoteKey(null)
   }
 
   // Marcar sem abrir e sem diálogo (regra 2 da aba) — otimista no
@@ -192,7 +195,9 @@ export default function BookChapterScreen({
   }
 
   // Capítulo aberto de verdade troca a tela inteira pela leitura livre.
-  // onBack fecha só o capítulo, não o livro: volta pra grade.
+  // onBack fecha só o capítulo, não o livro: volta pra grade — a não ser
+  // que a pessoa tenha chegado direto no texto, vinda de outro lugar
+  // (onBackFromText, ver origemMath.js).
   if (openEntry) {
     return (
       <ReadingBlockView
@@ -210,8 +215,9 @@ export default function BookChapterScreen({
         initialSessionId={openSessionId}
         initialTextOpen
         initialFocusVerse={openFocusVerse}
+        initialNoteKey={openNoteKey}
         onCelebrateNow={onCelebrateNow}
-        onBack={() => { setOpenSessionId(null); setOpenTextOpen(false); setOpenFocusVerse(null) }}
+        onBack={onBackFromText ?? (() => { setOpenSessionId(null); setOpenTextOpen(false); setOpenFocusVerse(null); setOpenNoteKey(null) })}
         onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'journey', blockId: block.id, passage: heroSession, book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
       />
     )

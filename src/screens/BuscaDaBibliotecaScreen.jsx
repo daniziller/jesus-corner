@@ -113,6 +113,9 @@ export default function BuscaDaBibliotecaScreen({
     <div style={t.screen}>
       <CabecalhoDeBusca
         value={search.query} onChange={query => set({ query })} onClear={() => fill('')} inputRef={inputRef}
+        // Aberta já com resultados (as notas de um livro, a volta de um
+        // resultado): sem o teclado por cima deles.
+        autoFocus={!isSearching(search)}
         onBack={onBack} placeholder={L('searchPlaceholder')} label={L('searchLabel')}
       />
       <ListaDoTipo scrollRef={scrollRef} onScroll={e => { scrollMemory.current = e.currentTarget.scrollTop }}>

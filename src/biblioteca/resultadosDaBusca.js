@@ -20,7 +20,7 @@ import { queryWords, highlightSegments, MIN_QUERY_LENGTH } from '../busca/palavr
 import { interpretReference } from '../busca/referencia.js'
 import { formatInt, dayMonthShort } from '../gamification/format.js'
 import { tr, trN } from '../i18n/tr.js'
-import { byRecent, itemReference, reflectionTitle, reflectionFirstAnswer, whenLabel } from './bibliotecaMath.js'
+import { byRecent, itemReference, reflectionTitle, reflectionFirstAnswer, reflectionHasQuestions, whenLabel } from './bibliotecaMath.js'
 import { sermonCard, sermonTypeLabel, applicationCard, reflectionBlocks, PAGE_SIZE } from './tiposMath.js'
 import { SEARCH_TYPE_KEYS, searchTypeLabel, refineItems, isRefined, NO_REFINE } from './buscaDaBiblioteca.js'
 
@@ -167,7 +167,7 @@ export function matchesReference(item, readings) {
 // O que a pessoa escreveu numa reflexão: as respostas, sem as perguntas
 // (que foram geradas, não são palavras dela).
 export function ownReflectionText(item) {
-  return item.kind === 'dia' ? reflectionBlocks(item.text).map(block => block.answer).join('\n\n') : item.text
+  return reflectionHasQuestions(item) ? reflectionBlocks(item.text).map(block => block.answer).join('\n\n') : item.text
 }
 
 // Os campos de um item em que a busca procura. `show`: o campo pode ser
@@ -190,7 +190,7 @@ export function searchFields(item, { verseTexts = {}, readByDay = {}, lang = 'pt
   }
   if (item.type === 'aplicacao') return [{ key: 'text', text: item.text, show: true }]
   if (item.type === 'pergunta') return [{ key: 'answer', text: item.answer, show: true }, { key: 'text', text: item.text }, ...ref]
-  if (item.type === 'estudo') return [{ key: 'title', text: item.title }, { key: 'title', text: item.titleEn }]
+  if (item.type === 'estudo') return [{ key: 'title', text: item.title }, { key: 'title', text: item.titleEn }, { key: 'answers', text: item.answers, show: true }]
   return []
 }
 
@@ -261,7 +261,8 @@ function shortDate(iso, now, lang) {
 // Pregações e Perguntas: título, quando e o trecho onde a palavra aparece
 // (nas pregações, começa com o pregador). Marcações: o trecho bíblico, a
 // referência e "Com nota: …". Aplicações: a frase e "Frase do dia · …".
-// Estudos: o nome e "dia {x} de {y}".
+// Estudos: o nome, "dia {x} de {y}" e, se a palavra está numa resposta,
+// o trecho dela.
 export function resultRow(item, query, { verseTexts = {}, readByDay = {}, now = new Date(), lang = 'pt' } = {}) {
   const base = { key: item.key, type: item.type, item }
   if (item.type === 'marcacao') {
@@ -277,7 +278,8 @@ export function resultRow(item, query, { verseTexts = {}, readByDay = {}, now = 
     return { ...base, quote: [...plain('"'), ...fullSegments(item.text, query), ...plain('"')], meta: applicationCard(item, { now, lang }).meta }
   }
   if (item.type === 'estudo') {
-    return { ...base, title: (lang === 'en' && item.titleEn) || item.title, sub: item.total > 0 ? (item.finished ? tx(lang, 'studyFinished', { days: txN(lang, 'days', item.total) }) : tx(lang, 'studyDayOf', { day: item.day, total: item.total })) : '' }
+    const hit = !!query && !!item.answers && matchText(item.answers, query).ranges.length > 0
+    return { ...base, excerpt: hit ? excerptSegments(item.answers, query) : null, title: (lang === 'en' && item.titleEn) || item.title, sub: item.total > 0 ? (item.finished ? tx(lang, 'studyFinished', { days: txN(lang, 'days', item.total) }) : tx(lang, 'studyDayOf', { day: item.day, total: item.total })) : '' }
   }
   const when = whenLabel(item.at, now, { lang })
   if (item.type === 'pregacao') {
@@ -293,7 +295,7 @@ export function resultRow(item, query, { verseTexts = {}, readByDay = {}, now = 
     // começo da primeira resposta.
     const own = ownReflectionText(item)
     const hit = query && matchText(own, query).ranges.length > 0
-    return { ...base, title: reflectionTitle(item, readByDay, lang), when, excerpt: hit ? excerptSegments(own, query) : excerptSegments(item.kind === 'dia' ? reflectionFirstAnswer(item.text) : item.text, null) }
+    return { ...base, title: reflectionTitle(item, readByDay, lang), when, excerpt: hit ? excerptSegments(own, query) : excerptSegments(reflectionHasQuestions(item) ? reflectionFirstAnswer(item.text) : item.text, null) }
   }
   return { ...base, title: itemReference(item, lang), when, excerpt: excerptSegments(item.text, query) }
 }

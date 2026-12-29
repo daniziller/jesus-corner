@@ -50,3 +50,22 @@ export function noteSessionTitleOf(entry) {
 export function noteReminderRequestedOf(entry) {
   return (typeof entry === 'object' && !!entry?.reminderRequested) || false
 }
+
+// As anotações que falam de um texto: a dele mesmo e as de trechos maiores
+// ou menores que passam por ele — até dez/2026 a leitura do plano guardava
+// uma nota só para o trecho inteiro ("Gênesis:1-3"), e ela precisa aparecer
+// em cada capítulo coberto. Cada uma continua na chave em que nasceu.
+// `own` é a do texto aberto: vem sempre, mesmo vazia (é onde se escreve uma
+// nova). As que têm texto primeiro, em ordem; `firstKey` passa na frente.
+export function notesForPassage(notes, { book, chStart, chEnd }, firstKey = null) {
+  const ownKey = `${book}:${chStart}-${chEnd}`
+  const rows = Object.entries(notes ?? {}).flatMap(([key, entry]) => {
+    const parsed = parseNoteKey(key)
+    const text = noteTextOf(entry)
+    if (key === ownKey || parsed.type !== 'reading' || parsed.book !== book || !text.trim()) return []
+    return parsed.chStart <= chEnd && parsed.chEnd >= chStart ? [{ key, chStart: parsed.chStart, chEnd: parsed.chEnd, text, own: false }] : []
+  })
+  rows.push({ key: ownKey, chStart, chEnd, text: noteTextOf(notes?.[ownKey]), own: true })
+  const rank = row => (row.key === firstKey ? 0 : row.text.trim() ? 1 : 2)
+  return rows.sort((a, b) => rank(a) - rank(b) || a.chStart - b.chStart || a.chEnd - b.chEnd)
+}
