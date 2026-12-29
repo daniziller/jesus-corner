@@ -19,7 +19,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { getReflectionMethod } from '../reflection/reflectionMethodStore'
 import { fetchReflectionQuestionPair } from '../aiChat/reflectionQuestionsStore'
-import { getNotes, saveNote, noteTextOf } from '../notes/notesStore'
+import { getNotes, saveNote, updateNote, noteTextOf } from '../notes/notesStore'
 import { getHighlights } from '../highlights/highlightsStore'
 import { fetchBookText } from '../bible-text/bibleTextStore'
 import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
@@ -32,7 +32,7 @@ import { useStepClockInPlan } from '../timer/useStepClockInPlan'
 import { resolveMinutes, stepName } from '../meuPlano/meuPlanoMath'
 import { bookNameFor } from '../utils/progress'
 import { dayBarSegments, dayBarAria, stepSubtitle } from '../passos/passosMath'
-import { reflectionQuestions, reflectionView, reflectionFinishLabel, passageCard, combineQaText, withStudyQuestion } from '../passos/reflexaoMath'
+import { reflectionQuestions, reflectionView, reflectionFinishLabel, passageCard, mergeDayNote, mergeFreeNote, withStudyQuestion } from '../passos/reflexaoMath'
 import { chaptersStudiedToday } from '../original/chapterStudyToday'
 import { fetchChapterStudy } from '../original/originalStore'
 import { bookIndexFor } from '../original/originalMath'
@@ -130,6 +130,11 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   // e gravar um campo intocado vazio apagaria a nota do dia da Biblioteca.
   const qaTouchedRef = useRef(false)
   const q3TouchedRef = useRef(false)
+  // O que esta visita já gravou na nota do dia ({ pergunta: resposta }) e as
+  // perguntas trocadas, cuja resposta sai dela: a gravação soma ao que já
+  // estava guardado e só mexe nisso (ver mergeDayNote).
+  const writtenRef = useRef({})
+  const droppedRef = useRef([])
 
   // ── As duas perguntas geradas ───────────────────────────────────────
   const [questions, setQuestions] = useState(null)
@@ -156,7 +161,12 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     if (!withQuestions || !hasChapter) return undefined
     // O trecho mudou (a pessoa voltou e leu outro): as perguntas do trecho
     // anterior saem, e só a resposta do trecho atual vale.
+    // O que já foi respondido sobre o anterior fica guardado antes de sair.
     let cancelled = false
+    saveNoteText()
+    qaTouchedRef.current = false
+    setQ1Text('')
+    setQ2Text('')
     setQuestionsError('')
     setQuestions(null)
     setFromStudyIndex(-1)
@@ -213,6 +223,7 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
     setQuestionsError('')
     try {
       const pair = await fetchPair()
+      droppedRef.current = [...droppedRef.current, questions[idx]]
       setQuestions(prev => prev.map((q, i) => (i === idx ? (pair[idx] ?? pair[0]) : q)))
       if (idx === fromStudyIndex) setFromStudyIndex(-1)
       qaTouchedRef.current = true
@@ -227,6 +238,9 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   // Grava o texto cru na Biblioteca — a nota do dia (as perguntas geradas
   // respondidas, ou a folha livre) e a frase de aplicação de hoje. Sem
   // mexer na frase fixada no Início (ver finishQuestions).
+  // Quem reflete de novo no mesmo dia soma à nota: o que já estava guardado
+  // não sai (mergeDayNote/mergeFreeNote). Sem perguntas na tela, não há
+  // resposta a gravar.
   // `keepExisting` (livre: rede de segurança de Voltar/Terminar o dia)
   // nunca grava texto VAZIO — saveNote apaga a chave quando o texto é
   // vazio (varredura 2026-10-25: reabrir a Reflexão depois de um reload e
@@ -235,13 +249,38 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   async function saveNoteText({ keepExisting = false } = {}) {
     try {
       if (withQuestions) {
-        if (qaTouchedRef.current) await saveNote(email, noteKey, combineQaText(questions, [q1Text, q2Text]))
+        if (qaTouchedRef.current && questions) await saveDayAnswers()
         if (q3TouchedRef.current) await saveNote(email, applicationPhraseKey, q3Text)
       } else {
-        if (!keepExisting || freeText.trim()) await saveNote(email, noteKey, freeText)
+        if (!keepExisting || freeText.trim()) {
+          let saved = freeText
+          await updateNote(email, noteKey, stored => { saved = mergeFreeNote(stored, freeKnownRef.current, freeText); return saved })
+          // A folha passa a mostrar a nota inteira (com o que já havia nela).
+          if (saved !== freeText) setFreeText(cur => (cur.startsWith(freeText) ? saved + cur.slice(freeText.length) : `${saved}\n${cur}`))
+          freeKnownRef.current = saved
+        }
       }
     } catch (err) {
       console.error('Failed to persist reflection note', err)
+    }
+  }
+
+  async function saveDayAnswers() {
+    const entries = [
+      ...droppedRef.current.filter(q => !questions.includes(q)).map(question => ({ question, answer: '' })),
+      ...questions.map((question, i) => ({ question, answer: i === 0 ? q1Text : i === 1 ? q2Text : '' })),
+    ]
+    const before = writtenRef.current
+    try {
+      await updateNote(email, noteKey, saved => {
+        const merged = mergeDayNote(saved, writtenRef.current, entries)
+        writtenRef.current = merged.written
+        return merged.text
+      })
+    } catch (err) {
+      // Não gravou: a próxima vez tenta de novo.
+      writtenRef.current = before
+      throw err
     }
   }
 
@@ -279,10 +318,13 @@ export default function ReflectionScreen({ session, authUser, stepMinutes, activ
   // não troca o que ela escreveu: junta a nota já salva na frente — senão
   // "Terminar o dia" gravaria só o texto novo por cima da nota anterior.
   const freeTouchedRef = useRef(false)
+  // A nota guardada que a folha já mostra (null = ainda não chegou).
+  const freeKnownRef = useRef(null)
   useEffect(() => {
     if (!email || effectiveMethod !== 'free') return
     getNotes(email).then(map => {
       const saved = noteTextOf(map[noteKey])
+      freeKnownRef.current = saved
       setFreeText(cur => (!freeTouchedRef.current ? saved : (saved && !cur.includes(saved) ? `${saved}\n${cur}` : cur)))
     }).catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps

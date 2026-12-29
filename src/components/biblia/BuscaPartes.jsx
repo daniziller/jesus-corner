@@ -9,8 +9,9 @@ const FONT = 'var(--font-bento)'
 
 // O cabeçalho de uma busca: voltar · o campo de 46px com o contorno
 // interno preto, a lupa e o cursor laranja · e, com texto, a bolinha de
-// limpar. O teclado sobe ao entrar.
-export function CabecalhoDeBusca({ value, onChange, onClear, onBack, backLabel = 'Voltar', placeholder, label, inputRef }) {
+// limpar. O teclado sobe ao entrar (`autoFocus={false}`: quem volta para
+// uma busca já feita quer ver os resultados, não o teclado).
+export function CabecalhoDeBusca({ value, onChange, onClear, onBack, backLabel = 'Voltar', placeholder, label, inputRef, autoFocus = true }) {
   return (
     <div style={s.header}>
       <button type="button" className="biblia-alvo" style={s.back} onClick={onBack} aria-label={backLabel} data-voltar="">
@@ -23,7 +24,7 @@ export function CabecalhoDeBusca({ value, onChange, onClear, onBack, backLabel =
           className="busca-campo"
           style={s.input}
           type="text" inputMode="search" enterKeyHint="search"
-          autoFocus autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+          autoFocus={autoFocus} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
           value={value}
           onChange={e => onChange(e.target.value)}
           placeholder={placeholder}

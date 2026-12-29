@@ -9,6 +9,7 @@ import { stageShare, stageCardLabel, stageClockToggleAria } from '../src/passos/
 import { stepDescription } from '../src/meuPlano/meuPlanoMath.js'
 import { findPlanSession, planQueue } from '../src/reading/bibleOrderMath.js'
 import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../src/data/bibleBlocks.js'
+import { BOOK_INFO_EN } from '../src/data/bookInfo.en.js'
 import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { STRINGS } from '../src/i18n/translations.js'
 
@@ -48,6 +49,7 @@ check('terminou o livro', [bookFinished('Rute', new Set(['Rute:1', 'Rute:2', 'Ru
 const resumo = bookSummary(BOOK_INFO.Rute, 'Rute')
 check('resumo e partes', [resumo.overview.length > 50, resumo.parts.length === BOOK_INFO.Rute.contextSections.length, resumo.parts[0].chapters], [true, true, 'Caps. 1–2'])
 check('sem dados do livro', bookSummary(undefined, 'Rute'), null)
+check('toda pergunta de fim de livro termina em "?", nos dois idiomas (é assim que a Biblioteca separa a resposta dela)', [BOOK_INFO, BOOK_INFO_EN].map(info => Object.values(info).flatMap(i => i.reflectionQuestions ?? []).filter(q => !q.trim().endsWith('?'))), [[], []])
 check('todo livro tem resumo e perguntas', Object.entries(BOOK_INFO).filter(([, i]) => !i.contextOverview || !(i.reflectionQuestions?.length > 0)).map(([n]) => n), [])
 
 // ── O que a pessoa anotou ──

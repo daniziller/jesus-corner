@@ -1,7 +1,7 @@
 // Testa a parte pura dos selos de livro (handoff-gamificacao-43-46, etapa
 // 5): src/gamification/sealDetails.js e o estado do selo. Roda com:
 // node scripts/test-selos.mjs
-import { readingSpanDays, readingSecondsOf, firstHighlightOf, countBookNotes, representsPhrase, daysLabel, summarizeSeal, sealState, readingTimeSentence } from '../src/gamification/sealDetails.js'
+import { readingSpanDays, readingSecondsOf, firstHighlightOf, countBookNotes, bookNotesInLibrary, lastReflectionKey, representsPhrase, daysLabel, summarizeSeal, sealState, readingTimeSentence } from '../src/gamification/sealDetails.js'
 
 let failures = 0
 function check(label, actual, expected) {
@@ -18,6 +18,18 @@ check('capítulo sem data → null', readingSpanDays('Jonas', 4, rows.slice(1)),
 check('segundos de leitura só do livro e do passo reading', readingSecondsOf('Jonas', [{ livro: 'Jonas', passo: 'reading', segundos: 3000 }, { livro: 'Jonas', passo: 'reading', segundos: 120 }, { livro: 'Gênesis', passo: 'reading', segundos: 999 }, { livro: null, passo: 'prayer', segundos: 50 }]), 3120)
 check('primeira marcação do livro, ignorando escondidas', firstHighlightOf('Jonas', [{ book: 'Jonas', chapter: 3, verses: [1], createdAt: '2025-08-27' }, { book: 'Jonas', chapter: 2, verses: [2], createdAt: '2025-08-26', hidden: true }, { book: 'Jonas', chapter: 2, verses: [2], createdAt: '2025-08-26T12:00' }]).chapter, 2)
 check('sem marcação → null', firstHighlightOf('Jonas', []), null)
+check('selo: conta as notas de leitura e as de versículo, como a Biblioteca', bookNotesInLibrary('Jonas', {
+  notes: { 'Jonas:1-2': { text: 'O navio' }, 'Jonas:3-3': { text: ' ' }, 'Jonas:reflection': { text: 'fim' }, 'João:1-1': { text: 'x' } },
+  highlights: [
+    { id: 'n', kind: 'note', book: 'Jonas', chapter: 2, verses: [1], text: 'Oração' }, { id: 'm', book: 'Jonas', chapter: 2, verses: [2], text: '' },
+    { id: 'h', kind: 'note', book: 'Jonas', chapter: 2, verses: [3], text: 'apagada', hidden: true },
+  ],
+}), 2)
+check('selo: sem nada guardado', bookNotesInLibrary('Jonas'), 0)
+check('selo: a reflexão do último dia é a do fim do livro; sem ela, a do dia', [
+  lastReflectionKey('Jonas', '2026-11-02', { 'Jonas:reflection': { text: 'a' }, 'reflection:2026-11-02': { text: 'b' } }),
+  lastReflectionKey('Jonas', '2026-11-02', { 'reflection:2026-11-02': { text: 'b' } }), lastReflectionKey('Jonas', null, { 'Jonas:reflection': ' ' }),
+], ['Jonas:reflection', 'reflection:2026-11-02', null])
 check('notas do livro', countBookNotes('Jonas', { 'Jonas:1-2': {}, 'Jonas:3-4': {}, 'Jonas:reflection': {}, 'João:1-1': {}, 'reflection:2025-08-28': {} }), 2)
 check('frase: primeiro livro', representsPhrase({ livrosCompletos: 1, blocoCompletadoNome: null }), 'O selo entrou na sua estante — e é o seu primeiro livro inteiro.')
 check('frase: n-ésimo livro', representsPhrase({ livrosCompletos: 12, blocoCompletadoNome: null }), 'O selo entrou na sua estante — é o seu 12º livro.')

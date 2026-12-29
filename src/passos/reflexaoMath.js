@@ -93,3 +93,59 @@ export function combineQaText(questions, answers) {
     .filter(Boolean)
     .join('\n\n')
 }
+
+// A nota do dia quando a Reflexão grava: soma ao que já estava guardado, em
+// vez de trocar tudo — quem reflete duas vezes no mesmo dia (outro capítulo,
+// outras perguntas) fica com as duas.
+//   saved   — o texto guardado agora;
+//   written — { pergunta: resposta } do que ESTA visita à tela já gravou;
+//   entries — [{ question, answer }] a gravar agora.
+// Só o bloco que esta visita escreveu é trocado (a resposta continuou) ou
+// tirado (a pessoa a apagou); o de antes nunca muda. Devolve { text, written }.
+export function mergeDayNote(saved, written, entries) {
+  let text = String(saved ?? '')
+  const next = { ...(written ?? {}) }
+  for (const { question, answer } of entries ?? []) {
+    if (!question) continue
+    const clean = String(answer ?? '').trim()
+    const before = next[question] ?? ''
+    if (clean === before) continue
+    const block = clean ? `${question}\n${clean}` : ''
+    const at = before ? blockIndex(text, `${question}\n${before}`) : -1
+    if (at >= 0) {
+      const head = text.slice(0, at)
+      const tail = text.slice(at + question.length + 1 + before.length)
+      text = block ? `${head}${block}${tail}` : [head.trimEnd(), tail.trimStart()].filter(Boolean).join('\n\n')
+    } else if (block && blockIndex(text, block) < 0) {
+      text = [text.trimEnd(), block].filter(Boolean).join('\n\n')
+    }
+    if (clean) next[question] = clean
+    else delete next[question]
+  }
+  return { text, written: next }
+}
+
+// Onde um bloco inteiro ("pergunta\nresposta") está no texto; o último, se
+// houver mais de um. Um pedaço no meio de outra resposta não conta.
+function blockIndex(text, block) {
+  let at = text.lastIndexOf(block)
+  while (at >= 0) {
+    const end = at + block.length
+    const starts = at === 0 || text.slice(0, at).endsWith('\n\n')
+    const ends = end === text.length || /^\s*(\n\s*\n|$)/.test(text.slice(end))
+    if (starts && ends) return at
+    at = at > 0 ? text.lastIndexOf(block, at - 1) : -1
+  }
+  return -1
+}
+
+// A folha livre do dia ao gravar. `known`: o que estava guardado quando a
+// folha abriu (null = ainda não chegou). Se a nota guardada é outra — chegou
+// depois, ou mudou em outro lugar —, o texto novo vai embaixo dela.
+export function mergeFreeNote(saved, known, text) {
+  const current = String(saved ?? '')
+  const written = String(text ?? '')
+  if (written === known) return current
+  if (known === current || !current.trim() || written.includes(current)) return written
+  return written.trim() ? `${current.trimEnd()}\n\n${written}` : current
+}

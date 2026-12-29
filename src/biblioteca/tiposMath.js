@@ -15,7 +15,7 @@ import { formatInt, monthYearLong, dayMonthLong, dayMonthShort } from '../gamifi
 import { tr, trN } from '../i18n/tr.js'
 import { formatWeekdayDate } from '../utils/weekdayDateLabel.js'
 import { WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath.js'
-import { byRecent, itemReference, whenLabel, reflectionTitle, reflectionFirstAnswer } from './bibliotecaMath.js'
+import { byRecent, itemReference, whenLabel, reflectionTitle, reflectionFirstAnswer, reflectionHasQuestions } from './bibliotecaMath.js'
 
 const tx = (lang, key, vars) => tr(lang, `bibliotecaTx.${key}`, vars)
 const txN = (lang, base, n, vars) => trN(lang, `bibliotecaTx.${base}`, n, { n: formatInt(n, lang), ...vars })
@@ -330,7 +330,7 @@ export function reflectionCard(item, { now = new Date(), readByDay = {}, phrases
     key: item.key,
     title: reflectionTitle(item, readByDay, lang),
     when: whenLabel(item.at, now, { lang }),
-    excerpt: item.kind === 'dia' ? reflectionFirstAnswer(item.text) : oneLine(item.text),
+    excerpt: reflectionHasQuestions(item) ? reflectionFirstAnswer(item.text) : oneLine(item.text),
     phrase: phrase ? `"${oneLine(phrase.text)}"` : null,
   }
 }

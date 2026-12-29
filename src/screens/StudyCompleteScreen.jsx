@@ -23,6 +23,7 @@ import { fetchChapterStudy, fetchOriginalBook, fetchLexicon } from '../original/
 import { bookIndexFor, languagePrefix, glossLabel } from '../original/originalMath'
 import { summaryWords, summaryVoices, studyBooks } from '../studies/studySummaryMath'
 import { studyBookName } from '../studies/studyBookName'
+import RespostaDoDia, { FolhaDeGrupos, useRespostaDoDia } from '../components/estudo/RespostaDoDia'
 import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
 import OriginalWordsSheet from './OriginalWordsSheet'
 import ChapterStudySheet from './ChapterStudySheet'
@@ -46,7 +47,7 @@ function formatTotal(totalSeconds, lang) {
   return `${h}h${String(m).padStart(2, '0')}`
 }
 
-export default function StudyCompleteScreen({ session, authUser, study, returnedDays, onChooseAnother, onOnlyReadingForNow, onBackToPlan, nextStep, onContinueDay }) {
+export default function StudyCompleteScreen({ session, authUser, study, day, dayIndex, returnedDays, onStudyUpdated, onChooseAnother, onOnlyReadingForNow, onBackToPlan, nextStep, onContinueDay }) {
   const { lang, userName } = session
   const L = (k, vars) => t(`studyComplete.${k}`, vars, lang)
 
@@ -56,6 +57,10 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
   // de o cartão do fio simplesmente não aparecer.
   const [synthesisFailed, setSynthesisFailed] = useState(false)
   const [answersOpen, setAnswersOpen] = useState(false)
+  // A resposta de hoje, do último dia, com as mesmas ações dos outros
+  // dias. O pedido de oração nasce ao sair, por qualquer um dos botões.
+  const resposta = useRespostaDoDia({ session, authUser, study, day, dayIndex, onStudyUpdated })
+  const leaveBy = go => async () => { await resposta.finalize(); go?.() }
   const [shared, setShared] = useState(false)
 
   const sessions = study.sessions ?? []
@@ -129,6 +134,10 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
           <p style={s.recapLine}>{L('recapLine', { n: cardinalWord(total, lang), theme: tema, name: firstName })}</p>
           <p style={s.metaLine}>{L('metaLine', { time: formatTotal(totalSeconds, lang), n: answered.length, from: shortDate(sessions[0]?.completedAt, lang), to: shortDate(sessions[total - 1]?.completedAt, lang) })}</p>
         </div>
+
+        {/* Logo no alto, como nos outros dias: o pedido de oração já vem
+            ligado, e a pessoa precisa ver isso antes de sair. */}
+        <RespostaDoDia resposta={resposta} />
 
         {/* Também durante o carregamento — antes o cartão inteiro (com o
             "preparando…") só existia depois que a síntese chegava. */}
@@ -235,8 +244,8 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
           <p style={s.cardLabel}>{L('anotherStudyLabel')}</p>
           <p style={s.cardText}>{L('anotherStudyText')}</p>
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            <button style={s.chooseBtn} onClick={onChooseAnother}>{L('chooseAnotherBtn')}</button>
-            <button style={s.onlyReadingBtn} onClick={onOnlyReadingForNow}>{L('onlyReadingBtn')}</button>
+            <button style={s.chooseBtn} onClick={leaveBy(onChooseAnother)} disabled={resposta.leaving}>{L('chooseAnotherBtn')}</button>
+            <button style={s.onlyReadingBtn} onClick={leaveBy(onOnlyReadingForNow)} disabled={resposta.leaving}>{L('onlyReadingBtn')}</button>
           </div>
         </div>
       </div>
@@ -247,10 +256,11 @@ export default function StudyCompleteScreen({ session, authUser, study, returned
           {shared ? L('sharedBtn') : L('shareBtn')}
         </button>
         {nextStep && onContinueDay
-          ? <button style={s.backBtn} onClick={onContinueDay}>{L('continueDayBtn', { step: nextStep.label, min: nextStep.minutes })}</button>
-          : <button style={s.backBtn} onClick={onBackToPlan}>{L('backToPlanBtn')}</button>}
+          ? <button style={s.backBtn} onClick={leaveBy(onContinueDay)} disabled={resposta.leaving}>{L('continueDayBtn', { step: nextStep.label, min: nextStep.minutes })}</button>
+          : <button style={s.backBtn} onClick={leaveBy(onBackToPlan)} disabled={resposta.leaving}>{L('backToPlanBtn')}</button>}
       </div>
 
+      <FolhaDeGrupos resposta={resposta} />
       {originalOpen && (
         <OriginalWordsSheet
           lang={lang} book={originalOpen.book} chapter={originalOpen.chapter} verses={[originalOpen.verse]}

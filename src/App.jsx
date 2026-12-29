@@ -118,7 +118,7 @@ import { getThemePlans, saveThemePlan, generateThemePlan, regenerateThemePassage
 import { publishStudy, recordStudyUse } from './studies/publicStudiesStore'
 import { saveAiStudy, getAiStudies } from './studies/aiStudiesStore'
 import { getInductiveStudies } from './studies/inductiveStudiesStore'
-import { libraryStudyDestination } from './studies/meusEstudosMath'
+import { libraryStudyDestination, savedStudyPreview, startingSessions, studyFinished } from './studies/meusEstudosMath'
 import { STUDIES } from './data/studies'
 import { studyQuota, currentDayOf, getStudyGenerationsThisMonth } from './studies/estudosStore'
 import { studyDayChapterKeys, nextGuidedIdxAfterStudy } from './studies/studyDayMath'
@@ -126,6 +126,7 @@ import { studyDaysOf } from './studies/studyDurationOptions'
 import StudyDayScreen from './screens/StudyDayScreen'
 import StudyDayCompleteScreen from './screens/StudyDayCompleteScreen'
 import StudyDetailScreen from './screens/StudyDetailScreen'
+import StudyDayReadScreen from './screens/StudyDayReadScreen'
 import StudyCompleteScreen from './screens/StudyCompleteScreen'
 import { themeTextKey, deriveThemeTexts } from './themePlans/themeTexts'
 import { getReadingOrder, setReadingOrder as persistReadingOrder } from './reading/readingOrderStore'
@@ -194,6 +195,7 @@ import { getMyGroupReading, setMyGroupReading, checkGroupReadingGoal, saveGroupR
 import { syncGroupReadingPrefs, groupDayStartDone, setGroupReadingOwner, keptGroupReadingSeparate } from './groups/groupReadingAskStore'
 import { useAtualizarSozinho } from './comunidade/useAtualizarSozinho'
 import { mergedBookReflection, nextStepAfter } from './biblia/bookRecapMath'
+import { OUTSIDE } from './biblia/origemMath'
 import { planSetOf, alreadyReadInBooks, alreadyReadOptions, applyAlreadyReadChoice, rereadWithout } from './plan/planRereadMath'
 import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
 import FolhaDeAviso from './components/FolhaDeAviso'
@@ -1175,6 +1177,8 @@ export default function App() {
   // reaproveitado), pra JourneyScreen.jsx sempre detectar a mudança mesmo
   // quando o alvo é o mesmo capítulo de antes.
   const [browseJumpTarget, setBrowseJumpTarget] = useState(null)
+  // De onde veio o texto aberto na aba Bíblia (ver biblia/origemMath.js).
+  const bibleOriginRef = useRef(null)
   // Pular de 33b (Mensagens) pra um grupo específico ou pra Adicionar
   // amigos (24c) dentro da Comunidade — mesmo padrão de browseJumpTarget
   // acima: GroupsScreen.jsx consome e limpa sozinho (useEffect).
@@ -2372,6 +2376,12 @@ export default function App() {
     setSeloBook(nome)
     goToTab('selo')
   }
+  // A Biblioteca aberta já no que a pessoa pediu (as notas de um livro, uma
+  // reflexão); o primeiro "voltar" sai dela para a tela de onde veio.
+  function openLibraryAt(request) {
+    setLibrarySearchRequest({ ...request, fromOutside: true })
+    navigateTo('notes')
+  }
   function readBookAgain(nome) {
     updateGamification(row => ({ bookSeals: startReread(row.bookSeals, nome, { now: new Date().toISOString() }) }))
       .then(setGamification).catch(err => console.error('[releitura] iniciar', err))
@@ -2716,7 +2726,10 @@ export default function App() {
       s => s.book === book && s.chStart <= chapter && s.chEnd >= chapter
     )
     if (!targetSession) return
-    setBrowseJumpTarget({ blockId: block.id, sessionId: targetSession.id, ...(verse != null ? { focus: { book, chapter, verse, noteId: extra?.noteId ?? null } } : null) })
+    // Vindo de outra tela, a leitura livre abre por cima da aba (não a do
+    // plano, que podia ter ficado aberta) e o primeiro "‹" volta para lá.
+    if (activeTab !== 'journey') setJourneyEntryMode('overview')
+    setBrowseJumpTarget({ blockId: block.id, sessionId: targetSession.id, ...(activeTab !== 'journey' ? { origin: OUTSIDE } : null), ...(extra?.noteKey ? { noteKey: extra.noteKey } : null), ...(verse != null ? { focus: { book, chapter, verse, noteId: extra?.noteId ?? null } } : null) })
     goToTab('journey')
   }
 
@@ -2731,7 +2744,7 @@ export default function App() {
   // Mesmo mecanismo de browseJumpTarget de openBiblePassage, com
   // `bookName` em vez de blockId/sessionId (ver JourneyScreen.jsx).
   function openBibleBook(book) {
-    setBrowseJumpTarget({ bookName: book })
+    setBrowseJumpTarget({ bookName: book, ...(activeTab !== 'journey' ? { origin: OUTSIDE } : null) })
     goToTab('journey')
   }
 
@@ -2750,7 +2763,7 @@ export default function App() {
   // fechar a anotação volta ao mesmo capítulo, no versículo onde a pessoa
   // estava (a aba Bíblia remonta do zero ao voltar).
   function startSermonFromReading({ book, bookEn = null, chapter, free = false }) {
-    setNoteTarget({ fresh: true, type: 'sermon', passage: { book, bookEn, chapter }, returnTo: free ? { book, chapter } : null })
+    setNoteTarget({ fresh: true, type: 'sermon', passage: { book, bookEn, chapter }, returnTo: free ? { book, chapter, origin: bibleOriginRef.current } : null })
     goToTab('sermonNote')
   }
   startSermonFromReadingRef.current = startSermonFromReading
@@ -2761,7 +2774,7 @@ export default function App() {
       const verse = pos && pos.book === back.book && pos.chapter === back.chapter && pos.verse > 1 ? pos.verse : null
       const block = blocks.find(b => b.books.includes(back.book))
       const target = block && (browseSessionsByBlock[block.id] ?? []).find(s => s.book === back.book && s.chStart <= back.chapter && s.chEnd >= back.chapter)
-      if (target) setBrowseJumpTarget(verse ? { focus: { book: back.book, chapter: back.chapter, verse, scrollOnly: true } } : { blockId: block.id, sessionId: target.id })
+      if (target) setBrowseJumpTarget({ origin: back.origin ?? null, ...(verse ? { focus: { book: back.book, chapter: back.chapter, verse, scrollOnly: true } } : { blockId: block.id, sessionId: target.id }) })
     }
     goBack()
   }
@@ -2982,6 +2995,10 @@ export default function App() {
   // seguinte no instante em que 41e precisa mostrar o que a pessoa
   // acabou de fazer — guardado à parte só durante a transição).
   const [justCompletedStudyDay, setJustCompletedStudyDay] = useState(null) // { studyId, dayId }
+  // Um estudo concluído (ou parado) aberto por dentro, e o dia já feito
+  // aberto em leitura — `studyReview`/`studyDayRead` em `screens`.
+  const [reviewStudyId, setReviewStudyId] = useState(null)
+  const [readStudyDay, setReadStudyDay] = useState(null) // { studyId, dayIndex }
   // 41g "A partir de amanhã" — os dias que voltaram a ser leitura
   // contínua (só existe quando finalizeCompletedStudy decidiu devolver).
   const [returnedStudyDays, setReturnedStudyDays] = useState(null)
@@ -3144,21 +3161,35 @@ export default function App() {
     ])
     const dest = libraryStudyDestination(studyId, { activeStudyId, ai, inductive, catalog: STUDIES })
     if (dest.kind === 'detail') { setAiStudies(ai); navigateTo('studyDetail') }
+    else if (dest.kind === 'review') { setAiStudies(ai); setReviewStudyId(dest.id); navigateTo('studyReview') }
     else if (dest.kind === 'legacy') { setLibraryOpenStudyId(dest.id); navigateTo('studies') }
     else if (dest.kind === 'preview') handleOpenStudyPreview(dest.draft)
     else navigateTo('addStudy')
   }
 
+  function openStudyDayRead(studyId, dayIndex) {
+    setReadStudyDay({ studyId, dayIndex })
+    goToTab('studyDayRead')
+  }
+
   async function handleStartPreviewStudy() {
-    if (!authUser || !aiStudyDraft) return
+    if (aiStudyDraft) await startStudyFrom(aiStudyDraft)
+  }
+
+  // "Fazer de novo"/"Continuar o estudo" no estudo aberto por dentro: o
+  // mesmo caminho da prévia, com a cópia da própria pessoa.
+  async function startStudyFrom(draft) {
+    if (!authUser) return
     // Já existe uma cópia em andamento deste estudo (adotado antes, aberto
     // de novo pelo cartão de origem): só ativa e abre. Regravar substituía
     // as sessões pelas do cartão — sem os dias concluídos, sem as notas —
-    // e o progresso voltava ao dia 1. Estudo terminado segue recomeçando.
-    if (aiStudyDraft.sourceStudyId) {
+    // e o progresso voltava ao dia 1. Estudo terminado segue recomeçando,
+    // a partir da cópia dela (startingSessions guarda o que ela escreveu).
+    let existing = null
+    if (draft.sourceStudyId) {
       const current = await getAiStudies(authUser.email)
-      const existing = current.find(s => s.id === aiStudyDraft.sourceStudyId)
-      if (existing && !(existing.sessions ?? []).every(s => s.completedAt)) {
+      existing = current.find(s => s.id === draft.sourceStudyId) ?? null
+      if (existing?.sessions?.length && !studyFinished(existing)) {
         setAiStudies(current)
         await selectActiveStudy(existing.id)
         setAiStudyDraft(null)
@@ -3171,28 +3202,21 @@ export default function App() {
     // duplicar; pra Jesus Corner/grupo/banco público, cada conta guarda a
     // própria cópia em ai_studies (arrays por usuário), então reusar o
     // mesmo id não colide com o de mais ninguém.
-    // Recomeçar um estudo já terminado: os dias voltam a "por fazer" (com
-    // `completedAt` em todos, o estudo abria sem dia nenhum pra fazer). A
-    // resposta antiga de cada dia fica guardada em `previousAnswer`.
-    const draftSessions = aiStudyDraft.sessions ?? []
-    const restartedSessions = draftSessions.length > 0 && draftSessions.every(d => d?.completedAt)
-      ? draftSessions.map(({ completedAt, status, draft, durationSeconds, skippedQuestion, turnedIntoPrayer, answer, ...rest }) => (answer ? { ...rest, previousAnswer: answer } : rest))
-      : aiStudyDraft.sessions
-    const id = aiStudyDraft.sourceStudyId ?? `ai-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const id = draft.sourceStudyId ?? `ai-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     // `createdAt` preserva o original quando já existe (reabrir/recomeçar
     // um "Salvo" não é um evento novo — achado corrigindo a cota do Bloco
     // 2: antes esta linha SEMPRE carimbava agora, então só reabrir um
     // estudo salvo bastava pra "criar" de novo contra a cota). `origin`
     // (idem) — Jesus Corner/grupo/banco público/salvos NUNCA consomem
     // cota (regra 4 §3); só o "Salvos" reabre o próprio 'created' de
-    // quando foi gerado a primeira vez (aiStudyDraft.origin já vem certo
+    // quando foi gerado a primeira vez (draft.origin já vem certo
     // dos cartões de 41a/41i, ver onOpenPreview).
-    const study = { id, title: aiStudyDraft.title, overview: aiStudyDraft.overview ?? null, format: aiStudyDraft.format ?? 'thematic', scope: aiStudyDraft.scope ?? null, createdAt: aiStudyDraft.createdAt ?? new Date().toISOString(), sessions: restartedSessions, origin: aiStudyDraft.origin ?? 'created' }
+    const study = { id, title: draft.title, overview: draft.overview ?? null, format: draft.format ?? 'thematic', scope: draft.scope ?? existing?.scope ?? null, createdAt: existing?.createdAt ?? draft.createdAt ?? new Date().toISOString(), sessions: startingSessions(draft.sessions, existing), origin: existing?.origin ?? draft.origin ?? 'created' }
     const updated = await saveAiStudy(authUser.email, study)
     setAiStudies(updated)
     const saved = updated.find(s => s.id === id) ?? study
-    if (aiStudyDraft.fromPublicBank && aiStudyDraft.sourceStudyId) {
-      recordStudyUse(aiStudyDraft.sourceStudyId).catch(err => console.error('Failed to record study use', err))
+    if (draft.fromPublicBank && draft.sourceStudyId) {
+      recordStudyUse(draft.sourceStudyId).catch(err => console.error('Failed to record study use', err))
     }
     await selectActiveStudy(saved.id)
     setAiStudyDraft(null)
@@ -4805,6 +4829,8 @@ export default function App() {
   const activeStudyForDay = aiStudies.find(s => s.id === activeStudyId)
   const currentDay = activeStudyForDay ? currentDayOf(activeStudyForDay) : null
   const justCompletedStudy = justCompletedStudyDay ? aiStudies.find(s => s.id === justCompletedStudyDay.studyId) : null
+  const reviewStudy = reviewStudyId ? aiStudies.find(s => s.id === reviewStudyId) : null
+  const readDayStudy = readStudyDay ? aiStudies.find(s => s.id === readStudyDay.studyId) : null
   const justCompletedDayIndex = justCompletedStudy?.sessions?.findIndex(s => s.id === justCompletedStudyDay?.dayId) ?? -1
   const justCompletedDay = justCompletedDayIndex >= 0 ? justCompletedStudy.sessions[justCompletedDayIndex] : null
   // Próximo passo de hoje ainda não feito (pro rodapé "Continuar meu
@@ -4887,7 +4913,7 @@ export default function App() {
       ? <LivroCompletoScreen nome={pendingCelebration.nome} data={pendingCelebration.data} onVerEstante={() => { setPendingCelebration(null); pendingCelebrationRef.current = null; openEstante() }} onContinuar={() => finishCelebration('home')} />
       : null,
     estante: <EstanteScreen session={session} completedSet={completedSet} gamification={gamification} scrollToBlock={estanteScroll} onBack={goBack} onOpenSelo={openSelo} onOpenBook={openBibleBook} onOpenBookAt={openBookAt} />,
-    selo: seloBook ? <SeloScreen nome={seloBook} session={session} gamification={gamification} onBack={goBack} onReadAgain={readBookAgain} onOpenNotes={() => navigateTo('notes')} /> : null,
+    selo: seloBook ? <SeloScreen nome={seloBook} session={session} gamification={gamification} onBack={goBack} onReadAgain={readBookAgain} onOpenNotes={book => openLibraryAt({ type: 'nota', book })} onOpenReflection={noteKey => openLibraryAt({ itemKey: `reflexao:${noteKey}` })} /> : null,
     // Turno 35, Bloco 2 (handoff-meu-plano-35/) — 35a/35b substituem a 4b
     // por inteiro: rotina do dia consumindo o modelo novo (step_days,
     // estudo com dias/minutos próprios, ordem de leitura) nascido no Bloco 1.
@@ -4941,6 +4967,7 @@ export default function App() {
           onCreateStudy={() => navigateTo('createAiStudy')}
           onChangeStudyDays={() => navigateTo('studyOrganize')}
           onOpenPreview={handleOpenStudyPreview}
+          onOpenMyStudy={openLibraryStudy}
           onOpenPublicBank={() => navigateTo('publicStudies')}
           onOpenStudyDetail={() => goToTab('studyDetail')}
           // Um estudo do catálogo já começado (em Salvos) abre na tela dele.
@@ -5019,10 +5046,11 @@ export default function App() {
     // qual tela renderiza).
     studyComplete: !hasPremium
       ? <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />
-      : !justCompletedStudy
+      : !justCompletedDay
       ? null
       : <StudyCompleteScreen
-          session={session} study={justCompletedStudy} returnedDays={returnedStudyDays}
+          session={session} authUser={authUser} study={justCompletedStudy} returnedDays={returnedStudyDays}
+          day={justCompletedDay} dayIndex={justCompletedDayIndex} onStudyUpdated={setAiStudies}
           onChooseAnother={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); exitGuidedRoutine(); goToTab('addStudy') }}
           onOnlyReadingForNow={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); exitGuidedRoutine(); goToTab('routine') }}
           onBackToPlan={() => { setJustCompletedStudyDay(null); setReturnedStudyDays(null); exitGuidedRoutine(); goToTab('routine') }}
@@ -5041,10 +5069,35 @@ export default function App() {
       ? null
       : <StudyDetailScreen
           session={session} study={activeStudyForDay} stepDays={stepDays}
-          onBack={goBack} onOpenDay={() => goToTab('studyDay')}
+          onBack={goBack} onOpenDay={() => goToTab('studyDay')} onOpenDoneDay={openStudyDayRead}
           onChangeStudyDays={() => navigateTo('studyOrganize')}
           onPause={() => { selectActiveStudy(null); goBack() }}
           onSwitchStudy={() => goToTab('addStudy')}
+        />,
+    // O mesmo "por dentro" para um estudo concluído ou parado, em leitura:
+    // cada dia feito abre, e o rodapé tem "Fazer de novo" ou "Continuar".
+    // Se ele voltou a ser o estudo em andamento, é o 41f de sempre.
+    studyReview: !hasPremium
+      ? <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />
+      : !reviewStudy
+      ? null
+      : <StudyDetailScreen
+          session={session} study={reviewStudy} stepDays={stepDays}
+          review={reviewStudy.id !== activeStudyId || studyFinished(reviewStudy)}
+          onBack={goBack} onOpenDay={() => goToTab('studyDay')} onOpenDoneDay={openStudyDayRead}
+          onStart={() => startStudyFrom(savedStudyPreview(reviewStudy))}
+          onChangeStudyDays={() => navigateTo('studyOrganize')}
+          onPause={() => { selectActiveStudy(null); goBack() }}
+          onSwitchStudy={() => goToTab('addStudy')}
+        />,
+    // Um dia já feito, em leitura: o que a pessoa escreveu e o ensino.
+    studyDayRead: !hasPremium
+      ? <PremiumRequired feature="routine" lang={session.lang} onNavigate={navigateTo} />
+      : !readDayStudy?.sessions?.[readStudyDay.dayIndex]
+      ? null
+      : <StudyDayReadScreen
+          session={session} study={readDayStudy} dayIndex={readStudyDay.dayIndex}
+          onBack={goBack} onOpenBiblePassage={openBiblePassage}
         />,
     // Leitor do plano de grupo já aceito (aberto por "Continuar sessão",
     // ver continueToday). Plano de grupo novo não se envia mais: ler junto
@@ -5060,7 +5113,7 @@ export default function App() {
     chronologicalPlan: !hasPremium
       ? <PremiumRequired feature="generic" lang={session.lang} onNavigate={navigateTo} />
       : <ChronologicalPlanScreen onTextOpenChange={setPlanTextOpen} stepMinutes={stepMinutes} onApplicationChanged={bumpApplicationRefresh} onOpenGroupRoom={openChapterRoom} onExitReading={leaveReader} onFinishBookReflection={finishBookReflection} session={session} authUser={authUser} completedSet={planCompletedSet} paceId={session.activePlan.paceId ?? 'standard'} autoOpenMovementId={chronoAutoOpenMovementId} autoOpenPassage={chronoPassage} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onGoToReflectionFrom={goToReflectionFrom} onBack={goBack} />,
-    journey: <JourneyScreen onOpenSuaBiblia={() => goToTab('suaBiblia')} onOpenSelo={openSelo} onCelebrateNow={celebrateGamificationNow} session={session} authUser={authUser} stepMinutes={stepMinutes} blocks={blocks} sessionsByBlock={sessionsByBlock} browseSessionsByBlock={browseSessionsByBlock} completedSet={completedSet} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onMarkChaptersManually={markChaptersManuallyFor} initialBlockId={activeBlockId} entryMode={journeyEntryMode} resumePassage={journeyPassage} forceChapterContext={forceChapterContextNext} browseJumpTarget={browseJumpTarget} onBrowseJumpConsumed={() => setBrowseJumpTarget(null)} onNavigate={navigateTo} onContinueSession={continueToday} onMovePlan={movePlanTo} onGoToReflectionFrom={goToReflectionFrom} onFinishBookReflection={finishBookReflection} onApplicationChanged={bumpApplicationRefresh} onExitReading={() => { exitGuidedRoutine(); setJourneyEntryMode('overview'); goBack() }} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onPastRootChange={setJourneyPastRoot} onViewChange={setJourneyView} onBuildThemeStudy={buildThemeStudy} onOpenSermonNote={resumeSermonNote} />,
+    journey: <JourneyScreen onOpenSuaBiblia={() => goToTab('suaBiblia')} onOpenSelo={openSelo} onCelebrateNow={celebrateGamificationNow} session={session} authUser={authUser} stepMinutes={stepMinutes} blocks={blocks} sessionsByBlock={sessionsByBlock} browseSessionsByBlock={browseSessionsByBlock} completedSet={completedSet} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onMarkChaptersManually={markChaptersManuallyFor} initialBlockId={activeBlockId} entryMode={journeyEntryMode} resumePassage={journeyPassage} forceChapterContext={forceChapterContextNext} browseJumpTarget={browseJumpTarget} onBrowseJumpConsumed={() => setBrowseJumpTarget(null)} onLeaveToOrigin={goBack} originRef={bibleOriginRef} onNavigate={navigateTo} onContinueSession={continueToday} onMovePlan={movePlanTo} onGoToReflectionFrom={goToReflectionFrom} onFinishBookReflection={finishBookReflection} onApplicationChanged={bumpApplicationRefresh} onExitReading={() => { exitGuidedRoutine(); setJourneyEntryMode('overview'); goBack() }} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onPastRootChange={setJourneyPastRoot} onViewChange={setJourneyView} onBuildThemeStudy={buildThemeStudy} onOpenSermonNote={resumeSermonNote} />,
     // A anotação longa (handoff-biblioteca-55 §7A): a página de escrever
     // (N2) — uma nova ou o rascunho em andamento — e a anotação guardada
     // (N5), ao finalizar e ao tocar numa já finalizada na Biblioteca.
@@ -5306,7 +5359,7 @@ export default function App() {
     { target: '[data-tour="reader-tools"]', title: T('readerToolsTitle'), body: T('readerToolsBody') },
     { target: '[data-tour="reader-conclude"]', title: T('readerConcludeTitle'), body: T('readerConcludeBody') },
   ] : [])
-  const navHidden = immersiveReading || (activeTab === 'notes' && libraryPastRoot) || ['adjustPlan', 'readingOrganize', 'studyOrganize', 'metrics', 'metricsBlocks', 'aiSettings', 'contact', 'blockedPeople', 'applicationPhrases', 'suaBiblia', 'conquistas', 'familia', 'novaConquista', 'livroCompleto', 'trilha', 'mapaTrilha', 'novaParada', 'estante', 'selo', 'seuPlano', 'readingGoal', 'chapterRoom', 'sermonNote', 'verseNote', 'monthRecap', 'prayer', 'prayerRequestDetail', 'blessing', 'readingChoice', 'physicalReading', 'readingSummary', 'reflection', 'routineComplete', 'language', 'appearance', 'groupAdmin', 'createStudy', 'studyProposal', 'createAiStudy', 'studyProposalNew', 'weeklySummaryNumbers', 'weeklySummaryText', 'weeklySummaryPrayerGroup', 'admin', 'groupMessages', 'publicStudies', 'studyDay', 'studyDayComplete', 'studyDetail', 'studyComplete', 'handsFree'].includes(activeTab)
+  const navHidden = immersiveReading || (activeTab === 'notes' && libraryPastRoot) || ['adjustPlan', 'readingOrganize', 'studyOrganize', 'metrics', 'metricsBlocks', 'aiSettings', 'contact', 'blockedPeople', 'applicationPhrases', 'suaBiblia', 'conquistas', 'familia', 'novaConquista', 'livroCompleto', 'trilha', 'mapaTrilha', 'novaParada', 'estante', 'selo', 'seuPlano', 'readingGoal', 'chapterRoom', 'sermonNote', 'verseNote', 'monthRecap', 'prayer', 'prayerRequestDetail', 'blessing', 'readingChoice', 'physicalReading', 'readingSummary', 'reflection', 'routineComplete', 'language', 'appearance', 'groupAdmin', 'createStudy', 'studyProposal', 'createAiStudy', 'studyProposalNew', 'weeklySummaryNumbers', 'weeklySummaryText', 'weeklySummaryPrayerGroup', 'admin', 'groupMessages', 'publicStudies', 'studyDay', 'studyDayComplete', 'studyDetail', 'studyReview', 'studyDayRead', 'studyComplete', 'handsFree'].includes(activeTab)
   const isAdminScreen = activeTab === 'admin'
 
   // Pill flutuante global (pedido dela, 2026-10-22) — qual relógio (se
@@ -5379,6 +5432,8 @@ export default function App() {
               <div style={{ display: activeTab === 'notes' ? 'contents' : 'none' }}>
                 <BibliotecaScreen
                   session={session} refreshKey={notesRefreshKey} onPastRootChange={setLibraryPastRoot} searchRequest={librarySearchRequest}
+                  // Só o selo abre a Biblioteca já num pedido com volta (openLibraryAt).
+                  onLeaveToOrigin={() => { if (tabHistory[tabHistory.length - 1] === 'selo') goBack() }}
                   onNewNote={openNewNote} onNewVerseNote={() => openVerseNote()} onOpenVerseNote={openVerseNote}
                   onOpenStudies={() => navigateTo('addStudy')} onOpenStudy={openLibraryStudy} onCreateStudy={() => navigateTo('createAiStudy')}
                   onOpenSermonNote={editSermonNoteFromLibrary} onOpenBible={openBiblePassage}

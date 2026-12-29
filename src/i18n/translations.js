@@ -1308,6 +1308,8 @@ export const STRINGS = {
       notesPlaceholder: 'Escreva o que Deus falou com você nessa leitura...',
       saveNote: 'Salvar anotação',
       savedNote: 'Salvo',
+      notesLoadError: 'Não deu para carregar suas anotações agora.',
+      notesRetry: 'Tentar de novo',
       // 39e — folha do versículo selecionado (turno 39, Bloco 3). As
       // quatro cores não têm nome nem legenda — só um aria-label por
       // posição (verseColorPosition).
@@ -3012,6 +3014,18 @@ export const STRINGS = {
       changeDaysLink: 'Mudar os dias do estudo',
       pauseBtn: 'Pausar o estudo',
       switchBtn: 'Trocar de estudo',
+      // O estudo concluído ou parado, aberto em leitura, e o dia já feito.
+      doneBadge: 'Concluído',
+      pausedBadge: 'Pausado',
+      redoBtn: 'Fazer de novo',
+      continueBtn: 'Continuar o estudo',
+      redoTitle: 'Fazer este estudo de novo?',
+      redoText: 'Os dias voltam para o começo. O que você já escreveu fica guardado em cada dia.',
+      olderAnswers: 'Ver o que você escreveu antes',
+      previousLabel: 'O que você escreveu antes',
+      notDoneYet: 'Você ainda não fez este dia desta vez.',
+      dayOf: 'Dia {n} de {total}',
+      anchorOfDay: 'O versículo deste dia',
     },
     // Turno 41, 41g — "Estudo concluído". Substitui 41e no último dia.
     studyComplete: {
@@ -6333,6 +6347,8 @@ export const STRINGS = {
       notesPlaceholder: 'Write what God spoke to you in this reading...',
       saveNote: 'Save note',
       savedNote: 'Saved',
+      notesLoadError: "Couldn't load your notes right now.",
+      notesRetry: 'Try again',
       verseMarkLabel: 'HIGHLIGHT TEXT',
       verseColorPosition: 'Color {n}',
       verseColorRemove: 'Remove highlight',
@@ -7859,6 +7875,17 @@ export const STRINGS = {
       changeDaysLink: 'Change the study days',
       pauseBtn: 'Pause the study',
       switchBtn: 'Switch study',
+      doneBadge: 'Finished',
+      pausedBadge: 'Paused',
+      redoBtn: 'Do it again',
+      continueBtn: 'Continue the study',
+      redoTitle: 'Do this study again?',
+      redoText: 'The days go back to the start. What you already wrote stays saved in each day.',
+      olderAnswers: 'See what you wrote before',
+      previousLabel: 'What you wrote before',
+      notDoneYet: "You haven't done this day this time yet.",
+      dayOf: 'Day {n} of {total}',
+      anchorOfDay: "This day's verse",
     },
     studyComplete: {
       conclLabel: 'Study complete',

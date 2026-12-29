@@ -4,7 +4,7 @@
 // e Perguntas em cartão branco (título · quando · o trecho onde a palavra
 // aparece); Marcações em areia (o trecho em itálico · a referência · "Com
 // nota: …"); Aplicações em preto (a frase em itálico e "Frase do dia · …");
-// Estudos em linhas (o nome e "dia {x} de {y}"). Todas as ocorrências vêm
+// Estudos em linhas (o nome, "dia {x} de {y}" e o trecho da resposta). Todas as ocorrências vêm
 // realçadas. Em "Tudo", a linha "Ver as {n} …" ativa o filtro daquele
 // tipo. `group` vem de resultadosDaBusca.js/searchLibrary.
 import AppIcon from '../../icons/AppIcon'
@@ -63,7 +63,7 @@ export default function GrupoDeResultados({ group, onOpen, onSeeAll }) {
     body = (
       <>
         <ListaCartao>
-          {rows.map((row, i) => <ListaLinha key={row.key} title={row.title} sub={row.sub} last={i === rows.length - 1} onClick={() => onOpen(row.item)} />)}
+          {rows.map((row, i) => <ListaLinha key={row.key} title={row.title} sub={row.excerpt ? <>{row.sub}<span style={s.whiteExcerpt}><Realce segments={row.excerpt} /></span></> : row.sub} last={i === rows.length - 1} onClick={() => onOpen(row.item)} />)}
         </ListaCartao>
         {more && <div style={s.moreCard}><VerMais label={more} onClick={onSeeAll} /></div>}
       </>

@@ -185,7 +185,7 @@ export function searchNotes(matcher, { highlights, notes } = {}, lang = 'pt', te
     const chStart = Number(m[2])
     const chEnd = Number(m[3])
     rows.push({
-      key: `nota:${key}`, book: m[1], chapter: chStart, verse: null, noteId: null,
+      key: `nota:${key}`, book: m[1], chapter: chStart, verse: null, noteId: null, noteKey: key,
       title: `${bookDisplayName(m[1], lang)} ${chStart}${chEnd !== chStart ? `–${chEnd}` : ''}`,
       sub: `"${oneLine(text)}"`,
     })
