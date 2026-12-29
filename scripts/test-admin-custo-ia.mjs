@@ -91,8 +91,7 @@ const api = ler('api/admin/ai-cost.js')
 check('endpoint exige admin', api.includes('await requireAdmin(req, res'), true)
 check('o conteúdo dos estudos não vai para o painel', /\.map\(p => \(\{ origin: p\?\.origin, createdAt: p\?\.createdAt \}\)\)/.test(api), true)
 check('limites vêm das mesmas constantes do app', [api.includes('MONTHLY_BUDGET_MICROS'), api.includes('MAX_STUDIES_PER_MONTH')], [true, true])
-check('tela ligada no computador', ler('src/screens/AdminScreen.jsx').includes("section === 'aiCost' && <AiCostSection"), true)
-check('tela ligada no celular', ler('src/screens/AdminMobileShell.jsx').includes('<AiCostSection lang={lang} compact />'), true)
+check('tela ligada no computador e no celular, dentro de Relatórios', [ler('src/admin/AreaDetalhe.jsx').includes('aiCost: AiCostSection'), ...['AdminScreen', 'AdminMobileShell'].map(f => ler(`src/screens/${f}.jsx`).includes('<AreaDetalhe section={section}'))], [true, true, true])
 const medidor = ler('api/_lib/aiBudget.js')
 check('o medidor grava o gasto por recurso, sem depender dele para o limite', [/rpcSafe\(db, 'add_ai_feature_usage', \{[^}]*p_feature: feature/.test(medidor), medidor.indexOf("'add_ai_feature_usage'") > medidor.indexOf("'settle_ai_usage'")], [true, true])
 const mig = ler('supabase/migrations/0114_custo_ia_por_recurso.sql')
@@ -101,7 +100,7 @@ check('o detalhe entra na exportação dos dados e na limpeza por prazo', [ler('
 for (const lang of ['pt', 'en']) {
   check(`${lang}: nome e explicação de cada grupo`, GROUP_ORDER.every(g => STRINGS[lang].admin.aiCost[`group_${g}`] && STRINGS[lang].admin.aiCost[`groupHint_${g}`]), true)
   const admin = STRINGS[lang].admin
-  check(`${lang}: nome no menu do computador e do celular`, [!!admin.nav.aiCost, !!admin.mobile.nav2.aiCost, !!admin.aiCost.title], [true, true, true])
+  check(`${lang}: nome no menu do computador e do celular`, [!!admin.areas.title_aiCost, !!admin.areas.sub_aiCost, !!admin.aiCost.title], [true, true, true])
 }
 
 console.log(failures ? `\n${failures} falha(s).` : '\nTudo certo.')

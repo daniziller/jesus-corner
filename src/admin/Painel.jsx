@@ -14,11 +14,13 @@ import { useBackHandler } from '../navigation/systemBack'
 import { painelApi } from './painelApi'
 import PessoaPanel from './PessoaPanel'
 import { ListPanel, EventsPanel, AttentionPanel, ContactPanel, AlertPanel } from './HojePaineis'
+import { GrantPanel, ExportPanel, MembersPanel, AnswerPanel } from './AreaPaineis'
+import { useAtualizarSozinho } from '../comunidade/useAtualizarSozinho'
 
-const PainelContext = createContext({ openPerson: null, open: null, version: 0, api: painelApi })
+const PainelContext = createContext({ openPerson: null, open: null, go: null, changed: null, inbox: null, version: 0, api: painelApi })
 export const usePainel = () => useContext(PainelContext)
 
-export function PainelProvider({ lang, api = painelApi, onOpenGroup, onOpenCase, children }) {
+export function PainelProvider({ lang, api = painelApi, onOpenGroup, onOpenCase, onGo, children }) {
   const [stack, setStack] = useState([])
   // Sobe quando algo foi resolvido na gaveta: a tela Hoje se recarrega.
   const [version, setVersion] = useState(0)
@@ -32,12 +34,28 @@ export function PainelProvider({ lang, api = painelApi, onOpenGroup, onOpenCase,
     if (resolved) setStack(st => st.map(x => (x.type === 'attention' ? { ...x, items: x.items.filter(i => i.id !== resolved) } : x)))
   }, [])
 
+  // A Caixa de entrada mora aqui: a lista da área e o número ao lado do
+  // nome dela no menu são a mesma busca.
+  const [inbox, setInbox] = useState({ data: null, failed: false })
+  const inboxRef = useRef(0)
+  const loadInbox = useCallback(() => {
+    const id = ++inboxRef.current
+    return api.getAdminInbox()
+      .then(data => { if (inboxRef.current === id) setInbox({ data, failed: false }) })
+      .catch(() => { if (inboxRef.current === id) setInbox(old => ({ ...old, failed: true })) })
+  }, [api])
+  useEffect(() => { loadInbox(); return () => { inboxRef.current++ } }, [loadInbox, version])
+  useAtualizarSozinho(loadInbox, { intervalMs: 5 * 60000 })
+
   const value = useMemo(() => ({
     api, version, open, close, back, changed,
+    inbox: { ...inbox, reload: loadInbox },
+    // Vai para outra tela do painel (src/admin/areasMath.js).
+    go: section => { close(); onGo?.(section) },
     openPerson: userId => open({ type: 'person', userId }),
     openGroup: id => { close(); onOpenGroup?.(id) },
     openCase: c => { close(); onOpenCase?.(c) },
-  }), [api, version, open, close, back, changed, onOpenGroup, onOpenCase])
+  }), [api, version, open, close, back, changed, inbox, loadInbox, onOpenGroup, onOpenCase, onGo])
 
   const top = stack[stack.length - 1]
   return (
@@ -46,10 +64,14 @@ export function PainelProvider({ lang, api = painelApi, onOpenGroup, onOpenCase,
       {top && (
         <Gaveta lang={lang} depth={stack.length} onBack={back} onClose={close}>
           {top.type === 'person' && <PessoaPanel key={top.userId} lang={lang} userId={top.userId} />}
-          {top.type === 'list' && <ListPanel lang={lang} id={top.id} list={top.list} days={top.days} amount={top.amount} />}
+          {top.type === 'list' && <ListPanel lang={lang} id={top.id} list={top.list} days={top.days} amount={top.amount} vars={top.vars} />}
           {top.type === 'events' && <EventsPanel lang={lang} events={top.events} days={top.days} />}
           {top.type === 'attention' && <AttentionPanel lang={lang} items={top.items} />}
           {top.type === 'contact' && <ContactPanel key={top.item.id} lang={lang} item={top.item} />}
+          {top.type === 'answer' && <AnswerPanel key={top.item.id} lang={lang} item={top.item} />}
+          {top.type === 'members' && <MembersPanel lang={lang} group={top.group} />}
+          {top.type === 'grant' && <GrantPanel lang={lang} />}
+          {top.type === 'export' && <ExportPanel lang={lang} />}
           {top.type === 'alert' && <AlertPanel key={top.item.id} lang={lang} item={top.item} />}
         </Gaveta>
       )}

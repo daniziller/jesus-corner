@@ -56,7 +56,7 @@ check('só admin (com a segunda etapa quando ligada), e cada chamada fica no reg
 check('lê só quem deu sinal na janela', /\.gte\('last_seen_at', sinceIso\)/.test(api), true)
 const desk = src('src/screens/AdminScreen.jsx'), mob = src('src/screens/AdminMobileShell.jsx')
 check('online agora na Visão geral (computador e celular)', [/<LiveCard lang=\{lang\} show="online" \/>/.test(desk), /<LiveCard lang=\{lang\} compact show="online" \/>/.test(mob)], [true, true])
-check('últimos cadastros na aba Usuários, não na Visão geral', [/<LiveCard lang=\{lang\} show="signups" \/>/.test(desk.slice(desk.indexOf('function UsersSection'))), /<LiveCard lang=\{lang\} compact show="signups" \/>/.test(mob.slice(mob.indexOf('function PeopleMobile'))), (desk.match(/show="signups"/g) ?? []).length, (mob.match(/show="signups"/g) ?? []).length], [true, true, 1, 1])
+check('os cadastros recentes são o filtro "Novas" da área Pessoas', /'new'/.test(src('src/admin/areasMath.js')) && !/show="signups"/.test(desk + mob), true)
 check('o cartão se atualiza sozinho a cada minuto', /useAtualizarSozinho\(load, \{ intervalMs: 60000 \}\)/.test(src('src/admin/LiveCard.jsx')), true)
 for (const lang of ['pt', 'en']) {
   const k = ['onlineTitle', 'onlineOne', 'onlineMany', 'onlineHint', 'onlineChip', 'signupsTitle', 'justNow', 'minutesAgo', 'hoursAgo', 'empty', 'loading', 'loadError']

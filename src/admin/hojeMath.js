@@ -82,6 +82,20 @@ export function rowRight(listId, row, { now, lang, T, R, money }) {
   }
 }
 
+// O mesmo na área Pessoas, conforme o filtro escolhido.
+export function peopleRight(filter, p, c) {
+  const { now, lang, T, R, money } = c
+  const store = p.store ? R(`store_${p.store}`) : null
+  switch (filter) {
+    case 'subscribers': case 'pastDue': return [priceLabel(p, T, money) ?? R('plan_unknown'), store]
+    case 'trials': return [endsLabel(p.endsAt, now, lang, T), null]
+    case 'grants': return [p.endsAt ? T('accessUntil', { date: dateLabel(p.endsAt, now, lang) }) : null, null]
+    case 'canceling': return [p.periodEnd ? T('accessUntil', { date: dateLabel(p.periodEnd, now, lang) }) : null, priceLabel(p, T, money)]
+    case 'new': return [whenLabel(p.createdAt, now, lang, T), platformLabel(p.platform, T)]
+    default: return [whenLabel(p.lastAt, now, lang, T), platformLabel(p.platform, T)]
+  }
+}
+
 // O que uma linha de "O que aconteceu" diz.
 export function eventText(ev, { T }) {
   const plan = ev.plan ? T(`plan_${ev.plan}`) : null

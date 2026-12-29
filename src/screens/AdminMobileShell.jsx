@@ -1,37 +1,25 @@
-// Master no celular (handoff-admin-42, Bloco 5: 42a-42e) — Regra 6.10 do
-// pacote: "Master mobile é o desktop adaptado. As abas Visão, Pessoas,
-// Grupos, Alertas cobrem as telas desenhadas; 'Mais' leva às demais seções
-// de 23a (assinaturas, onboarding, IA, acessos, mensagens, ajustes,
-// exportar) na mesma casca mobile." Por isso este arquivo NÃO duplica
-// lógica de servidor — toda ação chama os mesmos endpoints já construídos
-// nos Blocos 1-4 (adminStore.js/masterModerationStore.js), só desenha uma
-// casca de telefone (cabeçalho preto arredondado + rolagem única + nav
-// inferior preta de 5 abas) em cima do dado real.
-//
-// Arquivo separado de AdminScreen.jsx (que já passava de 2000 linhas antes
-// deste bloco) em vez de crescer ainda mais aquele arquivo — mas reaproveita
-// o MESMO t()/AppIcon/stores, então não é um sistema paralelo.
+// Painel do admin no celular: as mesmas cinco áreas do computador (Hoje,
+// Pessoas, Grupos, Caixa e Relatórios — src/admin/areasMath.js) numa casca
+// de telefone, com a barra preta embaixo. As telas de src/admin/ são as
+// mesmas, com `compact`; só Grupos, o caso de moderação e "Todos os números"
+// têm desenho próprio aqui. Toda ação usa os mesmos endpoints.
 import { useState, useEffect, useCallback } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { formatAmount } from '../billing/formatAmount'
-import { downloadCsvRows } from '../admin/csv'
 import AccountsCard from '../admin/AccountsCard'
-import CampaignsSection from '../admin/CampaignsSection'
-import MarketingSection from '../admin/MarketingSection'
-import RecentSection from '../admin/RecentSection'
 import LiveCard from '../admin/LiveCard'
-import ActivitySection from '../admin/ActivitySection'
-import OnboardingSection from '../admin/OnboardingSection'
-import AiCostSection from '../admin/AiCostSection'
 import HojeSection from '../admin/HojeSection'
+import PessoasSection from '../admin/PessoasSection'
+import CaixaSection from '../admin/CaixaSection'
+import RelatoriosSection from '../admin/RelatoriosSection'
+import AreaDetalhe from '../admin/AreaDetalhe'
+import { AREAS, areaOf, isDetail, inboxCount } from '../admin/areasMath'
 import { PainelProvider, usePainel } from '../admin/Painel'
-import { getAdminMetrics, searchAdminUsers, listAnswerReports, sendBroadcast } from '../admin/adminStore'
+import { getAdminMetrics } from '../admin/adminStore'
 import {
-  getModerationCase, decideModerationCase, exportModerationLog,
+  getModerationCase, decideModerationCase, casePerson,
   getAdminGroupsList, getAdminGroupDetail, adminGroupAction, getGroupWall,
-  getAccessGrants, grantAccess, GRANT_ERRORS, casePerson,
-  getMasterAlerts, decideMasterAlert, markAllAlertsSeen,
 } from '../admin/masterModerationStore'
 import { blockBillingNote } from '../admin/blockBillingNote'
 
@@ -72,63 +60,50 @@ function timeOfDay(iso, lang) {
 }
 
 // ══════════════════════════ casca ══════════════════════════
-const TABS = [
-  { id: 'overview', icon: 'Calendar' },
-  { id: 'people', icon: 'User' },
-  { id: 'groups', icon: 'Users' },
-  { id: 'alerts', icon: 'TriangleAlert' },
-  { id: 'more', icon: 'MoreHorizontal' },
-]
-
 export default function AdminMobileShell({ session, onExitAdmin }) {
   const { lang } = session
-  const [tab, setTab] = useState('overview')
-  const [openCount, setOpenCount] = useState(0)
-  const [groupFocusId, setGroupFocusId] = useState(null)
-  const [alertCase, setAlertCase] = useState(null) // { kind, id } | null
-
-  const reloadAlertCount = useCallback(() => {
-    getMasterAlerts().then(d => setOpenCount(d.openCount ?? 0)).catch(() => {})
-  }, [])
-  useEffect(() => { reloadAlertCount() }, [reloadAlertCount])
-
-  function openGroup(groupId) { setGroupFocusId(groupId); setTab('groups') }
-  function openAlertCase(kindAndId) { setAlertCase(kindAndId); setTab('alerts') }
+  const [section, setSection] = useState('today')
+  // O caso ou grupo que uma linha mandou abrir ({ kind, id } ou { id }).
+  const [focus, setFocus] = useState(null)
+  const goTo = useCallback((id, next = null) => { setFocus(next); setSection(id) }, [])
+  const openGroup = useCallback(id => goTo('groups', { id }), [goTo])
+  const openCase = useCallback(c => goTo('moderation', c), [goTo])
+  const area = areaOf(section)
+  const goBack = () => goTo(area)
 
   return (
-    <PainelProvider lang={lang} onOpenGroup={openGroup} onOpenCase={openAlertCase}>
+    <PainelProvider lang={lang} onOpenGroup={openGroup} onOpenCase={openCase} onGo={goTo}>
     <div className="hide-on-desktop" style={styles.shell}>
-      <div style={styles.screenArea}>
-        {tab === 'overview' && <div style={styles.scrollBody}><HojeSection lang={lang} compact /></div>}
-        {tab === 'people' && <PeopleMobile lang={lang} />}
-        {tab === 'groups' && <GroupsMobile lang={lang} focusGroupId={groupFocusId} onConsumedFocus={() => setGroupFocusId(null)} />}
-        {tab === 'alerts' && (
-          <AlertsMobile
-            lang={lang} openCase={alertCase} onOpenCase={setAlertCase}
-            onOpenGroup={openGroup} onChanged={reloadAlertCount}
-          />
+      {/* `key`: cada tela abre no alto, não onde a anterior estava. */}
+      <div key={section} style={styles.screenArea}>
+        {section === 'today' && <div style={styles.scrollBody}><HojeSection lang={lang} compact /></div>}
+        {section === 'people' && <div style={styles.scrollBody}><PessoasSection lang={lang} compact /></div>}
+        {section === 'groups' && <GroupsMobile key={focus?.id ?? 'todos'} lang={lang} focusGroupId={focus?.id ?? null} />}
+        {section === 'inbox' && <div style={styles.scrollBody}><CaixaSection lang={lang} compact /></div>}
+        {section === 'reports' && <div style={styles.scrollBody}><RelatoriosSection lang={lang} compact /></div>}
+        {section === 'overview' && <OverviewMobile lang={lang} session={session} onBack={goBack} />}
+        {section === 'moderation' && focus && <ModerationCaseMobile lang={lang} kind={focus.kind} id={focus.id} resolved={!!focus.resolved} onBack={goBack} />}
+        {isDetail(section) && !['overview', 'moderation'].includes(section) && (
+          <div style={styles.scrollBody}><AreaDetalhe section={section} lang={lang} compact onBack={goBack} /></div>
         )}
-        {tab === 'more' && <MoreMobile lang={lang} onOpenAlertCase={openAlertCase} onExitAdmin={onExitAdmin} session={session} onOpenAlerts={() => setTab('alerts')} />}
       </div>
 
       <nav style={styles.bottomNav}>
-        {/* Saída do painel sempre à vista, em toda tela do admin: antes só
-            havia "Voltar para o app" dentro da aba Mais, e quem não achava
-            precisava fechar o app para voltar. */}
+        {/* Saída do painel sempre à vista, em toda tela do admin. */}
         <button type="button" style={styles.navBtn} onClick={onExitAdmin} data-sair-admin="">
           <span style={styles.navIconWrap}><AppIcon name="Home" size={22} color="var(--bento-t5)" /></span>
-          <span style={{ ...styles.navLabel, color: 'var(--bento-t5)' }}>{M('nav.app', undefined, lang)}</span>
+          <span style={{ ...styles.navLabel, color: 'var(--bento-t5)' }}>{t('admin.areas.app', undefined, lang)}</span>
         </button>
         <span style={styles.navDivider} aria-hidden="true" />
-        {TABS.map(tb => {
-          const active = tb.id === tab
+        {AREAS.map(({ id, icon }) => {
+          const active = id === area
           return (
-            <button key={tb.id} type="button" style={styles.navBtn} onClick={() => setTab(tb.id)}>
+            <button key={id} type="button" style={styles.navBtn} aria-current={active ? 'page' : undefined} onClick={() => goTo(id)}>
               <span style={styles.navIconWrap}>
-                <AppIcon name={tb.icon} size={22} color={active ? '#fff' : 'var(--bento-t5)'} />
-                {tb.id === 'alerts' && openCount > 0 && <span style={styles.navDotBadge}>{openCount}</span>}
+                <AppIcon name={icon} size={22} color={active ? '#fff' : 'var(--bento-t5)'} />
+                {id === 'inbox' && <InboxBadge />}
               </span>
-              <span style={{ ...styles.navLabel, color: active ? 'var(--bento-accent)' : 'var(--bento-t5)' }}>{M(`nav.${tb.id}`, undefined, lang)}</span>
+              <span style={{ ...styles.navLabel, color: active ? 'var(--bento-accent)' : 'var(--bento-t5)' }}>{t(`admin.areas.${id}`, undefined, lang)}</span>
             </button>
           )
         })}
@@ -136,6 +111,13 @@ export default function AdminMobileShell({ session, onExitAdmin }) {
     </div>
     </PainelProvider>
   )
+}
+
+// Quantas coisas esperam uma resposta: o mesmo total da Caixa de entrada.
+function InboxBadge() {
+  const { inbox } = usePainel()
+  const n = inboxCount(inbox.data)
+  return n > 0 ? <span style={styles.navDotBadge}>{n}</span> : null
 }
 
 // Cabeçalho preto comum a toda tela do Master no celular.
@@ -175,13 +157,11 @@ function StatChip({ label, value, sub, tone }) {
 }
 
 // ══════════════════════════ 42a — Visão geral ══════════════════════════
-function OverviewMobile({ lang, session, onOpenAlerts, onBack }) {
+function OverviewMobile({ lang, session, onBack }) {
   const [metrics, setMetrics] = useState(null)
   const [failed, setFailed] = useState(false)
-  const [alerts, setAlerts] = useState(null)
   useEffect(() => {
     getAdminMetrics({ days: 30 }).then(setMetrics).catch(() => setFailed(true))
-    getMasterAlerts().then(setAlerts).catch(() => {})
   }, [])
 
   if (!metrics) {
@@ -199,19 +179,6 @@ function OverviewMobile({ lang, session, onOpenAlerts, onBack }) {
   const dateLabel = now.toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
   const dateCap = dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)
 
-  // "Precisa de ação" — agrupa alertas abertos por tipo (mesma fonte de
-  // 42b), uma linha por tipo com contagem quando há mais de um.
-  const actionLines = []
-  if (alerts) {
-    const byKind = {}
-    for (const a of alerts.open) { (byKind[a.kind] ??= []).push(a) }
-    for (const kind of ['denuncia', 'crescimento', 'cancelamentos']) {
-      const items = byKind[kind]
-      if (!items || items.length === 0) continue
-      actionLines.push({ key: kind, label: items.length > 1 ? M(`actionGroup.${kind}`, { n: items.length }, lang) : items[0].title, item: items[0] })
-    }
-  }
-
   return (
     <div style={styles.scrollBody}>
       <DarkHeader>
@@ -219,10 +186,6 @@ function OverviewMobile({ lang, session, onOpenAlerts, onBack }) {
           <button type="button" style={styles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar=""><AppIcon name="ChevronLeft" size={20} color="#fff" /></button>
           <span style={styles.adminBadge}>{M('adminBadge', undefined, lang)}</span>
           <div style={{ flex: 1 }} />
-          <button type="button" style={styles.bellBtn} onClick={onOpenAlerts}>
-            <AppIcon name="Bell" size={18} color="#fff" />
-            {alerts?.openCount > 0 && <span style={styles.bellDot} />}
-          </button>
           <span style={styles.avatarChip}>{session.avatarInitials}</span>
         </div>
         <p style={styles.h1White}>{M('overviewTitle', undefined, lang)}</p>
@@ -242,22 +205,6 @@ function OverviewMobile({ lang, session, onOpenAlerts, onBack }) {
       </DarkHeader>
 
       <div style={styles.body}>
-        {actionLines.length > 0 && (
-          <div style={styles.sandCard}>
-            <div style={styles.cardTopRow}>
-              <p style={styles.cardKicker}>{M('needsActionTitle', undefined, lang)}</p>
-              <span style={styles.countBadge}>{alerts.openCount}</span>
-            </div>
-            {actionLines.map(line => (
-              <button key={line.key} type="button" style={styles.actionLineRow} onClick={onOpenAlerts}>
-                <span style={styles.dotBullet} />
-                <span style={styles.actionLineText}>{line.label}</span>
-                <AppIcon name="ChevronRight" size={16} color="var(--bento-sand-ink-mid)" />
-              </button>
-            ))}
-          </div>
-        )}
-
         <div style={styles.threeCol}>
           <StatChip label={M('activeTodayLabel', undefined, lang)} value={dau} sub={M('activeTodayLabel', undefined, lang)} />
           <StatChip label={M('trialsLabel', undefined, lang)} value={subscriptions.trialCount} sub={M('trialsLabel', undefined, lang)} />
@@ -294,96 +241,10 @@ function OverviewMobile({ lang, session, onOpenAlerts, onBack }) {
   )
 }
 
-// ══════════════════════════ 42b — Alertas + 42c — Denúncia ══════════════════════════
-// Sem pílula 'tecnico' (2026-12-09): nada gera esse tipo de alerta. Se um
-// aparecer (o banco ainda aceita), ele continua em "Abertos".
-const ALERT_PILLS = ['open', 'denuncia', 'resolved']
-const ALERT_BADGE_STYLE = {
-  denuncia: { background: 'var(--bento-mark)', color: 'var(--bento-destructive)' },
-  tecnico: { background: 'var(--bento-line)', color: 'var(--bento-t2)' },
-  crescimento: { background: 'var(--bento-sand)', color: 'var(--bento-sand-ink)' },
-  cancelamentos: { background: 'var(--bento-mark)', color: 'var(--bento-destructive)' },
-}
-
-function AlertsMobile({ lang, openCase, onOpenCase, onOpenGroup, onChanged }) {
-  const [data, setData] = useState(null)
-  const [pill, setPill] = useState('open')
-  const [busyId, setBusyId] = useState(null)
-
-  const reload = useCallback(() => { getMasterAlerts().then(setData).catch(() => {}) }, [])
-  useEffect(() => { reload() }, [reload])
-
-  if (openCase) {
-    return <ModerationCaseMobile lang={lang} kind={openCase.kind} id={openCase.id} onBack={() => onOpenCase(null)} onDecided={() => { onOpenCase(null); reload(); onChanged() }} />
-  }
-  if (!data) return <div style={styles.loadingBody}><p style={styles.hint}>{t('admin.loading', undefined, lang)}</p></div>
-
-  const rows = pill === 'resolved' ? data.resolved
-    : pill === 'open' ? data.open
-    : data.open.filter(a => a.kind === pill)
-
-  async function decide(alert, decision) {
-    setBusyId(alert.id)
-    try { await decideMasterAlert({ id: alert.id, decision }); reload(); onChanged() } finally { setBusyId(null) }
-  }
-  function primaryLabel(kind) {
-    if (kind === 'denuncia') return M('alertOpenBtn', undefined, lang)
-    if (kind === 'tecnico') return M('alertLogBtn', undefined, lang)
-    if (kind === 'crescimento') return M('alertGroupBtn', undefined, lang)
-    return M('alertOpenBtn', undefined, lang)
-  }
-  function primaryAction(alert) {
-    if (alert.primaryAction === 'moderation_case') onOpenCase({ kind: 'message_report', id: alert.sourceId })
-    else if (alert.primaryAction === 'group_detail') onOpenGroup(alert.sourceId)
-  }
-
-  return (
-    <div style={styles.scrollBody}>
-      <DarkHeader>
-        <div style={styles.overviewHeadRow}>
-          <div style={{ flex: 1 }} />
-          <button type="button" style={styles.textLinkBtn} onClick={() => markAllAlertsSeen().then(() => { reload(); onChanged() })}>{M('markAllSeen', undefined, lang)}</button>
-        </div>
-        <p style={styles.h1White}>{M('nav.alerts', undefined, lang)}</p>
-        <p style={styles.subWhite}>{M('alertsSubtitle', { open: data.openCount, resolved: data.resolvedThisWeekCount }, lang)}</p>
-        <div style={styles.pillRow}>
-          {ALERT_PILLS.map(p => (
-            <button key={p} type="button" style={{ ...styles.pill, ...(pill === p ? styles.pillActive : null) }} onClick={() => setPill(p)}>{M(`alertPill.${p}`, undefined, lang)}</button>
-          ))}
-        </div>
-      </DarkHeader>
-
-      <div style={styles.body}>
-        {rows.length === 0 && <p style={styles.hint}>{M('alertsEmpty', undefined, lang)}</p>}
-        {rows.map(a => (
-          <div key={a.id} style={styles.whiteCard}>
-            <div style={styles.cardTopRow}>
-              <span style={{ ...styles.kindBadge, ...(ALERT_BADGE_STYLE[a.kind] ?? {}) }}>{M(`alertKind.${a.kind}`, undefined, lang).toUpperCase()}</span>
-              <span style={styles.mutedTime}>{relativeTime(a.createdAt, lang)}</span>
-            </div>
-            <p style={styles.cardTitle}>{a.title}</p>
-            <p style={styles.cardDetail}>{a.detail}</p>
-            {pill !== 'resolved' && (
-              <div style={styles.twoBtnRow}>
-                <button type="button" className="btn-primary" style={styles.footerBtnPrimary} disabled={busyId === a.id || !a.primaryAction} onClick={() => primaryAction(a)}>{primaryLabel(a.kind)}</button>
-                <button type="button" style={styles.footerBtnSecondary} disabled={busyId === a.id} onClick={() => decide(a, 'archived')}>{t('admin.moderation.archiveBtn', undefined, lang)}</button>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// Mesmo answerText() de AdminScreen.jsx — `answer` é jsonb {outcome, reply, nearTopic}.
-function aiAnswerText(answer) {
-  if (!answer || typeof answer !== 'object') return typeof answer === 'string' ? answer : ''
-  if (answer.outcome === 'answer') return answer.reply ?? ''
-  return `[${answer.outcome}] ${answer.reply ?? answer.nearTopic ?? ''}`.trim()
-}
-
-function ModerationCaseMobile({ lang, kind, id, onBack, onDecided }) {
+// ══════════════════════════ 42c — Denúncia ══════════════════════════
+// `resolved`: já foi decidido; mostra o caso, sem os botões.
+function ModerationCaseMobile({ lang, kind, id, resolved, onBack }) {
+  const { changed } = usePainel()
   const [detail, setDetail] = useState(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -422,7 +283,8 @@ function ModerationCaseMobile({ lang, kind, id, onBack, onDecided }) {
       // falha ao cancelar, ou de loja — a pessoa cancela por lá).
       const note = decision === 'blocked_account' ? blockBillingNote(result) : null
       if (note) window.alert(t(note.key, note.vars, lang))
-      onDecided()
+      changed()
+      onBack()
     } catch (err) {
       setError(err.message === 'already_decided' ? t('admin.moderation.alreadyDecidedError', undefined, lang) : err.message)
     } finally {
@@ -432,7 +294,7 @@ function ModerationCaseMobile({ lang, kind, id, onBack, onDecided }) {
 
   return (
     <div style={styles.scrollBody}>
-      <BackHeader title={t('admin.moderation.caseTitle', { id: (detail.id ?? '').slice(0, 4).toUpperCase() }, lang)} subtitle={M('reportOpenFor', { time: relativeTime(detail.createdAt, lang) }, lang)} onBack={onBack} />
+      <BackHeader title={t('admin.moderation.caseTitle', { id: (detail.id ?? '').slice(0, 4).toUpperCase() }, lang)} subtitle={resolved ? t('admin.areas.resolvedOne', undefined, lang) : M('reportOpenFor', { time: relativeTime(detail.createdAt, lang) }, lang)} onBack={onBack} />
       <div style={styles.body}>
         {detail.kind === 'message_report' && (
           <>
@@ -463,10 +325,10 @@ function ModerationCaseMobile({ lang, kind, id, onBack, onDecided }) {
 
             <div style={styles.sandCard}>
               <p style={styles.cardKicker}>{M('historyTitle', { name: (detail.reportedName ?? '').split(' ')[0] }, lang)}</p>
-              <p style={styles.sandBody}>{M('historyLine', { n: detail.reportsIn30Days ?? 1, since: monthYear(detail.subscriberSince, lang), groups: detail.groupsCount ?? 0, groupsNoun: M(pluralKey(detail.groupsCount ?? 0, 'groupWord'), undefined, lang) }, lang)}</p>
+              <p style={styles.sandBody}>{[M('historyLine', { n: detail.reportsIn30Days ?? 1, groups: detail.groupsCount ?? 0, groupsNoun: M(pluralKey(detail.groupsCount ?? 0, 'groupWord'), undefined, lang) }, lang), detail.subscriberSince && M('historySince', { since: monthYear(detail.subscriberSince, lang) }, lang)].filter(Boolean).join(' · ')}</p>
             </div>
 
-            <textarea style={styles.textArea} placeholder={M('reasonPlaceholder', undefined, lang)} value={reason} onChange={e => setReason(e.target.value)} />
+            {!resolved && <textarea style={styles.textArea} placeholder={M('reasonPlaceholder', undefined, lang)} value={reason} onChange={e => setReason(e.target.value)} />}
           </>
         )}
 
@@ -475,33 +337,13 @@ function ModerationCaseMobile({ lang, kind, id, onBack, onDecided }) {
             <p style={styles.cardKicker}>{detail.groupName}</p>
             <p style={styles.cardTitle}>{t(`reportProblem.category.${detail.category}`, undefined, lang)}</p>
             <p style={styles.cardDetail}>{detail.body}</p>
-            <textarea style={styles.textArea} placeholder={M('reasonPlaceholder', undefined, lang)} value={reason} onChange={e => setReason(e.target.value)} />
-          </div>
-        )}
-
-        {detail.kind === 'ai_answer' && (
-          <div style={styles.whiteCard}>
-            <p style={styles.cardKicker}>{M('aiQuestionTitle', undefined, lang)}</p>
-            <p style={styles.cardDetail}>{detail.question}</p>
-            <p style={styles.cardKicker}>{M('aiAnswerTitle', undefined, lang)}</p>
-            {/* `answer` é um objeto ({outcome, reply, ...}, ver
-                api/report-ai-answer.js) — renderizar direto derrubava o
-                app inteiro ("Objects are not valid as a React child",
-                varredura 2026-10-25). Mesmo texto de answerText() no
-                AdminScreen de desktop. */}
-            <p style={styles.cardDetail}>{aiAnswerText(detail.answer)}</p>
-            <p style={styles.mutedLine}>{M('aiReportReason', { reason: detail.reason }, lang)}</p>
+            {!resolved && <textarea style={styles.textArea} placeholder={M('reasonPlaceholder', undefined, lang)} value={reason} onChange={e => setReason(e.target.value)} />}
           </div>
         )}
       </div>
 
-      <div style={styles.footerFixed}>
-        {detail.kind === 'ai_answer' ? (
-          <div style={styles.twoBtnRow}>
-            <button type="button" className="btn-primary" style={styles.footerBtnPrimary} disabled={busy} onClick={() => decide('archived')}>{M('keepAnswerBtn', undefined, lang)}</button>
-            <button type="button" style={styles.footerBtnSecondary} disabled={busy} onClick={() => decide('archived')}>{t('admin.moderation.archiveBtn', undefined, lang)}</button>
-          </div>
-        ) : (
+      {!resolved && (
+        <div style={styles.footerFixed}>
           <div style={styles.fourBtnGrid}>
             {error && <p role="alert" style={{ ...styles.mutedLine, gridColumn: '1 / -1', color: 'var(--bento-destructive)' }}>{error}</p>}
             {detail.kind === 'message_report' && <button type="button" className="btn-primary" style={styles.footerBtnPrimary} disabled={busy || !reason.trim()} onClick={() => decide('deleted_message')}>{t('admin.moderation.deleteMessageBtn', undefined, lang)}</button>}
@@ -509,54 +351,8 @@ function ModerationCaseMobile({ lang, kind, id, onBack, onDecided }) {
             {casePerson(detail) && <button type="button" style={styles.footerBtnDestructive} disabled={busy || !reason.trim()} onClick={() => decide('blocked_account')}>{t('admin.moderation.blockAccountBtn', undefined, lang)}</button>}
             <button type="button" style={styles.footerBtnMuted} disabled={busy} onClick={() => decide('archived')}>{M('archiveNoActionBtn', undefined, lang)}</button>
           </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ══════════════════════════ 42d — Pessoa ══════════════════════════
-function PeopleMobile({ lang }) {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState([])
-  const { openPerson } = usePainel()
-
-  useEffect(() => {
-    if (!query.trim()) { setResults([]); return }
-    let cancelled = false
-    const id = setTimeout(() => { searchAdminUsers(query).then(r => { if (!cancelled) setResults(r) }).catch(() => {}) }, 300)
-    return () => { cancelled = true; clearTimeout(id) }
-  }, [query])
-
-  return (
-    <div style={styles.scrollBody}>
-      <DarkHeader>
-        <p style={styles.h1White}>{M('nav.people', undefined, lang)}</p>
-        <p style={styles.subWhite}>{M('peopleSubtitle', undefined, lang)}</p>
-        <div style={styles.searchRow}>
-          <AppIcon name="Search" size={16} color="var(--bento-t5)" />
-          <input style={styles.searchInput} placeholder={M('peopleSearchPlaceholder', undefined, lang)} value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-      </DarkHeader>
-      <div style={styles.body}>
-        {query.trim() && results.length === 0 && <p style={styles.hint}>{M('peopleNoResults', undefined, lang)}</p>}
-        {results.length > 0 && (
-          <div style={styles.whiteCard}>
-            {results.map((u, i) => (
-              <button key={u.id} type="button" style={{ ...styles.listRow, borderTop: i > 0 ? '1px solid var(--bento-line)' : 'none' }} onClick={() => openPerson(u.id)}>
-                <span style={styles.avatarSm}>{initials(u.name ?? u.email)}</span>
-                <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                  <p style={styles.personName}>{u.name || u.email}</p>
-                  <p style={styles.personSub}>{u.email}</p>
-                </div>
-                <AppIcon name="ChevronRight" size={16} color="var(--bento-t4)" />
-              </button>
-            ))}
-          </div>
-        )}
-        {!query.trim() && <p style={styles.hint}>{M('peopleSearchHint', undefined, lang)}</p>}
-        {!query.trim() && <LiveCard lang={lang} compact show="signups" />}
-      </div>
+      )}
     </div>
   )
 }
@@ -585,18 +381,17 @@ function MessageAdminSheet({ lang, groupName, onClose, onSent }) {
 // ══════════════════════════ 42e — Grupos ══════════════════════════
 const GROUP_PILLS = ['all', 'flagged', 'largest', 'stopped']
 
-function GroupsMobile({ lang, focusGroupId, onConsumedFocus }) {
+function GroupsMobile({ lang, focusGroupId }) {
   const [data, setData] = useState(null)
   const [pctSubscribersInGroup, setPctSubscribersInGroup] = useState(null)
   const [pill, setPill] = useState('all')
   const [query, setQuery] = useState('')
-  const [selectedId, setSelectedId] = useState(null)
+  const [selectedId, setSelectedId] = useState(focusGroupId)
   const [messageTarget, setMessageTarget] = useState(null)
 
   const reload = useCallback(() => { getAdminGroupsList().then(setData).catch(() => {}) }, [])
   useEffect(() => { reload() }, [reload])
   useEffect(() => { getAdminMetrics({ days: 30 }).then(m => setPctSubscribersInGroup(m.groups.pctSubscribersInGroup)).catch(() => {}) }, [])
-  useEffect(() => { if (focusGroupId) { setSelectedId(focusGroupId); onConsumedFocus() } }, [focusGroupId, onConsumedFocus])
 
   if (selectedId) return <GroupDetailMobile lang={lang} groupId={selectedId} onBack={() => { setSelectedId(null); reload() }} />
   if (!data) return <div style={styles.loadingBody}><p style={styles.hint}>{t('admin.loading', undefined, lang)}</p></div>
@@ -614,7 +409,7 @@ function GroupsMobile({ lang, focusGroupId, onConsumedFocus }) {
   return (
     <div style={styles.scrollBody}>
       <DarkHeader>
-        <p style={styles.h1White}>{M('nav.groups', undefined, lang)}</p>
+        <p style={styles.h1White}>{t('admin.areas.groups', undefined, lang)}</p>
         <p style={styles.subWhite}>{M('groupsSubtitle', { active: data.activeCount, pct: pctSubscribersInGroup ?? '—' }, lang)}</p>
         <div style={styles.searchRow}>
           <AppIcon name="Search" size={16} color="var(--bento-t5)" />
@@ -684,6 +479,7 @@ function GroupsMobile({ lang, focusGroupId, onConsumedFocus }) {
 }
 
 function GroupDetailMobile({ lang, groupId, onBack }) {
+  const { open } = usePainel()
   const [group, setGroup] = useState(null)
   const [wallOpen, setWallOpen] = useState(false)
   const [wall, setWall] = useState([])
@@ -720,6 +516,11 @@ function GroupDetailMobile({ lang, groupId, onBack }) {
       <div style={styles.body}>
         {actionError && <p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{actionError}</p>}
         <div style={styles.whiteCard}>
+          <button type="button" style={styles.listRow} onClick={() => open({ type: 'members', group })}>
+            <div style={{ flex: 1, textAlign: 'left' }}><p style={styles.rowTitle}>{t('admin.areas.membersBtn', { n: group.memberCount }, lang)}</p></div>
+            <AppIcon name="ChevronRight" size={16} color="var(--bento-t4)" />
+          </button>
+          <div style={styles.hairline} />
           <button type="button" style={styles.listRow} onClick={() => act('invalidate_code')} disabled={busy}>
             <div style={{ flex: 1, textAlign: 'left' }}><p style={styles.rowTitle}>{M('invalidateCodeBtn', undefined, lang)}</p><p style={styles.rowSub}>{group.inviteCode}</p></div>
           </button>
@@ -768,282 +569,6 @@ function GroupDetailMobile({ lang, groupId, onBack }) {
   )
 }
 
-// ══════════════════════════ Mais ══════════════════════════
-const MORE_ITEMS = [
-  { id: 'activity', icon: 'Calendar' },
-  { id: 'subscriptions', icon: 'Crown' },
-  { id: 'onboarding', icon: 'Compass' },
-  { id: 'ai', icon: 'Sparkles' },
-  { id: 'aiCost', icon: 'Gem' },
-  { id: 'access', icon: 'Ticket' },
-  { id: 'messages', icon: 'Megaphone' },
-  { id: 'campaigns', icon: 'TrendingUp' },
-  { id: 'marketing', icon: 'Rocket' },
-  { id: 'numbers', icon: 'BarChart3' },
-  { id: 'export', icon: 'Download' },
-]
-
-function MoreMobile({ lang, session, onOpenAlertCase, onOpenAlerts, onExitAdmin }) {
-  const [section, setSection] = useState(null)
-  // A antiga Visão geral, inteira.
-  if (section === 'numbers') return <OverviewMobile lang={lang} session={session} onOpenAlerts={onOpenAlerts} onBack={() => setSection(null)} />
-  if (section === 'ai') return <MoreAiMobile lang={lang} onBack={() => setSection(null)} onOpenCase={onOpenAlertCase} />
-  if (section === 'access') return <MoreAccessMobile lang={lang} onBack={() => setSection(null)} />
-  if (section === 'messages') return <MoreMessagesMobile lang={lang} onBack={() => setSection(null)} />
-  if (section === 'export') return <MoreExportMobile lang={lang} onBack={() => setSection(null)} />
-  if (section === 'activity') {
-    return (
-      <div style={styles.scrollBody}>
-        <BackHeader title={M('nav2.activity', undefined, lang)} onBack={() => setSection(null)} />
-        <ActivitySection lang={lang} compact />
-      </div>
-    )
-  }
-  if (section === 'aiCost') {
-    return (
-      <div style={styles.scrollBody}>
-        <BackHeader title={M('nav2.aiCost', undefined, lang)} onBack={() => setSection(null)} />
-        <AiCostSection lang={lang} compact />
-      </div>
-    )
-  }
-  if (section === 'onboarding') {
-    return (
-      <div style={styles.scrollBody}>
-        <BackHeader title={M('nav2.onboarding', undefined, lang)} onBack={() => setSection(null)} />
-        <OnboardingSection lang={lang} compact />
-      </div>
-    )
-  }
-  if (section === 'subscriptions') {
-    return (
-      <div style={styles.scrollBody}>
-        <BackHeader title={M('nav2.subscriptions', undefined, lang)} onBack={() => setSection(null)} />
-        <RecentSection lang={lang} compact />
-      </div>
-    )
-  }
-  if (section === 'campaigns') {
-    return (
-      <div style={styles.scrollBody}>
-        <BackHeader title={M('nav2.campaigns', undefined, lang)} onBack={() => setSection(null)} />
-        <CampaignsSection lang={lang} compact />
-      </div>
-    )
-  }
-  if (section === 'marketing') {
-    return (
-      <div style={styles.scrollBody}>
-        <BackHeader title={M('nav2.marketing', undefined, lang)} onBack={() => setSection(null)} />
-        <MarketingSection lang={lang} compact />
-      </div>
-    )
-  }
-  return (
-    <div style={styles.scrollBody}>
-      <DarkHeader><p style={styles.h1White}>{M('nav.more', undefined, lang)}</p></DarkHeader>
-      <div style={styles.body}>
-        {/* Sem isto a casca do Master no celular (tela inteira, barra
-            inferior própria) não tinha nenhum jeito de sair — achado
-            dela ao testar. */}
-        <button type="button" style={styles.exitAdminRow} onClick={onExitAdmin}>
-          <AppIcon name="ArrowLeft" size={18} color="var(--bento-ink)" />
-          <span style={styles.rowTitle}>{M('exitAdminBtn', undefined, lang)}</span>
-        </button>
-        <div style={styles.whiteCard}>
-          {MORE_ITEMS.map((item, i) => (
-            <button key={item.id} type="button" style={{ ...styles.listRow, borderTop: i > 0 ? '1px solid var(--bento-line)' : 'none' }} onClick={() => setSection(item.id)}>
-              <AppIcon name={item.icon} size={18} color="var(--bento-t2)" />
-              <div style={{ flex: 1, textAlign: 'left' }}><p style={styles.rowTitle}>{M(`nav2.${item.id}`, undefined, lang)}</p></div>
-              <AppIcon name="ChevronRight" size={16} color="var(--bento-t4)" />
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function MoreAiMobile({ lang, onBack, onOpenCase }) {
-  const [reports, setReports] = useState(null)
-  useEffect(() => { listAnswerReports({ filter: 'pending' }).then(setReports).catch(() => setReports([])) }, [])
-  return (
-    <div style={styles.scrollBody}>
-      <BackHeader title={M('nav2.ai', undefined, lang)} subtitle={M('aiPendingCount', { n: reports?.length ?? 0 }, lang)} onBack={onBack} />
-      <div style={styles.body}>
-        {(reports ?? []).length === 0 && reports !== null && <p style={styles.hint}>{M('aiNoPending', undefined, lang)}</p>}
-        {(reports ?? []).map(r => (
-          <button key={r.id} type="button" style={styles.whiteCard} onClick={() => onOpenCase({ kind: 'ai_answer', id: r.id })}>
-            <p style={styles.cardKicker}>{relativeTime(r.createdAt ?? r.created_at, lang)}</p>
-            <p style={styles.cardDetail}>{r.question}</p>
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-const GRANT_KINDS = ['3_months', '6_months', '12_months', 'lifetime']
-function MoreAccessMobile({ lang, onBack }) {
-  const [data, setData] = useState(null)
-  const [form, setForm] = useState({ open: false, emailOrName: '', kind: '3_months', reason: '' })
-  const [busy, setBusy] = useState(false)
-  const reload = useCallback(() => { getAccessGrants().then(setData).catch(() => {}) }, [])
-  useEffect(() => { reload() }, [reload])
-
-  const [error, setError] = useState('')
-  async function submit() {
-    if (!form.emailOrName.trim() || !form.reason.trim()) return
-    setBusy(true)
-    setError('')
-    try {
-      await grantAccess({ emailOrName: form.emailOrName, kind: form.kind, reason: form.reason })
-      setForm({ open: false, emailOrName: '', kind: '3_months', reason: '' })
-      reload()
-    } catch (err) {
-      setError(t('admin.access.' + (GRANT_ERRORS[err.message] ?? 'grantFailedError'), undefined, lang))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div style={styles.scrollBody}>
-      <BackHeader title={M('nav2.access', undefined, lang)} subtitle={data ? t('admin.access.subtitle', { n: data.totalAccounts, brl: data.abdicatedMonthlyBrl.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }, lang) : ''} onBack={onBack} />
-      <div style={styles.body}>
-        {data && (
-          <div style={styles.threeCol}>
-            <StatChip value={data.lifetimeCount} sub={t('admin.access.lifetimeLabel', undefined, lang)} />
-            <StatChip value={data.periodCount} sub={t('admin.access.periodLabel', undefined, lang)} />
-            <StatChip value={formatAmount(Math.round(data.abdicatedMonthlyBrl * 100), 'brl')} sub={M('abdicatedLabel', undefined, lang)} />
-          </div>
-        )}
-        {!form.open ? (
-          <button type="button" className="btn-primary" style={{ ...styles.footerBtnPrimary, width: '100%' }} onClick={() => setForm(f => ({ ...f, open: true }))}>{M('grantAccessBtn', undefined, lang)}</button>
-        ) : (
-          <div style={styles.whiteCard}>
-            <input style={styles.textInput} placeholder={t('admin.access.forWhomPlaceholder', undefined, lang)} value={form.emailOrName} onChange={e => setForm(f => ({ ...f, emailOrName: e.target.value }))} />
-            <div style={styles.pillRowLoose}>
-              {GRANT_KINDS.map(k => (
-                <button key={k} type="button" style={{ ...styles.pillOutline, ...(form.kind === k ? styles.pillActive : null) }} onClick={() => setForm(f => ({ ...f, kind: k }))}>{t('admin.access.kind.' + k, undefined, lang)}</button>
-              ))}
-            </div>
-            <textarea style={styles.textArea} placeholder={t('admin.access.reasonPlaceholder', undefined, lang)} value={form.reason} onChange={e => setForm(f => ({ ...f, reason: e.target.value }))} />
-            {error && <p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{error}</p>}
-            <button type="button" className="btn-primary" style={{ ...styles.footerBtnPrimary, width: '100%' }} disabled={busy || !form.emailOrName.trim() || !form.reason.trim()} onClick={submit}>{M('grantConfirmBtn', undefined, lang)}</button>
-          </div>
-        )}
-        {(data?.grants ?? []).map(g => (
-          <div key={g.id} style={styles.whiteCard}>
-            <p style={styles.cardTitle}>{g.name || g.email}</p>
-            <p style={styles.mutedLine}>{t('admin.access.kind.' + g.kind, undefined, lang)} · {g.reason}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function MoreMessagesMobile({ lang, onBack }) {
-  const [titlePt, setTitlePt] = useState('')
-  const [bodyPt, setBodyPt] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(false)
-  const [pushPartial, setPushPartial] = useState(false)
-  const [error, setError] = useState('')
-
-  // Só português (o formulário do celular tem um texto só — mandar o mesmo
-  // texto em português pra quem usa o app em inglês seria pior); a tela diz
-  // isso. Depois de enviar, os campos limpam: antes o botão continuava
-  // ativo e um segundo toque mandava o push de novo pra todo mundo.
-  async function submit() {
-    if (!titlePt.trim() || !bodyPt.trim() || busy) return
-    setBusy(true)
-    setError('')
-    setDone(false)
-    setPushPartial(false)
-    try {
-      // Envio sem volta para todo mundo: confirma com a contagem real,
-      // como no painel do computador.
-      const payload = { languages: ['pt'], titlePt, titleEn: titlePt, bodyPt, bodyEn: bodyPt, sendPush: true, recipientMode: 'all' }
-      const dry = await sendBroadcast({ ...payload, dryRun: true })
-      if (!window.confirm(t('admin.broadcast.sendConfirm', { count: dry.recipients }, lang))) return
-      const res = await sendBroadcast(payload)
-      setTitlePt('')
-      setBodyPt('')
-      setDone(true)
-      // O servidor não conseguiu carregar os aparelhos de parte das pessoas.
-      setPushPartial(!!res?.pushError)
-    } catch {
-      setError(M('broadcastFailed', undefined, lang))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div style={styles.scrollBody}>
-      <BackHeader title={M('nav2.messages', undefined, lang)} onBack={onBack} />
-      <div style={styles.body}>
-        <div style={styles.whiteCard}>
-          <input style={styles.textInput} placeholder={M('broadcastTitlePlaceholder', undefined, lang)} value={titlePt} onChange={e => setTitlePt(e.target.value)} />
-          <textarea style={styles.textArea} placeholder={M('broadcastBodyPlaceholder', undefined, lang)} value={bodyPt} onChange={e => setBodyPt(e.target.value)} />
-          <p style={styles.mutedLine}>{M('broadcastPtOnly', undefined, lang)}</p>
-          {done && <p style={styles.mutedLine}>{M('broadcastSent', undefined, lang)}</p>}
-          {done && pushPartial && <p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{t('admin.broadcast.pushPartialWarning', undefined, lang)}</p>}
-          {error && <p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{error}</p>}
-        </div>
-      </div>
-      <div style={styles.footerFixed}>
-        <button type="button" className="btn-primary" style={{ ...styles.footerBtnPrimary, width: '100%' }} disabled={busy || !titlePt.trim() || !bodyPt.trim()} onClick={submit}>{M('broadcastSendBtn', undefined, lang)}</button>
-      </div>
-    </div>
-  )
-}
-
-function MoreExportMobile({ lang, onBack }) {
-  // Mesmo CSV do desktop (aspas, BOM, sem fórmula) — ver src/admin/csv.js.
-  const exportCsv = downloadCsvRows
-  async function exportModeration() {
-    const rows = await exportModerationLog()
-    exportCsv(`jesus-corner-moderacao-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ['data', 'escopo', 'acao', 'motivo', 'autor', 'alvo', 'grupo'],
-      ...rows.map(r => [r.createdAt, r.scope, r.action, r.reason, r.actorName, r.targetName, r.groupName]),
-    ])
-  }
-  async function exportMetrics() {
-    const m = await getAdminMetrics({ days: 30 })
-    exportCsv(`jesus-corner-metricas-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ['metrica', 'valor'],
-      ['contas_criadas', m.accounts?.total ?? m.users.total],
-      ['pagando_agora', m.paid?.total ?? ''],
-      ['pagando_google_play', m.paid?.byStore?.google_play ?? ''],
-      ['pagando_app_store', m.paid?.byStore?.apple ?? ''],
-      ['pagando_site_stripe', m.paid?.byStore?.stripe ?? ''],
-      ['origem_app_play', m.origin?.signup?.google_play ?? ''],
-      ['origem_app_iphone', m.origin?.signup?.app_store ?? ''],
-      ['origem_site', m.origin?.signup?.web ?? ''],
-      ['assinantes_ativos', m.subscriptions.activeTotal],
-      ['mrr_brl', (m.subscriptions.mrrCents.brl / 100).toFixed(2)],
-      ['dau', m.dau],
-      ['em_trial', m.subscriptions.trialCount],
-      ['grupos_total', m.groups.totalCount],
-    ])
-  }
-  return (
-    <div style={styles.scrollBody}>
-      <BackHeader title={M('nav2.export', undefined, lang)} onBack={onBack} />
-      <div style={styles.body}>
-        <div style={styles.whiteCard}>
-          <button type="button" style={styles.listRow} onClick={exportMetrics}><div style={{ flex: 1, textAlign: 'left' }}><p style={styles.rowTitle}>{M('exportMetricsBtn', undefined, lang)}</p></div><AppIcon name="Download" size={16} color="var(--bento-t4)" /></button>
-          <div style={styles.hairline} />
-          <button type="button" style={styles.listRow} onClick={exportModeration}><div style={{ flex: 1, textAlign: 'left' }}><p style={styles.rowTitle}>{M('exportModerationBtn', undefined, lang)}</p></div><AppIcon name="Download" size={16} color="var(--bento-t4)" /></button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 // ══════════════════════════ estilos ══════════════════════════
 const styles = {
   shell: { position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: 'var(--bento-bg)', fontFamily: 'var(--font-bento)' },
@@ -1055,10 +580,7 @@ const styles = {
   darkHeader: { background: 'var(--bento-ink)', color: '#fff', padding: '16px 20px 18px', borderBottomLeftRadius: 28, borderBottomRightRadius: 28, display: 'flex', flexDirection: 'column', gap: 4 },
   overviewHeadRow: { display: 'flex', alignItems: 'center', gap: 10 },
   adminBadge: { font: '800 11px/1 var(--font-bento)', letterSpacing: '.06em', color: 'var(--bento-accent)' },
-  bellBtn: { position: 'relative', width: 34, height: 34, borderRadius: 10, background: 'rgba(255,255,255,.08)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  bellDot: { position: 'absolute', top: 6, right: 7, width: 7, height: 7, borderRadius: '50%', background: 'var(--bento-accent)' },
   avatarChip: { width: 34, height: 34, borderRadius: 10, background: 'var(--bento-accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '800 12px/1 var(--font-bento)' },
-  textLinkBtn: { background: 'none', border: 'none', color: 'var(--bento-t5)', font: '600 13px/1 var(--font-bento)' },
 
   h1White: { font: '800 26px/1.1 var(--font-bento)', margin: '10px 0 0' },
   subWhite: { font: '500 13px/1.4 var(--font-bento)', color: 'var(--bento-t5)', margin: '4px 0 0' },
@@ -1070,9 +592,7 @@ const styles = {
   chipAccentSub: { font: '700 12px/1 var(--font-bento)', color: 'var(--bento-accent)', margin: 0 },
 
   pillRow: { display: 'flex', gap: 8, marginTop: 14, overflowX: 'auto' },
-  pillRowLoose: { display: 'flex', gap: 8, flexWrap: 'wrap', margin: '8px 0 12px' },
   pill: { flexShrink: 0, padding: '9px 16px', borderRadius: 999, border: 'none', background: 'rgba(255,255,255,.08)', color: 'var(--bento-t5)', font: '700 13px/1 var(--font-bento)' },
-  pillOutline: { padding: '8px 14px', borderRadius: 999, border: '1px solid var(--bento-divider)', background: 'var(--bento-bg)', color: 'var(--bento-t2)', font: '700 12px/1 var(--font-bento)' },
   pillActive: { background: 'var(--bento-accent)', color: '#fff', border: 'none' },
   pillFlagged: { padding: '7px 12px', borderRadius: 999, background: 'var(--bento-mark)', color: 'var(--bento-destructive)', font: '800 11px/1 var(--font-bento)', flexShrink: 0 },
 
@@ -1087,12 +607,9 @@ const styles = {
   cardKickerLight: { font: '700 11px/1 var(--font-bento)', letterSpacing: '.06em', color: 'var(--bento-t5)', margin: 0 },
   cardTitle: { font: '700 16px/1.3 var(--font-bento)', color: 'var(--bento-ink)', margin: 0 },
   cardDetail: { font: '500 13px/1.5 var(--font-bento)', color: 'var(--bento-t2)', margin: 0 },
-  countBadge: { width: 24, height: 24, borderRadius: '50%', background: 'var(--bento-sand-ink)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '800 11px/1 var(--font-bento)' },
   cardHeaderAside: { font: '600 11px/1 var(--font-bento)', color: 'var(--bento-t4)' },
 
-  actionLineRow: { display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', border: 'none', background: 'none', width: '100%', textAlign: 'left' },
   dotBullet: { width: 6, height: 6, borderRadius: '50%', background: 'var(--bento-sand-ink)', flexShrink: 0 },
-  actionLineText: { flex: 1, font: '600 13px/1.4 var(--font-bento)', color: 'var(--bento-sand-ink)' },
 
   threeCol: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 },
   threeColTight: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 },
@@ -1111,11 +628,8 @@ const styles = {
   backHeaderTitle: { font: '800 20px/1.2 var(--font-bento)', color: '#fff', margin: '10px 0 0' },
   backHeaderSub: { font: '500 13px/1.4 var(--font-bento)', color: 'var(--bento-t5)', margin: '2px 0 0' },
 
-  kindBadge: { padding: '5px 10px', borderRadius: 999, font: '800 10px/1 var(--font-bento)', letterSpacing: '.05em' },
-  mutedTime: { font: '600 12px/1 var(--font-bento)', color: 'var(--bento-t4)' },
   mutedLine: { font: '500 13px/1.5 var(--font-bento)', color: 'var(--bento-t3)', margin: 0 },
 
-  twoBtnRow: { display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, marginTop: 4 },
   fourBtnGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 },
   footerFixed: { padding: '12px 16px 18px', background: 'var(--bento-bg)', borderTop: '1px solid var(--bento-divider)' },
   footerBtnPrimary: { background: 'var(--bento-ink)', color: '#fff', border: 'none', borderRadius: 16, padding: '14px 18px', font: '700 14px/1 var(--font-bento)' },
@@ -1137,7 +651,6 @@ const styles = {
   hairline: { height: 1, background: 'var(--bento-line)', margin: '2px 0' },
   sandBody: { font: '500 14px/1.5 var(--font-bento)', color: 'var(--bento-sand-ink)', margin: 0 },
   textArea: { width: '100%', minHeight: 64, resize: 'vertical', border: '1px solid var(--bento-divider)', outline: 'none', background: 'var(--bento-card)', borderRadius: 14, padding: '12px 14px', font: '500 13px/1.5 var(--font-bento)', color: 'var(--bento-ink)', boxSizing: 'border-box' },
-  textInput: { width: '100%', border: '1px solid var(--bento-divider)', outline: 'none', background: 'var(--bento-card)', borderRadius: 12, height: 42, padding: '0 14px', font: '500 13px/1 var(--font-bento)', color: 'var(--bento-ink)', boxSizing: 'border-box' },
 
   listRow: { display: 'flex', alignItems: 'center', gap: 12, padding: '12px 2px', border: 'none', background: 'none', width: '100%' },
   rowTitle: { font: '700 14px/1.3 var(--font-bento)', color: 'var(--bento-ink)', margin: 0 },
@@ -1153,7 +666,6 @@ const styles = {
   endGroupCard: { background: 'var(--bento-ink)', borderRadius: 22, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 8 },
   endGroupBody: { font: '500 13px/1.5 var(--font-bento)', color: 'var(--bento-t5)', margin: 0 },
 
-  exitAdminRow: { display: 'flex', alignItems: 'center', gap: 10, borderRadius: 16, background: 'var(--bento-card-soft)', border: '1px solid var(--bento-divider)', padding: '14px 16px' },
   hint: { font: '500 13px/1.5 var(--font-bento)', color: 'var(--bento-t3)', textAlign: 'center', padding: '20px 0' },
 
   sheetVeil: { position: 'fixed', inset: 0, background: 'rgba(26,23,20,.55)', display: 'flex', alignItems: 'flex-end', zIndex: 40 },

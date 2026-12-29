@@ -89,14 +89,14 @@ check('base vazia não quebra', buildMarketing({ now, days: 30 }).retention.d1, 
 const api = src('api/admin/marketing.js')
 check('endpoint aberto ao admin e à agência, sem ler e-mail nem valores', [/requireCampaignAccess\(req, res\)/.test(api), /amount_cents|currency|email/.test(api)], [true, false])
 check('aba no painel do admin (computador e celular) e no da agência', [
-  /section === 'marketing' && <MarketingSection lang=\{lang\} \/>/.test(src('src/screens/AdminScreen.jsx')),
-  /<MarketingSection lang=\{lang\} compact \/>/.test(src('src/screens/AdminMobileShell.jsx')),
+  /<AreaDetalhe section/.test(src('src/screens/AdminScreen.jsx')) && /marketing: MarketingSection/.test(src('src/admin/AreaDetalhe.jsx')),
+  /<AreaDetalhe section=\{section\} lang=\{lang\} compact/.test(src('src/screens/AdminMobileShell.jsx')),
   /<MarketingSection lang=\{lang\} compact=\{!isDesktop\} fetchMarketing=\{fetchMarketing\} \/>/.test(src('src/screens/CampaignsPanelScreen.jsx')),
 ], [true, true, true])
 for (const lang of ['pt', 'en']) {
   const mk = STRINGS[lang].admin.marketing
   const keys = ['title', 'subtitle', 'signupsTitle', 'usageTitle', 'retentionTitle', 'funnelTitle', 'premiumTitle', 'conversionOf']
-  check(`textos (${lang})`, [keys.filter(k => typeof mk[k] !== 'string'), Object.keys(mk.funnel).length, typeof STRINGS[lang].admin.nav.marketing, typeof STRINGS[lang].admin.campaignsPanel.tab_marketing], [[], 5, 'string', 'string'])
+  check(`textos (${lang})`, [keys.filter(k => typeof mk[k] !== 'string'), Object.keys(mk.funnel).length, typeof STRINGS[lang].admin.areas.title_marketing, typeof STRINGS[lang].admin.campaignsPanel.tab_marketing], [[], 5, 'string', 'string'])
 }
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1) }

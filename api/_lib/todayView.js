@@ -10,6 +10,7 @@
 import { buildRecent, accountStatus } from './recentActivity.js'
 import { buildActivity, brazilDayStart } from './activityView.js'
 import { ONLINE_WINDOW_MIN } from './liveView.js'
+import { buildWaiting, buildPastDue } from './inboxView.js'
 
 const DAY_MS = 86400000
 export const TODAY_PERIODS = [1, 7, 30]
@@ -18,7 +19,6 @@ export const LIST_LIMIT = 200
 const EVENTS_LIMIT = 60
 
 const byDateDesc = (a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)
-const byDateAsc = (a, b) => -byDateDesc(a, b)
 
 export function monthlyCents(sub) {
   if (sub?.amountCents == null) return null
@@ -57,8 +57,7 @@ export function buildToday({
     canceling: !!s.cancel_at_period_end, periodEnd: s.current_period_end ?? null,
   })
   const subscribers = recurring.filter(s => s.status === 'active').map(subRow).sort(byDateDesc)
-  const pastDue = recurring.filter(s => s.status === 'past_due').map(subRow)
-    .sort((a, b) => (a.periodEnd ?? '').localeCompare(b.periodEnd ?? ''))
+  const pastDue = buildPastDue({ users, subscriptions, trials, now })
   const revenue = subscribers.filter(s => s.amountCents != null && s.currency)
     .map(s => ({ ...s, monthlyCents: monthlyCents(s) }))
     // Uma moeda de cada vez (nunca comparar reais com dólares), a maior antes.
@@ -96,16 +95,8 @@ export function buildToday({
     ...recent.trials.filter(t => inPeriod(t) && !startedWithAccount.has(t.userId)).map(r => ({ ...withStatus(r), kind: 'trial' })),
   ].sort(byDateDesc)
 
-  // ── Precisa de você ── (o que está esperando há mais tempo vem antes)
-  const userByEmail = new Map(users.filter(u => u.email).map(u => [u.email.toLowerCase(), u.id]))
-  const attention = [
-    ...messageReports.map(r => ({ type: 'case', caseKind: 'message_report', id: r.id, at: r.created_at, groupName: r.group?.name ?? '', reason: r.reason ?? null })),
-    ...adminReports.map(r => ({ type: 'case', caseKind: 'admin_report', id: r.id, at: r.created_at, groupName: r.group?.name ?? '', category: r.category ?? null })),
-    ...answerReports.map(r => ({ type: 'case', caseKind: 'ai_answer', id: r.id, at: r.created_at, question: r.question ?? '' })),
-    ...contacts.map(c => ({ type: 'contact', id: c.id, at: c.created_at, name: c.name ?? null, email: c.email ?? null, message: c.message ?? '', userId: c.email ? userByEmail.get(c.email.toLowerCase()) ?? null : null })),
-    // A denúncia já entra acima, pelo próprio caso.
-    ...alerts.filter(a => a.kind !== 'denuncia').map(a => ({ type: 'alert', alertKind: a.kind, id: a.id, at: a.created_at, title: a.title, detail: a.detail, sourceId: a.source_id ?? null })),
-  ].sort(byDateAsc)
+  // ── Precisa de você ── (o que espera há mais tempo vem antes)
+  const attention = buildWaiting({ users, messageReports, adminReports, answerReports, contacts, alerts })
 
   const pack = rows => ({ total: rows.length, rows: rows.slice(0, LIST_LIMIT) })
   return {

@@ -8,6 +8,7 @@ import { listAllUsers } from '../_lib/adminUsers.js'
 import { fetchAllPaged } from '../_lib/paged.js'
 import { brazilDayStart } from '../_lib/activityView.js'
 import { buildToday, TODAY_PERIODS } from '../_lib/todayView.js'
+import { waitingQueries } from '../_lib/inboxView.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
@@ -29,12 +30,7 @@ export default async function handler(req, res) {
       fetchAllPaged(supabaseAdmin, 'account_origin', 'user_id, signup_platform, last_platform, last_seen_at', { order: ['user_id'] }),
       fetchAllPaged(supabaseAdmin, 'session_seconds', 'id, user_id, passo, segundos, created_at', { apply: q => q.gte('created_at', sinceIso) }),
       fetchAllPaged(supabaseAdmin, 'chapters_read', 'id, user_id, livro, capitulo, created_at', { apply: q => q.gte('created_at', sinceIso) }),
-      // A mesma fila da Moderação (api/admin/moderation.js).
-      supabaseAdmin.from('group_message_reports').select('id, reason, created_at, group:reading_groups!group_message_reports_group_id_fkey(name)').eq('status', 'escalated').order('created_at', { ascending: true }),
-      supabaseAdmin.from('admin_reports').select('id, category, created_at, group:reading_groups!admin_reports_group_id_fkey(name)').eq('status', 'pending').order('created_at', { ascending: true }),
-      supabaseAdmin.from('ai_answer_reports').select('id, question, created_at').eq('status', 'pending').order('created_at', { ascending: true }),
-      supabaseAdmin.from('contact_messages').select('id, name, email, message, created_at').is('replied_at', null).order('created_at', { ascending: true }).limit(200),
-      supabaseAdmin.from('master_alerts').select('id, kind, title, detail, source_id, created_at').eq('status', 'open').order('created_at', { ascending: true }),
+      ...waitingQueries(supabaseAdmin),
     ])
     const failed = [subs, events, trials, sessions, chapters, msgReports, adminReports, answers, contacts, alerts].find(r => r.error)
     if (failed) {

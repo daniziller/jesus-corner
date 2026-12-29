@@ -19,13 +19,13 @@ function tagsFor(id, row, lang) {
   return [statusTag(row, lang)].filter(Boolean)
 }
 
-export function ListPanel({ lang, id, list, days, amount }) {
+export function ListPanel({ lang, id, list, days, amount, vars }) {
   const { openPerson } = usePainel()
   const T = makeT(lang)
   return (
     <>
       <h2 style={e.title}>{T(`list_${id}`)}: {amount ?? list.total}</h2>
-      <p style={e.why}>{T(`why_${id}`, { period: T(`in_${days}`) })}</p>
+      <p style={e.why}>{T(`why_${id}`, { period: T(`in_${days}`), ...vars })}</p>
       {list.rows.length === 0 ? <p style={e.empty}>{T('listEmpty')}</p> : (
         <div style={e.card}><ul style={e.list}>
           {list.rows.map((row, i) => <PersonRow key={`${row.userId}-${row.at}-${i}`} lang={lang} row={row} first={i === 0} tags={tagsFor(id, row, lang)} right={rowRight(id, row, ctx(lang))} onOpen={openPerson} />)}
@@ -64,11 +64,12 @@ export function EventsPanel({ lang, events, days }) {
 // Título e detalhe de cada coisa que espera uma resposta.
 function attentionText(item, lang) {
   const T = makeT(lang)
+  const done = item.decision ? t(`admin.moderation.decision.${item.decision}`, undefined, lang) : null
   if (item.type === 'contact') return [T('atContact', { name: item.name || item.email || '—' }), item.message]
   if (item.type === 'alert') return [item.title, item.detail]
-  if (item.caseKind === 'message_report') return [T('atMessageReport'), [item.groupName, item.reason && t(`report.reason.${item.reason}`, undefined, lang)].filter(Boolean).join(' · ')]
+  if (item.caseKind === 'message_report') return [T('atMessageReport'), [item.groupName, item.reason && t(`report.reason.${item.reason}`, undefined, lang), done].filter(Boolean).join(' · ')]
   if (item.caseKind === 'admin_report') return [T('atAdminReport'), [item.groupName, item.category && t(`reportProblem.category.${item.category}`, undefined, lang)].filter(Boolean).join(' · ')]
-  return [T('atAnswer'), item.question]
+  return [T('atAnswer'), [item.answerStatus && t(`admin.reports.status.${item.answerStatus}`, undefined, lang), item.question].filter(Boolean).join(' · ')]
 }
 
 export function AttentionRows({ lang, items, onSand = false, first = true }) {
@@ -79,7 +80,7 @@ export function AttentionRows({ lang, items, onSand = false, first = true }) {
     return (
       <li key={`${item.type}-${item.id}`}>
         <button type="button" className="painel-linha" style={{ ...e.row, cursor: 'pointer', ...(first && i === 0 ? { borderTop: 'none' } : onSand ? { borderTop: '1px solid rgba(90,67,39,.18)' } : null) }}
-          onClick={() => (item.type === 'case' ? openCase({ kind: item.caseKind, id: item.id }) : open({ type: item.type, item }))}>
+          onClick={() => (item.type === 'case' ? openCase({ kind: item.caseKind, id: item.id, resolved: !!item.resolved }) : open({ type: item.type, item }))}>
           <span style={e.rowMain}>
             <span className="painel-linha-nome" style={e.rowName}>{title}</span>
             <span style={{ ...e.rowText, ...clamp, ...(onSand ? { color: 'var(--bento-sand-ink)' } : null) }}>{detail}</span>
@@ -123,13 +124,29 @@ export function ContactPanel({ lang, item }) {
     } catch { setFailed(true) } finally { setBusy(false) }
   }
 
+  async function remove() {
+    if (busy || !window.confirm(t('admin.contact.deleteConfirm', undefined, lang))) return
+    setBusy(true)
+    setFailed(false)
+    try { await api.deleteContactMessage({ id: item.id }); changed(item.id); back() }
+    catch { setFailed(true); setBusy(false) }
+  }
+  const removeBtn = <button type="button" style={{ ...e.btn, ...e.btnSoft }} disabled={busy} onClick={remove}>{t('admin.contact.deleteBtn', undefined, lang)}</button>
+
   return (
     <>
       <h2 style={e.title}>{T('atContact', { name: item.name || item.email || '—' })}</h2>
       <p style={e.why}>{[item.email, whenLabel(item.at, new Date(), lang, T)].filter(Boolean).join(' · ')}</p>
       <p style={e.quote}>{item.message}</p>
       {item.userId && <button type="button" style={e.link} onClick={() => openPerson(item.userId)}>{T('openProfile')}</button>}
-      {sent ? (
+      {item.resolved ? (
+        <>
+          <h3 style={e.h3}>{t('admin.contact.yourReply', undefined, lang)}</h3>
+          <p style={{ ...e.quote, marginTop: 0, background: 'var(--bento-card)', color: 'var(--bento-ink)' }}>{item.reply}</p>
+          {failed && <p role="alert" style={e.error}>{T('actionFailed')}</p>}
+          <div style={e.btnRow}>{removeBtn}</div>
+        </>
+      ) : sent ? (
         <>
           <p role="status" style={e.empty}>{T('replySent')}</p>
           <button type="button" style={e.btn} onClick={back}>{T('done')}</button>
@@ -140,7 +157,7 @@ export function ContactPanel({ lang, item }) {
           <textarea id="painel-resposta" rows={6} style={e.field} value={body} onChange={ev => setBody(ev.target.value)} />
           <p style={e.note}>{T('replyNote')}</p>
           {failed && <p role="alert" style={e.error}>{T('actionFailed')}</p>}
-          <div style={e.btnRow}><button type="button" style={{ ...e.btn, opacity: busy || !body.trim() ? .5 : 1 }} disabled={busy || !body.trim()} onClick={send}>{T('replySend')}</button></div>
+          <div style={e.btnRow}><button type="button" style={{ ...e.btn, opacity: busy || !body.trim() ? .5 : 1 }} disabled={busy || !body.trim()} onClick={send}>{T('replySend')}</button>{removeBtn}</div>
         </>
       )}
     </>
@@ -168,7 +185,7 @@ export function AlertPanel({ lang, item }) {
       {failed && <p role="alert" style={e.error}>{T('actionFailed')}</p>}
       <div style={e.btnRow}>
         {item.alertKind === 'crescimento' && item.sourceId && <button type="button" style={e.btn} onClick={() => openGroup(item.sourceId)}>{T('seeGroup')}</button>}
-        <button type="button" style={{ ...e.btn, ...e.btnSoft }} disabled={busy} onClick={() => decide('resolved')}>{T('markDone')}</button>
+        {!item.resolved && <button type="button" style={{ ...e.btn, ...e.btnSoft }} disabled={busy} onClick={() => decide('resolved')}>{T('markDone')}</button>}
       </div>
     </>
   )
