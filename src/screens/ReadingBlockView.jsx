@@ -2,7 +2,11 @@ import { Fragment, useState, useEffect, useLayoutEffect, useRef, useMemo, useCal
 import { createPortal } from 'react-dom'
 import { BOOK_INFO } from '../data/bookInfo'
 import { BOOK_INFO_EN } from '../data/bookInfo.en'
-import { getNotes, saveNote, updateNote, noteKeyFor, noteTextOf, notesForPassage } from '../notes/notesStore'
+import { noteKeyFor, noteTextOf, notesForPassage } from '../notes/notesStore'
+import { keepNote, sendNote, loadNotesWithPending, pendingEntry } from '../notes/notasPendentesStore'
+import { useGravaNota, useTextoDaNota } from '../notes/useGravaNota'
+import { withTimeout } from '../audio/playbackWatch'
+import FolhaDeAviso from '../components/FolhaDeAviso'
 import { getHighlights, saveHighlight, updateHighlightText, hideHighlight } from '../highlights/highlightsStore'
 import { getMessages, sendMessage, getDailyLimitStatus } from '../aiChat/aiChatStore'
 import { formatVerseRanges } from '../utils/verseRanges'
@@ -751,9 +755,14 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     setNotesMap(null)
     if (!authUser?.email) return undefined
     let alive = true
-    getNotes(authUser.email)
+    loadNotesWithPending()
       .then(map => { if (alive) setNotesMap(map) })
-      .catch(err => { console.error('Failed to load notes', err); if (alive) setNotesMap(false) })
+      .catch(err => {
+        console.error('Failed to load notes', err)
+        // Sem conexão, a nota que ficou só no aparelho continua à vista.
+        const kept = pendingEntry(heroNoteKey)
+        if (alive) setNotesMap(kept ? { [heroNoteKey]: kept } : false)
+      })
     return () => { alive = false }
   }, [heroNoteKey, authUser?.email, notesAttempt])
   const passageNotes = notesMap && heroSession.type !== 'reflection' ? notesForPassage(notesMap, heroSession, initialNoteKey) : []
@@ -772,11 +781,10 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notesMap])
 
-  function handleSaveNote(key, text) {
+  // O painel de notas grava sozinho (NoteEditor); ao fechar, a lista daqui
+  // fica com o texto novo.
+  function handleNoteClosed(key, text) {
     setNotesMap(prev => ({ ...(prev || {}), [key]: { ...(typeof prev?.[key] === 'object' ? prev[key] : null), text } }))
-    saveNote(authUser?.email, key, text).catch(err => {
-      console.error('Failed to persist note', err)
-    })
   }
 
   // Marcações de trechos específicos (versículo a versículo, ver
@@ -793,8 +801,16 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     })
   }, [authUser?.email])
 
-  // Otimista igual handleSaveNote acima: atualiza o estado local na hora,
-  // persiste em segundo plano. sessionMode ('session'|'browse') é o que
+  // Otimista: aparece na hora e grava em segundo plano; se não gravou, volta
+  // ao que era antes e avisa — uma marca que some ao reabrir o app é pior do
+  // que uma que não entrou. `before`: a marcação como estava (null = nova).
+  const [markFailed, setMarkFailed] = useState(false)
+  function undoHighlight(id, before) {
+    setHighlights(prev => (before ? prev.map(h => (h.id === id ? before : h)) : prev.filter(h => h.id !== id)))
+    if (!before) setHighlightEditingId(cur => (cur === id ? null : cur))
+    setMarkFailed(true)
+  }
+  // sessionMode ('session'|'browse') é o que
   // decide se esse highlight aparece na Reflexão do dia (ver
   // ReflectionScreen.jsx) — só os feitos durante uma sessão guiada contam.
   // Uma marcação nasce sem etiqueta nem grupo; a nota, as etiquetas e
@@ -813,6 +829,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     setHighlights(prev => [...prev, highlight])
     saveHighlight(authUser?.email, highlight).catch(err => {
       console.error('Failed to persist highlight', err)
+      undoHighlight(highlight.id, null)
     })
     return highlight.id
   }
@@ -820,9 +837,11 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // Troca a cor de uma marcação (o texto, as etiquetas e os grupos ficam
   // como estão).
   function handleUpdateHighlightText(id, text, color) {
+    const before = highlights.find(h => h.id === id)
     setHighlights(prev => prev.map(h => h.id === id ? { ...h, text, color: color ?? h.color } : h))
     updateHighlightText(authUser?.email, id, text, color).catch(err => {
       console.error('Failed to update highlight', err)
+      if (before) undoHighlight(id, before)
     })
   }
 
@@ -830,9 +849,11 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // hideHighlight). Local, marca `hidden` sem tirar do array, pra todo
   // filtro `!h.hidden` (highlightForVerse) parar de mostrar na hora.
   function handleHideHighlight(id) {
+    const before = highlights.find(h => h.id === id)
     setHighlights(prev => prev.map(h => h.id === id ? { ...h, hidden: true } : h))
     hideHighlight(authUser?.email, id).catch(err => {
       console.error('Failed to hide highlight', err)
+      if (before) undoHighlight(id, before)
     })
   }
 
@@ -1125,16 +1146,19 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     }
   }
 
-  // "Salvar na nota" (10b) — soma a resposta à anotação do CAPÍTULO (não
-  // substitui o que a pessoa já tinha escrito, como handleSaveNote faria
-  // sozinho). heroNoteKey aqui é sempre o da sessão em foco — correto
+  // "Salvar na nota" (10b) — soma a resposta à anotação do CAPÍTULO, sem
+  // mexer no que a pessoa já tinha escrito. Devolve 'saved', 'kept' (só no
+  // aparelho, vai depois) ou 'error', para o botão não dizer "Salvo" à toa.
+  // heroNoteKey aqui é sempre o da sessão em foco — correto
   // porque a folha de resposta só existe enquanto essa mesma sessão está
   // aberta (nunca sobrevive a uma troca de capítulo).
   function saveAnswerToNote(question, replyText) {
     const addition = `${question}\n${replyText}`
-    updateNote(authUser?.email, heroNoteKey, saved => (saved.trim() ? `${saved}\n\n${addition}` : addition))
-      .then(map => setNotesMap(prev => ({ ...(prev || map), [heroNoteKey]: map[heroNoteKey] })))
-      .catch(err => { console.error('Failed to persist note', err) })
+    const id = `resposta-${Date.now()}`
+    const kept = keepNote(heroNoteKey, { visit: id, at: id, kind: 'text', known: [], text: addition })
+    return withTimeout(sendNote(heroNoteKey), 8000)
+      .then(entry => { if (entry) setNotesMap(prev => (prev ? { ...prev, [heroNoteKey]: entry } : prev)); return 'saved' })
+      .catch(err => { console.error('Failed to persist note', err); return kept ? 'kept' : 'error' })
   }
 
   // Tocar direto numa cor, na etapa de escolha (sem escrever nada) — grifa
@@ -1538,6 +1562,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
 
   return (
     <>
+    {markFailed && <FolhaDeAviso lang={lang} title={t('reading.markFailedTitle', undefined, lang)} text={t('reading.markFailedText', undefined, lang)} onClose={() => setMarkFailed(false)} />}
     {/* Portal pro <body> — não pro fluxo normal: .app-content-inner ganha
         zoom quando "texto grande" está ligado (ver html.large-text em
         index.css), e "zoom" cria um novo bloco de containment pra
@@ -1710,7 +1735,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             ] : []),
             // No fim do livro as anotações são as respostas da própria página
             // (RecapDoLivro) — este painel gravaria por cima delas.
-            ...(hasPremium && heroSession.type !== 'reflection' ? [{ key: 'notas', icon: 'StickyNote', label: t('reading.toolsNotesTitle', undefined, lang), sub: t(hasPassageNote ? 'reading.toolsNotesSubHas' : 'reading.toolsNotesSubEmpty', undefined, lang), node: <NotesPanel notes={passageNotes} status={notesMap ? 'ready' : notesMap === false ? 'error' : 'loading'} bookName={heroBookDisplayName} onSave={handleSaveNote} onRetry={() => setNotesAttempt(n => n + 1)} lang={lang} /> }] : []),
+            ...(hasPremium && heroSession.type !== 'reflection' ? [{ key: 'notas', icon: 'StickyNote', label: t('reading.toolsNotesTitle', undefined, lang), sub: t(hasPassageNote ? 'reading.toolsNotesSubHas' : 'reading.toolsNotesSubEmpty', undefined, lang), node: <NotesPanel notes={passageNotes} status={notesMap ? 'ready' : notesMap === false ? 'error' : 'loading'} bookName={heroBookDisplayName} onClosed={handleNoteClosed} onRetry={() => setNotesAttempt(n => n + 1)} lang={lang} /> }] : []),
             ...(heroBooks.length > 0 ? [
               { key: 'curiosidades', icon: 'Lightbulb', label: t('reading.tagTrivia', undefined, lang), sub: t('reading.toolsTriviaSub', { n: heroBooks[0].info.curiosities.length }, lang), node: <InfoPanel type="curiosidades" books={heroBooks} chStart={heroSession.chStart} chEnd={heroSession.chEnd} lang={lang} /> },
             ] : []),
@@ -1991,9 +2016,8 @@ function VersePerguntarScreen({
   const LA = (k, vars) => t(`aiPassage.${k}`, vars, lang)
   const [question, setQuestion] = useState('')
   const [suggestions, setSuggestions] = useState(null)
-  const [savedNote, setSavedNote] = useState(false)
+  const [savedNote, setSavedNote] = useState(null) // null | 'saving' | 'saved' | 'kept' | 'error'
   const [doctrineTextsOpen, setDoctrineTextsOpen] = useState(false)
-  const [doctrineNoted, setDoctrineNoted] = useState(false)
   const [reported, setReported] = useState(false)
   const [quoteText, setQuoteText] = useState('')
 
@@ -2035,7 +2059,16 @@ function VersePerguntarScreen({
   // (ex: depois de "Perguntar outra coisa") — mesmo motivo de sempre: sem
   // isso, "Salvo!"/"Reportada" de uma resposta antiga ficaria colado na
   // próxima.
-  useEffect(() => { setSavedNote(false); setDoctrineTextsOpen(false); setDoctrineNoted(false); setReported(false) }, [state])
+  useEffect(() => { setSavedNote(null); setDoctrineTextsOpen(false); setReported(false) }, [state])
+  const stateRef = useRef(state)
+  stateRef.current = state
+  async function keepInNote(text) {
+    if (savedNote && savedNote !== 'error') return
+    setSavedNote('saving')
+    const result = await onSaveNote(state.question, text)
+    // Já é outra resposta na tela: o aviso não é dela.
+    if (stateRef.current === state) setSavedNote(result)
+  }
 
   function submitQuestion(q) {
     const clean = q.trim()
@@ -2048,8 +2081,7 @@ function VersePerguntarScreen({
   }
   function handleSaveNote() {
     if (state?.status !== 'ready') return
-    onSaveNote(state.question, state.answer.reply)
-    setSavedNote(true)
+    keepInNote(state.answer.reply)
   }
   function handleCopyAnswer() {
     if (state?.status !== 'ready') return
@@ -2065,9 +2097,8 @@ function VersePerguntarScreen({
     }).catch(err => console.error('Failed to report AI answer', err))
   }
   function handleNoteToAsk() {
-    if (state?.status !== 'ready' || doctrineNoted) return
-    onSaveNote(state.question, `${LA('doctrineNotePrefix')} ${state.question}`)
-    setDoctrineNoted(true)
+    if (state?.status !== 'ready') return
+    keepInNote(`${LA('doctrineNotePrefix')} ${state.question}`)
   }
 
   const isRisk = state?.status === 'ready' && state.answer.outcome === 'risk'
@@ -2146,7 +2177,7 @@ function VersePerguntarScreen({
                 {isDoctrine && !doctrineTextsOpen && (
                   <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                     <button type="button" style={askStyles.chipAccent} onClick={() => setDoctrineTextsOpen(true)}>{LA('seeTexts')}</button>
-                    <button type="button" style={askStyles.chipGhost} onClick={handleNoteToAsk} disabled={doctrineNoted}>{doctrineNoted ? LA('noteToAskDone') : LA('noteToAsk')}</button>
+                    <button type="button" style={askStyles.chipGhost} onClick={handleNoteToAsk} disabled={!!savedNote && savedNote !== 'error'}>{savedNote === 'saved' ? LA('noteToAskDone') : savedNote === 'saving' ? t('salvarTx.saving', undefined, lang) : LA('noteToAsk')}</button>
                   </div>
                 )}
 
@@ -2179,15 +2210,16 @@ function VersePerguntarScreen({
 
               {isAnswer && (
                 <div style={{ display: 'flex', gap: 10 }}>
-                  <button type="button" style={askStyles.saveLibraryBtn} onClick={handleSaveNote} disabled={savedNote || reported}>
+                  <button type="button" style={askStyles.saveLibraryBtn} onClick={handleSaveNote} disabled={(savedNote && savedNote !== 'error') || reported}>
                     <AppIcon name="Bookmark" size={15} strokeWidth={1.9} color="var(--bento-ink)" />
-                    <span>{savedNote ? L('savedToLibrary') : L('saveToLibrary')}</span>
+                    <span>{savedNote === 'saved' ? L('savedToLibrary') : savedNote === 'saving' ? t('salvarTx.saving', undefined, lang) : L('saveToLibrary')}</span>
                   </button>
                   <button type="button" style={askStyles.copyIconBtn} onClick={handleCopyAnswer} aria-label={L('verseCopy')}>
                     <AppIcon name="Copy" size={16} strokeWidth={1.9} color="var(--bento-ink)" />
                   </button>
                 </div>
               )}
+              {(savedNote === 'kept' || savedNote === 'error') && <p style={askStyles.disclaimerText} role="status">{t(`salvarTx.${savedNote}`, undefined, lang)}</p>}
               {isAnswer && !reported && (
                 <button type="button" style={askStyles.reportBtn} onClick={handleReport}>{LA('reportAnswer')}</button>
               )}
@@ -3186,7 +3218,7 @@ function AiChatPanel({ session, lang }) {
 
 // As notas do texto aberto: a do capítulo e, se houver, as de um trecho que
 // passa por ele (cada uma com o nome do trecho e o seu Salvar).
-function NotesPanel({ notes, status, bookName, onSave, onRetry, lang }) {
+function NotesPanel({ notes, status, bookName, onClosed, onRetry, lang }) {
   if (status !== 'ready') {
     return (
       <div style={styles.panel}>
@@ -3197,33 +3229,24 @@ function NotesPanel({ notes, status, bookName, onSave, onRetry, lang }) {
   }
   return notes.map(note => (
     <NoteEditor
-      key={note.key} value={note.text} onSave={text => onSave(note.key, text)} lang={lang}
+      key={note.key} noteKey={note.key} value={note.text} onClosed={onClosed} lang={lang}
       label={notes.length > 1 ? `${bookName} ${note.chStart}${note.chEnd !== note.chStart ? `–${note.chEnd}` : ''}` : t('reading.notesLabel', undefined, lang)}
     />
   ))
 }
 
-function NoteEditor({ value, onSave, label, lang }) {
-  const [text, setText] = useState(value)
-  const [justSaved, setJustSaved] = useState(false)
-
-  useEffect(() => { setText(value) }, [value])
-
-  // Fechar a folha (ou voltar pra grade de Ferramentas) desmonta o painel —
-  // o texto digitado e não salvo sumia sem aviso. Grava sozinho ao sair,
-  // como a nota de versículo já faz.
-  const latestRef = useRef({ text, value, onSave })
-  latestRef.current = { text, value, onSave }
+// Grava sozinha enquanto a pessoa escreve (useGravaNota.js): fechar a folha
+// ou o app no meio não perde nada. "Salvo" só com a conta confirmando.
+function NoteEditor({ noteKey, value, onClosed, label, lang }) {
+  const grava = useGravaNota()
+  const note = useTextoDaNota(grava, noteKey)
+  useEffect(() => { note.loaded(value) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const latestRef = useRef(null)
+  latestRef.current = { text: note.text, onClosed }
   useEffect(() => () => {
-    const latest = latestRef.current
-    if (latest.text !== latest.value) latest.onSave(latest.text)
-  }, [])
-
-  function handleSave() {
-    onSave(text)
-    setJustSaved(true)
-    setTimeout(() => setJustSaved(false), 1500)
-  }
+    if (note.touchedRef.current) latestRef.current.onClosed(noteKey, latestRef.current.text)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const status = grava.state
 
   return (
     <div style={styles.panel}>
@@ -3231,13 +3254,14 @@ function NoteEditor({ value, onSave, label, lang }) {
       <textarea
         style={styles.notesTextarea}
         aria-label={label}
-        value={text}
-        onChange={e => setText(e.target.value)}
+        value={note.text}
+        onChange={e => note.write(e.target.value)}
         placeholder={t('reading.notesPlaceholder', undefined, lang)}
         rows={4}
       />
-      <button style={styles.notesSaveBtn} onClick={handleSave}>
-        {justSaved ? t('reading.savedNote', undefined, lang) : t('reading.saveNote', undefined, lang)}
+      {(status === 'kept' || status === 'error') && <p style={styles.notesKept} role="status">{t(`salvarTx.${status}`, undefined, lang)}</p>}
+      <button style={styles.notesSaveBtn} onClick={() => grava.flush({ show: true })} disabled={status === 'saving'}>
+        {status === 'saved' || status === 'saving' ? t(`salvarTx.${status}`, undefined, lang) : t('reading.saveNote', undefined, lang)}
       </button>
     </div>
   )
@@ -3329,6 +3353,7 @@ const styles = {
   toolsExtraBtnDiamondWrap: { display: 'flex', flexShrink: 0 },
   toolsExtraBtnDiamond: { width: 11, height: 11, background: 'var(--bento-accent)', transform: 'rotate(45deg)', borderRadius: 2 },
   panel:       { background: 'var(--bento-card)', borderRadius: 20, padding: 16 },
+  notesKept: { fontFamily: 'var(--font-bento)', fontSize: 12, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-t2)', margin: '8px 0 0' },
   panelBookLabel:{ fontFamily: 'var(--font-bento)', fontSize: 9.5, fontWeight: 800, color: 'var(--bento-accent)', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 },
   panelText:   { fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 500, color: 'var(--bento-t2)', lineHeight: 1.55 },
   contextSections:    { marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--bento-line)', display: 'flex', flexDirection: 'column', gap: 11 },

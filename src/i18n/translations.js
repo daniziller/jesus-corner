@@ -61,6 +61,16 @@ export const STRINGS = {
       howTitle: "Como funciona",
       how: "Cada capítulo lido vale 10 pontos, cada minuto com Deus vale 1 (até 60 por dia), cada pedido de oração vale 5 e cada dia do plano vale 20. Os desafios de cada parada dão pontos extras. Os pontos contam a partir do dia em que você entrou na trilha.",
     },
+    // O que a pessoa escreve se grava sozinho (notes/useGravaNota.js).
+    salvarTx: {
+      saving: 'Salvando…',
+      saved: 'Salvo',
+      kept: 'Guardado neste aparelho. Vai para a sua conta quando a conexão voltar.',
+      error: 'Ainda não foi salvo. Deixe o app aberto: vamos tentar de novo.',
+      logoutTitle: 'Há um texto que ainda não foi enviado',
+      logoutText: 'O que você escreveu está guardado só neste aparelho. Se você sair agora, ele se perde. Conecte-se à internet e espere um pouco antes de sair.',
+      logoutConfirm: 'Sair mesmo assim',
+    },
     // A recapitulação do fim de um livro (biblia/bookRecapMath.js,
     // components/biblia/RecapDoLivro.jsx).
     bookRecap: {
@@ -81,7 +91,6 @@ export const STRINGS = {
       questionsLabel: 'Para refletir', questionsSub: 'Escreva com calma. Suas respostas ficam guardadas aqui e na Biblioteca.', questionsSubFree: 'Escreva com calma. Suas respostas ficam guardadas aqui.',
       questionAria: 'Pergunta {n} de {total}: {q}', answerPlaceholder: 'Sua resposta…',
       freeLabel: 'Mais alguma coisa sobre {book}?', freePlaceholder: 'O que este livro deixou em você…',
-      saving: 'Salvando…', saved: 'Salvo', saveError: 'Ainda não deu para salvar. Tentando de novo…',
       loading: 'Carregando suas anotações…', loadError: 'Não deu para carregar suas anotações agora.', retry: 'Tentar de novo',
     },
     conquistasTx: {
@@ -1301,7 +1310,8 @@ export const STRINGS = {
       notesLabel: 'Suas anotações',
       notesPlaceholder: 'Escreva o que Deus falou com você nessa leitura...',
       saveNote: 'Salvar anotação',
-      savedNote: 'Salvo',
+      markFailedTitle: 'A marcação não foi salva',
+      markFailedText: 'Não conseguimos falar com a sua conta agora, então o versículo voltou a ficar como estava. Confira a conexão e tente de novo.',
       notesLoadError: 'Não deu para carregar suas anotações agora.',
       notesRetry: 'Tentar de novo',
       // 39e — folha do versículo selecionado (turno 39, Bloco 3). As
@@ -3570,7 +3580,6 @@ export const STRINGS = {
       pinConfirmYes: 'Trocar',
       pinConfirmNo: 'Manter a atual',
       saveAnswersBtn: 'Salvar',
-      savedAnswersBtn: 'Salvo',
       finishDayBtn: 'Terminar o dia',
       // 37b — livre, mesma casca do relógio livre de Oração (36c).
       freeChapterToday: '{chapter} · hoje',
@@ -5198,6 +5207,15 @@ export const STRINGS = {
       howTitle: "How it works",
       how: "Each chapter read is worth 10 points, each minute with God 1 (up to 60 a day), each prayer request 5 and each plan day 20. Each stop's challenges give extra points. Points count from the day you joined the trail.",
     },
+    salvarTx: {
+      saving: 'Saving…',
+      saved: 'Saved',
+      kept: 'Kept on this device. It will go to your account when the connection is back.',
+      error: 'Not saved yet. Keep the app open: we will try again.',
+      logoutTitle: 'Some of your writing has not been sent yet',
+      logoutText: 'What you wrote is only on this device. If you log out now, it will be lost. Connect to the internet and wait a moment before logging out.',
+      logoutConfirm: 'Log out anyway',
+    },
     bookRecap: {
       mergedTitle: 'One reflection today',
       mergedText: "You've reached the end of {book}. So your daily reflection and the book reflection become one: this one. When you finish here, both are done.",
@@ -5216,7 +5234,6 @@ export const STRINGS = {
       questionsLabel: 'To reflect on', questionsSub: 'Take your time. Your answers are kept here and in your Library.', questionsSubFree: 'Take your time. Your answers are kept here.',
       questionAria: 'Question {n} of {total}: {q}', answerPlaceholder: 'Your answer…',
       freeLabel: 'Anything else about {book}?', freePlaceholder: 'What this book left in you…',
-      saving: 'Saving…', saved: 'Saved', saveError: 'Not saved yet. Trying again…',
       loading: 'Loading your notes…', loadError: "Couldn't load your notes right now.", retry: 'Try again',
     },
     conquistasTx: {
@@ -6444,7 +6461,8 @@ export const STRINGS = {
       notesLabel: 'Your notes',
       notesPlaceholder: 'Write what God spoke to you in this reading...',
       saveNote: 'Save note',
-      savedNote: 'Saved',
+      markFailedTitle: 'The highlight was not saved',
+      markFailedText: 'We could not reach your account right now, so the verse is back to how it was. Check your connection and try again.',
       notesLoadError: "Couldn't load your notes right now.",
       notesRetry: 'Try again',
       verseMarkLabel: 'HIGHLIGHT TEXT',
@@ -8472,7 +8490,6 @@ export const STRINGS = {
       pinConfirmYes: 'Update',
       pinConfirmNo: 'Keep current',
       saveAnswersBtn: 'Save',
-      savedAnswersBtn: 'Saved',
       finishDayBtn: 'Finish the day',
       freeChapterToday: '{chapter} · today',
       todayOnly: 'Today',

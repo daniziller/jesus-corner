@@ -187,6 +187,8 @@ import { getWeeklySummaries, markWeeklySummarySeen } from './recap/weeklySummary
 import { renderRecapImage, shareRecapImage } from './recap/recapImage'
 import { getHighlights } from './highlights/highlightsStore'
 import { saveNote, getNotes } from './notes/notesStore'
+import { setNotesOwner, sendAllNotes, hasPendingNotes, leavePendingNotes, forgetPendingNotes } from './notes/notasPendentesStore'
+import { useConfirmacao } from './components/FolhaDeConfirmacao'
 import { getLastReadPosition, setLastReadPosition } from './reading/lastReadPositionStore'
 import { PLANS } from './data/bibleBlocks'
 import { getAppLanguage, setAppLanguage } from './i18n/appLanguageStore'
@@ -981,6 +983,20 @@ export default function App() {
     recoverLocalDraft().then(data => recoverLocalNote(undefined, data).then(after => { if (data.recovered || after.recoveredNote) setNotesRefreshKey(k => k + 1) }))
       .catch(err => console.error('Failed to recover note draft', err))
   }, [authUser?.email])
+  // O que a pessoa escreveu e a conta ainda não confirmou (Reflexão, fim do
+  // livro, notas da leitura) vai ao abrir o app, quando a internet volta e
+  // quando o app volta para a frente (ver notes/notasPendentesStore.js).
+  setNotesOwner(authUser?.id ?? null)
+  useEffect(() => {
+    const send = () => {
+      if (document.visibilityState === 'hidden' || !hasPendingNotes()) return
+      sendAllNotes().then(sent => { if (sent) { setNotesRefreshKey(k => k + 1); setApplicationRefreshVersion(v => v + 1) } })
+    }
+    send()
+    window.addEventListener('online', send)
+    document.addEventListener('visibilitychange', send)
+    return () => { window.removeEventListener('online', send); document.removeEventListener('visibilitychange', send) }
+  }, [authUser?.id])
   // Oração e Reflexão têm cronômetro rodando de verdade (setInterval, wake
   // lock) — se a tela desmontasse ao trocar de aba, como as outras, o
   // cronômetro perderia todo o progresso (useState/useRef voltam do zero ao
@@ -3744,15 +3760,30 @@ export default function App() {
     clearPendingReminder()
     clearTutorial()
     setTutorialState(readTutorial())
+    // O texto que faltava enviar sai do aparelho; vai uma última tentativa.
+    const leavingId = authUser?.id ?? null
+    const leavingNotes = leavePendingNotes(leavingId)
     // logout() fica registrado em authStore até terminar: entrar com outra
     // conta nesses segundos espera por ele (ver waitForPendingLogout).
     logout(() => Promise.race([
-      unsubscribeFromPush(),
+      Promise.all([unsubscribeFromPush(), leavingNotes]),
       new Promise(resolve => setTimeout(resolve, 3000)),
     ]))
       .catch(err => console.error('Failed to logout', err))
-      .finally(() => resetSessionGuard())
+      .finally(() => { resetSessionGuard(); forgetPendingNotes(leavingId) })
     resetSessionState()
+  }
+
+  // O botão "Sair": se há texto que ainda não chegou à conta, tenta enviar
+  // e, sem conseguir, avisa antes — a cópia do aparelho sai junto.
+  const [askBeforeLogout, logoutSheet] = useConfirmacao()
+  async function requestLogout() {
+    const leavingId = authUser?.id ?? null
+    if (leavingId && hasPendingNotes(leavingId)) {
+      await Promise.race([sendAllNotes(leavingId), new Promise(resolve => setTimeout(resolve, 3000))])
+      if (hasPendingNotes(leavingId) && !(await askBeforeLogout({ title: t('salvarTx.logoutTitle'), text: t('salvarTx.logoutText'), confirmLabel: t('salvarTx.logoutConfirm') }))) return
+    }
+    handleLogout()
   }
 
   resetSessionStateRef.current = resetSessionState
@@ -5499,7 +5530,7 @@ export default function App() {
     upgrade: <UpgradeScreen session={session} subscription={subscription} onSubscriptionRefreshed={refreshSubscription} onBack={goBack} />,
     // Só alcançada pelo Sidebar (telas ≥768px) — no app (<768px) o avatar
     // abre a folha ProfileSheet (renderizada fora deste mapa, ver abaixo).
-    profile: <ProfileScreen  session={session} authUser={authUser} subscription={subscription} isAdmin={isAdmin} isCampaignViewer={isCampaignViewer} onNavigate={navigateTo} onLogout={handleLogout} onResetProgress={handleResetProgress} onChangeLanguage={changeLanguage} onChangeReadingOrder={selectReadingOrder} onProfileUpdated={handleProfileUpdated} completedSet={completedSet} gamification={gamification} onToggleTrailVisibility={toggleTrailVisibility} />,
+    profile: <ProfileScreen  session={session} authUser={authUser} subscription={subscription} isAdmin={isAdmin} isCampaignViewer={isCampaignViewer} onNavigate={navigateTo} onLogout={requestLogout} onDeleted={handleLogout} onResetProgress={handleResetProgress} onChangeLanguage={changeLanguage} onChangeReadingOrder={selectReadingOrder} onProfileUpdated={handleProfileUpdated} completedSet={completedSet} gamification={gamification} onToggleTrailVisibility={toggleTrailVisibility} />,
     // Bento 19b — Idioma e versão da Bíblia, alcançada pela folha do Perfil.
     language: <LanguageSettingsScreen session={session} authUser={authUser} onBack={goBack} onChangeLanguage={changeLanguage} />,
     // 19a, "Aparência e texto" — só o tamanho do texto é um seletor de
@@ -5545,7 +5576,7 @@ export default function App() {
     // Chave só existe pra quem é admin — evita montar (e disparar as
     // buscas de) AdminScreen pra qualquer conta comum.
     ...(isAdmin ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin}><Suspense fallback={null}><AdminScreen session={session} onExitAdmin={exitAdmin} /></Suspense></AdminMfaGate> } : {}),
-    ...(isCampaignViewer ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin} variant="campaigns"><Suspense fallback={null}><CampaignsPanelScreen session={session} onOpenApp={exitAdmin} onLogout={handleLogout} /></Suspense></AdminMfaGate> } : {}),
+    ...(isCampaignViewer ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin} variant="campaigns"><Suspense fallback={null}><CampaignsPanelScreen session={session} onOpenApp={exitAdmin} onLogout={requestLogout} /></Suspense></AdminMfaGate> } : {}),
     // Notas e Estudos são Premium — pra assinante ficam montadas persistentes
     // (display:contents, mais abaixo); pra grátis caem aqui.
     ...(hasPremium ? {} : {
@@ -5718,6 +5749,7 @@ export default function App() {
         />
       )}
 
+      {logoutSheet}
       {groupReadingEndedNotice && (
         <FolhaDeAviso
           lang={session.lang}
@@ -5764,7 +5796,8 @@ export default function App() {
         fontSizePt={fontSizePt}
         onNavigate={navigateTo}
         onClose={() => setProfileOpen(false)}
-        onLogout={handleLogout}
+        onLogout={requestLogout}
+        onDeleted={handleLogout}
         onResetProgress={handleResetProgress}
         onChangeReadingOrder={selectReadingOrder}
         onProfileUpdated={handleProfileUpdated}

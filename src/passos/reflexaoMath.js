@@ -127,7 +127,7 @@ export function mergeDayNote(saved, written, entries) {
 
 // Onde um bloco inteiro ("pergunta\nresposta") está no texto; o último, se
 // houver mais de um. Um pedaço no meio de outra resposta não conta.
-function blockIndex(text, block) {
+export function blockIndex(text, block) {
   let at = text.lastIndexOf(block)
   while (at >= 0) {
     const end = at + block.length
@@ -137,15 +137,4 @@ function blockIndex(text, block) {
     at = at > 0 ? text.lastIndexOf(block, at - 1) : -1
   }
   return -1
-}
-
-// A folha livre do dia ao gravar. `known`: o que estava guardado quando a
-// folha abriu (null = ainda não chegou). Se a nota guardada é outra — chegou
-// depois, ou mudou em outro lugar —, o texto novo vai embaixo dela.
-export function mergeFreeNote(saved, known, text) {
-  const current = String(saved ?? '')
-  const written = String(text ?? '')
-  if (written === known) return current
-  if (known === current || !current.trim() || written.includes(current)) return written
-  return written.trim() ? `${current.trimEnd()}\n\n${written}` : current
 }
