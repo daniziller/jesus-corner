@@ -86,7 +86,7 @@ import { LOGIN_LINK } from './auth/loginLink'
 import { getCompletedSet, markKeysDone, markKeysUndone } from './progress/progressStore'
 import { restartReading } from './reading/reiniciarStore'
 import { markChaptersManually, unmarkChaptersManually } from './bible/manualChapterMarks'
-import { logChaptersRead } from './bible/chapterReadLog'
+import { logChaptersRead, getAllChapterReadRows } from './bible/chapterReadLog'
 import { deriveProgress, pickActiveBlock, computeOverallStats, computeGamificationStats, sessionKeys, computeCompletedBooks, computeBookChapterCounts, bookNameFor } from './utils/progress'
 import { isAtLeast } from './utils/age'
 import { getPrayerStats } from './prayer/prayerStatsStore'
@@ -180,8 +180,10 @@ import { STEP_KEYS as PLAN_STEP_KEYS } from './routine/stepDaysMath'
 import { evaluateGamification, markAchievementsSeen } from './gamification/evaluate'
 import { ensureJourneyStarted, markLevelCelebrated, setShowToFriends } from './gamification/trilhaStore'
 import { getGamificationRow } from './gamification/achievementsStore'
-import MonthRecapScreen, { monthLabel, recapSummary } from './screens/MonthRecapScreen'
+import MonthRecapScreen, { monthLabel } from './screens/MonthRecapScreen'
 import { ensureSnapshotAndGetDueRecap, markRecapShown } from './recap/monthlyRecapStore'
+import { recapSummary, recapTiles } from './recap/monthlyRecapMath'
+import { getAllSessions } from './metrics/sessionDurationStore'
 import WeeklySummaryNumbersScreen from './screens/WeeklySummaryNumbersScreen'
 import WeeklySummaryTextScreen from './screens/WeeklySummaryTextScreen'
 import WeeklySummaryPrayerGroupScreen from './screens/WeeklySummaryPrayerGroupScreen'
@@ -1748,12 +1750,17 @@ export default function App() {
     recapCheckedFor.current = authUser.email ?? 'guest'
     let cancelled = false
     ;(async () => {
-      const [seconds, hl, notes] = await Promise.all([getReadingSeconds().catch(() => 0), getHighlights(authUser.email).catch(() => []), getNotes(authUser.email).catch(() => ({}))])
+      const [seconds, hl, notes, chapterReadRows, sessionRows] = await Promise.all([
+        getReadingSeconds().catch(() => 0), getHighlights(authUser.email).catch(() => []), getNotes(authUser.email).catch(() => ({})),
+        getAllChapterReadRows().catch(() => null), getAllSessions().catch(() => null),
+      ])
       const recap = await ensureSnapshotAndGetDueRecap({
         chaptersRead: [...completedSet].filter(k => !k.endsWith(':reflection')).length,
         readingSeconds: seconds,
         // Livro concluído = todos os capítulos lidos (como os selos).
         completedBooks: computeBibleProgress(completedSet).completos,
+        completedKeys: [...completedSet],
+        chapterReadRows, sessionRows,
         highlights: hl,
         notes,
         dailyRoutine,
@@ -5144,19 +5151,13 @@ export default function App() {
     if (!monthRecap) return
     const lang = session.lang
     const L = (k, vars) => t(`recap.${k}`, vars, lang)
-    const tiles = []
-    const h = Math.floor(monthRecap.seconds / 3600), m = Math.floor((monthRecap.seconds % 3600) / 60)
-    if (monthRecap.chapters > 0) tiles.push({ num: String(monthRecap.chapters), label: L('chapters') })
-    if (monthRecap.seconds >= 60) tiles.push(h ? { num: `${h}`, unit: `h${String(m).padStart(2, '0')}`, label: L('reading') } : { num: `${m}`, unit: 'min', label: L('reading') })
-    if (monthRecap.weeksMet > 0) tiles.push({ num: String(monthRecap.weeksMet), unit: `/${monthRecap.weeksTotal}`, label: L('weeks'), accent: true })
-    if (monthRecap.highlights > 0) tiles.push({ num: String(monthRecap.highlights), label: L('highlights') })
-    // Mesma ordem da tela (MonthRecapScreen): faltava na imagem compartilhada.
-    if (monthRecap.applicationsWritten > 0) tiles.push({ num: String(monthRecap.applicationsWritten), label: L(monthRecap.applicationsWritten === 1 ? 'applicationsOne' : 'applications') })
+    // Os mesmos números da tela; na imagem os minutos de "9h05" vão na unidade.
+    const tiles = recapTiles(monthRecap, lang).map(x => ({ num: x.num, unit: x.unit ? `${x.unit}${x.rest ?? ''}` : undefined, label: x.label, accent: x.accent }))
     const tv = monthRecap.topVerse
     const verse = tv && verseText ? { label: L('topVerse'), text: verseText, ref: `${lang === 'en' ? (tv.bookEn || tv.book) : tv.book} ${tv.chapter}:${tv.verse}` } : null
     const month = monthLabel(monthRecap.month, lang)
     const blob = await renderRecapImage({ month, title, tiles, verse, next: nextBookLabel ? L('next', { book: nextBookLabel }) : null }).catch(() => null)
-    const summary = [title, ...tiles.map(x => `${x.num}${x.unit ?? ''} ${x.label}`)].join(' · ')
+    const summary = [title, ...recapSummary(monthRecap, lang, book => book).parts].join(' · ')
     await shareRecapImage(blob, { title: month, text: L('shareText', { month, summary }) })
   }
 

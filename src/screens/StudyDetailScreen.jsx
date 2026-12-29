@@ -26,6 +26,8 @@ import { dateKey } from '../utils/dateKey'
 import { naturalDayListSentence, WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
 import { studyBookName } from '../studies/studyBookName'
 import { dayIsReadable, previousAnswersOf, studyFinished } from '../studies/meusEstudosMath'
+import { storedSynthesis } from '../studies/studyDayMath'
+import FioDasRespostas from '../components/estudo/FioDasRespostas'
 import { useConfirmacao } from '../components/FolhaDeConfirmacao'
 
 const FONT = 'var(--font-bento)'
@@ -48,6 +50,8 @@ export default function StudyDetailScreen({ session, study, stepDays, review = f
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState(false)
   const finished = studyFinished(study)
+  // A síntese guardada quando o estudo terminou (StudyCompleteScreen.jsx).
+  const synthesis = review && finished ? storedSynthesis(study) : null
 
   // "Fazer de novo" pergunta antes; "Continuar o estudo" só volta a ele.
   async function handleStart() {
@@ -130,6 +134,8 @@ export default function StudyDetailScreen({ session, study, stepDays, review = f
             ))}
           </div>
         </div>
+
+        {synthesis && <FioDasRespostas lang={lang} body={synthesis.body} quote={synthesis.highlightQuote} dayIndex={synthesis.highlightDayIndex} />}
 
         {visibleIndices.map(i => {
           const sess = sessions[i]

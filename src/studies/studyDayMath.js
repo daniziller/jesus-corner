@@ -48,6 +48,31 @@ export function studyDayUnderstanding(bookData, chStart, chEnd, lang, { studyFor
   }
 }
 
+// Editar a resposta de um dia já concluído. Quem respondeu depois não pulou
+// mais a pergunta; apagar tudo volta a ser um dia sem resposta.
+export function answerPatch(answer) {
+  const text = String(answer ?? '').trim()
+  return { answer: text || null, skippedQuestion: !text }
+}
+
+// A síntese guardada no estudo ({ body, highlightDayIndex, highlightQuote }),
+// ou null. A frase em destaque é da pessoa: se ela mudou a resposta daquele
+// dia depois, a frase antiga não aparece mais, só o texto.
+export function storedSynthesis(study) {
+  const saved = study?.synthesis
+  if (!saved?.body) return null
+  const quote = saved.highlightQuote && String(study.sessions?.[saved.highlightDayIndex]?.answer ?? '').includes(saved.highlightQuote)
+  return { body: saved.body, highlightDayIndex: quote ? saved.highlightDayIndex : null, highlightQuote: quote ? saved.highlightQuote : null }
+}
+
+// Guarda a síntese no estudo. Se ele recomeçou ("Fazer de novo") enquanto
+// ela era escrita, já é outra volta: a síntese antiga fica de fora.
+export function withSynthesis(study, synthesis, lang, at = new Date().toISOString()) {
+  const sessions = study?.sessions ?? []
+  if (!synthesis?.body || !sessions.length || !sessions.every(s => s.completedAt)) return study
+  return { ...study, synthesis: { ...synthesis, lang, at } }
+}
+
 // A palavra do dia como aparece no cartão: o verbete do NOSSO dicionário
 // (lema, transliteração, sentido, explicação, quantas vezes aparece) e a
 // frase da IA sobre o porquê. Sem o verbete ainda (dicionário carregando),

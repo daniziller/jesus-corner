@@ -8,6 +8,7 @@
 import { dateKey } from '../utils/dateKey.js'
 import { isDayGoalMet } from '../routine/routineStreak.js'
 import { BIBLE_BLOCKS } from '../data/bibleBlocks.js'
+import { shownMinutes } from '../metrics/sessionDurationMath.js'
 
 const BOOK_EN_BY_PT = Object.fromEntries(
   BIBLE_BLOCKS.flatMap(b => b.books.map((name, i) => [name, b.booksEn[i]]))
@@ -62,12 +63,16 @@ export function weekGoalView(summary, weeklyDaysNow) {
   }
 }
 
+// Os passos com tempo na semana, na ordem do dia. O resumo de antes do
+// tempo de estudo entrar na conta não tem `study` e vale 0.
+export const SUMMARY_STEPS = ['prayer', 'reading', 'study', 'reflection']
+
 // "Semana em branco" — nenhuma sessão de nenhum passo, nenhum capítulo
 // marcado, nenhuma nota escrita. Não gera resumo de IA nem entra no
 // histórico (ver send-weekly-digest.js) — item 15 do PROMPT: "semana em
 // branco não gera texto motivacional".
 export function isBlankWeek({ stepSeconds, chaptersCount, notesCount }) {
-  const totalSeconds = (stepSeconds.prayer ?? 0) + (stepSeconds.reading ?? 0) + (stepSeconds.reflection ?? 0)
+  const totalSeconds = SUMMARY_STEPS.reduce((sum, k) => sum + (stepSeconds[k] ?? 0), 0)
   return totalSeconds === 0 && chaptersCount === 0 && notesCount === 0
 }
 
@@ -110,7 +115,7 @@ export function weekRangeLabel(startKey, endKey, lang) {
   return lang === 'en' ? `${startLabel} – ${endLabel}` : `${startLabel} a ${endLabel}`
 }
 
-// Dia (índice 0=segunda..6=domingo) com mais segundos somados nos 3
+// Dia (índice 0=segunda..6=domingo) com mais segundos somados nos
 // passos, dentro da semana — "dia mais longo" de 31a. `dayTotals` é o
 // mapa {data: segundos} que totalsByDay(rows) já devolve.
 export function longestDayOf(dayTotals, monday) {
@@ -135,9 +140,9 @@ export function weekShareCard({ summary, weeklyDays, chaptersLabel, theme, range
   const tiles = []
   const daysMet = summary.daysMet ?? []
   const week = weekGoalView(summary, weeklyDays)
-  if (week.goal) tiles.push({ num: String(week.count), unit: `/${week.goal}`, label: L('daysMetSuffix'), accent: true })
+  if (week.goal) tiles.push({ num: String(week.count), unit: `/${week.goal}`, label: L(week.goal === 1 ? 'daysMetSuffixOne' : 'daysMetSuffix'), accent: true })
   const st = summary.stepSeconds ?? {}
-  const minutes = Math.round(((st.prayer ?? 0) + (st.reading ?? 0) + (st.reflection ?? 0)) / 60)
+  const minutes = shownMinutes(st)
   if (minutes > 0) tiles.push({ num: String(minutes), unit: 'min', label: L('cardWithGod') })
   const n = summary.chapters?.length ?? 0
   if (n > 0) tiles.push({ num: String(n), label: L(n === 1 ? 'chaptersLabelOne' : 'chaptersLabel') })
@@ -153,7 +158,7 @@ export function weekShareCard({ summary, weeklyDays, chaptersLabel, theme, range
     ? { labels: dayLabels, state: daysMet.map((done, i) => (done ? 'done' : week.weeklyDays[i] ? 'missed' : 'off')) }
     : null
   // Minutos de cada passo, para a barra.
-  const steps = ['prayer', 'reading', 'reflection']
+  const steps = SUMMARY_STEPS
     .map(k => ({ label: L(`step_${k}`), minutes: Math.round((st[k] ?? 0) / 60) }))
     .filter(x => x.minutes > 0)
 
