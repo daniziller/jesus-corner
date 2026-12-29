@@ -3,9 +3,12 @@
 import { readFileSync } from 'node:fs'
 import {
   bookFinished, bookReadingDays, bookRecapNotes, bookRecapStats, bookSummary,
-  reflectionAnswersOf, reflectionEntry, splitQa,
+  reflectionAnswersOf, reflectionEntry, splitQa, mergedBookReflection, nextStepAfter,
 } from '../src/biblia/bookRecapMath.js'
 import { stageShare, stageCardLabel, stageClockToggleAria } from '../src/passos/passosMath.js'
+import { stepDescription } from '../src/meuPlano/meuPlanoMath.js'
+import { findPlanSession, planQueue } from '../src/reading/bibleOrderMath.js'
+import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../src/data/bibleBlocks.js'
 import { BOOK_INFO } from '../src/data/bookInfo.js'
 import { STRINGS } from '../src/i18n/translations.js'
 
@@ -74,6 +77,31 @@ check('reabre como foi escrito', reflectionAnswersOf({ text: gravar.text, ...gra
 check('anotação antiga vira o campo livre', reflectionAnswersOf({ text: 'antiga' }, 2), { answers: ['', ''], free: 'antiga' })
 check('nada respondido: texto vazio (a entrada some)', reflectionEntry(perguntas, ['', ' '], '').text, '')
 
+// ── A reflexão do dia e a do livro numa só ──
+const fim = { session: { id: 9, book: 'Rute', type: 'reflection' }, block: { id: 2 } }
+const hoje = { current: fim, planKind: 'fixed', todaysSteps: ['prayer', 'reading', 'reflection'], todayRoutine: { reading: true } }
+check('fim do livro com a reflexão de hoje por fazer: uma só', mergedBookReflection(hoje), { book: 'Rute', blockId: 2, sessionId: 9 })
+check('também quando a leitura de hoje é a própria reflexão do livro', mergedBookReflection({ ...hoje, todayRoutine: {} })?.book, 'Rute')
+check('não junta: já refletiu, passo desligado hoje, outro plano, sem plano, no meio do livro', [
+  mergedBookReflection({ ...hoje, todayRoutine: { reflection: true } }), mergedBookReflection({ ...hoje, todaysSteps: ['reading'] }),
+  mergedBookReflection({ ...hoje, planKind: 'theme' }), mergedBookReflection({ ...hoje, hasNoPlan: true }),
+  mergedBookReflection({ ...hoje, current: { session: { id: 8, book: 'Rute', chStart: 3, chEnd: 4 }, block: { id: 2 } } }), mergedBookReflection({ ...hoje, current: undefined }),
+], [null, null, null, null, null, null])
+// No plano de verdade: lidos todos os capítulos de Gênesis, a vez é da reflexão dele.
+const fila = planQueue('fixed', 'canonical', null, {}, 'canonical')
+const genesis = new Set(Array.from({ length: 50 }, (_, i) => `Gênesis:${i + 1}`))
+const comStatus = Object.fromEntries(Object.entries(SESSIONS_BY_PLAN.standard).map(([id, list]) => [id, list.map(s => ({
+  ...s, status: s.book === 'Gênesis' && s.type !== 'reflection' ? 'done' : 'todo',
+}))]))
+const vez = findPlanSession({ blocks: BIBLE_BLOCKS, sessionsByBlock: comStatus, ...fila, completedSet: genesis })
+check('Bíblia toda lida: a última reflexão, já feita, não junta mais', [mergedBookReflection({ ...hoje, current: { ...fim, finished: true } }), mergedBookReflection({ ...hoje, current: { ...fim, session: { ...fim.session, status: 'done' } } })], [null, null])
+check('depois do último capítulo, o plano para na reflexão do livro', mergedBookReflection({ ...hoje, current: vez })?.book, 'Gênesis')
+check('passo seguinte sem repetir a reflexão', [
+  nextStepAfter(['prayer', 'reading', 'study', 'reflection'], { prayer: true }, ['reading', 'reflection']),
+  nextStepAfter(['prayer', 'reading', 'reflection'], { prayer: true }, ['reading', 'reflection']), nextStepAfter(undefined, undefined, ['reading']),
+], ['study', null, null])
+check('Meu Plano avisa que é junto', [stepDescription('reflection', 'now', { bookReflection: 'Rute' }), stepDescription('reflection', 'now', { bookReflection: 'Ruth' }, 'en')], ['junto com a do livro de Rute', 'together with the one for Ruth'])
+
 // ── Relógios da oração ──
 check('começo: partes iguais', stageShare(480, 0, 4), 120)
 check('avançou cedo: o que sobrou se divide', stageShare(480, 60, 3), 140)
@@ -85,6 +113,8 @@ check('o relógio da etapa diz o que o toque faz', [/Toque para pausar/.test(sta
 
 // ── Estrutura ──
 const leitura = ler('src/screens/ReadingBlockView.jsx')
+const app = ler('src/App.jsx')
+check('todo caminho para a Reflexão passa pela junção', [/tab === 'reflection' && !reflectionTimerRunning \? sessionRef\.current\?\.bookReflection/.test(app), app.includes('onFinishBookReflection={finishBookReflection}'), leitura.includes('onFinishBookReflection({ merged: mergedReflection })')], [true, true, true])
 const oracao = ler('src/screens/PrayerScreen.jsx')
 check('a leitura usa a recapitulação', [leitura.includes('<RecapDoLivro'), leitura.includes('ReflectionCard')], [true, false])
 check('o relógio da etapa é o da oração', [oracao.includes('onToggle: toggleClock'), oracao.includes('stageDurations')], [true, false])

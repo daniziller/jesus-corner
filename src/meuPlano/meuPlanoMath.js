@@ -146,7 +146,8 @@ export function doneLine(step, passage, lang = 'pt') {
 // Descrição curta (minúsculas) do passo por vir e do passo de agora.
 // ctx: { prayerMethod: 'acts'|'free', reflectionMethod: 'questions'|'free',
 //        readingPassage: 'Gênesis 41', study: { title, dayN, dayTotal,
-//        reference } | null, studyToday: bool }
+//        reference } | null, studyToday: bool, bookReflection: nome do livro
+//        quando a reflexão de hoje é também a do fim do livro }
 export function stepDescription(key, status, ctx, lang = 'pt') {
   const now = status === 'now'
   if (key === 'prayer') return tx(lang, ctx.prayerMethod === 'free' ? 'free' : 'actsLong')
@@ -158,6 +159,7 @@ export function stepDescription(key, status, ctx, lang = 'pt') {
     return now && s.reference ? `${base} · ${s.reference}` : base
   }
   // reflection
+  if (ctx.bookReflection) return tr(lang, 'bookRecap.planLine', { book: ctx.bookReflection })
   if (ctx.studyToday) return tx(lang, 'reflectionStudy')
   if (ctx.reflectionMethod === 'free') return tx(lang, 'reflectionBlank')
   return tx(lang, now ? 'reflectionQuestionsNow' : 'reflectionQuestions')

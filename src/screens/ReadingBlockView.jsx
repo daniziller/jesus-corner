@@ -52,6 +52,7 @@ import StartPickerSheet from '../components/StartPickerSheet'
 import { orderedPlanSessions } from '../reading/bibleOrderMath'
 import LeituraTopo from '../components/biblia/LeituraTopo'
 import LeituraRodape from '../components/biblia/LeituraRodape'
+import { getReflectionMethod } from '../reflection/reflectionMethodStore'
 import RecapDoLivro from '../components/biblia/RecapDoLivro'
 import RelogioDoPasso from '../components/passos/RelogioDoPasso'
 import { usePlanClockLink } from '../timer/PlanClockContext'
@@ -60,7 +61,7 @@ import { resolveMinutes } from '../meuPlano/meuPlanoMath'
 import { formatClock } from '../timer/formatClock'
 import { passageMinutes, minutesForToday } from '../plan/readingTimes'
 
-export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialTextOpen, initialFocusVerse, onBack, onCelebrateNow, onGoToReflection, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
+export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialTextOpen, initialFocusVerse, onBack, onCelebrateNow, onGoToReflection, onFinishBookReflection, onApplicationChanged, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
   const { lang, hasPremium, hasAI } = session
   // A leitura é sempre de tela cheia (redesign 1b): cabeçalho que some ao
   // rolar, o texto num cartão e o rodapé fixo, sem barra de navegação. É
@@ -148,6 +149,13 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
 
   const heroSession = (selectedPoint && sessions.find(s => s.type !== 'reflection' && s.book === selectedPoint.book && s.chStart <= selectedPoint.chapter && selectedPoint.chapter <= s.chEnd))
     ?? sessions.find(s => s.id === selectedSessionId) ?? autoHeroSession
+
+  // A reflexão do dia e a do livro são uma só hoje (session.bookReflection,
+  // App.jsx). Uma vez juntas, seguem juntas até sair da página: ao concluir,
+  // o plano anda para o próximo livro e a tela ainda fica um instante.
+  const mergedIdRef = useRef(null)
+  if (!freeReading && heroSession?.type === 'reflection' && session.bookReflection?.book === heroSession.book) mergedIdRef.current = heroSession.id
+  const mergedReflection = heroSession?.type === 'reflection' && mergedIdRef.current === heroSession.id
 
   // Leitura livre (mode 'browse'): qual capítulo está aberto — o que a
   // tela do livro (BookChapterScreen.jsx) mandou abrir (initialTextOpen +
@@ -440,10 +448,28 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // Trecho já concluído e lido de novo: não marca nada, mas a releitura
   // conta nos desafios de grupo ativos (C7, ver toggleSession em App.jsx).
   function goToReflectionAfterReading() {
+    if (heroSession.type === 'reflection' && onFinishBookReflection) { finishBookReflection(); return }
     if (heroSession.status !== 'done') onToggleSession(heroSession, true)
     else onToggleSession(heroSession, true, { rereadOnly: true })
     if (onGoToReflection) onGoToReflection(heroSession)
     else onNavigate?.('reflection')
+  }
+
+  // A página do fim do livro JÁ é uma reflexão: concluir não passa por
+  // "Antes de refletir" nem abre outra. Junta com a do dia (`merged`), fecha
+  // as duas; reaberta depois de feita, só volta para onde a pessoa estava.
+  const recapFinishRef = useRef(null)
+  const recapDoneRef = useRef(null)
+  async function finishBookReflection() {
+    if (recapDoneRef.current === heroSession.id) return
+    recapDoneRef.current = heroSession.id
+    // Espera a gravação (no máximo 2 s, offline): "Dia concluído" abre em
+    // seguida e lê a frase de hoje uma vez só.
+    const saved = Promise.resolve(recapFinishRef.current?.()).catch(err => console.error('Failed to save book reflection', err))
+    await Promise.race([saved, new Promise(r => setTimeout(r, 2000))])
+    if (heroSession.status === 'done' && !mergedReflection) { onBack?.(); return }
+    if (heroSession.status !== 'done') onToggleSession(heroSession, true, { keepReading: true })
+    onFinishBookReflection({ merged: mergedReflection })
   }
 
   function finishReadingStep() {
@@ -563,7 +589,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // leitura neste livro" (selo, livro completo, B2).
   const readingBook = (mode === 'browse' ? sessions.find(x => x.id === expandedChapterId) : heroSession)?.book ?? null
   useEffect(() => {
-    if (!readingActive) return
+    if (!readingActive && !mergedReflection) return
     let last = Date.now()
     let pending = 0
     // Cada passo conta no máximo ~10s (o intervalo é de 5s): com o app
@@ -576,8 +602,12 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     }
     const flush = () => {
       if (pending >= 1) {
-        addReadingSeconds(pending).catch(() => {})
-        logSessionSeconds('reading', pending, undefined, readingBook).catch(() => {})
+        // A página do fim do livro, no lugar da reflexão do dia, conta como
+        // tempo de reflexão.
+        if (readingActive) {
+          addReadingSeconds(pending).catch(() => {})
+          logSessionSeconds('reading', pending, undefined, readingBook).catch(() => {})
+        } else logSessionSeconds('reflection', pending).catch(() => {})
         pending = 0
       }
     }
@@ -595,7 +625,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
       tick(); flush()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readingActive, heroSession?.id, expandedChapterId])
+  }, [readingActive, mergedReflection, heroSession?.id, expandedChapterId])
 
   // O chat de IA flutua por CIMA da leitura (portal pro <body>, ver mais
   // abaixo), em estado próprio: abrir ou fechar a IA não mexe no texto.
@@ -1143,8 +1173,11 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const freeCard = freeReading && freeChapterDone && markedChapter === heroSession.chStart
     ? markedCard({ nome: heroSession.book, displayName: heroBookDisplayName, chapter: heroSession.chStart, progress: bibleProgress, lang })
     : null
+  // Com a leitura de hoje já feita, a página do fim do livro é o passo da
+  // Reflexão na barra do dia.
+  const barStep = mergedReflection && session.todayRoutine?.reading ? 'reflection' : 'reading'
   const thread = bookProgress
-    ? readingThread(bookProgress, freeReading ? { free: !freeCard, lang } : { step: stepSubtitle(session.todaysSteps, 'reading', undefined, lang), lang })
+    ? readingThread(bookProgress, freeReading ? { free: !freeCard, lang } : { step: stepSubtitle(session.todaysSteps, barStep, undefined, lang), lang })
     : null
   // Altura do rodapé, medida — vira o respiro de baixo da rolagem (ver o
   // JSX). 90 = a barra dos quadros B3 e S3 (14 + 54 + 22); o cartão de
@@ -1190,8 +1223,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
           clock: showReadingClock
             ? <RelogioDoPasso lang={lang} totalSeconds={targetClockSeconds} elapsedSeconds={stepElapsedSeconds} running={!clockPaused} onToggle={toggleReadingClock} flash={zeroFlash} />
             : null,
-          daySegments: dayBarSegments({ todaysSteps: session.todaysSteps, minutes: minutesForToday(resolveMinutes(stepMinutes, session.plan), session), dayEntry: session.todayRoutine, current: 'reading' }),
-          dayLabel: dayBarAria(session.todaysSteps, 'reading', lang),
+          daySegments: dayBarSegments({ todaysSteps: session.todaysSteps, minutes: minutesForToday(resolveMinutes(stepMinutes, session.plan), session), dayEntry: session.todayRoutine, current: barStep }),
+          dayLabel: dayBarAria(session.todaysSteps, barStep, lang),
         })}
       />
       {/* "Relembre onde a história parou" (follow-up, turno 39) — em cima
@@ -1274,7 +1307,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
 
       {/* Sessão de reflexão ao final do livro */}
       {heroSession.type === 'reflection' && (
-        <RecapDoLivro key={heroSession.book} nome={heroSession.book} info={bookInfoSource[heroSession.book]} lang={lang} email={authUser?.email} completedSet={completedSet} hasPremium={hasPremium} />
+        <RecapDoLivro key={heroSession.book} nome={heroSession.book} info={bookInfoSource[heroSession.book]} lang={lang} email={authUser?.email} completedSet={completedSet} hasPremium={hasPremium} merged={mergedReflection} withPhrase={!!session.hasAI && getReflectionMethod() === 'questions'} finishRef={recapFinishRef} onApplicationChanged={onApplicationChanged} />
       )}
     </>
   )
@@ -1460,7 +1493,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             // também o áudio do capítulo e, pra quem está num grupo, a
             // chave das marcações e a sala do capítulo — e o botão laranja
             // conclui a leitura (handleConcludePress, o caminho de sempre).
-            <LeituraRodape ref={measureFooter} onTools={() => setToolsOpen(true)} onConclude={handleConcludePress} above={audioMiniPlayer} />
+            <LeituraRodape ref={measureFooter} onTools={() => setToolsOpen(true)} onConclude={handleConcludePress} concludeLabel={heroSession.type === 'reflection' ? t('bookRecap.conclude', undefined, lang) : null} above={audioMiniPlayer} />
           ),
           document.body,
         )}

@@ -187,6 +187,7 @@ import { getPendingGroupInvitesCount, getMyGroups } from './groups/groupsStore'
 import { getMyGroupReading, setMyGroupReading, checkGroupReadingGoal, saveGroupReadingChoice, getMyGroupsReadingGoals, getMyGroupGoalProgress, addGroupGoalProgress, removeGroupGoalProgress } from './groups/groupGoalStore'
 import { syncGroupReadingPrefs, groupDayStartDone, setGroupReadingOwner, keptGroupReadingSeparate } from './groups/groupReadingAskStore'
 import { useAtualizarSozinho } from './comunidade/useAtualizarSozinho'
+import { mergedBookReflection, nextStepAfter } from './biblia/bookRecapMath'
 import { planSetOf, alreadyReadInBooks, alreadyReadOptions, applyAlreadyReadChoice, rereadWithout } from './plan/planRereadMath'
 import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
 import FolhaDeAviso from './components/FolhaDeAviso'
@@ -1814,6 +1815,16 @@ export default function App() {
     // Parabéns pendente da gamificação (ver pendingCelebration): aparece
     // na volta ao Hoje, fora do fluxo guiado — nunca no meio de uma sessão.
     if (tab === 'home' && pendingCelebrationRef.current && !guidedFlowRef.current) tab = celebrationTab(pendingCelebrationRef.current)
+    // Todo caminho para a Reflexão passa por aqui. No fim de um livro ela é a
+    // página do livro (mergedBookReflection) — a não ser que a do dia já
+    // esteja em andamento, com o relógio correndo.
+    const bookReflection = tab === 'reflection' && !reflectionTimerRunning ? sessionRef.current?.bookReflection : null
+    if (bookReflection) {
+      setActiveBlockId(bookReflection.blockId)
+      setJourneyResumeSessionId(bookReflection.sessionId)
+      setJourneyEntryMode('reading')
+      tab = 'journey'
+    }
     if (tab !== activeTab) setTabHistory(prev => [...prev.slice(-19), activeTab])
     setActiveTab(tab)
   }
@@ -1982,13 +1993,15 @@ export default function App() {
   // markRoutineStep('reading')). A troca de `idx` só acontece na hora de
   // navegar — assim o banner/aviso de "indo para X" continua visível na
   // tela do passo que acabou durante a espera.
-  function advanceGuided(fromStep) {
+  // `todayDone`: o dia como fica depois do que acabou de ser marcado, quando
+  // mais de um passo se fecha junto (finishBookReflection).
+  function advanceGuided(fromStep, todayDone = null) {
     const gf = guidedFlowRef.current
     if (!gf || guidedAdvancingRef.current || gf.steps[gf.idx] !== fromStep) return
     guidedAdvancingRef.current = true
     // Pula os passos já feitos hoje (ex.: o estudo feito avulso de manhã):
     // senão o dia do estudo de amanhã abria no mesmo dia.
-    const nextIdx = nextUndoneGuidedIdx(gf, dailyRoutine[dateKey()])
+    const nextIdx = todayDone ? nextUndoneGuidedIdx(gf, todayDone) : nextUndoneGuidedIdx(gf, dailyRoutine[dateKey()])
     // Último passo: o relógio do plano para no toque de "Terminar o dia",
     // não depois da pausa até o Dia concluído.
     if (nextIdx >= gf.steps.length) planClock.pause()
@@ -4014,15 +4027,35 @@ export default function App() {
     resetStepScreenLater('reflection')
     const gf = guidedFlowRef.current
     if (gf && gf.steps[gf.idx] === 'reflection') { advanceGuided('reflection'); return }
-    const nextKey = (session.todaysSteps ?? []).find(k => k !== 'reflection' && !session.todayRoutine?.[k])
+    goToNextStepAfter(['reflection'])
+  }
+
+  // Fora do modo guiado, com os passos `done` acabados de fechar: abre o
+  // próximo de hoje ou fecha o dia.
+  function goToNextStepAfter(done) {
+    const nextKey = nextStepAfter(session.todaysSteps, session.todayRoutine, done)
     if (!nextKey) {
-      setRoutineCompleteInfo({ steps: session.todaysSteps?.length ? session.todaysSteps : ['reflection'], readingSession: lastReadSession })
+      setRoutineCompleteInfo({ steps: session.todaysSteps?.length ? session.todaysSteps : done, readingSession: lastReadSession })
       goToTab('routineComplete')
       return
     }
     if (nextKey === 'reading') { goToReadingStep(); return }
     if (nextKey === 'study') { openActiveStudy(); return }
     goToTab(guidedTabFor(nextKey))
+  }
+
+  // "Concluir a reflexão" na página do fim do livro (ReadingBlockView): a
+  // leitura já foi marcada (toggleSession). `merged`: era também a reflexão
+  // de hoje, então os dois passos fecham juntos e nenhuma outra se abre.
+  function finishBookReflection({ merged }) {
+    const done = merged ? ['reading', 'reflection'] : ['reading']
+    if (merged) markRoutineStep('reflection')
+    const gf = guidedFlowRef.current
+    if (gf && done.includes(gf.steps[gf.idx])) {
+      advanceGuided(gf.steps[gf.idx], { ...dailyRoutine[dateKey()], ...Object.fromEntries(done.map(k => [k, true])) })
+      return
+    }
+    goToNextStepAfter(done)
   }
 
   // Marca (ou desmarca) qualquer sessão como concluída, na hora que o usuário
@@ -4411,6 +4444,13 @@ export default function App() {
   // passo restante hoje, então nunca entra em guidedFlow — ver
   // startGuidedRoutine). Independe de session.guided de propósito.
   session.todaysSteps = todaysGuidedSteps()
+  // Fim de livro com a Reflexão de hoje por fazer: as duas viram uma só, na
+  // página do fim do livro (ver goToTab e finishBookReflection).
+  session.bookReflection = mergedBookReflection({
+    current: findPlanSession({ blocks, sessionsByBlock, ...fixedQueue }),
+    planKind: session.activePlan.kind, hasNoPlan: session.hasNoPlan,
+    todaysSteps: session.todaysSteps, todayRoutine: session.todayRoutine,
+  })
   // MeuPlanoScreen.jsx/HomeScreen.jsx recomputam "passos de hoje" cada uma
   // com o próprio fetch de stepDays (não leem session.todaysSteps direto),
   // mas chamam a mesma stepsScheduledForWeekday pura — sem 4º argumento,
@@ -4783,7 +4823,7 @@ export default function App() {
     chronologicalPlan: !hasPremium
       ? <PremiumRequired feature="generic" lang={session.lang} onNavigate={navigateTo} />
       : <ChronologicalPlanScreen session={session} authUser={authUser} completedSet={planCompletedSet} paceId={session.activePlan.paceId ?? 'standard'} autoOpenMovementId={chronoAutoOpenMovementId} autoOpenSessionId={chronoAutoOpenSessionId} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onNavigate={navigateTo} onGoToReflectionFrom={goToReflectionFrom} onBack={goBack} />,
-    journey: <JourneyScreen onOpenSuaBiblia={() => goToTab('suaBiblia')} onOpenSelo={openSelo} onCelebrateNow={celebrateGamificationNow} session={session} authUser={authUser} stepMinutes={stepMinutes} blocks={blocks} sessionsByBlock={sessionsByBlock} browseSessionsByBlock={browseSessionsByBlock} completedSet={completedSet} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onMarkChaptersManually={markChaptersManuallyFor} initialBlockId={activeBlockId} entryMode={journeyEntryMode} resumeSessionId={journeyResumeSessionId} forceChapterContext={forceChapterContextNext} browseJumpTarget={browseJumpTarget} onBrowseJumpConsumed={() => setBrowseJumpTarget(null)} onNavigate={navigateTo} onContinueSession={continueToday} onMovePlan={movePlanTo} onGoToReflectionFrom={goToReflectionFrom} onExitReading={() => { exitGuidedRoutine(); setJourneyEntryMode('overview'); goBack() }} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onPastRootChange={setJourneyPastRoot} onViewChange={setJourneyView} onBuildThemeStudy={buildThemeStudy} onOpenSermonNote={resumeSermonNote} />,
+    journey: <JourneyScreen onOpenSuaBiblia={() => goToTab('suaBiblia')} onOpenSelo={openSelo} onCelebrateNow={celebrateGamificationNow} session={session} authUser={authUser} stepMinutes={stepMinutes} blocks={blocks} sessionsByBlock={sessionsByBlock} browseSessionsByBlock={browseSessionsByBlock} completedSet={completedSet} onToggleSession={toggleSession} onToggleChapter={toggleChapter} onMarkChaptersManually={markChaptersManuallyFor} initialBlockId={activeBlockId} entryMode={journeyEntryMode} resumeSessionId={journeyResumeSessionId} forceChapterContext={forceChapterContextNext} browseJumpTarget={browseJumpTarget} onBrowseJumpConsumed={() => setBrowseJumpTarget(null)} onNavigate={navigateTo} onContinueSession={continueToday} onMovePlan={movePlanTo} onGoToReflectionFrom={goToReflectionFrom} onFinishBookReflection={finishBookReflection} onApplicationChanged={bumpApplicationRefresh} onExitReading={() => { exitGuidedRoutine(); setJourneyEntryMode('overview'); goBack() }} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onPastRootChange={setJourneyPastRoot} onViewChange={setJourneyView} onBuildThemeStudy={buildThemeStudy} onOpenSermonNote={resumeSermonNote} />,
     // A anotação longa (handoff-biblioteca-55 §7A): a página de escrever
     // (N2) — uma nova ou o rascunho em andamento — e a anotação guardada
     // (N5), ao finalizar e ao tocar numa já finalizada na Biblioteca.
@@ -5046,6 +5086,8 @@ export default function App() {
     if (!step) return
     const tab = guidedTabFor(step)
     if (step === 'reading') { if (!['journey', 'themePlan', 'chronologicalPlan', 'readingChoice', 'physicalReading'].includes(activeTab)) goToReadingStep(); return }
+    // A reflexão do livro fica na aba da leitura.
+    if (step === 'reflection' && session.bookReflection && activeTab === 'journey') return
     if (activeTab !== tab) goToTab(tab)
   }
 

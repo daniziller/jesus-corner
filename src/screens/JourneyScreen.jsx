@@ -18,7 +18,7 @@ import { getThemeById } from '../bible/themes'
 
 export default function JourneyScreen({
   session, authUser, stepMinutes, blocks, sessionsByBlock, browseSessionsByBlock, completedSet,
-  onToggleSession, onToggleChapter, onMarkChaptersManually, initialBlockId, entryMode, resumeSessionId, forceChapterContext, browseJumpTarget, onBrowseJumpConsumed, onNavigate, onContinueSession, onMovePlan, onGoToReflectionFrom, onExitReading, onOpenGroupRoom, onPastRootChange, onViewChange, onBuildThemeStudy,
+  onToggleSession, onToggleChapter, onMarkChaptersManually, initialBlockId, entryMode, resumeSessionId, forceChapterContext, browseJumpTarget, onBrowseJumpConsumed, onNavigate, onContinueSession, onMovePlan, onGoToReflectionFrom, onFinishBookReflection, onApplicationChanged, onExitReading, onOpenGroupRoom, onPastRootChange, onViewChange, onBuildThemeStudy,
   // Toque no lápis flutuante (34e): abre a página de anotação no rascunho
   // em andamento.
   onOpenSermonNote,
@@ -240,6 +240,8 @@ export default function JourneyScreen({
           // guiada (vindo da Bênção) — ver comentário em App.jsx.
           forceChapterContext={forceChapterContext}
           onBack={closeBlock}
+          onFinishBookReflection={onFinishBookReflection}
+          onApplicationChanged={onApplicationChanged}
           onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'journey', blockId: expandedBlockId, sessionId: heroSession.id, book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
           onOpenGroupRoom={onOpenGroupRoom}
         />

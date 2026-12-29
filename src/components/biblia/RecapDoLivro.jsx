@@ -21,6 +21,8 @@ import {
   bookFinished, bookReadingDays, bookRecapNotes, bookRecapStats, bookSummary,
   reflectionAnswersOf, reflectionEntry, splitQa,
 } from '../../biblia/bookRecapMath'
+import { dailyApplicationKeyFor, getPinnedApplicationPhrase, setPinnedApplicationPhrase } from '../../reflection/applicationPhraseStore'
+import { noteTextOf } from '../../notes/noteKeys'
 import CampoQueCresce from '../passos/CampoQueCresce'
 import { t } from '../../i18n'
 
@@ -29,15 +31,22 @@ const SAVE_MS = 900
 const RETRY_MS = 5000
 const SHOWN = 3
 
-const defaultApi = { getNotes, saveNote, getHighlights, getChapterRows: getAllChapterReadRows, getSessions: getAllSessions }
+const defaultApi = { getPinned: getPinnedApplicationPhrase, setPinned: setPinnedApplicationPhrase, getNotes, saveNote, getHighlights, getChapterRows: getAllChapterReadRows, getSessions: getAllSessions }
 
 // `hasPremium`: só ele abre a Biblioteca, então só ele lê que as respostas
 // também estão lá. `nome`: o livro (nome dos dados, português). `info`: bookInfo no idioma.
+// `merged`: a reflexão do dia e a do livro são uma só hoje — o aviso abre a
+// página. `withPhrase`: a reflexão do dia da pessoa tem a frase de
+// aplicação; juntas, ela vem para cá. `finishRef.current()` grava o que
+// falta e fixa a frase no Início — quem conclui é o rodapé da leitura.
 // `api` só existe para a pré-visualização de desenvolvimento.
-export default function RecapDoLivro({ nome, info, lang, email, completedSet, hasPremium = false, api = defaultApi }) {
+export default function RecapDoLivro({ nome, info, lang, email, completedSet, hasPremium = false, merged = false, withPhrase = false, finishRef = null, onApplicationChanged, api = defaultApi }) {
   const L = (k, vars) => t(`bookRecap.${k}`, vars, lang)
   const name = bookNameFor(nome, lang)
   const noteKey = `${nome}:reflection`
+  // O dia em que a página abriu: passar da meia-noite não muda a chave.
+  const [phraseKey] = useState(() => dailyApplicationKeyFor())
+  const phraseOn = merged && withPhrase
   const questions = useMemo(() => info?.reflectionQuestions ?? [], [info])
 
   const [data, setData] = useState(null)
@@ -56,24 +65,28 @@ export default function RecapDoLivro({ nome, info, lang, email, completedSet, ha
       .then(([notes, highlights, chapterRows, sessionRows]) => {
         if (!alive) return
         setData({ notes, highlights, chapterRows, sessionRows })
-        setForm(reflectionAnswersOf(notes[noteKey], questions.length))
+        setForm({ ...reflectionAnswersOf(notes[noteKey], questions.length), phrase: noteTextOf(notes[phraseKey]), pin: true })
       })
       .catch(err => { console.error('[RecapDoLivro] carregar notas', err); if (alive) setLoadError(true) })
     return () => { alive = false }
-  }, [api, email, noteKey, questions.length, attempt])
+  }, [api, email, noteKey, phraseKey, questions.length, attempt])
 
   // ── Gravar sozinho ──
   const pendingRef = useRef(null)
   const timerRef = useRef(null)
+  const phraseTouchedRef = useRef(false)
   const mountedRef = useRef(true)
   const flush = useCallback(() => {
     clearTimeout(timerRef.current)
     const pending = pendingRef.current
-    if (!pending) return
+    if (!pending) return Promise.resolve()
     pendingRef.current = null
     if (mountedRef.current) setSaveState('saving')
     const { text, extra } = reflectionEntry(questions, pending.answers, pending.free)
-    api.saveNote(email, noteKey, text, extra)
+    // A frase só se grava se foi mexida aqui: um campo intocado não apaga
+    // a de hoje.
+    return api.saveNote(email, noteKey, text, extra)
+      .then(() => (phraseTouchedRef.current ? api.saveNote(email, phraseKey, pending.phrase) : null))
       .then(() => { if (mountedRef.current && !pendingRef.current) setSaveState('saved') })
       .catch(err => {
         console.error('[RecapDoLivro] gravar', err)
@@ -85,7 +98,7 @@ export default function RecapDoLivro({ nome, info, lang, email, completedSet, ha
         clearTimeout(timerRef.current)
         timerRef.current = setTimeout(flush, RETRY_MS)
       })
-  }, [api, email, noteKey, questions])
+  }, [api, email, noteKey, phraseKey, questions])
   const flushRef = useRef(flush)
   flushRef.current = flush
   useEffect(() => {
@@ -105,6 +118,18 @@ export default function RecapDoLivro({ nome, info, lang, email, completedSet, ha
     clearTimeout(timerRef.current)
     timerRef.current = setTimeout(flush, SAVE_MS)
   }
+  if (finishRef) {
+    finishRef.current = async () => {
+      await flush()
+      const phrase = form?.phrase.trim()
+      if (!phraseOn || !phraseTouchedRef.current || !phrase) return
+      // A mesma regra da Reflexão: a primeira frase de todas fixa sozinha;
+      // havendo outra, só com a escolha da pessoa ligada.
+      if (!form.pin && (await api.getPinned(email))) return
+      await api.setPinned(email, form.phrase)
+      onApplicationChanged?.()
+    }
+  }
   const setAnswer = (i, text) => change({ ...form, answers: form.answers.map((a, j) => (j === i ? text : a)) })
 
   if (!info) return null
@@ -112,7 +137,7 @@ export default function RecapDoLivro({ nome, info, lang, email, completedSet, ha
   const color = blockColorVar(bookInfo(nome)?.blocoId)
   const stats = bookRecapStats({ nome, chapterRows: data?.chapterRows, sessionRows: data?.sessionRows, lang })
   const summary = bookSummary(info, nome, lang)
-  const notes = data ? bookRecapNotes({ nome, notes: data.notes, highlights: data.highlights, days: bookReadingDays(nome, data.chapterRows, data.sessionRows), lang }) : null
+  const notes = data ? bookRecapNotes({ nome, notes: phraseOn ? { ...data.notes, [phraseKey]: '' } : data.notes, highlights: data.highlights, days: bookReadingDays(nome, data.chapterRows, data.sessionRows), lang }) : null
   const tiles = [
     { value: stats.chapters, caption: stats.chapterWord },
     stats.spanLabel && { value: stats.spanLabel, caption: L('spanCaption') },
@@ -122,6 +147,12 @@ export default function RecapDoLivro({ nome, info, lang, email, completedSet, ha
 
   return (
     <div style={s.wrap}>
+      {merged && (
+        <div style={s.notice} role="note">
+          <p style={s.noticeTitle}>{L('mergedTitle')}</p>
+          <p style={s.noticeText}>{L('mergedText', { book: name })}</p>
+        </div>
+      )}
       <section style={s.hero}>
         <div style={{ ...s.bar, background: color }} aria-hidden="true" />
         <p style={s.kicker}>{L('kicker')}</p>
@@ -195,6 +226,22 @@ export default function RecapDoLivro({ nome, info, lang, email, completedSet, ha
             />
           </div>
         )}
+        {form && phraseOn && (
+          <div style={s.question}>
+            <p style={s.questionText}>{L('phraseLabel')}</p>
+            <CampoQueCresce
+              className="passo-campo" style={s.field} minHeight={76}
+              placeholder={L('phraseHint')} aria-label={L('phraseHint')}
+              value={form.phrase} onChange={phrase => { phraseTouchedRef.current = true; change({ ...form, phrase }) }}
+            />
+            {form.phrase.trim() && (
+              <label style={s.pin}>
+                <input type="checkbox" checked={form.pin} style={s.check} onChange={e => { phraseTouchedRef.current = true; setForm({ ...form, pin: e.target.checked }) }} />
+                {L('phrasePin')}
+              </label>
+            )}
+          </div>
+        )}
         <p style={s.save} role="status" aria-live="polite">{saveLabel}</p>
       </section>
     </div>
@@ -244,6 +291,9 @@ function Versiculos({ title, items, L }) {
 
 const s = {
   wrap: { display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 20px 16px' },
+  notice: { borderRadius: 22, background: 'var(--bento-sand)', padding: '14px 16px' },
+  noticeTitle: { fontFamily: FONT, fontSize: 14.5, fontWeight: 800, color: 'var(--bento-sand-ink)', margin: 0 },
+  noticeText: { fontFamily: FONT, fontSize: 13, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-sand-ink)', margin: '4px 0 0' },
   hero: { borderRadius: 26, background: 'var(--bento-ink)', padding: '20px 18px 18px' },
   bar: { width: 34, height: 5, borderRadius: 99, marginBottom: 14 },
   kicker: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,.8)', margin: 0 },
@@ -271,5 +321,7 @@ const s = {
   question: { marginTop: 18 },
   questionText: { fontFamily: FONT, fontSize: 14.5, fontWeight: 700, lineHeight: 1.45, color: 'var(--bento-ink)', margin: '0 0 8px' },
   field: { width: '100%', boxSizing: 'border-box', border: 'none', borderRadius: 16, background: 'var(--bento-line)', padding: '13px 14px', fontFamily: FONT, fontSize: 16, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-ink)' },
+  pin: { minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, fontFamily: FONT, fontSize: 13, fontWeight: 600, color: 'var(--bento-ink)', cursor: 'pointer' },
+  check: { width: 20, height: 20, margin: 0, flexShrink: 0, accentColor: 'var(--bento-accent)' },
   save: { minHeight: 18, fontFamily: FONT, fontSize: 12, fontWeight: 600, color: 'var(--bento-t3)', margin: '10px 2px 0' },
 }

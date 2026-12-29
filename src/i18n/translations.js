@@ -64,6 +64,10 @@ export const STRINGS = {
     // A recapitulação do fim de um livro (biblia/bookRecapMath.js,
     // components/biblia/RecapDoLivro.jsx).
     bookRecap: {
+      mergedTitle: 'Hoje, uma reflexão só',
+      mergedText: 'Você chegou ao fim de {book}. Por isso, a sua reflexão do dia e a do livro viram uma só: esta. Ao concluir aqui, as duas ficam feitas.',
+      conclude: 'Concluir a reflexão', planLine: 'junto com a do livro de {book}',
+      phraseLabel: 'Sua frase de hoje', phraseHint: 'Em uma frase: o que você leva deste livro para a sua vida?', phrasePin: 'Mostrar esta frase na aba Hoje',
       kicker: 'Fim do livro', title: 'Você terminou {book}', titleOpen: 'Reflexão: {book}',
       chapterWordOne: 'capítulo', chapterWordMany: 'capítulos',
       daysOne: '{n} dia', daysMany: '{n} dias', spanCaption: 'do começo ao fim', timeCaption: 'de leitura',
@@ -4962,6 +4966,10 @@ export const STRINGS = {
       how: "Each chapter read is worth 10 points, each minute with God 1 (up to 60 a day), each prayer request 5 and each plan day 20. Each stop's challenges give extra points. Points count from the day you joined the trail.",
     },
     bookRecap: {
+      mergedTitle: 'One reflection today',
+      mergedText: "You've reached the end of {book}. So your daily reflection and the book reflection become one: this one. When you finish here, both are done.",
+      conclude: 'Finish the reflection', planLine: 'together with the one for {book}',
+      phraseLabel: 'Your phrase for today', phraseHint: 'In one sentence: what do you take from this book into your life?', phrasePin: 'Show this phrase on the Today tab',
       kicker: 'End of the book', title: 'You finished {book}', titleOpen: 'Reflection: {book}',
       chapterWordOne: 'chapter', chapterWordMany: 'chapters',
       daysOne: '{n} day', daysMany: '{n} days', spanCaption: 'start to finish', timeCaption: 'of reading',

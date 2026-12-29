@@ -149,6 +149,26 @@ export function splitQa(text) {
   })
 }
 
+// A reflexão do dia e a do livro numa só (pedido dela, 2026-12-29): quem
+// chegou ao fim de um livro no plano da Bíblia e ainda tem a Reflexão de
+// hoje por fazer faz as duas na página do fim do livro. Devolve
+// { book, blockId, sessionId } da reflexão do livro, ou null (nada a juntar).
+// `current`: onde o plano está ({ session, block, finished } de
+// findPlanSession) — com a Bíblia toda lida ele fica parado na última
+// reflexão, já feita, e aí não há o que juntar.
+export function mergedBookReflection({ current, planKind, hasNoPlan = false, todaysSteps, todayRoutine }) {
+  const s = current?.session
+  if (hasNoPlan || planKind !== 'fixed' || s?.type !== 'reflection' || current.finished || s.status === 'done') return null
+  if (!(todaysSteps ?? []).includes('reflection') || todayRoutine?.reflection) return null
+  return { book: s.book, blockId: current.block.id, sessionId: s.id }
+}
+
+// O próximo passo de hoje depois de fechar `done` (que o estado do dia
+// ainda pode não mostrar); null = o dia acabou.
+export function nextStepAfter(todaysSteps, todayRoutine, done) {
+  return (todaysSteps ?? []).find(k => !done.includes(k) && !todayRoutine?.[k]) ?? null
+}
+
 // Já leu todos os capítulos do livro? (`completedSet`: "Livro:capítulo")
 export function bookFinished(nome, completedSet) {
   const total = bookInfo(nome)?.capitulos ?? 0

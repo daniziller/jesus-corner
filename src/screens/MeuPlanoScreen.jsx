@@ -99,6 +99,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   const ctx = {
     prayerMethod: methods.prayer, reflectionMethod: methods.reflection, readingPassage,
     study: activeStudy, studyToday: isStudyOnlyDay(state),
+    bookReflection: session.bookReflection ? bookNameFor(session.bookReflection.book, lang) : null,
   }
   // "Amanhã": a leitura é o PRÓXIMO trecho. Com o tempo de hoje trocado, as
   // sessões mudam de tamanho amanhã — aí vale a média dos outros dias.
