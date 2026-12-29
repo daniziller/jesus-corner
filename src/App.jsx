@@ -5117,6 +5117,7 @@ export default function App() {
     // conflito entre as duas decisões, só uma sequência.
     home: <HomeScreen
       challengeInvite={homeChallengeInvite}
+      onOpenGroupActivities={groupId => { setGroupsEntryTarget({ type: 'group', groupId, view: 'activities' }); goToTab('groups') }}
       onOpenGroupReading={groupReadingOn ? () => { setGroupsEntryTarget({ type: 'group', groupId: groupReadingOn.groupId }); goToTab('groups') } : undefined}
       session={session} authUser={authUser} completedSet={completedSet} stepMinutes={stepMinutes} onReadToday={continueToday} todayKey={todayKey}
       weeklySummaries={weeklySummaries} onNavigate={navigateTo}

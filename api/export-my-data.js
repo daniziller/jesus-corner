@@ -56,6 +56,8 @@ export const EXPORT_SOURCES = [
   ['comunidade', 'progresso_na_leitura_do_grupo', 'group_reading_goal_progress', '*', 'user_id', ['group_id']],
   ['comunidade', 'estudos_que_voce_sugeriu_no_grupo', 'group_studies', 'id, group_id, title, overview, note, status, created_at, published_at', 'suggested_by', ['id']],
   ['comunidade', 'estudos_do_grupo_que_voce_comecou', 'group_study_members', 'group_study_id, started_at', 'user_id', ['group_study_id']],
+  ['comunidade', 'desafios_que_voce_propos_no_grupo', 'group_activities', 'id, group_id, kind, title, details, book, chapter, verse_start, verse_end, mode, starts_on, days, status, created_at, published_at', 'created_by', ['id']],
+  ['comunidade', 'desafios_do_grupo_de_que_voce_participa', 'group_activity_members', 'activity_id, joined_at, done_days', 'user_id', ['activity_id']],
   ['comunidade', 'planos_de_grupo_que_voce_criou', 'group_reading_plans', 'id, group_id, title, book, starts_at, created_at', 'created_by', ['id']],
   ['comunidade', 'participacao_em_planos_de_grupo', 'group_reading_plan_members', '*', 'user_id', ['plan_id']],
   ['comunidade', 'desafios_de_grupo_que_voce_criou', 'group_challenges', 'id, group_id, title, explanation, leader_text, starts_at, created_at', 'created_by', ['id']],
