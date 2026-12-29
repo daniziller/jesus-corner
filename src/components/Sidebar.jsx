@@ -22,7 +22,7 @@ const sidebarFeaturedIconWrap = { position: 'relative', display: 'inline-flex', 
 
 // A aba Admin não fica mais na nav — vira um item da lista de Configurações
 // no Perfil, visível só pra quem tem a permissão (ver ProfileScreen.jsx).
-export default function Sidebar({ activeTab, onNavigate, onBack, canGoBack, avatarInitials, avatarUrl, userName, groupsHasPending, disabledTabs = [], pendingCount = 0, lang, largeText, onToggleLargeText }) {
+export default function Sidebar({ activeTab, onNavigate, onBack, canGoBack, avatarInitials, avatarUrl, userName, groupsHasPending, disabledTabs = [], pendingCount = 0, onOpenNotice, noticesVersion = 0, lang, largeText, onToggleLargeText }) {
   return (
     <nav className="sidebar">
       {/* Marca à esquerda; "Voltar" num botão redondo à direita, que aparece
@@ -85,7 +85,7 @@ export default function Sidebar({ activeTab, onNavigate, onBack, canGoBack, avat
         >
           <AppIcon name="Type" size={16} color={largeText ? 'white' : 'var(--bento-t3)'} />
         </button>
-        <NotificationBell pendingCount={pendingCount} onNavigate={onNavigate} lang={lang} placement="up" />
+        <NotificationBell pendingCount={pendingCount} onNavigate={onNavigate} onOpenNotice={onOpenNotice} refreshKey={noticesVersion} lang={lang} placement="up" />
       </div>
     </nav>
   )

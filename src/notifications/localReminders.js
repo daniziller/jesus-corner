@@ -10,7 +10,7 @@
 // está no app de iPhone. O horário fica guardado no aparelho (é por
 // aparelho, como a inscrição de push).
 import { LocalNotifications } from '@capacitor/local-notifications'
-import { getAppLanguage } from '../i18n/appLanguageStore'
+import { currentLanguage } from '../i18n'
 
 const STORAGE_KEY = 'jc_local_reminder'
 // Um id por dia da semana (1 = domingo … 7 = sábado, como o iOS conta).
@@ -78,11 +78,12 @@ async function cancelAll() {
 }
 
 export async function scheduleLocalReminder({ hour, minute, days, lang }) {
+  // O idioma da conta (não o do aparelho antes de entrar): é o das telas.
+  const language = lang ?? currentLanguage()
   const granted = await requestLocalReminderPermission()
   if (!granted) {
-    throw new Error(lang === 'en' ? 'Notifications are turned off in iPhone Settings.' : 'As notificações estão desligadas nos Ajustes do iPhone.')
+    throw new Error(language === 'en' ? 'Notifications are turned off in iPhone Settings.' : 'As notificações estão desligadas nos Ajustes do iPhone.')
   }
-  const language = lang ?? getAppLanguage() ?? 'pt'
   await cancelAll()
   const notifications = buildLocalReminders({ hour, minute, days, lang: language })
   if (notifications.length) await LocalNotifications.schedule({ notifications })

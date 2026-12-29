@@ -4,22 +4,21 @@ import { bookNameFor } from '../utils/progress.js'
 
 // "Gênesis 40 e 41 · ver todas" (31b, "O que você anotou") — o app só
 // manda `ref` como STRING pronta por nota ("Livro N" ou "Livro N–M", ver
-// collectWeekNotes em api/send-weekly-digest.js), sem book/capítulo cru;
+// collectWeekNotes em src/recap/weekNotesMath.js), sem book/capítulo cru;
 // pra juntar as até 3 notas da semana numa frase só, reconstrói livro +
 // capítulos a partir do texto do ref (separa pelo último espaço) e junta
 // os capítulos por livro numa lista natural ("40 e 41"). Nota sem ref
 // (reflexão diária) não entra na conta — some da frase, não quebra. O `ref`
-// guarda o nome do livro em português (a chave); a frase sai no idioma do
-// app.
+// guarda o nome do livro no idioma da conta quando o resumo saiu (os antigos,
+// em português); a frase sai no idioma do app.
 function parseNoteRef(ref) {
   if (!ref) return null
-  const lastSpace = ref.lastIndexOf(' ')
-  if (lastSpace === -1) return null
-  const book = ref.slice(0, lastSpace)
-  const chPart = ref.slice(lastSpace + 1)
-  const bounds = chPart.split('–').map(Number)
-  if (bounds.some(Number.isNaN)) return null
-  const [start, end = start] = bounds
+  // "Gênesis 40", "Gênesis 1–2" e, de uma nota de versículo, "Salmos 23:4, 6".
+  const found = ref.match(/^(.+?) (\d+)(?:–(\d+)|:.*)?$/)
+  if (!found) return null
+  const book = found[1]
+  const start = Number(found[2])
+  const end = found[3] ? Number(found[3]) : start
   return { book, chapters: Array.from({ length: end - start + 1 }, (_, i) => start + i) }
 }
 

@@ -190,9 +190,12 @@ import { getFontSizePt, setFontSizePt, zoomForFontSize, DEFAULT_FONT_SIZE_PT } f
 import { detectLanguageFromIp } from './i18n/detectLanguage'
 import { t, currentLanguage } from './i18n'
 import { getMyActiveChallenges, recordChallengeProgress } from './groups/challengesStore'
-import { getPendingGroupInvitesCount, getMyGroups } from './groups/groupsStore'
+import { getPendingGroupInvitesCount, getModerationPending, getMyGroups } from './groups/groupsStore'
+import { markNotificationsReadOfType } from './notifications/notificationsStore'
+import { noticeTarget, targetFromUrl, withoutTarget, moderationCount } from './notifications/noticesMath'
 import { getMyGroupReading, setMyGroupReading, checkGroupReadingGoal, saveGroupReadingChoice, getMyGroupsReadingGoals, getMyGroupGoalProgress, addGroupGoalProgress, removeGroupGoalProgress } from './groups/groupGoalStore'
-import { syncGroupReadingPrefs, groupDayStartDone, setGroupReadingOwner, keptGroupReadingSeparate } from './groups/groupReadingAskStore'
+import { syncGroupReadingPrefs, groupDayStartDone, setGroupReadingOwner, keptGroupReadingSeparate, groupDeskMarks, setGroupDeskMarks } from './groups/groupReadingAskStore'
+import { deskMark, deskUndo } from './groups/groupDeskMath'
 import { useAtualizarSozinho } from './comunidade/useAtualizarSozinho'
 import { mergedBookReflection, nextStepAfter } from './biblia/bookRecapMath'
 import { OUTSIDE } from './biblia/origemMath'
@@ -222,7 +225,7 @@ import TrialEndedScreen from './screens/TrialEndedScreen'
 import { applyPendingOnboardingChoices } from './onboarding/pendingOnboardingChoices'
 import { installSystemBack, rearmSystemBack, shouldTrapSystemBack } from './navigation/systemBack'
 import { logActivity } from './activity/activityStore'
-import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThisDeviceOnly, getMyReminderSchedule, reminderPermissionGranted, requestReminderPermission } from './notifications/pushStore'
+import { syncPushTimezone, subscribeToPush, unsubscribeFromPush, unsubscribeThisDeviceOnly, updateReminderLanguage, moveReminderToPlanDays, getMyReminderSchedule, reminderPermissionGranted, requestReminderPermission } from './notifications/pushStore'
 import { avatarInitialsOf } from './utils/avatarInitials'
 import { keysForChallenge } from './groups/challengeKeys'
 
@@ -489,15 +492,17 @@ function celebrationTab(c) {
 
 const DEFAULT_PRAYER_STATS = { requestsAdded: 0, requestsAnswered: 0, timerCompletions: 0 }
 
-// Pedidos de amizade + convites de grupo pendentes, somados — alimenta o
+// Pedidos de amizade + convites de grupo pendentes e, para quem modera,
+// pedidos de entrada e denúncias dos grupos, somados — alimenta o
 // sino de notificações (AppHeader/Sidebar) e o indicador na aba Comunidade
 // (ver Sidebar/BottomNav, que só precisa saber se a soma é > 0).
 async function getPendingSocialCount() {
-  const [friendRequests, groupInvites] = await Promise.all([
+  const [friendRequests, groupInvites, moderation] = await Promise.all([
     getPendingFriendRequestsCount(),
     getPendingGroupInvitesCount(),
+    getModerationPending(),
   ])
-  return friendRequests + groupInvites
+  return friendRequests + groupInvites + moderationCount(moderation)
 }
 
 // Estatísticas de acesso (Vercel Web Analytics, sem cookies): o link de
@@ -746,26 +751,98 @@ export default function App() {
   // navegação entre as 3.
   const [weeklySummaries, setWeeklySummaries] = useState([])
   const [weekSummaryIndex, setWeekSummaryIndex] = useState(0)
+  // Sobe quando um aviso do sino é lido por outro caminho (o resumo aberto
+  // pelo Hoje): o sino busca de novo.
+  const [noticesVersion, setNoticesVersion] = useState(0)
+  // Devolve a lista, para quem abre o resumo logo em seguida. O "já visto"
+  // marcado agora há pouco vale mais que uma resposta que saiu antes.
+  function refreshWeeklySummaries() {
+    return getWeeklySummaries().then(list => {
+      setWeeklySummaries(prev => {
+        const seen = new Set(prev.filter(s => s.seen).map(s => s.weekKey))
+        return list.map(s => (seen.has(s.weekKey) ? { ...s, seen: true } : s))
+      })
+      return list
+    })
+  }
   useEffect(() => {
     if (!authUser?.email) { setWeeklySummaries([]); return }
-    getWeeklySummaries().then(setWeeklySummaries).catch(err => console.error('Failed to load weekly summaries', err))
+    refreshWeeklySummaries().catch(err => console.error('Failed to load weekly summaries', err))
   }, [authUser?.email])
+  // O resumo chega no domingo à noite: quem deixou o app aberto o vê ao
+  // voltar para ele, sem precisar recarregar.
+  useAtualizarSozinho(() => refreshWeeklySummaries().catch(err => console.error('Failed to refresh weekly summaries', err)), { intervalMs: 15 * 60 * 1000, enabled: !!authUser?.email })
 
-  // "SUA SEMANA" (Home, 34a) — único ponto de entrada real das 3 telas de
-  // resumo semanal até agora (weeklySummaryNumbers/Text/PrayerGroup
-  // existiam desde o Bloco 13, mas nenhuma tela navegava até elas — ver
-  // handoff-hoje-34). Marca vista na hora (a Home some com o cartão assim
-  // que a pessoa toca "Ler", não só depois de voltar) — otimista, com
-  // fallback pro estado anterior se a gravação falhar.
-  function openWeeklySummaryFromHome(weekKey) {
-    setWeekSummaryIndex(0)
+  // O único caminho para o resumo da semana: o Hoje, o sino, as Métricas, o
+  // push e o e-mail passam por aqui, então abrir por um deles vale para
+  // todos (o cartão do Hoje some e o aviso do sino fica lido). Marca como
+  // visto na hora — otimista, volta atrás se a gravação falhar. Abre na
+  // semana mais recente, a não ser que o aviso seja de outra.
+  function openWeeklySummary(index = 0, list = weeklySummaries) {
+    setWeekSummaryIndex(index)
     goToTab('weeklySummaryNumbers')
-    const previous = weeklySummaries
-    setWeeklySummaries(prev => prev.map(s => s.weekKey === weekKey ? { ...s, seen: true } : s))
-    markWeeklySummarySeen(weekKey).catch(err => {
+    markNotificationsReadOfType('weekly_summary').then(() => setNoticesVersion(n => n + 1)).catch(err => console.error('Failed to mark notices as read', err))
+    const summary = list[index]
+    if (!summary || summary.seen) return
+    const setSeen = seen => setWeeklySummaries(prev => prev.map(s => s.weekKey === summary.weekKey ? { ...s, seen } : s))
+    setSeen(true)
+    markWeeklySummarySeen(summary.weekKey).catch(err => {
       console.error('Failed to mark weekly summary as seen', err)
-      setWeeklySummaries(previous)
+      setSeen(false)
     })
+  }
+  // Pelo push ou pelo e-mail: o resumo pode ter chegado depois que o app
+  // abriu, então busca a lista antes.
+  function openLatestWeeklySummary() {
+    refreshWeeklySummaries()
+      .catch(err => { console.error('Failed to load weekly summaries', err); return undefined })
+      .then(list => openWeeklySummary(0, list))
+  }
+  // O endereço que abriu o app pode pedir o resumo da semana (toque no push
+  // com o app fechado, botão do e-mail). Guardado e tirado do endereço na
+  // hora, antes de saber se há sessão — quem precisa entrar cai nele depois.
+  const pendingOpenRef = useRef(null)
+  const openTargetRef = useRef(null)
+  useEffect(() => {
+    const target = targetFromUrl(window.location.search)
+    if (!target) return
+    pendingOpenRef.current = target
+    window.history.replaceState({}, '', `${window.location.pathname}${withoutTarget(window.location.search)}${window.location.hash}`)
+  }, [])
+  useEffect(() => {
+    if (!bootstrapped || !authUser || !pendingOpenRef.current) return
+    openTargetRef.current?.(pendingOpenRef.current)
+    pendingOpenRef.current = null
+  }, [bootstrapped, authUser])
+  // Com o app já aberto, o toque no push só o traz para a frente: o service
+  // worker manda o endereço por mensagem (src/sw.js).
+  openTargetRef.current = target => { if (target === 'summary' && authUser) openLatestWeeklySummary() }
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker?.addEventListener) return undefined
+    const onMessage = event => {
+      if (event.data?.type !== 'abrir-endereco') return
+      const target = targetFromUrl(event.data.url)
+      if (target) openTargetRef.current?.(target)
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+  }, [])
+  // Um aviso do sino (ou um pedido de quem modera), aberto no lugar certo.
+  // Os destinos são de noticesMath.js; navigateTo cuida de quem não tem a
+  // Comunidade liberada.
+  function openNotice(notice) {
+    const target = noticeTarget(notice, weeklySummaries)
+    if (target?.kind === 'summary') openWeeklySummary(target.index)
+    else if (target?.kind === 'upgrade') navigateTo('upgrade')
+    else if (target?.kind === 'groupAdmin') openGroupAdmin(target.groupId)
+    else if (target?.kind === 'group') {
+      if (target.groupId && !lockedTabs.includes('groups') && !disabledTabs.includes('groups')) setGroupsEntryTarget({ type: 'group', groupId: target.groupId, view: target.view })
+      navigateTo('groups')
+    }
+  }
+  function openGroupAdmin(groupId) {
+    setAdminGroupId(groupId)
+    goToTab('groupAdmin')
   }
   // Pilha de abas visitadas — alimenta o botão "Voltar" global (header/
   // sidebar, ver goBack abaixo), pra sempre devolver a pessoa pra página
@@ -1439,26 +1516,31 @@ export default function App() {
       })
   }
   // "Marcar como lido" no Desafio. Para quem tem a leitura do grupo como
-  // plano, é a mesma leitura do Hoje: marca também na Bíblia da pessoa
-  // (e a leitura do dia fecha quando o trecho de hoje está todo lido).
-  // O "Desfazer" desmarca na Bíblia só o que esta marcação acrescentou.
-  const groupDeskMarksRef = useRef({})
+  // plano, é a mesma leitura do Hoje: marca também no plano da pessoa, com
+  // os capítulos que ele estava relendo (e a leitura do dia fecha quando o
+  // trecho de hoje está todo lido). O "Desfazer" devolve só o que esta
+  // marcação mudou — ver groupDeskMath.js.
   function markGroupDayRead(groupId, keys) {
     const sent = addToGroupReading(groupId, keys)
     if (groupReadingRef.current?.groupId === groupId) {
-      const newly = keys.filter(k => !completedSetRef.current.has(k))
-      groupDeskMarksRef.current[groupId] = newly
-      for (const range of keysToRanges(newly)) toggleSession({ ...range, type: 'reading' }, true, { keepReading: true })
+      const day = dateKey()
+      const { mark, entry } = deskMark({ keys, completedSet: completedSetRef.current, reread: planRereadRef.current, previous: groupDeskMarks(groupId), day, readingDone: !!dailyRoutine[day]?.reading })
+      setGroupDeskMarks(groupId, entry)
+      for (const range of keysToRanges(mark)) toggleSession({ ...range, type: 'reading' }, true, { keepReading: true, plan: true })
     }
     return sent
   }
   function unmarkGroupDayRead(groupId, keys) {
     const undone = removeFromGroupReading(groupId, keys)
-    const personal = (groupDeskMarksRef.current[groupId] ?? []).filter(k => keys.includes(k))
-    if (personal.length) {
-      groupDeskMarksRef.current[groupId] = []
-      for (const range of keysToRanges(personal)) toggleSession({ ...range, type: 'reading' }, false)
+    const day = dateKey()
+    const { unmark, reread, reopenDay, entry } = deskUndo({ keys, entry: groupDeskMarks(groupId), day })
+    setGroupDeskMarks(groupId, entry)
+    for (const range of keysToRanges(unmark)) toggleSession({ ...range, type: 'reading' }, false)
+    if (reread.length) {
+      savePlanReread([...rereadWithout(planRereadRef.current, reread), ...reread])
+      trackPlanRead(reread, false)
     }
+    if (reopenDay && dailyRoutine[day]?.reading) markRoutineStep('reading', false)
     return undone
   }
   // Desfaz um "Marcar como lido" (migration 0122): some na hora; se o banco
@@ -1912,6 +1994,7 @@ export default function App() {
       setGuidedFlow(null)
     }
     if (tab === 'journey') setJourneyEntryMode('overview')
+    if (tab === 'weeklySummaryNumbers') { openWeeklySummary(); return }
     goToTab(tab)
   }
 
@@ -2431,6 +2514,10 @@ export default function App() {
     persistWeeklyDays(goalDays).catch(err => console.error('Falha ao acertar a meta semanal', err))
   }
 
+  // O lembrete que segue os dias do plano vai junto quando eles mudam.
+  function moveReminder(before, after) {
+    moveReminderToPlanDays(before, after).catch(err => console.error('Failed to move the reminder', err))
+  }
   async function saveAdjustedPlan(saved, draft) {
     if (!authUser) return
     const jobs = []
@@ -2474,6 +2561,7 @@ export default function App() {
     for (const c of ['showOnReading', 'warnAtZero', 'askToContinue']) if (saved.clock[c] !== draft.clock[c]) clockPatch[c] = draft.clock[c]
     if (Object.keys(clockPatch).length) jobs.push(persistReadingClockPrefs(clockPatch))
     await Promise.all(jobs)
+    if (daysPatch.reading) moveReminder(saved.stepDays.reading, daysPatch.reading)
   }
 
   // "Meu tempo de leitura" (TempoLeituraScreen.jsx, pedido dela,
@@ -2499,6 +2587,7 @@ export default function App() {
       const nextStepDays = { ...(stepDays ?? await getStepDays()), reading: readingDays }
       setStepDaysState(nextStepDays)
       await persistStepDays({ reading: readingDays })
+      moveReminder(stepDays?.reading ?? weeklyDays, readingDays)
       // A meta semanal acompanha os dias de leitura, como no Ajustar.
       const goalDays = goalWeekDays(nextStepDays, routineModules, weeklyDays)
       if (!sameWeekDays(goalDays, weeklyDays)) {
@@ -2514,6 +2603,7 @@ export default function App() {
     if (!authUser || !Array.isArray(readingDays) || !readingDays.some(Boolean)) return
     const nextStepDays = { ...(stepDays ?? {}), reading: readingDays }
     setStepDaysState(prev => (prev ? { ...prev, reading: readingDays } : prev))
+    moveReminder(stepDays?.reading ?? weeklyDays, readingDays)
     const goalDays = goalWeekDays(nextStepDays, routineModules, weeklyDays)
     if (!sameWeekDays(goalDays, weeklyDays)) {
       setWeeklyDaysState(goalDays)
@@ -3907,9 +3997,14 @@ export default function App() {
 
   // Troca o idioma do app (chamado a partir do seletor na aba Perfil) —
   // atualiza o estado local na hora (UI otimista) e salva em segundo plano.
+  // O idioma do aparelho muda junto (a tela de entrada, depois de sair) e o
+  // lembrete do iPhone passa para o idioma novo.
   function changeLanguage(language) {
     if (!authUser) return
     setAuthUser({ ...authUser, language })
+    setAppLanguage(language)
+    setAppLanguageState(language)
+    updateReminderLanguage(language).catch(err => console.error('Failed to update the reminder language', err))
     updateLanguage(authUser.email, language).catch(err => console.error('Failed to persist language', err))
   }
 
@@ -4139,6 +4234,9 @@ export default function App() {
   // do estudo é outro texto, com o seu próprio passo.
   function markStudyChaptersRead(keys) {
     if (!authUser || !keys.length) return
+    // A leitura do grupo e os desafios contam o que foi lido agora, mesmo
+    // que o capítulo já estivesse marcado na Bíblia da pessoa.
+    recordChallengeProgressForKeys(keys)
     const base = completedSetRef.current
     const newlyDoneKeys = keys.filter(k => !base.has(k))
     if (!newlyDoneKeys.length) return
@@ -4148,7 +4246,6 @@ export default function App() {
     completedSetRef.current = nextSet
     setCompletedSet(nextSet)
     markKeysDone(authUser.email, newlyDoneKeys).catch(err => console.error('Failed to persist study chapters', err))
-    recordChallengeProgressForKeys(newlyDoneKeys)
     logChaptersRead(newlyDoneKeys, 'sessao')
     scheduleGamificationCheck()
   }
@@ -4872,7 +4969,7 @@ export default function App() {
       session={session} authUser={authUser} completedSet={completedSet} stepMinutes={stepMinutes} onReadToday={continueToday} todayKey={todayKey}
       weeklySummaries={weeklySummaries} onNavigate={navigateTo}
       onOpenProfile={() => setProfileOpen(true)}
-      onOpenWeeklySummary={openWeeklySummaryFromHome}
+      onOpenWeeklySummary={() => openWeeklySummary()}
       onOpenBiblePassage={openBiblePassage} onOpenSermonNote={openSermonNoteFromHome}
       applicationRefreshKey={applicationRefreshVersion}
       active={activeTab === 'home'}
@@ -4880,7 +4977,7 @@ export default function App() {
       onOpenEstante={() => openEstante()}
       onOpenTrilha={() => goToTab('trilha')}
       gamification={gamification}
-      bell={isDesktop ? null : <NotificationBell variant="header" pendingCount={pendingSocialCount} onNavigate={navigateTo} lang={session.lang} />}
+      bell={isDesktop ? null : <NotificationBell variant="header" pendingCount={pendingSocialCount} onNavigate={navigateTo} onOpenNotice={openNotice} refreshKey={noticesVersion} lang={session.lang} />}
       primeirosPassos={checklistVisible(tutorial)
         ? <PrimeirosPassos tutorial={tutorial} lang={session.lang} onItem={handleChecklistItem} onHide={() => updateTutorial(st => ({ ...st, checklistHidden: true }))} />
         : null}
@@ -5122,7 +5219,7 @@ export default function App() {
     verseNote: <NotaDeVersiculoScreen lang={session.lang} groups={myGroups} highlightId={verseNoteTarget.highlightId ?? null} onClose={goBack} />,
     groups:  !meetsMinAge ? <MinAgeRestricted lang={session.lang} />
       : !hasPremium ? <PremiumRequired feature="groups" lang={session.lang} onNavigate={navigateTo} />
-      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} onOpenAdjustPlan={() => navigateTo('adjustPlan')} onGroupGoalChanged={() => setGroupGoalVersion(n => n + 1)} onChooseGroupReading={chooseGroupReading} groupGoalProgress={groupGoalProgress} onMarkGroupReading={markGroupDayRead} onUnmarkGroupReading={unmarkGroupDayRead} readingDays={stepDays?.reading ?? weeklyDays} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
+      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} onOpenGroupAdmin={openGroupAdmin} onOpenAdjustPlan={() => navigateTo('adjustPlan')} onGroupGoalChanged={() => setGroupGoalVersion(n => n + 1)} onChooseGroupReading={chooseGroupReading} groupGoalProgress={groupGoalProgress} onMarkGroupReading={markGroupDayRead} onUnmarkGroupReading={unmarkGroupDayRead} readingDays={stepDays?.reading ?? weeklyDays} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
     // Caixa de mensagens (33b) — página própria, aberta pelo sino de 33a;
     // "Ver" num grupo/pedido de amizade volta pra Comunidade (groups) já
     // no lugar certo, via groupsEntryTarget acima.
@@ -5394,7 +5491,7 @@ export default function App() {
     <div className="app-shell">
       {/* Navegação lateral — só visível em telas ≥768px (ver index.css) */}
       {isDesktop && !sidebarHidden && !isAdminScreen && (
-        <Sidebar activeTab={activeTab} onNavigate={navigateTo} onBack={goBack} canGoBack={tabHistory.length > 0} avatarInitials={session.avatarInitials} avatarUrl={myAvatarUrl} userName={session.userName} groupsHasPending={pendingSocialCount > 0} disabledTabs={disabledTabs} pendingCount={pendingSocialCount} lang={session.lang} largeText={largeText} onToggleLargeText={toggleLargeText} />
+        <Sidebar activeTab={activeTab} onNavigate={navigateTo} onBack={goBack} canGoBack={tabHistory.length > 0} avatarInitials={session.avatarInitials} avatarUrl={myAvatarUrl} userName={session.userName} groupsHasPending={pendingSocialCount > 0} disabledTabs={disabledTabs} pendingCount={pendingSocialCount} onOpenNotice={openNotice} noticesVersion={noticesVersion} lang={session.lang} largeText={largeText} onToggleLargeText={toggleLargeText} />
       )}
 
       <div className="app-main">

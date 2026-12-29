@@ -294,5 +294,12 @@ check('en: formulário', [requestFormState({ body: 'x', choice: 'friends', lang:
 check('en: folha da resposta', [answerSheetState('espere', 'en').button, answerSheetState('sim', 'en').button, commentsLine(1, 'en'), commentsLine(3, 'en')], ['Keep praying', 'Save the request', '1 comment', '3 comments'])
 check('en: cartão "orações pelos outros"', [othersCard(1, 'en').caption, othersCard(47, 'en').caption], ['prayer for others', 'prayers for others'])
 
+// ── No grupo: encerrar pergunta como Deus respondeu, e há comentários ──
+const telaDoGrupo = ler('components/comunidade/GrupoOracao.jsx')
+check('grupo: "Encerrar pedido" abre "Como Deus respondeu?", com a saída sem responder', [/onClick=\{\(\) => setAnswering\(r\)\}>\{L\('closeRequest'\)\}/.test(telaDoGrupo), /onCloseOnly=/.test(telaDoGrupo)], [true, true])
+check('grupo: cada pedido leva aos comentários', [/<PrayerRequestDetailScreen /.test(telaDoGrupo), (telaDoGrupo.match(/\{comments\(r\)\}/g) ?? []).length], [true, 2])
+check('grupo: "Espere" não arquiva', /if \(response !== 'espere'\) \{ await api\.archive\(/.test(telaDoGrupo), true)
+check('encerrado sem resposta não vira "Sim"', [answeredRow({ id: 'x', body: 'b', createdAt: new Date().toISOString() }).badge, answeredRow({ id: 'x', body: 'b', createdAt: new Date().toISOString() }, 'en').badge, /\?\? 'closedTag'/.test(ler('screens/PrayerRequestDetailScreen.jsx'))], ['Encerrado', 'Closed', true])
+
 if (failures > 0) { console.error(`\n${failures} teste(s) falharam.`); process.exit(1) }
 console.log('\nTodos os testes dos pedidos (parte pura) passaram.')

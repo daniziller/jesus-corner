@@ -14,6 +14,8 @@ import {
   scheduleLocalReminder, cancelLocalReminder, getLocalReminderSchedule,
   localReminderPermissionGranted, requestLocalReminderPermission,
 } from './localReminders'
+import { unsubscribeThisDeviceOnly as unsubscribeWebPush } from './pushDevice.js'
+import { reminderDaysAfterPlanChange } from './reminderMath'
 
 function isIOSApp() {
   return Capacitor.getPlatform() === 'ios'
@@ -192,5 +194,29 @@ export async function unsubscribeFromPush() {
   await subscription.unsubscribe()
 }
 
+// A sessão caiu sozinha: o aparelho para de lembrar em nome da conta que
+// saiu. No app de iPhone o lembrete é local e não depende de sessão: sem
+// isto ele seguia tocando. Nunca lança.
+export async function unsubscribeThisDeviceOnly(options) {
+  if (!isIOSApp()) return unsubscribeWebPush(options)
+  try { await cancelLocalReminder(); return true } catch { return false }
+}
 
-export { unsubscribeThisDeviceOnly } from './pushDevice.js'
+// O idioma do app mudou. No envio pelo servidor o texto já sai no idioma da
+// conta; o lembrete do iPhone tem o texto gravado no aparelho e precisa ser
+// agendado de novo.
+export async function updateReminderLanguage(lang) {
+  if (!isIOSApp()) return
+  const saved = await getLocalReminderSchedule()
+  if (saved) await scheduleLocalReminder({ ...saved, lang })
+}
+
+// Os dias de leitura mudaram (Ajustar, Tempo de leitura, Organizar): o
+// lembrete vai junto, se seguia os dias do plano (reminderMath.js). Não
+// pede permissão nem liga um lembrete desligado.
+export async function moveReminderToPlanDays(before, after) {
+  if (!(await reminderPermissionGranted())) return
+  const saved = await getMyReminderSchedule()
+  const days = reminderDaysAfterPlanChange(saved?.days, before, after)
+  if (days) await subscribeToPush({ hour: saved.hour, minute: saved.minute, days })
+}

@@ -111,7 +111,8 @@ export default function PrayerRequestDetailScreen({ session, request, onBack }) 
   }
 
   const badgeLabel = request.status === 'closed'
-    ? L(`response${capResponse(request.resposta)}`)
+    // Encerrado sem dizer como Deus respondeu: só "Encerrado".
+    ? L(capResponse(request.resposta))
     : request.isMine ? L('mineTag') : (request.groupName || originLabel(request, lang).text).toUpperCase()
 
   return (
@@ -192,7 +193,7 @@ export default function PrayerRequestDetailScreen({ session, request, onBack }) 
 }
 
 function capResponse(key) {
-  return { sim: 'Sim', nao: 'Nao', espere: 'Espere', aprenda: 'Aprenda', se_mova: 'SeMova' }[key] ?? 'Sim'
+  return { sim: 'responseSim', nao: 'responseNao', espere: 'responseEspere', aprenda: 'responseAprenda', se_mova: 'responseSeMova' }[key] ?? 'closedTag'
 }
 
 const styles = {

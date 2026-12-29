@@ -10,6 +10,8 @@
 // A linha "Comentários" leva ao detalhe do pedido: os comentários
 // continuam existindo, e é lá que ficam.
 //
+// `onCloseOnly`: "Encerrar sem responder" (o pedido feito num grupo).
+//
 // `over`: a folha abre por cima de outra (o pedido aberto dentro da
 // Súplica) e fica na frente dela.
 import { useState } from 'react'
@@ -20,7 +22,7 @@ import { t, currentLanguage } from '../../i18n'
 
 const FONT = 'var(--font-bento)'
 
-export default function FolhaComoDeusRespondeu({ request, over = false, onClose, onArchive, onOpenComments }) {
+export default function FolhaComoDeusRespondeu({ request, over = false, onClose, onArchive, onOpenComments, onCloseOnly }) {
   const lang = currentLanguage()
   const OPTIONS = answerOptions(lang)
   const [selected, setSelected] = useState(null)
@@ -89,6 +91,7 @@ export default function FolhaComoDeusRespondeu({ request, over = false, onClose,
       <button type="button" style={{ ...s.save, ...(sheet.canSave ? null : s.saveOff) }} onClick={save} disabled={!sheet.canSave || saving}>
         {sheet.button}
       </button>
+      {onCloseOnly && <button type="button" style={s.closeOnly} onClick={onCloseOnly} disabled={saving}>{t('pedidosTx.closeOnly')}</button>}
     </FolhaInferior>
   )
 }
@@ -116,6 +119,7 @@ const s = {
   comments: { width: '100%', height: 50, boxSizing: 'border-box', border: 'none', borderRadius: 20, background: 'var(--bento-card)', padding: '0 16px', margin: '-4px 0 14px', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', fontFamily: FONT, fontSize: 13.5, fontWeight: 700, lineHeight: 1, color: 'var(--bento-ink)', cursor: 'pointer' },
 
   save: { width: '100%', height: 54, border: 'none', borderRadius: 18, background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontSize: 14.5, fontWeight: 800, lineHeight: 1, color: 'var(--bento-ink)', cursor: 'pointer' },
+  closeOnly: { width: '100%', height: 46, border: 'none', background: 'none', margin: '4px 0 -6px', fontFamily: FONT, fontSize: 13.5, fontWeight: 700, color: 'var(--bento-t3)', cursor: 'pointer' },
   saveOff: { opacity: 0.45, cursor: 'default' },
   error: { fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-destructive)', textAlign: 'center', margin: '0 0 10px' },
 }

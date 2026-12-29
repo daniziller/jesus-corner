@@ -12,6 +12,14 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { getGroupDetail, getPendingJoinRequests, respondToJoinRequest, setMemberRole, removeGroupMember, silenceGroupMember } from '../groups/groupsStore'
 import { getGroupReadingActivity } from '../groups/readingActivityStore'
+import { getLatestGroupPlan } from '../groups/groupPlansStore'
+import { getGroupGoalPanelData } from '../groups/groupGoalStore'
+import { groupGoalPanel } from '../groups/groupGoalMath'
+import { memberReadingLine } from '../groups/groupPulseMath'
+import { SESSIONS_BY_PLAN } from '../data/bibleBlocks'
+import { computeBookChapterCounts } from '../utils/progress'
+
+const BOOK_CHAPTER_COUNTS = computeBookChapterCounts(SESSIONS_BY_PLAN.standard)
 
 const FONT = 'var(--font-bento)'
 const SILENCE_DURATIONS = [1, 7, 30]
@@ -45,6 +53,9 @@ export default function GroupMembersScreen({ session, authUser, groupId, onBack 
   const [group, setGroup] = useState(null)
   const [requests, setRequests] = useState([])
   const [activity, setActivity] = useState([])
+  // A leitura do grupo: { goal, panel, plan }. À parte da lista de pessoas:
+  // se falhar, a lista abre sem a linha de leitura.
+  const [reading, setReading] = useState(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [busyUserId, setBusyUserId] = useState(null)
@@ -56,6 +67,9 @@ export default function GroupMembersScreen({ session, authUser, groupId, onBack 
   function reload() {
     setLoading(true)
     setLoadError(false)
+    Promise.all([getGroupGoalPanelData(groupId), getLatestGroupPlan(groupId)])
+      .then(([{ goal, rows }, plan]) => setReading({ goal, plan, panel: goal && rows ? groupGoalPanel({ goal, rows, chapterCounts: BOOK_CHAPTER_COUNTS }) : null }))
+      .catch(err => { console.error('[membros] leitura do grupo', err); setReading(null) })
     Promise.all([getGroupDetail(groupId), getPendingJoinRequests(groupId), getGroupReadingActivity(groupId)]).then(([detail, pending, activityRows]) => {
       setGroup(detail)
       setRequests(pending)
@@ -167,7 +181,6 @@ export default function GroupMembersScreen({ session, authUser, groupId, onBack 
     )
   }
 
-  const activityByUserId = new Map(activity.map(a => [a.userId, a]))
   const members = group.members ?? []
   const filteredMembers = query.trim()
     ? members.filter(m => m.name.toLowerCase().includes(query.trim().toLowerCase()))
@@ -176,20 +189,8 @@ export default function GroupMembersScreen({ session, authUser, groupId, onBack 
   function memberSubLabel(m) {
     if (m.role === 'moderator') return m.userId === authUser?.id ? L('roleAdminSelf') : L('roleAdminOther')
     if (m.silencedUntil) return { text: L('silencedUntil', { date: formatShortDate(m.silencedUntil, lang) }), color: 'var(--bento-destructive)' }
-    const act = activityByUserId.get(m.userId)
-    if (act?.status === 'stopped') {
-      // daysSinceLastRead null = nunca leu — mostrava "parou há 0 dias"
-      // (varredura 2026-10-25).
-      if (act.daysSinceLastRead == null) return { text: L('neverReadNote'), color: 'var(--bento-t3)' }
-      const n = act.daysSinceLastRead
-      return { text: L(n === 1 ? 'stoppedDaysAgoOne' : 'stoppedDaysAgoMany', { n }), color: 'var(--bento-t3)' }
-    }
-    const days = act?.planDayCount ?? 0
-    const isSelf = m.userId === authUser?.id
-    const key = days === 1
-      ? (isSelf ? 'readingDaysAgoSelfOne' : 'readingDaysAgoOne')
-      : (isSelf ? 'readingDaysAgoSelfMany' : 'readingDaysAgoMany')
-    return { text: L(key, { n: days }), color: 'var(--bento-t3)' }
+    const line = reading ? memberReadingLine({ userId: m.userId, activity, ...reading }) : null
+    return line ? t(line.key, line.vars, lang) : ''
   }
 
   return (
@@ -262,7 +263,7 @@ export default function GroupMembersScreen({ session, authUser, groupId, onBack 
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={styles.memberName}>{m.name}</p>
-                  <p style={{ ...styles.memberSub, color: typeof sub === 'string' ? 'var(--bento-t3)' : sub.color }}>{typeof sub === 'string' ? sub : sub.text}</p>
+                  {sub && <p style={{ ...styles.memberSub, color: typeof sub === 'string' ? 'var(--bento-t3)' : sub.color }}>{typeof sub === 'string' ? sub : sub.text}</p>}
                 </div>
                 {isModerator
                   ? <span style={styles.adminBadge}>{L('adminBadge')}</span>

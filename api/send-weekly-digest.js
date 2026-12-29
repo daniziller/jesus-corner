@@ -29,9 +29,13 @@
 // autenticação (`Authorization: Bearer $CRON_SECRET`) dos outros crons.
 import { createClient } from '@supabase/supabase-js'
 import webpush from 'web-push'
-import { mondayOf, computeRecentWeeksStatus, DEFAULT_WEEKLY_GOAL_DAYS } from '../src/routine/routineStreak.js'
+import { mondayOf, DEFAULT_WEEKLY_GOAL_DAYS } from '../src/routine/routineStreak.js'
+import { goalForWeek, recentWeeksMet } from '../src/gamification/weeksMath.js'
+import { chaptersReadBetween } from '../src/metrics/metricsSummary.js'
 import { totalsByStep, totalsByDay, averageSessionSeconds } from '../src/metrics/sessionDurationMath.js'
 import { weekRangeFor, daysMetForWeek, isBlankWeek, longestDayOf } from '../src/recap/weeklySummaryMath.js'
+import { collectWeekNotes, brazilDayOf } from '../src/recap/weekNotesMath.js'
+import { WEEK_SUMMARY_PATH } from '../src/notifications/noticesMath.js'
 import { generateWeeklySummaryText } from './_lib/ai.js'
 import { meterAi, readBudget } from './_lib/aiBudget.js'
 import { isActive } from './_lib/entitlement.js'
@@ -72,92 +76,6 @@ const COPY = {
     emailBody: 'Your weekly summary is ready in the app: the days you read, the chapters and what you wrote down. Open it to see.',
     ctaButton: "See your week's summary",
   },
-}
-
-// Reimplementação mínima de parseNoteKey/noteTextOf/noteUpdatedAtOf (ver
-// src/notes/notesStore.js) — não importa esse arquivo direto porque ele
-// também importa o cliente Supabase do browser (../lib/supabaseClient),
-// que não deve rodar em ambiente serverless.
-function parseNoteKey(key) {
-  if (key === 'application:pinned') return { type: 'unknown' }
-  const dailyApplication = key.match(/^application:(\d{4}-\d{2}-\d{2})$/)
-  if (dailyApplication) return { type: 'application-phrase', date: dailyApplication[1] }
-  const daily = key.match(/^reflection:(\d{4}-\d{2}-\d{2})$/)
-  if (daily) return { type: 'daily-reflection', date: daily[1] }
-  const bookReflection = key.match(/^(.+):reflection$/)
-  if (bookReflection) return { type: 'book-reflection', book: bookReflection[1] }
-  const reading = key.match(/^(.+):(\d+)-(\d+)$/)
-  if (reading) return { type: 'reading', book: reading[1], chStart: Number(reading[2]), chEnd: Number(reading[3]) }
-  return { type: 'unknown' }
-}
-function noteTextOf(entry) {
-  if (entry == null) return ''
-  return typeof entry === 'string' ? entry : entry.text ?? ''
-}
-function noteUpdatedAtOf(entry) {
-  return (typeof entry === 'object' && entry?.updatedAt) || null
-}
-function noteDateFor(parsed, entry) {
-  if (parsed.date) return parsed.date
-  const updatedAt = noteUpdatedAtOf(entry)
-  return updatedAt ? updatedAt.slice(0, 10) : null
-}
-
-// Separa as anotações da semana em (1) texto pra IA resumir, (2) até 3
-// trechos reais pra mostrar em 31b ("O que você anotou" — guardados junto
-// no resumo, não recalculados depois: uma semana passada sempre mostra as
-// MESMAS 3 notas, mesmo que a pessoa edite/apague anotações depois), e (3)
-// a frase de aplicação da semana (só uma — a mais recente — já que
-// applicationPhraseStore.js grava no máximo uma por dia; pega a que tiver
-// `fulfilled` mais recente marcado, senão a mais recente sem marcar).
-function collectWeekNotes(notes, weekStartKey, weekEndKey) {
-  const readingLines = []
-  const quotes = []
-  const applicationEntries = []
-
-  for (const [key, entry] of Object.entries(notes ?? {})) {
-    const parsed = parseNoteKey(key)
-    if (parsed.type === 'unknown') continue
-    const date = noteDateFor(parsed, entry)
-    if (!date || date < weekStartKey || date > weekEndKey) continue
-    const text = noteTextOf(entry).trim()
-    if (!text) continue
-
-    if (parsed.type === 'application-phrase') {
-      applicationEntries.push({ date, text, fulfilled: !!(typeof entry === 'object' && entry?.fulfilled) })
-      continue
-    }
-    let ref = null
-    if (parsed.type === 'reading') {
-      const range = parsed.chStart === parsed.chEnd ? `${parsed.chStart}` : `${parsed.chStart}–${parsed.chEnd}`
-      ref = `${parsed.book} ${range}`
-      readingLines.push(`Leu ${ref}: "${text}"`)
-    } else if (parsed.type === 'book-reflection') {
-      ref = parsed.book
-      readingLines.push(`Encerrou ${ref} com esta reflexão: "${text}"`)
-    } else if (parsed.type === 'daily-reflection') {
-      ref = null
-      readingLines.push(`Reflexão do dia ${date}: "${text}"`)
-    }
-    quotes.push({ date, text, ref })
-  }
-
-  quotes.sort((a, b) => b.date.localeCompare(a.date))
-  applicationEntries.sort((a, b) => a.date.localeCompare(b.date))
-  // "A que ficou" (31b) — a mais recente cumprida, senão a mais recente
-  // escrita; o TOTAL/fulfilled de verdade (31a "3 de 4") conta todas as
-  // frases da semana, não só esta.
-  const application = [...applicationEntries].reverse().find(a => a.fulfilled) ?? applicationEntries[applicationEntries.length - 1] ?? null
-
-  return {
-    notesText: readingLines.join('\n'),
-    noteQuotes: quotes.slice(0, 3).map(({ date, text, ref }) => ({ date, text, ref })),
-    // Quantas notas a semana teve de verdade (as citações acima são só 3).
-    notesTotal: quotes.length,
-    application,
-    applicationsFulfilledCount: applicationEntries.filter(a => a.fulfilled).length,
-    applicationsTotalCount: applicationEntries.length,
-  }
 }
 
 // Paginado (500 por página) — select() sem range() no PostgREST/Supabase
@@ -215,7 +133,7 @@ function buildSummaryHtml({ lang, copy, unsubscribe }) {
             <p style="margin:0 0 24px;font-size:14px;line-height:1.65;color:#525252;">${copy.emailBody}</p>
           </td></tr>
           <tr><td style="padding:0 32px 28px;">
-            <a href="${APP_URL}" style="display:block;text-align:center;background:#9D4300;color:#ffffff;font-size:14px;font-weight:800;padding:14px;border-radius:12px;text-decoration:none;">${copy.ctaButton}</a>
+            <a href="${APP_URL}${WEEK_SUMMARY_PATH}" style="display:block;text-align:center;background:#9D4300;color:#ffffff;font-size:14px;font-weight:800;padding:14px;border-radius:12px;text-decoration:none;">${copy.ctaButton}</a>
           </td></tr>
           <tr><td style="padding:0 32px 28px;border-top:1px solid #F5F5F5;text-align:center;">
             ${emailFooterLinksHtml({ unsubscribe: { url: unsubscribe, lang } })}
@@ -254,9 +172,9 @@ export default async function handler(req, res) {
   let userDataRows, sessionRows, chapterRows, intentionRows, memberRows, commentRows, pushSubs, aiChatRows, subscriptionRows
   try {
     [userDataRows, sessionRows, chapterRows, intentionRows, memberRows, commentRows, pushSubs, aiChatRows, subscriptionRows] = await Promise.all([
-      fetchAllPaged('user_data', 'user_id, plan_id, reading_order, notes, daily_routine, weekly_goal_days, weekly_summaries', ['user_id']),
+      fetchAllPaged('user_data', 'user_id, notes, highlights, sermon_notes, ai_studies, daily_routine, weekly_days, weekly_goal_days, weekly_goal_history, weekly_summaries', ['user_id']),
       fetchAllPaged('session_seconds', 'user_id, data, passo, segundos, created_at', ['id'], q => q.gte('data', startKey).lte('data', endKey)),
-      fetchAllPaged('chapters_read', 'user_id, livro, capitulo, created_at', ['id'], q => q.gte('created_at', startIso).lt('created_at', endExclusiveIso)),
+      fetchAllPaged('chapters_read', 'user_id, livro, capitulo, origem, created_at', ['id'], q => q.gte('created_at', startIso).lt('created_at', endExclusiveIso)),
       fetchAllPaged('group_prayer_intentions', 'user_id, prayer_request_id, created_at, prayer_request:group_prayer_requests!group_prayer_intentions_prayer_request_id_fkey(user_id)', ['prayer_request_id', 'user_id'], q => q.gte('created_at', startIso).lt('created_at', endExclusiveIso)),
       fetchAllPaged('reading_group_members', 'user_id, group_id, reading_groups(name)', ['group_id', 'user_id'], q => q.eq('status', 'joined')),
       fetchAllPaged('group_comments', 'group_id, created_at', ['id'], q => q.gte('created_at', startIso).lt('created_at', endExclusiveIso)),
@@ -341,13 +259,16 @@ export default async function handler(req, res) {
       if (summaries.some(s => s.weekKey === weekKey)) { skippedAlreadyDone++; continue }
 
       const mySessions = sessionByUser.get(row.user_id) ?? []
-      const myChapters = (chaptersByUser.get(row.user_id) ?? []).map(c => ({ book: c.livro, capitulo: c.capitulo }))
+      // O que foi LIDO na semana: os capítulos do plano em cada dia (a
+      // releitura entra por aqui) e os do registro, sem a marcação em lote.
+      const dailyRoutine = row.daily_routine ?? {}
+      const myChapters = chaptersReadBetween({ chapterReadRows: chaptersByUser.get(row.user_id) ?? [], dailyRoutine, sinceDate: startKey, untilDate: endKey, dayOf: brazilDayOf })
       const stepSeconds = totalsByStep(mySessions)
       const dayTotals = totalsByDay(mySessions)
 
-      // notesCount aqui já filtra pela semana (collectWeekNotes abaixo) —
-      // calculado antes só pra alimentar isBlankWeek.
-      const { notesText, noteQuotes, notesTotal, application, applicationsFulfilledCount, applicationsTotalCount } = collectWeekNotes(row.notes, startKey, endKey)
+      // A contagem não depende do idioma: vem antes, para isBlankWeek. Os
+      // trechos levam o nome do livro e saem depois, no idioma da conta.
+      const { notesTotal, applicationsFulfilledCount, applicationsTotalCount } = collectWeekNotes(row, startKey, endKey)
       if (isBlankWeek({ stepSeconds, chaptersCount: myChapters.length, notesCount: notesTotal + applicationsTotalCount })) {
         skippedBlank++
         continue
@@ -358,11 +279,14 @@ export default async function handler(req, res) {
       const lang = userData.user.user_metadata?.language === 'en' ? 'en' : 'pt'
       const copy = COPY[lang]
 
-      const dailyRoutine = row.daily_routine ?? {}
-      const weeklyGoalDays = row.weekly_goal_days || DEFAULT_WEEKLY_GOAL_DAYS
+      const { notesText, noteQuotes, application } = collectWeekNotes(row, startKey, endKey, lang)
+
+      // Cada semana pela meta que valia nela (weekly_goal_history), como
+      // nas telas de progresso.
+      const goalHistory = Array.isArray(row.weekly_goal_history) ? row.weekly_goal_history : []
+      const currentGoal = row.weekly_goal_days || DEFAULT_WEEKLY_GOAL_DAYS
       const { days: daysMet, met: daysMetCount } = daysMetForWeek(dailyRoutine, monday, now)
-      const recentWeeks = computeRecentWeeksStatus(dailyRoutine, weeklyGoalDays, 19, now)
-      const weeksMetStreak = { met: recentWeeks.filter(w => w.met).length, of: recentWeeks.length }
+      const weeksMetStreak = recentWeeksMet(dailyRoutine, goalHistory, currentGoal, now)
 
       const applicationLine = application ? `"${application.text}"${application.fulfilled ? ' (cumprida)' : ' (não marcada como cumprida)'}` : null
 
@@ -389,7 +313,10 @@ export default async function handler(req, res) {
 
       const summaryEntry = {
         weekKey, startKey, endKey,
-        daysMet, daysMetCount, daysGoalTotal: weeklyGoalDays,
+        daysMet, daysMetCount, daysGoalTotal: goalForWeek(startKey, goalHistory, currentGoal),
+        // Os dias marcados NESTA semana: mudar os dias depois não pode mudar
+        // o que uma semana passada mostra.
+        ...(Array.isArray(row.weekly_days) && row.weekly_days.length === 7 ? { weeklyDays: row.weekly_days } : {}),
         weeksMetStreak,
         chapters: myChapters,
         notesCount: notesTotal,
@@ -423,7 +350,7 @@ export default async function handler(req, res) {
         try {
           await webpush.sendNotification(
             { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-            JSON.stringify({ title: copy.notifTitle, body: copy.notifBody, url: '/' })
+            JSON.stringify({ title: copy.notifTitle, body: copy.notifBody, url: WEEK_SUMMARY_PATH })
           )
         } catch (err) {
           if (err.statusCode === 404 || err.statusCode === 410) {

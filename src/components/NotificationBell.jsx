@@ -9,22 +9,29 @@
 // clicável — "permanece sem ser clicada", como pedido). Não lidos (avisos
 // e atividade nova) levam um pontinho laranja à esquerda; "Marcar todas
 // como lidas" apaga os pontinhos de uma vez (2026-12-09).
+//
+// `onOpenNotice(alvo)`: abre o lugar de um aviso (noticesMath.js) ou, para
+// quem modera, os pedidos de entrada e as denúncias de um grupo.
+// `refreshKey` muda quando um aviso foi lido por outro caminho (o resumo da
+// semana aberto pelo Hoje): o sino busca de novo.
 import { useState, useEffect, useRef } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import ActivityFeedItem from './ActivityFeedItem'
 import { getPendingRequests } from '../friends/friendsStore'
-import { getPendingGroupInvites } from '../groups/groupsStore'
+import { getPendingGroupInvites, getModerationPending } from '../groups/groupsStore'
 import { getFriendsActivity } from '../activity/activityStore'
 import { getRecentNotifications, markNotificationRead, markAllNotificationsRead, getActivitySeenAt, setActivitySeenAt } from '../notifications/notificationsStore'
+import { noticeTarget } from '../notifications/noticesMath'
 import { avatarInitialsOf } from '../utils/avatarInitials'
 
-export default function NotificationBell({ pendingCount, onNavigate, lang, variant = 'sidebar', placement = 'down' }) {
+export default function NotificationBell({ pendingCount, onNavigate, onOpenNotice, refreshKey = 0, lang, variant = 'sidebar', placement = 'down' }) {
   const isHeader = variant === 'header'
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [requests, setRequests] = useState([])
   const [invites, setInvites] = useState([])
+  const [moderation, setModeration] = useState([])
   const [activity, setActivity] = useState([])
   const [notifications, setNotifications] = useState([])
   const [activitySeenAt, setActivitySeenAtState] = useState(getActivitySeenAt)
@@ -34,13 +41,13 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
   // painel) pra que o badge do sino reflita o total sem precisar clicar.
   useEffect(() => {
     getRecentNotifications().then(setNotifications).catch(err => console.error('Failed to load notifications', err))
-  }, [])
+  }, [refreshKey])
 
   useEffect(() => {
     if (!open) return
     setLoading(true)
-    Promise.all([getPendingRequests(), getPendingGroupInvites(), getFriendsActivity(5), getRecentNotifications()])
-      .then(([r, i, a, n]) => { setRequests(r); setInvites(i); setActivity(a); setNotifications(n) })
+    Promise.all([getPendingRequests(), getPendingGroupInvites(), getFriendsActivity(5), getRecentNotifications(), getModerationPending()])
+      .then(([r, i, a, n, m]) => { setRequests(r); setInvites(i); setActivity(a); setNotifications(n); setModeration(m) })
       .catch(err => console.error('Failed to load notification preview', err))
       .finally(() => setLoading(false))
   }, [open])
@@ -50,11 +57,15 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
       setNotifications(prev => prev.map(n => (n.id === notif.id ? { ...n, read: true } : n)))
       markNotificationRead(notif.id)
     }
+    // Sem tela para abrir, o aviso é para ler aqui: o painel fica aberto.
+    if (!noticeTarget(notif)) return
     setOpen(false)
-    if (notif.type === 'contribution_reminder') onNavigate?.('upgrade')
-    // Resumo semanal (31a-c, Bloco 13): leva pra 1ª das 3 telas. O antigo
-    // aviso 'weekly_digest' saiu (X6, conferido em produção: nenhum ficou).
-    if (notif.type === 'weekly_summary') onNavigate?.('weeklySummaryNumbers')
+    onOpenNotice?.(notif)
+  }
+
+  function openModeration(kind, groupId) {
+    setOpen(false)
+    onOpenNotice?.({ type: kind, group_id: groupId })
   }
 
   useEffect(() => {
@@ -82,7 +93,7 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
     onNavigate?.('groups')
   }
 
-  const isEmpty = !loading && requests.length === 0 && invites.length === 0 && activity.length === 0 && notifications.length === 0
+  const isEmpty = !loading && requests.length === 0 && invites.length === 0 && moderation.length === 0 && activity.length === 0 && notifications.length === 0
   const unreadCount = notifications.filter(n => !n.read).length
   const isNewActivity = a => !!a.createdAt && a.createdAt > activitySeenAt
   const hasUnread = unreadCount > 0 || activity.some(isNewActivity)
@@ -126,20 +137,20 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
                 <button key={n.id} style={styles.item} onClick={() => handleNotificationClick(n)} aria-label={n.read ? undefined : `${t('notifications.unread', undefined, lang)}: ${n.title}`}>
                   {!n.read && <span style={styles.unreadDot} aria-hidden="true" />}
                   <div style={styles.itemIcon}>
-                    <AppIcon name={n.type === 'admin_broadcast' ? 'Megaphone' : n.type === 'weekly_summary' ? 'Sparkles' : 'HandHeart'} size={14} color="var(--bento-accent)" />
+                    <AppIcon name={n.type === 'admin_broadcast' ? 'Megaphone' : n.type === 'weekly_summary' ? 'Sparkles' : n.type === 'group_joined' ? 'Users' : 'HandHeart'} size={14} color="var(--bento-accent)" />
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={{ ...styles.itemText, ...(n.read ? styles.itemTextRead : null) }}>
                       <strong style={n.read ? styles.strongRead : styles.strongUnread}>{n.title}</strong> — {n.body}
                     </p>
                   </div>
-                  <AppIcon name="ChevronRight" size={14} color="var(--bento-t4)" />
+                  {noticeTarget(n) && <AppIcon name="ChevronRight" size={14} color="var(--bento-t4)" />}
                 </button>
               ))}
             </div>
           )}
 
-          {(requests.length > 0 || invites.length > 0) && (
+          {(requests.length > 0 || invites.length > 0 || moderation.length > 0) && (
             <div style={styles.section}>
               <p style={styles.sectionLabel}>{t('notifications.actionableTitle', undefined, lang)}</p>
               {requests.map(r => (
@@ -165,6 +176,22 @@ export default function NotificationBell({ pendingCount, onNavigate, lang, varia
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={styles.itemText}>
                       <strong>{inv.groupName}</strong> — {t('groups.invitedBy', { name: inv.invitedByName }, lang)}
+                    </p>
+                  </div>
+                  <AppIcon name="ChevronRight" size={14} color="var(--bento-t4)" />
+                </button>
+              ))}
+              {moderation.flatMap(g => [
+                g.joinRequests > 0 && { id: `${g.groupId}:entrar`, kind: 'join_requests', groupId: g.groupId, name: g.groupName, icon: 'Users', line: t(g.joinRequests === 1 ? 'community.waitingJoinOne' : 'community.waitingJoinMany', { n: g.joinRequests }, lang) },
+                g.reports > 0 && { id: `${g.groupId}:denuncias`, kind: 'group_reports', groupId: g.groupId, name: g.groupName, icon: 'Shield', line: t(g.reports === 1 ? 'community.waitingReportOne' : 'community.waitingReportMany', { n: g.reports }, lang) },
+              ]).filter(Boolean).map(row => (
+                <button key={row.id} style={styles.item} onClick={() => openModeration(row.kind, row.groupId)}>
+                  <div style={styles.itemIcon}>
+                    <AppIcon name={row.icon} size={14} color="var(--bento-accent)" />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={styles.itemText}>
+                      <strong>{row.name}</strong> — {row.line}
                     </p>
                   </div>
                   <AppIcon name="ChevronRight" size={14} color="var(--bento-t4)" />
