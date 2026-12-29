@@ -26,7 +26,7 @@ export default function EstudoEsperando({ lang, waiting, onOpen, style }) {
 }
 
 const s = {
-  card: { width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 12, border: 'none', borderRadius: 20, background: 'var(--bento-sand)', padding: '14px 16px', textAlign: 'left' },
+  card: { width: '100%', boxSizing: 'border-box', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, border: 'none', borderRadius: 20, background: 'var(--bento-sand)', padding: '14px 16px', textAlign: 'left' },
   icon: { flex: 'none', display: 'flex' },
   title: { display: 'block', fontFamily: FONT, fontSize: 14, fontWeight: 800, letterSpacing: '-.2px', lineHeight: 1.25, color: 'var(--bento-sand-ink-strong)' },
   sub: { display: 'block', fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-sand-ink-strong)', marginTop: 2, overflowWrap: 'anywhere' },

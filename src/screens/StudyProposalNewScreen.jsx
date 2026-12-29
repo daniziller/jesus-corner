@@ -288,7 +288,7 @@ function DayExtras({ passage, themeText, lang, L, onOpenWord, onOpenReadings }) 
 
 const s = {
   waitsHint: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t3)', textAlign: 'center', margin: '6px 12px 0' },
-  discardBtn: { alignSelf: 'center', height: 44, padding: '0 18px', border: 'none', background: 'none', fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-t2)', cursor: 'pointer' },
+  discardBtn: { alignSelf: 'center', flexShrink: 0, height: 44, padding: '0 18px', border: 'none', background: 'none', fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-t2)', cursor: 'pointer' },
   screen: { height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bento-bg)' },
   header: { flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 14px' },
   backBtn: { width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none', background: 'var(--bento-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
