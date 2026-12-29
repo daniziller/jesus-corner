@@ -11,12 +11,12 @@ import { A as makeA, a, Topo, Filtros, Campo, LinhaLink, Falha, BotaoGaveta } fr
 
 const PAGE = 50
 
-export default function PessoasSection({ lang, compact = false }) {
+export default function PessoasSection({ lang, compact = false, initialFilter = 'all' }) {
   const { api, version, openPerson, go } = usePainel()
   const A = makeA(lang), T = makeT(lang), R = makeR(lang)
   const [data, setData] = useState(null)
   const [failed, setFailed] = useState(false)
-  const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState(initialFilter)
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(PAGE)
   const requestRef = useRef(0)

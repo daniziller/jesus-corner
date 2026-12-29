@@ -29,7 +29,7 @@ check('ninguém importa o jsPDF de forma fixa', importaJspdf, [])
 check('o PDF carrega o jsPDF só ao exportar', /export async function exportMetricsPdf[\s\S]*await import\('jspdf'\)/.test(ler('src/metrics/exportMetricsPdf.js')), true)
 check('a tela de métricas trata falha na exportação', /exportMetricsPdf\(\{[\s\S]*\}\)\.catch\(/.test(ler('src/screens/MetricsBlocksScreen.jsx')), true)
 
-const importaAdmin = src.filter(f => /^import .* from '[./]*(screens\/)?(AdminScreen|AdminMobileShell)'/m.test(readFileSync(f, 'utf8')) && !f.endsWith('src/screens/AdminScreen.jsx'))
+const importaAdmin = src.filter(f => /^import .* from '[./]*(screens\/)?AdminScreen'/m.test(readFileSync(f, 'utf8')) && !f.endsWith('src/screens/AdminScreen.jsx'))
 check('o painel admin só é importado sob demanda', importaAdmin, [])
 const app = ler('src/App.jsx')
 check('App: AdminScreen com lazy e Suspense', [/const AdminScreen = lazy\(\(\) => import\('\.\/screens\/AdminScreen'\)\)/.test(app), /<Suspense fallback=\{null\}><AdminScreen session=\{session\} onExitAdmin=\{exitAdmin\} \/><\/Suspense>/.test(app)], [true, true])

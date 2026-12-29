@@ -4,7 +4,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { requireAdmin } from '../_lib/adminAuth.js'
 import { listAllUsers } from '../_lib/adminUsers.js'
-import { buildWaiting, buildResolved, buildPastDue, waitingQueries } from '../_lib/inboxView.js'
+import { averageCaseHours, buildWaiting, buildResolved, buildPastDue, waitingQueries } from '../_lib/inboxView.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 const RESOLVED_LIMIT = 40
@@ -35,7 +35,7 @@ export default async function handler(req, res) {
     }
     const pick = rows => { const [messageReports, adminReports, answerReports, contacts, alerts] = rows.map(r => r.data ?? []); return { users, messageReports, adminReports, answerReports, contacts, alerts } }
     const due = buildPastDue({ users, subscriptions: pastDue.data ?? [] })
-    return res.status(200).json({ waiting: buildWaiting(pick(waiting)), pastDue: { total: due.length, rows: due }, resolved: buildResolved(pick(resolved)) })
+    return res.status(200).json({ waiting: buildWaiting(pick(waiting)), pastDue: { total: due.length, rows: due }, resolved: buildResolved(pick(resolved)), avgCaseHours: averageCaseHours(resolved[0].data ?? []) })
   } catch (err) {
     console.error('admin/inbox failed:', err?.message)
     return res.status(500).json({ error: 'server_error' })

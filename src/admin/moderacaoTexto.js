@@ -4,7 +4,7 @@
 // por padrão. Uma ação desconhecida cai no motivo cru, que é legível.
 import { t } from '../i18n'
 
-const M = (key, vars, lang) => t(`admin.mobile.modAction.${key}`, vars, lang)
+const M = (key, vars, lang) => t(`admin.person.modAction.${key}`, vars, lang)
 
 export function describeModerationAction(h, lang) {
   const { action, actorName, groupName, reason } = h

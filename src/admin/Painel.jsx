@@ -1,5 +1,5 @@
 // Painel.jsx — a gaveta do painel do admin: a lista por trás de um número,
-// a ficha de uma pessoa, uma mensagem do Fale Conosco. Abre sempre do mesmo
+// a ficha de uma pessoa ou de um grupo, uma denúncia, uma mensagem. Abre sempre do mesmo
 // jeito (à direita no computador, tela cheia no celular) e empilha: da
 // lista para a pessoa, e "Voltar" devolve à lista.
 //
@@ -15,12 +15,14 @@ import { painelApi } from './painelApi'
 import PessoaPanel from './PessoaPanel'
 import { ListPanel, EventsPanel, AttentionPanel, ContactPanel, AlertPanel } from './HojePaineis'
 import { GrantPanel, ExportPanel, MembersPanel, AnswerPanel } from './AreaPaineis'
+import GrupoPanel, { MuralPanel } from './GrupoPanel'
+import CasoPanel, { RegrasPanel } from './CasoPanel'
 import { useAtualizarSozinho } from '../comunidade/useAtualizarSozinho'
 
 const PainelContext = createContext({ openPerson: null, open: null, go: null, changed: null, inbox: null, version: 0, api: painelApi })
 export const usePainel = () => useContext(PainelContext)
 
-export function PainelProvider({ lang, api = painelApi, onOpenGroup, onOpenCase, onGo, children }) {
+export function PainelProvider({ lang, api = painelApi, onGo, children }) {
   const [stack, setStack] = useState([])
   // Sobe quando algo foi resolvido na gaveta: a tela Hoje se recarrega.
   const [version, setVersion] = useState(0)
@@ -51,11 +53,11 @@ export function PainelProvider({ lang, api = painelApi, onOpenGroup, onOpenCase,
     api, version, open, close, back, changed,
     inbox: { ...inbox, reload: loadInbox },
     // Vai para outra tela do painel (src/admin/areasMath.js).
-    go: section => { close(); onGo?.(section) },
+    go: (section, next) => { close(); onGo?.(section, next) },
     openPerson: userId => open({ type: 'person', userId }),
-    openGroup: id => { close(); onOpenGroup?.(id) },
-    openCase: c => { close(); onOpenCase?.(c) },
-  }), [api, version, open, close, back, changed, inbox, loadInbox, onOpenGroup, onOpenCase, onGo])
+    openGroup: id => open({ type: 'group', id }),
+    openCase: c => open({ type: 'case', kind: c.kind, id: c.id, resolved: c.resolved }),
+  }), [api, version, open, close, back, changed, inbox, loadInbox, onGo])
 
   const top = stack[stack.length - 1]
   return (
@@ -69,6 +71,10 @@ export function PainelProvider({ lang, api = painelApi, onOpenGroup, onOpenCase,
           {top.type === 'attention' && <AttentionPanel lang={lang} items={top.items} />}
           {top.type === 'contact' && <ContactPanel key={top.item.id} lang={lang} item={top.item} />}
           {top.type === 'answer' && <AnswerPanel key={top.item.id} lang={lang} item={top.item} />}
+          {top.type === 'group' && <GrupoPanel key={top.id} lang={lang} id={top.id} />}
+          {top.type === 'wall' && <MuralPanel lang={lang} group={top.group} />}
+          {top.type === 'case' && <CasoPanel key={top.id} lang={lang} kind={top.kind} id={top.id} resolved={!!top.resolved} />}
+          {top.type === 'rules' && <RegrasPanel lang={lang} />}
           {top.type === 'members' && <MembersPanel lang={lang} group={top.group} />}
           {top.type === 'grant' && <GrantPanel lang={lang} />}
           {top.type === 'export' && <ExportPanel lang={lang} />}

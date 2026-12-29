@@ -1,8 +1,7 @@
 // ActivitySection.jsx — "Atividade": quem usou o app hoje, em 7 ou em 30
 // dias (o que leu, quanto tempo, último acesso), pessoas por dia nas
-// últimas duas semanas e quem está parado há 7 dias ou mais. No painel do
-// computador (AdminScreen, seção "activity") e no do celular (Mais →
-// Atividade, com `compact`). Dados de /api/admin/activity
+// últimas duas semanas e quem está parado há 7 dias ou mais. Abre por
+// dentro de Pessoas (AreaDetalhe.jsx). Dados de /api/admin/activity
 // (api/_lib/activityView.js).
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'

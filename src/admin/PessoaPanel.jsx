@@ -9,14 +9,14 @@ import { GRANT_ERRORS } from './masterModerationStore'
 import { blockBillingNote, blockBillingIsWarning } from './blockBillingNote'
 import { describeModerationAction } from './moderacaoTexto'
 import { canGrant, dateLabel, endsLabel, historyOf, initials, platformLabel, plural, priceLabel, whenLabel } from './hojeMath'
-import { T as makeT, R as makeR, ctx, e, statusTag, Tag } from './painelEstilo'
+import { T as makeT, R as makeR, ctx, e, Confirmar, statusTag, Tag } from './painelEstilo'
 
 const GRANT_KINDS = ['3_months', '6_months', '12_months', 'lifetime']
 
 export default function PessoaPanel({ lang, userId }) {
   const { api, back, changed, openGroup } = usePainel()
   const T = makeT(lang), R = makeR(lang), c = ctx(lang)
-  const M = (key, vars) => t(`admin.mobile.${key}`, vars, lang)
+  const M = (key, vars) => t(`admin.person.${key}`, vars, lang)
   const [person, setPerson] = useState(null)
   const [failed, setFailed] = useState(false)
   // Uma ação aberta por vez: 'message' | 'grant' | 'block' | 'delete'.
@@ -114,13 +114,7 @@ export default function PessoaPanel({ lang, userId }) {
 
   const canSend = fields.title?.trim() && fields.body?.trim()
   const actions = (label, onClick, disabled, danger) => (
-    <>
-      {error && <p role="alert" style={e.error}>{error}</p>}
-      <div style={e.btnRow}>
-        <button type="button" style={{ ...e.btn, ...(danger ? e.btnDanger : null), opacity: disabled || busy ? .5 : 1 }} disabled={disabled || busy} onClick={onClick}>{label}</button>
-        <button type="button" style={{ ...e.btn, ...e.btnSoft }} disabled={busy} onClick={() => toggle(form)}>{T('cancel')}</button>
-      </div>
-    </>
+    <Confirmar lang={lang} label={label} onClick={onClick} disabled={disabled} danger={danger} busy={busy} error={error} onCancel={() => toggle(form)} />
   )
 
   return (
@@ -142,11 +136,11 @@ export default function PessoaPanel({ lang, userId }) {
         <button type="button" aria-expanded={form === 'message'} style={e.btn} onClick={() => toggle('message')}>{T('messageBtn')}</button>
         {canGrant(person) && person.email && <button type="button" aria-expanded={form === 'grant'} style={{ ...e.btn, ...e.btnSoft }} onClick={() => toggle('grant')}>{M('grantAccessBtn')}</button>}
       </div>
-      {notice && <p role={notice.warning ? 'alert' : 'status'} style={notice.warning ? e.error : p.notice}>{notice.text}</p>}
+      {notice && <p role={notice.warning ? 'alert' : 'status'} style={notice.warning ? e.error : e.notice}>{notice.text}</p>}
       {!form && error && <p role="alert" style={e.error}>{error}</p>}
 
       {form === 'message' && (
-        <div style={p.form}>
+        <div style={e.form}>
           <p style={{ ...e.note, marginTop: 0 }}>{T(person.language === 'en' ? 'messageNoteEn' : 'messageNote')}</p>
           <label style={e.label} htmlFor="painel-titulo">{T('messageTitleLabel')}</label>
           <input id="painel-titulo" style={e.field} value={fields.title ?? ''} onChange={ev => set({ title: ev.target.value })} />
@@ -156,7 +150,7 @@ export default function PessoaPanel({ lang, userId }) {
         </div>
       )}
       {form === 'grant' && (
-        <div style={p.form}>
+        <div style={e.form}>
           <p style={{ ...e.label, marginTop: 0 }}>{M('grantKindLabel')}</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {GRANT_KINDS.map(k => <button key={k} type="button" aria-pressed={fields.kind === k} style={{ ...p.pill, ...(fields.kind === k ? p.pillOn : null) }} onClick={() => set({ kind: k })}>{t(`admin.access.kind.${k}`, undefined, lang)}</button>)}
@@ -168,11 +162,11 @@ export default function PessoaPanel({ lang, userId }) {
       )}
 
       <div style={e.card}><dl style={p.dl}>
-        {facts.map(([label, value], i) => <div key={label} style={{ ...p.fact, ...(i === 0 ? { borderTop: 'none' } : null) }}><dt style={p.dt}>{label}</dt><dd style={p.dd}>{value}</dd></div>)}
-        <div style={p.fact}>
-          <dt style={p.dt}>{T('fGroups')}</dt>
-          <dd style={p.dd}>{person.groups.length === 0 ? T('noGroups') : person.groups.map(g => (
-            <button key={g.id} type="button" style={p.group} onClick={() => openGroup(g.id)}>{g.name}{g.role === 'moderator' ? ` · ${T('leader')}` : ''}</button>
+        {facts.map(([label, value], i) => <div key={label} style={{ ...e.fact, ...(i === 0 ? { borderTop: 'none' } : null) }}><dt style={e.dt}>{label}</dt><dd style={e.dd}>{value}</dd></div>)}
+        <div style={e.fact}>
+          <dt style={e.dt}>{T('fGroups')}</dt>
+          <dd style={e.dd}>{person.groups.length === 0 ? T('noGroups') : person.groups.map(g => (
+            <button key={g.id} type="button" style={e.ddLink} onClick={() => openGroup(g.id)}>{g.name}{g.role === 'moderator' ? ` · ${T('leader')}` : ''}</button>
           ))}</dd>
         </div>
       </dl></div>
@@ -180,9 +174,9 @@ export default function PessoaPanel({ lang, userId }) {
       <h3 style={e.h3}>{T('historyTitle')}</h3>
       <div style={e.card}><dl style={p.dl}>
         {historyOf(person, c.now).map((h, i) => (
-          <div key={`${h.kind}-${h.at}`} style={{ ...p.fact, ...(i === 0 ? { borderTop: 'none' } : null) }}>
-            <dt style={{ ...p.dt, color: 'var(--bento-ink)' }}>{[T(`h_${h.kind}`), platformLabel(h.platform, T), h.plan ? priceLabel(h, T, c.money) : null].filter(Boolean).join(' · ')}</dt>
-            <dd style={{ ...p.dd, fontWeight: 500, color: 'var(--bento-t2)' }}>{whenLabel(h.at, c.now, lang, T)}</dd>
+          <div key={`${h.kind}-${h.at}`} style={{ ...e.fact, ...(i === 0 ? { borderTop: 'none' } : null) }}>
+            <dt style={{ ...e.dt, color: 'var(--bento-ink)' }}>{[T(`h_${h.kind}`), platformLabel(h.platform, T), h.plan ? priceLabel(h, T, c.money) : null].filter(Boolean).join(' · ')}</dt>
+            <dd style={{ ...e.dd, fontWeight: 500, color: 'var(--bento-t2)' }}>{whenLabel(h.at, c.now, lang, T)}</dd>
           </div>
         ))}
       </dl></div>
@@ -192,9 +186,9 @@ export default function PessoaPanel({ lang, userId }) {
           <h3 style={e.h3}>{T('moderationTitle')}</h3>
           <div style={e.card}><dl style={p.dl}>
             {person.moderationHistory.map((h, i) => (
-              <div key={i} style={{ ...p.fact, ...(i === 0 ? { borderTop: 'none' } : null) }}>
-                <dt style={{ ...p.dt, color: 'var(--bento-ink)' }}>{describeModerationAction(h, lang)}</dt>
-                <dd style={{ ...p.dd, fontWeight: 500, color: 'var(--bento-t2)' }}>{dateLabel(h.createdAt, c.now, lang)}</dd>
+              <div key={i} style={{ ...e.fact, ...(i === 0 ? { borderTop: 'none' } : null) }}>
+                <dt style={{ ...e.dt, color: 'var(--bento-ink)' }}>{describeModerationAction(h, lang)}</dt>
+                <dd style={{ ...e.dd, fontWeight: 500, color: 'var(--bento-t2)' }}>{dateLabel(h.createdAt, c.now, lang)}</dd>
               </div>
             ))}
           </dl></div>
@@ -208,14 +202,14 @@ export default function PessoaPanel({ lang, userId }) {
         {person.email && <button type="button" aria-expanded={form === 'delete'} style={{ ...e.link, color: 'var(--bento-destructive)' }} onClick={() => toggle('delete')}>{M('deleteAccountBtn')}</button>}
       </div>
       {form === 'block' && (
-        <div style={p.form}>
+        <div style={e.form}>
           <label style={{ ...e.label, marginTop: 0, fontWeight: 500 }} htmlFor="painel-bloqueio">{M('blockSheetIntro', { name })}</label>
           <textarea id="painel-bloqueio" rows={3} style={e.field} value={fields.reason ?? ''} onChange={ev => set({ reason: ev.target.value })} />
           {actions(M('blockAccountConfirmBtn'), block, !fields.reason?.trim(), true)}
         </div>
       )}
       {form === 'delete' && (
-        <div style={p.form}>
+        <div style={e.form}>
           <label style={{ ...e.label, marginTop: 0, fontWeight: 500 }} htmlFor="painel-exclusao">{M('deleteSheetIntro', { name })}</label>
           <input id="painel-exclusao" type="email" autoComplete="off" placeholder={person.email} style={e.field} value={fields.email ?? ''} onChange={ev => set({ email: ev.target.value })} />
           {actions(M('deleteConfirmBtn'), remove, (fields.email ?? '').trim().toLowerCase() !== person.email.toLowerCase(), true)}
@@ -229,13 +223,7 @@ const p = {
   head: { display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10 },
   avatar: { width: 58, height: 58, borderRadius: 18, flexShrink: 0, display: 'grid', placeItems: 'center', background: 'var(--bento-sand)', color: 'var(--bento-sand-ink)', font: '800 20px/1 var(--font-bento)' },
   email: { display: 'inline-block', font: '500 14px/1.4 var(--font-bento)', color: 'var(--bento-t2)', overflowWrap: 'anywhere', padding: '4px 0' },
-  form: { background: 'var(--bento-card)', borderRadius: 22, padding: '16px 16px 2px', margin: '0 0 14px' },
-  notice: { font: '600 14px/1.45 var(--font-bento)', color: '#23602A', margin: '0 0 12px' },
   pill: { minHeight: 44, padding: '0 14px', border: 'none', borderRadius: 99, background: 'var(--bento-line)', cursor: 'pointer', font: '700 14px/1 var(--font-bento)', color: 'var(--bento-t2)' },
   pillOn: { background: 'var(--bento-ink)', color: '#fff' },
   dl: { margin: 0 },
-  fact: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, padding: '11px 0', borderTop: '1px solid var(--bento-line)' },
-  dt: { font: '500 14.5px/1.4 var(--font-bento)', color: 'var(--bento-t2)', minWidth: 0, overflowWrap: 'anywhere' },
-  dd: { font: '700 14.5px/1.4 var(--font-bento)', margin: 0, textAlign: 'right', flexShrink: 0, maxWidth: '60%' },
-  group: { display: 'block', marginLeft: 'auto', border: 'none', background: 'none', padding: '4px 0', cursor: 'pointer', textAlign: 'right', font: '700 14.5px/1.4 var(--font-bento)', color: 'var(--bento-ink)', textDecoration: 'underline', textDecorationColor: 'var(--bento-accent)', textUnderlineOffset: 3 },
 }

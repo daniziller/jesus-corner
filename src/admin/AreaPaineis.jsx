@@ -6,7 +6,7 @@ import { usePainel } from './Painel'
 import { whenLabel } from './hojeMath'
 import { T as makeT, e, PersonRow } from './painelEstilo'
 import { A as makeA, LinhaLink } from './Topo'
-import { downloadNumbers, downloadModerationLog } from './planilhas'
+import { downloadNumbers, downloadGroups, downloadModerationLog } from './planilhas'
 
 export function GrantPanel({ lang }) {
   const { go } = usePainel()
@@ -38,6 +38,7 @@ export function ExportPanel({ lang }) {
       <p style={e.why}>{A('exportWhy')}</p>
       <div style={e.card}><ul style={e.list}>
         <LinhaLink first title={A('exportNumbers')} text={A('exportNumbersSub')} onClick={() => run(downloadNumbers)} />
+        <LinhaLink title={A('exportGroups')} text={A('exportGroupsSub')} onClick={() => run(downloadGroups)} />
         <LinhaLink title={A('exportModeration')} text={A('exportModerationSub')} onClick={() => run(downloadModerationLog)} />
       </ul></div>
       {state === 'failed' ? <p role="alert" style={e.error}>{T('actionFailed')}</p>

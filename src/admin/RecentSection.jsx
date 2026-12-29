@@ -1,8 +1,6 @@
 // RecentSection.jsx — "Assinaturas e cadastros": quem assinou, cancelou,
 // está em teste grátis, ganhou acesso e se cadastrou por último, com nome,
-// e-mail e data. Aparece no painel do computador (AdminScreen, seção
-// "subscriptions") e no do celular (AdminMobileShell, Mais → Assinaturas,
-// com `compact`). Dados de /api/admin/recent (api/_lib/recentActivity.js).
+// e-mail e data. Abre por dentro de Pessoas (AreaDetalhe.jsx). Dados de /api/admin/recent (api/_lib/recentActivity.js).
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { getAdminRecent } from './adminStore'

@@ -90,7 +90,7 @@ const api = src('api/admin/marketing.js')
 check('endpoint aberto ao admin e à agência, sem ler e-mail nem valores', [/requireCampaignAccess\(req, res\)/.test(api), /amount_cents|currency|email/.test(api)], [true, false])
 check('aba no painel do admin (computador e celular) e no da agência', [
   /<AreaDetalhe section/.test(src('src/screens/AdminScreen.jsx')) && /marketing: MarketingSection/.test(src('src/admin/AreaDetalhe.jsx')),
-  /<AreaDetalhe section=\{section\} lang=\{lang\} compact/.test(src('src/screens/AdminMobileShell.jsx')),
+  /<AreaDetalhe section=\{section\} lang=\{lang\} compact=\{compact\}/.test(src('src/screens/AdminScreen.jsx')),
   /<MarketingSection lang=\{lang\} compact=\{!isDesktop\} fetchMarketing=\{fetchMarketing\} \/>/.test(src('src/screens/CampaignsPanelScreen.jsx')),
 ], [true, true, true])
 for (const lang of ['pt', 'en']) {

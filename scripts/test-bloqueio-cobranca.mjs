@@ -78,17 +78,17 @@ check('moderation.js: decisão de bloquear também cancela, depois de bloquear',
   decide.indexOf("ban_duration: '876000h'") < decide.indexOf('stopBillingOnBlock('),
   /if \(decision === 'blocked_account'\) \{\s+const billing = await stopBillingOnBlock\(targetUserId/.test(decide),
 ], [true, true, true])
-check('painel mostra o resultado (celular e computador)', [
-  /blockBillingNote\(result\)/.test(ler('src/screens/AdminMobileShell.jsx')),
-  /blockBillingNote\(result\)/.test(ler('src/screens/AdminScreen.jsx')),
+check('painel mostra o resultado (na denúncia e na ficha da pessoa)', [
+  /blockBillingNote\(result\)/.test(ler('src/admin/CasoPanel.jsx')),
+  /blockBillingNote\(result\)/.test(ler('src/admin/PessoaPanel.jsx')),
 ], [true, true])
 
 // ── Sem os restos de 'trial' no painel (D12) ────────────────────────────
-check('sem "estender trial" no servidor e no app', [/extendTrial|extend_trial/.test(person), /extendPersonTrial|extendTrial/.test(ler('src/screens/AdminMobileShell.jsx')), /extendPersonTrial/.test(ler('src/admin/masterModerationStore.js'))], [false, false, false])
-check('sem o atalho "Trial vence em 48 h"', [/trialExpiring48h/.test(ler('src/screens/AdminScreen.jsx')), /trialExpiring48h/.test(ler('api/admin/broadcast.js'))], [false, false])
-check('sem o contador "Trials estendidos"', [/trialsExtendedCount/.test(ler('api/admin/access.js')), /trialsExtendedCount/.test(ler('src/screens/AdminScreen.jsx'))], [false, false])
-check('os avisos automáticos chegam pela Caixa de entrada', /<CaixaSection lang=\{lang\} compact/.test(ler('src/screens/AdminMobileShell.jsx')), true)
-check('chaves de tradução sem uso removidas', ['pt', 'en'].map(l => [tr(l, 'admin.messages.preset.trialExpiring48h'), tr(l, 'admin.access.trialsLabel'), tr(l, 'admin.mobile.extendTrialBtn'), tr(l, 'admin.mobile.alertPill.tecnico'), tr(l, 'admin.mobile.actionGroup.tecnico')].every(v => v === undefined)), [true, true])
+check('sem "estender trial" no servidor e no app', [/extendTrial|extend_trial/.test(person), /extendPersonTrial|extendTrial/.test(ler('src/admin/PessoaPanel.jsx')), /extendPersonTrial/.test(ler('src/admin/masterModerationStore.js'))], [false, false, false])
+check('sem o atalho "Trial vence em 48 h"', [/trialExpiring48h/.test(ler('src/admin/AvisoSection.jsx')), /trialExpiring48h/.test(ler('api/admin/broadcast.js'))], [false, false])
+check('sem o contador "Trials estendidos"', [/trialsExtendedCount/.test(ler('api/admin/access.js')), /trialsExtendedCount/.test(ler('src/admin/CortesiaSection.jsx'))], [false, false])
+check('os avisos automáticos chegam pela Caixa de entrada', /inbox: CaixaSection/.test(ler('src/screens/AdminScreen.jsx')) && /from\('master_alerts'\)/.test(ler('api/_lib/inboxView.js')), true)
+check('chaves de tradução sem uso removidas', ['pt', 'en'].map(l => [tr(l, 'admin.messages.preset.trialExpiring48h'), tr(l, 'admin.access.trialsLabel'), tr(l, 'admin.mobile'), tr(l, 'admin.person.extendTrialBtn')].every(v => v === undefined)), [true, true])
 
 if (failures) { console.log(`\n${failures} teste(s) falharam.`); process.exit(1) }
 console.log('\nTodos os testes do bloqueio e da cobrança passaram.')

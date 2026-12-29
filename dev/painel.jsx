@@ -5,7 +5,7 @@
 // Renderiza as telas REAIS (dentro do PainelProvider) com pessoas
 // inventadas, passadas pelas contas de verdade (api/_lib/*View.js).
 //
-// Uso: ?area=hoje|pessoas|caixa|relatorios|voltando · &tela=celular ·
+// Uso: ?area=hoje|pessoas|caixa|relatorios|voltando|grupos|numeros · &tela=celular ·
 // &lang=en · &estado=vazio|erro
 import React from 'react'
 import { createRoot } from 'react-dom/client'
@@ -14,6 +14,8 @@ import { PainelProvider } from '../src/admin/Painel'
 import HojeSection from '../src/admin/HojeSection'
 import PessoasSection from '../src/admin/PessoasSection'
 import CaixaSection from '../src/admin/CaixaSection'
+import GruposSection from '../src/admin/GruposSection'
+import NumerosSection from '../src/admin/NumerosSection'
 import RelatoriosSection, { VoltandoSection } from '../src/admin/RelatoriosSection'
 import { buildToday } from '../api/_lib/todayView.js'
 import { buildPeople } from '../api/_lib/peopleView.js'
@@ -24,7 +26,7 @@ const params = new URLSearchParams(location.search)
 const lang = params.get('lang') === 'en' ? 'en' : 'pt'
 const compact = params.get('tela') === 'celular'
 const estado = params.get('estado')
-const Area = { pessoas: PessoasSection, caixa: CaixaSection, relatorios: RelatoriosSection, voltando: VoltandoSection }[params.get('area')] ?? HojeSection
+const Area = { pessoas: PessoasSection, caixa: CaixaSection, relatorios: RelatoriosSection, voltando: VoltandoSection, grupos: GruposSection, numeros: NumerosSection }[params.get('area')] ?? HojeSection
 
 const DAY = 86400000
 const now = new Date()
@@ -85,7 +87,12 @@ const getAdminReturning = () => falha(() => buildReturning(vazio ? { now } : {
   users, subscriptions, trials, now,
   chapters: users.flatMap((u, i) => [1, 2, 3, 4, 5, 6, 7, 8].filter(w => (i + w) % 3 && w < i).map(w => ({ user_id: u.id, created_at: new Date(new Date(u.created_at).getTime() + (w * 7 + 1) * DAY).toISOString() }))),
 }))
-const getModerationCase = async (kind, id) => ({ kind, id, question: 'Por que o livro de Ester não cita o nome de Deus?', answer: { outcome: 'answer', reply: 'O texto mostra o cuidado de Deus com o seu povo mesmo sem citar o nome dele.', supportCitation: { reference: 'Ester 4:14', quote: 'Quem sabe se não foi para um momento como este…' } }, reason: 'Faltou explicar melhor.', passageKey: 'Ester:4:14-14', tone: 'explained', status: id === 'r0' ? 'reviewed' : 'pending', reporterId: 'p3', createdAt: ago(DAY) })
+const mensagem = 'Vendo capas para Bíblia, me chame no privado!'
+const getModerationCase = async (kind, id) => (kind === 'message_report' ? {
+  kind, id, groupId: 'g2', groupName: 'Jovens da Vila', reportedUserId: 'p5', reportedName: 'Marcos Aurélio Vasconcelos', reason: 'propaganda', reasonDetail: 'Já é a terceira vez nesta semana.', messageSnapshot: mensagem, createdAt: ago(2 * DAY),
+  context: [{ id: 'm1', name: 'Rute Campos', body: 'Bom dia! Quem já leu o capítulo de hoje?', createdAt: ago(2 * DAY + MIN) }, { id: 'm2', name: 'Marcos Aurélio Vasconcelos', body: mensagem, createdAt: ago(2 * DAY), isReported: true }],
+  reasonBreakdown: [{ reason: 'propaganda', count: 2 }, { reason: 'cobranca', count: 1 }], priorReportsCount: 2, reportsIn30Days: 3, groupsCount: 2, subscriberSince: ago(90 * DAY), groupModeratorName: 'Rute Campos',
+} : { kind, id, question: 'Por que o livro de Ester não cita o nome de Deus?', answer: { outcome: 'answer', reply: 'O texto mostra o cuidado de Deus com o seu povo mesmo sem citar o nome dele.', supportCitation: { reference: 'Ester 4:14', quote: 'Quem sabe se não foi para um momento como este…' } }, reason: 'Faltou explicar melhor.', passageKey: 'Ester:4:14-14', tone: 'explained', status: id === 'r0' ? 'reviewed' : 'pending', reporterId: 'p3', createdAt: ago(DAY) })
 
 async function getPersonDetail(id) {
   await new Promise(r => setTimeout(r, 200))
@@ -103,16 +110,41 @@ async function getPersonDetail(id) {
   }
 }
 const ok = async () => ({ ok: true })
+
+const grupo = (id, name, leader, memberCount, readingPct, extra = {}) => ({ id, name, createdAt: ago(memberCount * DAY), inviteCode: `JC-10${id.slice(1)}4`, adminUserId: leader == null ? null : `p${leader}`, adminName: leader == null ? '' : NOMES[leader], memberCount, readingPct, recentJoins: 0, openReportsCount: 0, flagged: false, whyFlagged: '', stopped: false, ...extra })
+const grupos = [
+  grupo('g1', 'Leitura em Família', 0, 4, 75), grupo('g2', 'Jovens da Vila', 2, 58, 24, { flagged: true, whyFlagged: 'leitura caindo', openReportsCount: 1, recentJoins: 9 }),
+  grupo('g3', 'Igreja Batista Central de Nova Esperança', 6, 128, 41), grupo('g4', 'Estudo de quinta', null, 1, 0, { stopped: true }),
+]
+const getAdminGroupsList = () => falha(() => ({ groups: vazio ? [] : grupos }))
+const getAdminGroupDetail = id => falha(() => {
+  const g = grupos.find(x => x.id === id), leader = g.adminUserId
+  const members = users.slice(0, 5).map((u, i) => ({ userId: u.id, name: NOMES[i], leader: u.id === leader, at: ago(i * 9 * DAY) }))
+  return { ...g, members, otherMembers: members.filter(m => !m.leader) }
+})
+const getGroupWall = () => falha(() => [{ id: 'w1', name: 'Rute Campos', body: 'Hoje o capítulo 3 me fez parar e agradecer.', createdAt: ago(60 * MIN) }, { id: 'w2', name: 'Samuel Teles', body: 'Bom dia, grupo!', createdAt: ago(DAY) }])
+const getAdminLive = () => falha(() => ({ generatedAt: now.toISOString(), windowMin: 5, online: { total: 7, byPlatform: { web: 3, app_store: 3, google_play: 1 } }, signups: [] }))
+const zero = n => (vazio ? 0 : n)
+const getAdminMetrics = () => falha(() => ({
+  users: { total: zero(182), newByDay: [] }, accounts: { total: zero(182), today: zero(3), last7d: zero(21), last30d: zero(74) }, paid: { total: zero(4), lifetime: zero(1), byStore: { google_play: zero(1), apple: zero(2), stripe: zero(1) } },
+  origin: { signup: { google_play: zero(60), app_store: zero(52), web: zero(58), unknown: zero(12) } },
+  subscriptions: { mrrCents: { brl: zero(6046), usd: zero(499) }, activeTotal: zero(4), newActiveIn30d: zero(3), newActivePct30d: vazio ? null : 300, trialCount: zero(2), trialsExpiringSoon: zero(1), trialConversionPct: vazio ? null : 78, churnPct30d: vazio ? null : 6.7 },
+  contact: { total: zero(31), unanswered: zero(1) }, pastDueSubscriptions: vazio ? [] : [{}], paymentErrorsToday: 0, dau: zero(48),
+  retentionByWeek: { cohortMonth: '2026-11', weeks: [100, 100, 92, 85, 85, null, null, null].map((pct, week) => ({ week, pct: vazio ? null : pct })) },
+  weeklySignups: [0, 1, 0, 2, 1, 3, 2, 4, 1, 2, 5, 3].map((n, i) => ({ weekStart: ago((11 - i) * 7 * DAY).slice(0, 10), count: zero(n) })),
+  ai: { questionsToday: zero(63), pendingReports: zero(1), estimatedCostTodayBrl: zero(1.93) }, groups: { totalCount: zero(4), pctSubscribersInGroup: zero(57), retentionMultiplier: vazio ? null : 1.4 },
+  onboardingFunnel: { steps: [['welcome', 240, 100], ['result', 171, 71], ['signup', 150, 63], ['signup_completed', 74, 31], ['checkout_started', 22, 9]].map(([step, count, pct]) => ({ step, count: zero(count), pct: zero(pct) })), subscribed: zero(5), subscribedPct: zero(2) },
+}))
 const resolver = async ({ id }) => { respondidos = [...respondidos, id]; return { ok: true } }
 const api = {
   getAdminToday, getAdminPeople, getAdminInbox, getAdminReturning, getPersonDetail, getModerationCase,
   sendBroadcast: ok, enterAsPerson: ok, blockPersonAccount: ok, deletePersonAccount: ok, grantAccess: ok,
   decideMasterAlert: resolver, replyToContactMessage: resolver, deleteContactMessage: resolver, updateAnswerReport: resolver,
-  getAdminMetrics: async () => { throw new Error('sem servidor') }, exportModerationLog: async () => [],
+  getAdminMetrics, getAdminLive, getAdminGroupsList, getAdminGroupDetail, getGroupWall, adminGroupAction: ok, decideModerationCase: resolver, exportModerationLog: async () => [],
 }
 
 createRoot(document.getElementById('root')).render(
-  <PainelProvider lang={lang} api={api} onOpenGroup={id => console.info('abrir grupo', id)} onOpenCase={c => console.info('abrir caso', c.kind, c.id)} onGo={x => console.info('ir para', x)}>
+  <PainelProvider lang={lang} api={api} onGo={x => console.info('ir para', x)}>
     <div style={{ minHeight: '100vh', background: 'var(--bento-bg)' }}>
       <div style={{ maxWidth: compact ? undefined : 1100, margin: '0 auto' }}><Area lang={lang} compact={compact} /></div>
     </div>

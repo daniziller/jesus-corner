@@ -129,11 +129,14 @@ async function groupDetail(res, groupId) {
     .from('reading_group_members')
     .select('group_id, user_id, status, joined_at, role, member:profiles!reading_group_members_user_id_fkey(name)')
     .eq('group_id', groupId)
-  const stats = await computeGroupStats(group, members ?? [])
+  const [stats, reports] = await Promise.all([
+    computeGroupStats(group, members ?? []),
+    supabaseAdmin.from('group_message_reports').select('id', { count: 'exact', head: true }).eq('group_id', groupId).in('status', ['pending', 'escalated']),
+  ])
   const moderator = (members ?? []).find(m => m.role === 'moderator' && m.status === 'joined')
   return res.status(200).json({
     id: group.id, name: group.name, createdAt: group.created_at, inviteCode: group.invite_code,
-    adminUserId: moderator?.user_id ?? null, adminName: moderator?.member?.name ?? '', ...stats,
+    adminUserId: moderator?.user_id ?? null, adminName: moderator?.member?.name ?? '', openReportsCount: reports.count ?? null, ...stats,
     // Pra "Trocar o admin" (42g) — sem tela própria no pacote pra
     // escolher quem vira o novo admin; devolve os outros membros aqui
     // pra um seletor simples no lado do client.

@@ -1,8 +1,7 @@
 // AiCostSection.jsx — "Custo de IA": quanto cada pessoa gastou em texto
 // gerado no mês, quantos estudos gerou, quantas perguntas fez e quanta voz
-// usou, mais o custo dos últimos 6 meses. No painel do computador
-// (AdminScreen, seção "aiCost") e no do celular (Mais → Custo de IA, com
-// `compact`). Dados de /api/admin/ai-cost (api/_lib/aiCostView.js).
+// usou, mais o custo dos últimos 6 meses. Abre por dentro de
+// Relatórios (AreaDetalhe.jsx). Dados de /api/admin/ai-cost (api/_lib/aiCostView.js).
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { getAdminAiCost } from './adminStore'

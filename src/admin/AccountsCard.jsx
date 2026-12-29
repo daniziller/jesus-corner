@@ -1,5 +1,5 @@
-// "Contas e origem" (pedido de 2026-12-12) — no painel do computador
-// (AdminScreen) e no do celular (AdminMobileShell): contas criadas, quem
+// "Contas e origem" (pedido de 2026-12-12) — em Relatórios → Todos os
+// números (NumerosSection.jsx): contas criadas, quem
 // paga hoje e por qual loja, e de onde as contas vêm (site, app da Play,
 // app do iPhone). Dados de /api/admin/metrics (accounts, paid, origin —
 // api/_lib/accountMetrics.js).
