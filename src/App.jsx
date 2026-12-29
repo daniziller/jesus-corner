@@ -226,6 +226,7 @@ import { getMyProfile } from './profile/profileStore'
 import { getMySubscription, isPremiumActive } from './billing/subscriptionStore'
 import { resolveEntitlement } from './billing/entitlement'
 import { recordAccountPlatform, recordPresence, PRESENCE_INTERVAL_MS } from './analytics/accountPlatform'
+import { trialRecap } from './billing/trialRecapMath'
 import { applyPendingTrialAndLoad, trialEndSeen, markTrialEndSeen, savePendingTrial, clearPendingTrial } from './billing/trialStore'
 import { checkAdminRole } from './admin/adminStore'
 import { applyPendingInvite } from './invites/inviteStore'
@@ -634,6 +635,8 @@ export default function App() {
   // "Seus 3 dias terminaram" já respondida nesta abertura (a marca de vista
   // fica no aparelho, ver trialEndSeen).
   const [trialEndDismissed, setTrialEndDismissed] = useState(false)
+  // Assinar a partir dessa tela abre a assinatura já no pagamento.
+  const [upgradeDirect, setUpgradeDirect] = useState(false)
   // Só true pra quem está na allowlist ADMIN_EMAILS (checado no servidor,
   // ver api/_lib/adminAuth.js) — controla só se a aba Admin aparece; a
   // segurança de verdade é sempre re-checada em cada api/admin/*.js.
@@ -989,6 +992,7 @@ export default function App() {
     if (activeTab !== 'reflection' && reflectionNeedsResetRef.current) { reflectionNeedsResetRef.current = false; setReflectionRunKey(k => k + 1) }
   }, [activeTab])
   // Dia concluído: o plano de hoje acabou, o relógio do plano zera.
+  useEffect(() => { if (activeTab !== 'upgrade') setUpgradeDirect(false) }, [activeTab])
   useEffect(() => { if (activeTab === 'routineComplete') planClock.reset() }, [activeTab]) // eslint-disable-line react-hooks/exhaustive-deps
   // Biblioteca recarrega a cada visita à aba (ver BibliotecaScreen/refreshKey).
   const [notesRefreshKey, setNotesRefreshKey] = useState(0)
@@ -5674,7 +5678,7 @@ export default function App() {
     handsFree: hasPremium
       ? <HandsFreeScreen session={session} stepMinutes={stepMinutes} onExit={goBack} onNavigate={navigateTo} onMarkRoutineStep={markRoutineStep} onFinishReading={finishReadingFromHandsFree} onChapterRead={markChapterFromHandsFree} onDayComplete={openDayComplete} />
       : <PremiumRequired feature="handsFree" lang={session.lang} onNavigate={navigateTo} />,
-    upgrade: <UpgradeScreen session={session} subscription={subscription} onSubscriptionRefreshed={refreshSubscription} onBack={goBack} />,
+    upgrade: <UpgradeScreen session={session} subscription={subscription} onSubscriptionRefreshed={refreshSubscription} onBack={goBack} direct={upgradeDirect} />,
     // Só alcançada pelo Sidebar (telas ≥768px) — no app (<768px) o avatar
     // abre a folha ProfileSheet (renderizada fora deste mapa, ver abaixo).
     profile: <ProfileScreen  session={session} authUser={authUser} subscription={subscription} isAdmin={isAdmin} isCampaignViewer={isCampaignViewer} onNavigate={navigateTo} onLogout={requestLogout} onDeleted={handleLogout} onResetProgress={handleResetProgress} onChangeLanguage={changeLanguage} onChangeReadingOrder={selectReadingOrder} onProfileUpdated={handleProfileUpdated} completedSet={completedSet} gamification={gamification} onToggleTrailVisibility={toggleTrailVisibility} />,
@@ -5961,7 +5965,8 @@ export default function App() {
       {authUser && entitlement.trialOver && !trialEndDismissed && !trialEndSeen(authUser.id) && (
         <TrialEndedScreen
           lang={session.lang}
-          onSubscribe={() => { markTrialEndSeen(authUser.id); setTrialEndDismissed(true); navigateTo('upgrade') }}
+          recap={trialRecap(dailyRoutine, trial)}
+          onSubscribe={() => { markTrialEndSeen(authUser.id); setTrialEndDismissed(true); setUpgradeDirect(true); navigateTo('upgrade') }}
           onStayFree={() => { markTrialEndSeen(authUser.id); setTrialEndDismissed(true) }}
         />
       )}

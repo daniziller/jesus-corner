@@ -33,3 +33,17 @@ export const FREE_FEATURES = ['read', 'goal', 'reflection', 'verse', 'progress']
 // e grego) já só abria pela folha do versículo, que é Premium — agora a
 // lista diz isso, como um dos diferenciais.
 export const PREMIUM_FEATURES = ['guided', 'ask', 'chapterStudy', 'original', 'reflectionQs', 'studies', 'library', 'community', 'voice', 'chrono', 'metrics', 'trail']
+
+// As mesmas vantagens, agrupadas pelo que ajudam a pessoa a fazer, para a
+// tela do fim do teste (TrialEndedScreen). `covers`: os recursos de
+// PREMIUM_FEATURES que cada grupo conta; o teste confere que nenhum fica de
+// fora nem é inventado. Textos em billing.highlights.*.
+export const PREMIUM_HIGHLIGHTS = [
+  { key: 'plan', icon: 'ClipboardList', covers: ['guided', 'reflectionQs'] },
+  { key: 'understand', icon: 'BookOpen', covers: ['ask', 'chapterStudy', 'original'] },
+  { key: 'studies', icon: 'GraduationCap', covers: ['studies'] },
+  { key: 'audio', icon: 'Headphones', covers: ['voice'] },
+  { key: 'church', icon: 'Users', covers: ['community'] },
+  { key: 'library', icon: 'Library', covers: ['library'] },
+  { key: 'journey', icon: 'Mountain', covers: ['metrics', 'trail', 'chrono'] },
+]
