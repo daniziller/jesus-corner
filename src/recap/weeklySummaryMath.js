@@ -1,8 +1,8 @@
 // Peças puras (sem I/O) do Resumo semanal (31a/31b/31c, Bloco 13) — só a
 // parte específica de "uma semana fechada, segunda a domingo" que ainda
 // não existia. O resto é reaproveitado direto, sem duplicar:
-// mondayOf/isDayGoalMet/computeRecentWeeksStatus (routineStreak.js) pra
-// meta/streak de semanas, e totalsByStep/totalsByDay/averageSessionSeconds
+// mondayOf/isDayGoalMet (routineStreak.js) e recentWeeksMet (weeksMath.js)
+// pra meta/streak de semanas, e totalsByStep/totalsByDay/averageSessionSeconds
 // (sessionDurationMath.js) sobre as linhas já filtradas pro intervalo da
 // semana. Testado puro (node) em scripts/test-weekly-summary.mjs.
 import { dateKey } from '../utils/dateKey.js'
@@ -33,6 +33,33 @@ export function daysMetForWeek(dailyRoutine, monday, today = new Date()) {
     if (done) met++
   }
   return { days, met }
+}
+
+// A meta da semana, do jeito que a tela e o cartão contam. A meta é de
+// QUANTOS dias, não de quais: quem lia de segunda a sexta e trocou a quarta
+// pelo sábado bateu a meta (a mesma regra das semanas na meta) — a frase
+// não pode dizer que faltou um dia. As casinhas continuam sendo só os dias
+// marcados; a leitura fora deles aparece em `extra`.
+//
+// Vale o que foi gravado NO resumo (os dias marcados e a meta daquela
+// semana). Resumo antigo não guardava os dias: usa os de hoje.
+export function weekGoalView(summary, weeklyDaysNow) {
+  const met = summary?.daysMet ?? []
+  const days = summary?.weeklyDays ?? weeklyDaysNow ?? []
+  const marked = met.map((done, index) => ({ done: !!done, index })).filter(d => days[d.index])
+  const goal = summary?.daysGoalTotal || marked.length
+  const read = met.filter(Boolean).length
+  const count = goal ? Math.min(read, goal) : read
+  return {
+    marked,
+    extra: met.map((done, index) => (done && !days[index] ? index : -1)).filter(i => i >= 0),
+    goal, count,
+    goalMet: goal > 0 && read >= goal,
+    missing: Math.max(0, goal - read),
+    // Só dá nome ao dia que faltou quando é um só, sem dúvida.
+    missedDay: marked.filter(d => !d.done).length === 1 ? marked.find(d => !d.done).index : null,
+    weeklyDays: days,
+  }
 }
 
 // "Semana em branco" — nenhuma sessão de nenhum passo, nenhum capítulo
@@ -107,8 +134,8 @@ export function longestDayOf(dayTotals, monday) {
 export function weekShareCard({ summary, weeklyDays, chaptersLabel, theme, rangeLabel, dayLabels, L }) {
   const tiles = []
   const daysMet = summary.daysMet ?? []
-  const marked = daysMet.filter((_, i) => weeklyDays?.[i])
-  if (marked.length) tiles.push({ num: String(marked.filter(Boolean).length), unit: `/${marked.length}`, label: L('daysMetSuffix'), accent: true })
+  const week = weekGoalView(summary, weeklyDays)
+  if (week.goal) tiles.push({ num: String(week.count), unit: `/${week.goal}`, label: L('daysMetSuffix'), accent: true })
   const st = summary.stepSeconds ?? {}
   const minutes = Math.round(((st.prayer ?? 0) + (st.reading ?? 0) + (st.reflection ?? 0)) / 60)
   if (minutes > 0) tiles.push({ num: String(minutes), unit: 'min', label: L('cardWithGod') })
@@ -123,7 +150,7 @@ export function weekShareCard({ summary, weeklyDays, chaptersLabel, theme, range
 
   // Os 7 dias: cumprido, marcado e não cumprido, ou fora da meta.
   const days = dayLabels && daysMet.length === 7
-    ? { labels: dayLabels, state: daysMet.map((done, i) => (done ? 'done' : weeklyDays?.[i] ? 'missed' : 'off')) }
+    ? { labels: dayLabels, state: daysMet.map((done, i) => (done ? 'done' : week.weeklyDays[i] ? 'missed' : 'off')) }
     : null
   // Minutos de cada passo, para a barra.
   const steps = ['prayer', 'reading', 'reflection']

@@ -73,7 +73,12 @@ self.addEventListener('notificationclick', event => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
       for (const client of clientList) {
-        if (client.url.includes(self.location.origin) && 'focus' in client) return client.focus()
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          // O app já está aberto: além de trazer para a frente, diz o que
+          // abrir (ex.: o resumo da semana) — ver openTargetRef em App.jsx.
+          client.postMessage({ type: 'abrir-endereco', url })
+          return client.focus()
+        }
       }
       if (self.clients.openWindow) return self.clients.openWindow(url)
       return undefined

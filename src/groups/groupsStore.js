@@ -5,6 +5,7 @@
 import { supabase } from '../lib/supabaseClient'
 import { fetchAllPages } from '../lib/fetchAllPages'
 import { getSessionUserId } from '../lib/sessionUser'
+import { moderationPending } from '../notifications/noticesMath'
 
 function getUserId() {
   return getSessionUserId()
@@ -157,6 +158,22 @@ export async function getPendingJoinRequests(groupId) {
     name: r.name ?? '',
     requestedAt: r.created_at,
   }))
+}
+
+// Pedidos de entrada e denúncias abertas nos grupos que a pessoa modera —
+// o sino e a Comunidade avisam (antes só quem abria o grupo ou o painel
+// ficava sabendo). As duas tabelas já deixam o moderador ler essas linhas.
+export async function getModerationPending() {
+  const groups = (await getMyGroups()).filter(g => g.myRole === 'moderator')
+  if (groups.length === 0) return []
+  const ids = groups.map(g => g.groupId)
+  const [requests, reports] = await Promise.all([
+    supabase.from('reading_group_members').select('group_id').eq('status', 'requested').in('group_id', ids),
+    supabase.from('group_message_reports').select('group_id').eq('status', 'pending').in('group_id', ids),
+  ])
+  if (requests.error) console.error('[groupsStore] getModerationPending requests failed:', requests.error.message)
+  if (reports.error) console.error('[groupsStore] getModerationPending reports failed:', reports.error.message)
+  return moderationPending(groups, requests.data, reports.data)
 }
 
 // Pede entrada num grupo digitando o código de convite (quadro 19c) — cria

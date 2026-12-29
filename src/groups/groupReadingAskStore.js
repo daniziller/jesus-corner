@@ -16,7 +16,9 @@ const MARKED_KEY = 'jc:groupReadingMarkedToday'
 // Grupos cuja escolha mudou aqui e ainda não chegou à conta (sem rede):
 // na próxima sincronização, a do aparelho vale.
 const PENDING_KEY = 'jc:groupReadingPrefsPending'
-const ALL_KEYS = [KEY, DAYS_KEY, DAY_START_KEY, MARKED_KEY, PENDING_KEY]
+// O que a marcação do Desafio mudou no plano da pessoa (groupDeskMath.js).
+const DESK_KEY = 'jc:groupReadingDeskMarks'
+const ALL_KEYS = [KEY, DAYS_KEY, DAY_START_KEY, MARKED_KEY, DESK_KEY, PENDING_KEY]
 
 // ── De qual conta ───────────────────────────────────────────────────────
 // Cada conta tem as próprias chaves no aparelho: num celular usado por duas
@@ -163,6 +165,17 @@ export function setGroupMarkedToday(groupId, dayKey, keys) {
   const map = readMap(MARKED_KEY)
   delete map[groupId]
   writeMap(MARKED_KEY, keys.length ? { ...map, [groupId]: { day: dayKey, keys: [...new Set(keys)].slice(0, 400) } } : map)
+}
+
+// O que essa marcação mudou no plano da pessoa, para o "Desfazer" devolver
+// tudo mesmo depois de fechar e abrir o app.
+export function groupDeskMarks(groupId) {
+  return readMap(DESK_KEY)[groupId] ?? null
+}
+export function setGroupDeskMarks(groupId, entry) {
+  const map = readMap(DESK_KEY)
+  delete map[groupId]
+  writeMap(DESK_KEY, entry ? { ...map, [groupId]: entry } : map)
 }
 
 // Devolve o "lidos no começo do dia" de hoje; na primeira vez do dia,

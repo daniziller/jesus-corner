@@ -369,7 +369,7 @@ export function answeredRow(p, lang = 'pt') {
   const note = String(p.notaResposta ?? '').trim()
   return {
     id: p.id,
-    badge: RESPONSE_KEYS.includes(p.resposta) ? tx(lang, `resp_${p.resposta}`) : '',
+    badge: RESPONSE_KEYS.includes(p.resposta) ? tx(lang, `resp_${p.resposta}`) : tx(lang, 'closedBadge'),
     solid: p.resposta === 'sim',
     span: tx(lang, 'prayedForLower', { span: relativeTimeSpan(p.createdAt, lang, p.respondidoEm ? new Date(p.respondidoEm).getTime() : Date.now()) }),
     body: p.body,

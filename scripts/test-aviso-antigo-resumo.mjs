@@ -4,9 +4,10 @@
 import { readFileSync } from 'node:fs'
 
 const sino = readFileSync(new URL('../src/components/NotificationBell.jsx', import.meta.url), 'utf8')
+const { noticeTarget } = await import('../src/notifications/noticesMath.js')
 const checks = [
   ['sino sem weekly_digest no código', !/type === 'weekly_digest'/.test(sino)],
-  ['resumo semanal continua abrindo a 1ª tela', sino.includes("if (notif.type === 'weekly_summary') onNavigate?.('weeklySummaryNumbers')")],
+  ['resumo semanal continua abrindo a 1ª tela (o destino agora vem de noticesMath)', noticeTarget({ type: 'weekly_summary' })?.kind === 'summary' && sino.includes('onOpenNotice?.(notif)')],
 ]
 let failures = 0
 for (const [name, ok] of checks) { if (!ok) failures++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`) }

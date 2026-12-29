@@ -2,7 +2,8 @@
 // que faltavam pra montar 30b/30c em cima de sessionDurationMath.js/
 // readingProjection.js/metricsBlocks.js). Roda com:
 // node scripts/test-metrics-summary.mjs
-import { periodSinceDate, periodRange, mostCommonHour, hourRangeLabel, chaptersReadInPeriod, reflectionDaysInPeriod, splitHoursMinutes } from '../src/metrics/metricsSummary.js'
+import { periodSinceDate, periodRange, mostCommonHour, hourRangeLabel, chaptersReadBetween, reflectionDaysInPeriod, splitHoursMinutes } from '../src/metrics/metricsSummary.js'
+import { brazilDayOf } from '../src/recap/weekNotesMath.js'
 
 let failures = 0
 function check(label, actual, expected) {
@@ -55,20 +56,30 @@ check('hourRangeLabel(23) vira 0h (meia-noite)', hourRangeLabel(23), '23h–0h')
 const sinceLater = mostCommonHour(sessionRows, 'reading', '2026-08-28')
 check('mostCommonHour com sinceDate só pega 28/08 -> hora 20', sinceLater, 20)
 
-// chaptersReadInPeriod — sem sinceDate conta tudo; com sinceDate filtra por
-// created_at >= cutoff.
+// chaptersReadBetween — os capítulos lidos no período, sem repetir. Sem
+// limite conta tudo; com sinceDate filtra pelo dia de created_at.
 const chapterRows = [
   { livro: 'Gênesis', capitulo: 1, created_at: '2026-08-01T10:00:00.000Z' },
   { livro: 'Gênesis', capitulo: 2, created_at: '2026-08-20T10:00:00.000Z' },
   { livro: 'Gênesis', capitulo: 3, created_at: '2026-08-29T10:00:00.000Z' },
 ]
-check('chaptersReadInPeriod sem corte = 3', chaptersReadInPeriod(chapterRows, null), 3)
-check('chaptersReadInPeriod desde 2026-08-20 = 2', chaptersReadInPeriod(chapterRows, '2026-08-20'), 2)
-check('chaptersReadInPeriod sem linhas = 0', chaptersReadInPeriod([], '2026-08-01'), 0)
+const lidos = (sinceDate, untilDate, rows = chapterRows, routine = {}) => chaptersReadBetween({ chapterReadRows: rows, dailyRoutine: routine, sinceDate, untilDate }).length
+check('capítulos lidos sem corte = 3', lidos(null), 3)
+check('capítulos lidos desde 2026-08-20 = 2', lidos('2026-08-20'), 2)
+check('capítulos lidos sem linhas = 0', lidos('2026-08-01', null, []), 0)
 // untilDate (pedido dela, 2026-09-12) — intervalo fechado dos dois lados;
 // 20/08 inclusive na ponta de cima (o dia inteiro, não só 00h00).
-check('chaptersReadInPeriod com início E fim: só o do meio (20/08)', chaptersReadInPeriod(chapterRows, '2026-08-02', '2026-08-28'), 1)
-check('chaptersReadInPeriod até 20/08 inclusive (o próprio dia conta)', chaptersReadInPeriod(chapterRows, null, '2026-08-20'), 2)
+check('capítulos lidos com início E fim: só o do meio (20/08)', lidos('2026-08-02', '2026-08-28'), 1)
+check('capítulos lidos até 20/08 inclusive (o próprio dia conta)', lidos(null, '2026-08-20'), 2)
+// Releitura: o registro só guarda a 1ª vez de cada capítulo; a data da
+// releitura está no dia do plano (planRead).
+const releitura = { '2026-08-25': { reading: true, planRead: ['Gênesis:1', 'Gênesis:2'] }, '2026-08-26': { planRead: ['Gênesis:2'] } }
+check('releitura conta no período, sem repetir capítulo', lidos('2026-08-24', '2026-08-28', chapterRows, releitura), 2)
+check('capítulo do plano que também está no registro conta uma vez', lidos('2026-08-20', '2026-08-28', chapterRows, releitura), 2)
+// "Já li este livro": informar o que foi lido antes não é ler agora.
+check('marcação em lote não conta como leitura do período', lidos('2026-08-01', null, chapterRows.map(r => ({ ...r, origem: 'manual' }))), 0)
+// O dia de cada instante é de quem chama (o servidor usa o do Brasil).
+check('dayOf diz em que dia cai', chaptersReadBetween({ chapterReadRows: [{ livro: 'Rute', capitulo: 1, origem: 'sessao', created_at: '2026-08-31T01:00:00.000Z' }], sinceDate: '2026-08-24', untilDate: '2026-08-30', dayOf: brazilDayOf }), [{ book: 'Rute', capitulo: 1 }])
 
 // reflectionDaysInPeriod — a partir do mapa daily_routine.
 const dailyRoutine = {

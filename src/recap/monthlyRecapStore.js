@@ -6,7 +6,8 @@
 // entrada de P+1 e o tirado na entrada de P. Aparece uma vez (__shown) no
 // primeiro dia em que a pessoa abre o app no mês seguinte.
 import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
-import { computeRecentWeeksStatus } from '../routine/routineStreak'
+import { computeWeekCapsules } from '../gamification/weeksMath'
+import { parseLocalDateKey } from '../utils/dateKey'
 
 export function monthKeyOf(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
@@ -47,9 +48,11 @@ export async function ensureSnapshotAndGetDueRecap(totals, today = new Date()) {
     const monthEnd = new Date(py, pm, 0, 23, 59, 59)
     const inMonth = iso => { const d = new Date(iso); return d >= monthStart && d <= monthEnd }
 
-    // Semanas da meta cujo domingo cai dentro do mês.
-    const weeks = computeRecentWeeksStatus(totals.dailyRoutine ?? {}, totals.weeklyGoalDays, 12, monthEnd)
-      .filter(w => { const end = new Date(w.start); end.setDate(end.getDate() + 6); return end >= monthStart && end <= monthEnd })
+    // Semanas da meta cujo domingo cai dentro do mês, cada uma com a meta
+    // que valia nela (a mesma conta das telas de progresso): mudar a meta
+    // depois não muda as semanas que já passaram.
+    const weeks = computeWeekCapsules(totals.dailyRoutine ?? {}, row?.weekly_goal_history ?? [], totals.weeklyGoalDays, null, monthEnd, 12)
+      .filter(w => { const end = parseLocalDateKey(w.mondayKey); end.setDate(end.getDate() + 6); return end >= monthStart && end <= monthEnd })
     const highlightsInMonth = (totals.highlights ?? []).filter(h => !h.hidden && h.createdAt && inMonth(h.createdAt))
     // "O versículo que você mais voltou": o versículo marcado mais vezes no
     // mês; em empate, o mais recente.

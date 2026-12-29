@@ -68,6 +68,18 @@ export async function getGroupGoalProgress(groupId) {
   }))
 }
 
+// Para o moderador: quantos leram hoje e na semana, sem dizer quem (0129).
+// null = banco sem a função, ou deu errado: o painel mostra quem está em dia.
+export async function getGroupReadingPulse(groupId) {
+  const { data, error } = await supabase.rpc('get_group_reading_pulse', { target_group_id: groupId })
+  if (error) {
+    if (error.code !== 'PGRST202' && error.code !== '42883') console.error('[groupGoalStore] getGroupReadingPulse failed:', error.message)
+    return null
+  }
+  const row = data?.[0]
+  return row ? { following: row.following ?? 0, readToday: row.read_today ?? 0, weekDays: row.week_days ?? 0 } : null
+}
+
 // Quem entrou no grupo depois que o desafio começou: { [userId]: 'AAAA-MM-DD' }.
 // O painel usa para contar o esperado dessas pessoas a partir da entrada.
 // Só essas (as demais contam do início); se falhar, {} — todo mundo conta

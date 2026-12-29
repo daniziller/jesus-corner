@@ -30,8 +30,9 @@ import {
 import { getLatestGroupPlan } from '../groups/groupPlansStore'
 import { getActiveGroupChallenge, getGroupActiveChallenge, endGroupChallenge } from '../groups/groupChallengesStore'
 import { getPendingGroupReports } from '../groups/reportsStore'
-import { getGroupGoalPanelData } from '../groups/groupGoalStore'
+import { getGroupGoalPanelData, getGroupReadingPulse } from '../groups/groupGoalStore'
 import { groupGoalPanel, groupGoalScopeText, groupGoalDates } from '../groups/groupGoalMath'
+import { groupPulse, groupPlanRunning } from '../groups/groupPulseMath'
 import GrupoMeta from '../components/comunidade/GrupoMeta'
 import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../data/bibleBlocks'
 import { computeBookChapterCounts } from '../utils/progress'
@@ -85,7 +86,10 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
   const [pendingReports, setPendingReports] = useState([])
   // Com meta de leitura no grupo: quantos estão atrás do cronograma (0119).
   // null = sem meta (ou banco sem a função): vale o "parou de ler" do plano.
-  const [goalBehind, setGoalBehind] = useState(null)
+  const [goalPanel, setGoalPanel] = useState(null)
+  // Quantos leram hoje e na semana (null = banco sem a 0129).
+  const [pulseTotals, setPulseTotals] = useState(null)
+  const goalBehind = goalPanel ? goalPanel.behind.length : null
   // A meta de leitura do grupo (null = nenhuma), para o cartão do resumo.
   const [goal, setGoal] = useState(null)
   const [activity, setActivity] = useState([])
@@ -146,12 +150,13 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
       setLoadError(true)
     })
     // À parte do resto: se falhar, o painel abre do mesmo jeito.
-    setGoalBehind(null)
-    getGroupGoalPanelData(groupId)
-      .then(({ goal: goalNow, rows }) => {
+    setGoalPanel(null)
+    Promise.all([getGroupGoalPanelData(groupId), getGroupReadingPulse(groupId)])
+      .then(([{ goal: goalNow, rows }, totals]) => {
         if (cancelled) return
+        setPulseTotals(totals)
         setGoal(goalNow)
-        setGoalBehind(goalNow && rows ? groupGoalPanel({ goal: goalNow, rows, chapterCounts: BOOK_CHAPTER_COUNTS }).behind.length : null)
+        setGoalPanel(goalNow && rows ? groupGoalPanel({ goal: goalNow, rows, chapterCounts: BOOK_CHAPTER_COUNTS }) : null)
       })
       .catch(err => console.error('[painel do grupo] meta', err))
     return () => { cancelled = true }
@@ -239,13 +244,12 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
   const todaySession = session.todaySession
   const canOpenWeeklyQuestion = todaySession && !todaySession.needsThemePick
 
-  // Só com plano no grupo existe "parou de ler" (ver withPlanContext) — sem
-  // ele, todo mundo (o moderador junto) virava "parou esta semana".
-  const stoppedCount = groupPlan ? stoppedMembers(withPlanContext(activity, groupPlan)).length : 0
-  const readingTodayCount = activity.filter(a => a.daysActiveLast7[a.daysActiveLast7.length - 1]).length
-  const totalCells = activity.length * 7
-  const filledCells = activity.reduce((sum, a) => sum + a.daysActiveLast7.filter(Boolean).length, 0)
-  const weekPct = totalCells > 0 ? Math.round((filledCells / totalCells) * 100) : 0
+  // Só com plano em andamento no grupo existe "parou de ler" (ver
+  // withPlanContext) — sem ele, todo mundo (o moderador junto) virava
+  // "parou esta semana".
+  const stoppedCount = groupPlanRunning(groupPlan) ? stoppedMembers(withPlanContext(activity, groupPlan)).length : 0
+  // "Lendo hoje" (ou "Em dia") sobre a leitura do grupo de agora.
+  const pulse = groupPulse({ goal, panel: goalPanel, totals: pulseTotals, plan: groupPlan, activity })
 
   // "Gên 41" — a leitura do dia atual dentro do plano do grupo. passages é
   // achatado, uma entrada por dia, na ordem de leitura (ver comentário do
@@ -342,9 +346,9 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
 
         <div style={styles.statGrid}>
           <div style={styles.statCard}>
-            <p style={styles.statLabel}>{L('readingTodayLabel')}</p>
-            <p style={styles.statValue}>{L('readingTodayValue', { n: readingTodayCount, total: activity.length })}</p>
-            <p style={styles.statSub}>{L('readingTodaySub', { pct: weekPct })}</p>
+            <p style={styles.statLabel}>{L(pulse?.kind === 'onTrack' ? 'onTrackLabel' : 'readingTodayLabel')}</p>
+            <p style={styles.statValue}>{pulse ? L('readingTodayValue', { n: pulse.n, total: pulse.total }) : '—'}</p>
+            <p style={styles.statSub}>{pulse?.kind === 'today' ? L('readingTodaySub', { pct: pulse.pct }) : L(pulse ? 'onTrackSub' : 'readingTodayNone')}</p>
           </div>
           <div style={styles.statCard}>
             {/* A meta é o "ler junto" de agora; o plano do grupo só aparece
@@ -571,11 +575,11 @@ const styles = {
   chevronSand: { fontFamily: FONT, fontSize: 15, fontWeight: 700, color: 'var(--bento-sand-label)' },
   nothingWaiting: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'var(--bento-t4)', margin: 0, padding: '2px 4px' },
 
-  statGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 },
+  statGrid: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 },
   statCard: { background: 'var(--bento-card)', borderRadius: 18, padding: '12px 12px' },
   statLabel: { fontFamily: FONT, fontSize: 9, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 0 6px' },
   statValue: { fontFamily: FONT, fontSize: 19, fontWeight: 800, letterSpacing: '-.5px', color: 'var(--bento-ink)', margin: '0 0 3px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  statSub: { fontFamily: FONT, fontSize: 10.5, fontWeight: 500, color: 'var(--bento-t3)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  statSub: { fontFamily: FONT, fontSize: 10.5, fontWeight: 500, color: 'var(--bento-t3)', margin: 0, lineHeight: 1.35 },
 
   card: { background: 'var(--bento-card)', borderRadius: 22, overflow: 'hidden' },
   actionRow: { width: '100%', display: 'flex', alignItems: 'center', gap: 14, minHeight: 62, padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left' },

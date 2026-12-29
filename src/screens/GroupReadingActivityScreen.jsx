@@ -13,6 +13,7 @@ import { getGroupReadingActivity, sendGroupEncouragement, withPlanContext, stopp
 import { getLatestGroupPlan } from '../groups/groupPlansStore'
 import { getGroupGoalPanelData } from '../groups/groupGoalStore'
 import { groupGoalPanel, groupGoalScopeText, groupGoalDates } from '../groups/groupGoalMath'
+import { groupPlanRunning } from '../groups/groupPulseMath'
 import { SESSIONS_BY_PLAN } from '../data/bibleBlocks'
 import { computeBookChapterCounts } from '../utils/progress'
 
@@ -59,7 +60,8 @@ export default function GroupReadingActivityScreen({ session, groupId, onBack })
     getGroupReadingActivity(groupId).then(setActivity).catch(err => { console.error('Failed to load group reading activity', err); setActivity([]) })
     // O plano decide se "parou" faz sentido (ver withPlanContext) — mesma
     // busca do painel (GroupAdminScreen). Falha = trata como sem plano.
-    getLatestGroupPlan(groupId).then(setPlan).catch(err => { console.error('Failed to load group plan', err); setPlan(null) })
+    // Plano que já terminou também: ninguém "parou" de ler o que acabou.
+    getLatestGroupPlan(groupId).then(p => setPlan(groupPlanRunning(p) ? p : null)).catch(err => { console.error('Failed to load group plan', err); setPlan(null) })
   }, [groupId])
 
   if (!activity || plan === undefined || goalPanel === undefined) {

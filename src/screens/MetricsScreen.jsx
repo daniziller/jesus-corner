@@ -16,6 +16,8 @@
 // Limitação real, não escondida: "30 dias"/"Este ano" só contam capítulos
 // marcados A PARTIR desta mudança — quem já lia antes vê esses dois
 // períodos mais baixos que o real nos primeiros dias após o lançamento.
+// Nos períodos com data conta o que foi LIDO neles (chaptersReadBetween):
+// a releitura entra e o "já li este livro", marcado de uma vez, não.
 // "Desde o começo" nunca tem esse problema (usa completed_keys via
 // countChaptersRead, não chapters_read).
 import { computeBibleProgress } from '../gamification/bibleProgressMath'
@@ -28,7 +30,7 @@ import { totalsByStep, averageSessionSeconds } from '../metrics/sessionDurationM
 import { getAllChapterReadRows } from '../bible/chapterReadLog'
 import { getDailyRoutine } from '../routine/dailyRoutineStore'
 import { getStepDays } from '../routine/stepDaysStore'
-import { periodRange, mostCommonHour, hourRangeLabel, chaptersReadInPeriod, reflectionDaysInPeriod, splitHoursMinutes } from '../metrics/metricsSummary'
+import { periodRange, mostCommonHour, hourRangeLabel, chaptersReadBetween, reflectionDaysInPeriod, splitHoursMinutes } from '../metrics/metricsSummary'
 import { countChaptersRead, totalBibleChapters, formatYearsMonths } from '../plan/readingProjection'
 import { planFinish } from '../plan/readingTimes'
 import { getReadingGoal } from '../plan/readingGoalStore'
@@ -85,9 +87,9 @@ export default function MetricsScreen({ session, completedSet, sessionsByBlock, 
   const pct = secs => totalSeconds > 0 ? Math.round((secs / totalSeconds) * 100) : 0
 
   const chaptersInPeriod = useMemo(
-    () => (period === 'all' ? countChaptersRead(completedSet) : chaptersReadInPeriod(chapterRows, sinceDate, untilDate)),
+    () => (period === 'all' || (!sinceDate && !untilDate) ? countChaptersRead(completedSet) : chaptersReadBetween({ chapterReadRows: chapterRows, dailyRoutine, sinceDate, untilDate }).length),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [period, chapterRows, sinceDate, untilDate, completedSet]
+    [period, chapterRows, dailyRoutine, sinceDate, untilDate, completedSet]
   )
   const reflectionCount = useMemo(() => reflectionDaysInPeriod(dailyRoutine, sinceDate, untilDate), [dailyRoutine, sinceDate, untilDate])
 
