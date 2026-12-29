@@ -4,6 +4,8 @@
 // contando junto com o relógio do cabeçalho — e uma barra fina no pé do
 // cartão mostra quanto da etapa já passou. `clock` vem de
 // passosMath.js/stageClock, com `aria` (stageClockAria).
+import RelogioDaEtapa from './RelogioDaEtapa'
+
 const FONT = 'var(--font-bento)'
 
 export default function CartaoAgora({ label, title, text, clock = null, children }) {
@@ -12,9 +14,7 @@ export default function CartaoAgora({ label, title, text, clock = null, children
       <div style={s.top}>
         <p style={s.label}>{label}</p>
         {clock && (
-          <span style={s.clock} role="img" aria-label={clock.aria}>
-            <span style={{ ...s.clockTime, ...(clock.overtime ? s.overtime : null), opacity: clock.running === false ? 0.6 : 1 }} aria-hidden="true">{clock.text}</span>
-          </span>
+          <RelogioDaEtapa clock={clock} ariaLabel={clock.aria} style={s.clock} timeStyle={s.clockTime} overtimeStyle={s.overtime} />
         )}
       </div>
       <h2 style={s.title}>{title}</h2>
@@ -33,7 +33,8 @@ const s = {
   card: { flexShrink: 0, borderRadius: 26, background: 'var(--bento-ink)', padding: '18px 18px 19px' },
   top: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 14 },
   label: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, lineHeight: 1, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-accent)', margin: 0 },
-  clock: { flexShrink: 0, display: 'flex', alignItems: 'center' },
+  // Tocável (pausa a oração): o mesmo alvo mínimo do relógio do cabeçalho.
+  clock: { flexShrink: 0, display: 'flex', alignItems: 'center', minHeight: 32, padding: '0 10px', margin: '-8px -10px -8px 0', borderRadius: 11, background: 'rgba(255,255,255,.08)' },
   clockTime: { fontFamily: FONT, fontSize: 15, fontWeight: 800, lineHeight: 1, letterSpacing: '-.2px', color: '#fff', fontVariantNumeric: 'tabular-nums', transition: 'opacity .2s' },
   overtime: { color: 'rgba(255,255,255,.45)' },
   title: { fontFamily: FONT, fontSize: 26, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1px', color: '#fff', margin: '12px 0 8px' },

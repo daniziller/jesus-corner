@@ -25,6 +25,7 @@
 import { useState } from 'react'
 import AppIcon from '../../icons/AppIcon'
 import FolhaInferior from '../FolhaInferior'
+import RelogioDaEtapa from './RelogioDaEtapa'
 import AbasDePedidos from '../pedidos/AbasDePedidos'
 import LinhaDoPedido from './LinhaDoPedido'
 import { suplicaSheetView } from '../../pedidos/pedidosMath.js'
@@ -42,9 +43,7 @@ export default function FolhaPedidosDaSuplica({ list, tags, loading, error, sess
       <div style={s.top}>
         <h2 style={s.title} id="suplica-folha-titulo">{t('passosTx.requestsTitle')}</h2>
         {clock && (
-          <span style={s.clock} role="img" aria-label={t('passosTx.sheetClockAria', { aria: clock.aria })}>
-            <span style={{ ...s.clockTime, ...(clock.overtime ? s.overtime : null), opacity: clock.running === false ? 0.6 : 1 }} aria-hidden="true">{clock.text}</span>
-          </span>
+          <RelogioDaEtapa clock={clock} ariaLabel={t('passosTx.sheetClockAria', { aria: clock.aria })} style={s.clock} timeStyle={s.clockTime} overtimeStyle={s.overtime} />
         )}
       </div>
       {clock && (

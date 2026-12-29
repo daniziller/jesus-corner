@@ -12,6 +12,7 @@
 // atualiza por segundo).
 import { useState, useEffect } from 'react'
 import { formatClock } from '../../timer/formatClock'
+import { clockDisplay } from '../../passos/passosMath.js'
 import { t } from '../../i18n'
 import AppIcon from '../../icons/AppIcon'
 
@@ -27,8 +28,11 @@ export default function FloatingTimerPill({ lang, running, controlsRef, onOpen }
 
   const { label, totalSeconds } = controlsRef.current ?? {}
   const hasTarget = typeof totalSeconds === 'number' && totalSeconds > 0
-  const remaining = hasTarget ? Math.max(0, Math.round(totalSeconds - elapsed)) : null
-  const display = hasTarget ? formatClock(remaining) : formatClock(elapsed)
+  // O mesmo número da pílula do cabeçalho (RelogioDoPasso): o que falta
+  // e, depois de zerar, quanto passou — antes parava em 00:00 aqui
+  // enquanto o cabeçalho seguia contando.
+  const shown = hasTarget ? clockDisplay(totalSeconds, elapsed) : { text: formatClock(elapsed), overtime: false }
+  const display = shown.text
 
   return (
     <div style={styles.wrap}>
@@ -36,7 +40,7 @@ export default function FloatingTimerPill({ lang, running, controlsRef, onOpen }
         <AppIcon name={running ? 'Pause' : 'Play'} size={13} strokeWidth={2.4} color="var(--bento-ink)" fill="var(--bento-ink)" />
       </button>
       <button type="button" style={styles.body} onClick={onOpen} aria-label={t('timer.floatingOpenLabel', { step: label }, lang)}>
-        <span style={styles.clock}>{display}</span>
+        <span style={{ ...styles.clock, ...(shown.overtime ? { opacity: 0.6 } : null) }}>{display}</span>
         <span style={styles.label}>{label}</span>
       </button>
       <button type="button" style={styles.stopBtn} onClick={e => { e.stopPropagation(); controlsRef.current?.finish?.() }} aria-label={t('timer.stopBtn', undefined, lang)}>

@@ -35,7 +35,6 @@ import { bookIndexFor } from '../original/originalMath'
 import { studyFor, studyTeaser } from '../original/chapterStudyMath'
 import { usePassageNav } from '../original/PassageNavContext'
 import { passageReadTarget } from '../original/passageMath'
-import { ROUTINE_STEP_COLORS } from '../utils/routineColors'
 import { avatarPaletteFor } from './ChapterRoomScreen'
 import { dateKey } from '../utils/dateKey'
 import { HIGHLIGHT_COLORS, DEFAULT_HIGHLIGHT_COLOR, highlightColorBg } from '../data/highlightColors'
@@ -53,6 +52,7 @@ import StartPickerSheet from '../components/StartPickerSheet'
 import { orderedPlanSessions } from '../reading/bibleOrderMath'
 import LeituraTopo from '../components/biblia/LeituraTopo'
 import LeituraRodape from '../components/biblia/LeituraRodape'
+import RecapDoLivro from '../components/biblia/RecapDoLivro'
 import RelogioDoPasso from '../components/passos/RelogioDoPasso'
 import { usePlanClockLink } from '../timer/PlanClockContext'
 import { dayBarSegments, dayBarAria, stepSubtitle } from '../passos/passosMath'
@@ -1219,7 +1219,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
       )}
       {/* O texto: na leitura do plano, o da sessão em destaque; na leitura
           livre, o do capítulo aberto. Um cartão branco sobre o fundo creme. */}
-      {(mode !== 'browse' || expandedChapterId != null) && (
+      {heroSession.type !== 'reflection' && (mode !== 'browse' || expandedChapterId != null) && (
         <div style={styles.readerTextCardWrap}>
           <div ref={textCardRef} style={styles.readerTextCard}>
             <BibleTextPanel
@@ -1274,9 +1274,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
 
       {/* Sessão de reflexão ao final do livro */}
       {heroSession.type === 'reflection' && (
-        <div style={{ padding: '0 14px 4px' }}>
-          <ReflectionCard displayName={heroBookDisplayName} info={bookInfoSource[heroSession.book]} lang={lang} />
-        </div>
+        <RecapDoLivro key={heroSession.book} nome={heroSession.book} info={bookInfoSource[heroSession.book]} lang={lang} email={authUser?.email} completedSet={completedSet} hasPremium={hasPremium} />
       )}
     </>
   )
@@ -1508,7 +1506,9 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             ...(hasPremium && passageNav?.startSermonNote && heroSession.type !== 'reflection' ? [
               { key: 'pregacao', icon: 'PenLine', label: t('reading.toolsSermon', undefined, lang), sub: t('reading.toolsSermonSub', { ref: `${heroBookDisplayName} ${heroSession.chStart}` }, lang), onPress: () => { setToolsOpen(false); passageNav.startSermonNote({ book: heroSession.book, bookEn: heroSession.bookEn ?? null, chapter: heroSession.chStart, free: freeReading }) } },
             ] : []),
-            ...(hasPremium ? [{ key: 'notas', icon: 'StickyNote', label: t('reading.toolsNotesTitle', undefined, lang), sub: t(noteText.trim() ? 'reading.toolsNotesSubHas' : 'reading.toolsNotesSubEmpty', undefined, lang), node: <NotesPanel value={noteText} onSave={handleSaveNote} lang={lang} /> }] : []),
+            // No fim do livro as anotações são as respostas da própria página
+            // (RecapDoLivro) — este painel gravaria por cima delas.
+            ...(hasPremium && heroSession.type !== 'reflection' ? [{ key: 'notas', icon: 'StickyNote', label: t('reading.toolsNotesTitle', undefined, lang), sub: t(noteText.trim() ? 'reading.toolsNotesSubHas' : 'reading.toolsNotesSubEmpty', undefined, lang), node: <NotesPanel value={noteText} onSave={handleSaveNote} lang={lang} /> }] : []),
             ...(heroBooks.length > 0 ? [
               { key: 'curiosidades', icon: 'Lightbulb', label: t('reading.tagTrivia', undefined, lang), sub: t('reading.toolsTriviaSub', { n: heroBooks[0].info.curiosities.length }, lang), node: <InfoPanel type="curiosidades" books={heroBooks} chStart={heroSession.chStart} chEnd={heroSession.chEnd} lang={lang} /> },
             ] : []),
@@ -2811,29 +2811,6 @@ const sheetStyles = {
   footerNote: { fontFamily: 'var(--font-bento)', fontSize: 11, fontWeight: 500, lineHeight: 1.4, color: 'var(--bento-t4)', margin: 0 },
 }
 
-function ReflectionCard({ displayName, info, lang }) {
-  if (!info) return null
-
-  return (
-    <div style={styles.panel}>
-      <p style={styles.panelBookLabel}><AppIcon name="PenLine" size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />{t('reading.reflectionTitle', { book: displayName }, lang)}</p>
-
-      <div style={styles.reflectionTip}>
-        {t('reading.reflectionTip', { book: displayName }, lang)}
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
-        {info.reflectionQuestions.map((q, i) => (
-          <div key={i} style={{ display: 'flex', gap: 9, alignItems: 'flex-start' }}>
-            <span style={styles.reflectionNumber}>{i + 1}</span>
-            <p style={styles.panelText}>{q}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 // Chat com IA sobre o texto em destaque — ver api/chat-about-text.js
 // (escopo: contexto histórico/geográfico/cultural e o que o texto bíblico
 // em si diz, nunca doutrina/interpretação pessoal — ver outOfScopeNote
@@ -3094,8 +3071,6 @@ const styles = {
   panelBullet: { width: 5, height: 5, borderRadius: '50%', background: 'var(--bento-accent)', flexShrink: 0, marginTop: 6 },
   notesTextarea:{ width: '100%', border: 'none', borderRadius: 12, padding: '10px 12px', fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 500, color: 'var(--bento-ink)', resize: 'none', outline: 'none', lineHeight: 1.5, marginBottom: 10, background: 'var(--bento-line)' },
   notesSaveBtn:{ width: '100%', background: 'var(--bento-accent)', border: 'none', borderRadius: 12, padding: 11, fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 800, color: 'var(--bento-ink)', cursor: 'pointer' },
-  reflectionTip:  { background: 'var(--bento-sand)', borderRadius: 11, padding: 11, fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 500, color: 'var(--bento-sand-ink)', lineHeight: 1.5 },
-  reflectionNumber:{ width: 20, height: 20, borderRadius: '50%', background: ROUTINE_STEP_COLORS.reflection, color: '#fff', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1 },
   bibleTextVersionRow:  { display: 'flex', justifyContent: 'flex-end', marginBottom: 10 },
   // Comparação de versões: o texto da segunda versão embaixo de cada
   // parágrafo da primeira, menor e num fundo areia, com a sigla em cima.

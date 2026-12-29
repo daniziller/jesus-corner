@@ -91,7 +91,30 @@ export function stageMinutes(seconds, lang = 'pt') {
 // "Etapa 2 de 4 · 2,5 min" — o rótulo do cartão preto (vira maiúscula por
 // CSS).
 export function stageCardLabel(currentIdx, total, stageSeconds, lang = 'pt') {
+  // O tempo da oração já acabou (etapa com 0): só "Etapa 3 de 4" — o
+  // relógio da etapa conta para cima, como o do cabeçalho.
+  if (!(stageSeconds >= 30)) return tx(lang, 'stageCardNoTime', { n: currentIdx + 1, total })
   return tx(lang, 'stageCard', { n: currentIdx + 1, total, min: stageMinutes(stageSeconds, lang) })
+}
+
+// Quanto tempo cabe a uma etapa ACTS (pedido dela, 2026-12-29: os
+// relógios têm que conversar). Ao entrar numa etapa, ela recebe uma parte
+// igual do que SOBRA da oração: (total − o que já passou) ÷ etapas que
+// faltam, contando a atual. Antes cada etapa nascia com total ÷ 4 e só
+// "Pular" redistribuía — avançar pelo botão laranja ou demorar numa etapa
+// deixava o relógio da etapa e o do cabeçalho contando coisas diferentes.
+// Assim a soma das etapas que faltam é sempre o tempo que falta no
+// cabeçalho, e a última etapa termina junto com a oração. Sem tempo
+// sobrando: 0 (a etapa conta para cima).
+export function stageShare(totalSeconds, elapsedAtStageStart, stagesLeft) {
+  if (!(stagesLeft > 0) || !(totalSeconds > 0)) return 0
+  return Math.max(0, totalSeconds - Math.max(0, elapsedAtStageStart)) / stagesLeft
+}
+
+// O nome do relógio da etapa quando ele é tocável: o que falta e o que o
+// toque faz (pausar ou continuar a oração inteira).
+export function stageClockToggleAria(stageSeconds, stageElapsed, running, lang = 'pt') {
+  return tx(lang, running ? 'tapPause' : 'tapResume', { base: stageClockAria(stageSeconds, stageElapsed, lang) })
 }
 
 // O relógio da etapa, no cartão preto: o que falta da etapa atual
