@@ -32,14 +32,18 @@ import ReadingBlockView from './ReadingBlockView'
 import { passageKey } from '../plan/dayReadingMath'
 
 export default function ChronologicalPlanScreen({
-  session, authUser, completedSet, onToggleSession, onToggleChapter, onNavigate,
-  paceId, autoOpenMovementId, autoOpenPassage, onGoToReflectionFrom, onTextOpenChange, onBack,
+  session, authUser, stepMinutes, completedSet, onToggleSession, onToggleChapter, onNavigate,
+  paceId, autoOpenMovementId, autoOpenPassage, onGoToReflectionFrom,
+  onFinishBookReflection, onApplicationChanged, onOpenGroupRoom, onTextOpenChange, onExitReading, onBack,
 }) {
   const { lang } = session
   const [activeMovementId, setActiveMovementId] = useState(autoOpenMovementId ?? null)
   // O trecho a abrir no movimento: "Continuar" abre onde o plano está;
   // abrir um movimento pela lista abre a primeira por ler dele (null).
   const [openPassage, setOpenPassage] = useState(autoOpenPassage ?? null)
+  // Movimento aberto por esta lista: a seta volta para ela. Aberto pela
+  // leitura de hoje, a seta volta para onde a pessoa estava.
+  const [openedFromList, setOpenedFromList] = useState(false)
 
   // Com o texto aberto, o App tira a barra de abas (o rodapé é o da leitura).
   const textOpen = activeMovementId != null
@@ -53,7 +57,7 @@ export default function ChronologicalPlanScreen({
   // (ex: "Continuar sessão" da Home/Rotina, ver App.jsx) — mesmo padrão de
   // JourneyScreen.jsx pra entryMode/initialBlockId.
   useEffect(() => {
-    if (autoOpenMovementId != null) { setActiveMovementId(autoOpenMovementId); setOpenPassage(autoOpenPassage ?? null) }
+    if (autoOpenMovementId != null) { setActiveMovementId(autoOpenMovementId); setOpenPassage(autoOpenPassage ?? null); setOpenedFromList(false) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpenMovementId, autoOpenPassage])
 
@@ -78,6 +82,7 @@ export default function ChronologicalPlanScreen({
         initialPassage={openPassage}
         session={session}
         authUser={authUser}
+        stepMinutes={stepMinutes}
         onNavigate={onNavigate}
         blockId={activeMovementId}
         blocks={blocks}
@@ -86,7 +91,14 @@ export default function ChronologicalPlanScreen({
         completedSet={completedSet}
         onToggleSession={onToggleSession}
         onToggleChapter={onToggleChapter}
-        onBack={() => { setActiveMovementId(null); setOpenPassage(null) }}
+        onBack={() => {
+          if (!openedFromList && onExitReading) { onExitReading(); return }
+          setActiveMovementId(null)
+          setOpenPassage(null)
+        }}
+        onFinishBookReflection={onFinishBookReflection}
+        onApplicationChanged={onApplicationChanged}
+        onOpenGroupRoom={onOpenGroupRoom}
         onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'chronologicalPlan', movementId: activeMovementId, passage: heroSession, book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
       />
     )
@@ -125,7 +137,7 @@ export default function ChronologicalPlanScreen({
             <MovementCard
               key={block.id}
               block={block}
-              onOpen={() => setActiveMovementId(block.id)}
+              onOpen={() => { setOpenedFromList(true); setActiveMovementId(block.id) }}
               lang={lang}
             />
           ))}

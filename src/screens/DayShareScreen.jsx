@@ -12,7 +12,7 @@ import { formatWeekdayDate } from '../utils/weekdayDateLabel'
 import { dateKey } from '../utils/dateKey'
 import { t } from '../i18n'
 import { bookNameFor } from '../utils/progress'
-import { readingLabel } from '../passos/diaConcluidoMath'
+import { readingLabel, daySeconds } from '../passos/diaConcluidoMath'
 import { formatInt, deOf, formatPct } from '../gamification/format'
 import AppIcon from '../icons/AppIcon'
 import CabecalhoDoPasso from '../components/passos/CabecalhoDoPasso'
@@ -29,13 +29,13 @@ export default function DayShareScreen({ session, readingSession, phrase, minute
   const [include, setInclude] = useState({ phrase: true, times: true, whereInBible: true, name: true })
   function toggle(key) { setInclude(prev => ({ ...prev, [key]: !prev[key] })) }
 
-  const totalSeconds = minutes.prayer + minutes.reading + minutes.reflection
+  const totalSeconds = daySeconds(minutes)
   const dayNumber = Object.keys(dailyRoutine ?? {}).filter(d => d <= dateKey()).length
   const dateLabel = formatWeekdayDate(dateKey(), lang)
   const percentRead = formatPct(biblePercent ?? session.biblePercent ?? 0, lang)
   // Tudo o que foi lido hoje ("Êxodo 37–39"), o mesmo do Dia concluído.
   const chapterShort = readingLabel(readingSession, lang) || null
-  const totalMinutes = Math.max(1, Math.round((minutes.prayer + minutes.reading + minutes.reflection) / 60))
+  const totalMinutes = Math.max(1, Math.round(totalSeconds / 60))
   const faltam = book ? book.total - book.lidos : 0
 
   const titleWithName = chapterShort ? L('titleWithName', { name: userName, chapter: chapterShort }) : L('titleWithNameNoChapter', { name: userName })
@@ -54,6 +54,7 @@ export default function DayShareScreen({ session, readingSession, phrase, minute
     labels: {
       prayer: t('home.routinePrayer', undefined, lang),
       reading: t('home.routineReading', undefined, lang),
+      study: t('home.routineStudy', undefined, lang),
       reflection: t('home.routineReflection', undefined, lang),
       day: L('dayLabel'),
       minutes: t(totalMinutes === 1 ? 'passosTx.minutesOne' : 'passosTx.minutesMany', { n: formatInt(totalMinutes, lang) }, lang),

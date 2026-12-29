@@ -35,7 +35,9 @@ check('o Dia concluído mostra o que foi lido', readingLabel(dayReading({ planRe
 // O caso dela: 40 min por dia, Êxodo lido até o 37 — o dia começa no 38.
 const lidos37 = new Set([...caps('Gênesis', 1, 50), 'Gênesis:reflection', ...caps('Êxodo', 1, 37)])
 const exodo = set => buildBookSessions('Êxodo', 4000, 1, null, set).sessions.filter(s => s.type !== 'reflection')
-check('nenhuma sessão mistura capítulo lido com capítulo por ler', exodo(lidos37).every(s => {
+// (Um capítulo lido solto, no meio, a leitura do dia passa por cima dele:
+// test-rotina-do-dia.mjs.)
+check('lido em sequência até o 37: nenhuma sessão mistura lido com por ler', exodo(lidos37).every(s => {
   const n = caps('Êxodo', s.chStart, s.chEnd).filter(k => lidos37.has(k)).length
   return n === 0 || n === s.chEnd - s.chStart + 1
 }), true)

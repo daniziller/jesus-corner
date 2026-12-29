@@ -2567,6 +2567,7 @@ export const STRINGS = {
     // nome e o próximo passo variam — ver BlessingScreen.jsx.
     blessing: {
       doneTag: '{n} min · concluído',
+      doneTagNoTime: 'Concluído',
       label: 'Oração feita',
       title: 'Que o Senhor te abençoe e te guarde hoje, {name}.',
       body: 'Que ele faça brilhar o rosto dele sobre você, te dê graça e te dê paz. E que a sua fé não esfrie: o que você orou agora não caiu no vazio.',
@@ -2635,6 +2636,13 @@ export const STRINGS = {
       beginReflectionBtn: 'Começar a reflexão',
       beginStudyBtn: 'Começar o estudo',
       seeChapterAgainBtn: 'Ver o capítulo outra vez',
+      // As outras saídas, quando a Reflexão não é o próximo passo de hoje.
+      pageTitleDone: 'Leitura feita',
+      goToPrayerBtn: 'Ir para a oração',
+      writeReflectionBtn: 'Escrever uma reflexão',
+      finishDayBtn: 'Terminar o dia',
+      laterBtn: 'Deixar para depois',
+      backHomeBtn: 'Voltar para Hoje',
     },
     // Bento 21c — fechamento do dia, tela inteiramente escura (como 13a e
     // 15e). Nunca fala de "sequência" — a meta é semanal, e um dia perdido
@@ -2681,6 +2689,8 @@ export const STRINGS = {
       readingNone: 'sem leitura hoje',
       readingOffDone: 'a leitura de hoje já está feita',
       readingOffRest: 'hoje não é dia de leitura',
+      stepOffDone: 'já feita hoje',
+      stepOffRest: 'fora do plano de hoje',
       lessMinute: 'Menos um minuto de {step}',
       moreMinute: 'Mais um minuto de {step}',
       pickOne: 'Escolha pelo menos uma etapa.',
@@ -2713,6 +2723,7 @@ export const STRINGS = {
       doneTitle: 'Rotina completa',
       doneBody: 'Você concluiu as etapas que escolheu para hoje.',
       seeProgress: 'Ver meu progresso',
+      seeMyDay: 'Ver meu dia',
       finish: 'Concluir',
       runningTip: 'Pode deixar o celular no bolso ou no suporte. Os botões do fone e do carro pausam e pulam etapas.',
       pausedTip: 'Pausado. Toque em continuar quando quiser retomar.',
@@ -7366,6 +7377,7 @@ export const STRINGS = {
     },
     blessing: {
       doneTag: '{n} min · done',
+      doneTagNoTime: 'Done',
       label: 'Prayer done',
       title: 'May the Lord bless you and keep you today, {name}.',
       body: 'May he make his face shine on you, give you grace and give you peace. And may your faith not grow cold: what you prayed just now didn’t fall on empty ground.',
@@ -7424,6 +7436,12 @@ export const STRINGS = {
       beginReflectionBtn: 'Begin reflecting',
       beginStudyBtn: 'Begin the study',
       seeChapterAgainBtn: 'See the chapter again',
+      pageTitleDone: 'Reading done',
+      goToPrayerBtn: 'Go to prayer',
+      writeReflectionBtn: 'Write a reflection',
+      finishDayBtn: 'Finish the day',
+      laterBtn: 'Leave it for later',
+      backHomeBtn: 'Back to Today',
     },
     dayComplete: {
       titleWithName: '{name} read {chapter} today.',
@@ -7459,6 +7477,8 @@ export const STRINGS = {
       readingNone: 'no reading today',
       readingOffDone: "today's reading is already done",
       readingOffRest: 'today is not a reading day',
+      stepOffDone: 'already done today',
+      stepOffRest: "not in today's plan",
       lessMinute: 'One minute less of {step}',
       moreMinute: 'One minute more of {step}',
       pickOne: 'Pick at least one step.',
@@ -7490,6 +7510,7 @@ export const STRINGS = {
       doneTitle: 'Routine complete',
       doneBody: "You've finished the steps you chose for today.",
       seeProgress: 'See my progress',
+      seeMyDay: 'See my day',
       finish: 'Finish',
       runningTip: 'Keep your phone in your pocket or on the mount. Headphone and car buttons pause and skip steps.',
       pausedTip: 'Paused. Tap resume when you\'re ready.',

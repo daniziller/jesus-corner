@@ -9,7 +9,7 @@ import { deriveThemeTexts, themeTextKey } from '../themePlans/themeTexts'
 import { sessionKeys } from '../utils/progress'
 import ReadingBlockView from './ReadingBlockView'
 
-export default function GroupPlanReaderScreen({ session, authUser, completedSet, plan, onToggleSession, onToggleChapter, onNavigate, onBack, onGoToReflectionFrom }) {
+export default function GroupPlanReaderScreen({ session, authUser, stepMinutes, completedSet, plan, onToggleSession, onToggleChapter, onNavigate, onBack, onGoToReflectionFrom, onApplicationChanged, onOpenGroupRoom }) {
   // Só acontece se o plano foi deletado/recusado entre o momento de tocar
   // "Continuar leitura" e esta tela montar — sem plano, não tem o que ler.
   if (!plan) return null
@@ -27,6 +27,7 @@ export default function GroupPlanReaderScreen({ session, authUser, completedSet,
       key={plan.id}
       session={session}
       authUser={authUser}
+      stepMinutes={stepMinutes}
       onNavigate={onNavigate}
       blockId={syntheticBlock.id}
       blocks={[syntheticBlock]}
@@ -36,6 +37,8 @@ export default function GroupPlanReaderScreen({ session, authUser, completedSet,
       onToggleSession={onToggleSession}
       onToggleChapter={onToggleChapter}
       onBack={onBack}
+      onApplicationChanged={onApplicationChanged}
+      onOpenGroupRoom={onOpenGroupRoom}
       onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'groupPlanReader', planId: plan.id, keys: [themeTextKey(heroSession.whole ?? heroSession)], book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
     />
   )

@@ -61,7 +61,7 @@ import { resolveMinutes } from '../meuPlano/meuPlanoMath'
 import { formatClock } from '../timer/formatClock'
 import { unreadPassageMinutes, minutesForToday } from '../plan/readingTimes'
 import { sessionKeys } from '../utils/progress'
-import { chapterSession, passageUpTo, passageKey, firstUnreadChapter, chapterPlace, stopOptions, planReadOf, passageReadNow } from '../plan/dayReadingMath'
+import { chapterSession, passageUpTo, passageKey, firstUnreadChapter, chapterPlace, alreadyReadChapters, nextPlanEntry, stopOptions, planReadOf, passageReadNow } from '../plan/dayReadingMath'
 
 export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialPassage = null, planReadSet = null, initialTextOpen, initialFocusVerse, onBack, onCelebrateNow, onGoToReflection, onFinishBookReflection, onApplicationChanged, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
   const { lang, hasPremium, hasAI } = session
@@ -155,15 +155,19 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // divisão do plano muda quando a pessoa lê, e o texto trocaria sozinho.
   //   from    — o capítulo em que a pessoa entrou (o primeiro por ler);
   //   minutes — o tempo do que falta ler, o mesmo número do cartão do Hoje;
-  //   reread  — já estava todo lido ao abrir.
+  //   reread  — já estava todo lido ao abrir;
+  //   skip    — os capítulos do meio lidos em outro dia, que a leitura pula;
+  //   day     — o dia em que o trecho abriu (a leitura pode virar a noite).
   const readSet = planReadSet ?? completedSet
   const openPassageState = (passage, chapter = null) => {
-    if (!passage || passage.type === 'reflection') return { passage, page: null, from: null, minutes: null, reread: false }
+    if (!passage || passage.type === 'reflection') return { passage, page: null, from: null, minutes: null, reread: false, skip: [], day: dateKey() }
     const from = firstUnreadChapter(passage, readSet)
     return {
       passage, from, page: chapter ?? from,
       minutes: unreadPassageMinutes(passage, readSet),
       reread: sessionKeys(passage).every(k => readSet.has(k)),
+      skip: alreadyReadChapters(passage, readSet, planReadOf(session.todayRoutine)),
+      day: dateKey(),
     }
   }
   const [opened, setOpened] = useState(() => (freeReading ? null : openPassageState(initialPassage ?? sessions.find(s => s.id === initialSessionId) ?? autoHeroSession)))
@@ -181,7 +185,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const passage = freeReading ? null : opened.passage
   const passageDone = !!passage && sessionKeys(passage).every(k => readSet.has(k))
   // O capítulo dentro do trecho: "1 de 4", o anterior e o próximo.
-  const place = passage && passage.type !== 'reflection' ? chapterPlace(passage, opened.page) : null
+  const place = passage && passage.type !== 'reflection' ? chapterPlace(passage, opened.page, opened.skip) : null
 
   // O que está na tela: na leitura livre, o capítulo aberto; na do plano, o
   // capítulo da vez (ou a página do fim do livro). Texto, contexto, notas,
@@ -218,10 +222,9 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     // nem sempre é a seguinte da lista do bloco.
     if (!freeReading && session.planQueue) {
       const ordered = orderedPlanSessions({ blocks, sessionsByBlock, ...session.planQueue })
-      // Pelo trecho, não pelo id. Terminada a leitura, a divisão já é outra
-      // e o trecho pode não estar mais nela: a seguinte é a primeira por ler.
-      const at = ordered.findIndex(e => passageKey(e.session) === passageKey(fromSession))
-      const next = at === -1 ? ordered.find(e => e.session.status !== 'done') : ordered[at + 1]
+      // Pelo trecho, não pelo id: a divisão muda conforme a pessoa lê
+      // (nextPlanEntry, dayReadingMath.js).
+      const next = nextPlanEntry(ordered, fromSession)
       return next && next.block.id === block.id ? next.session : null
     }
     const idx = sessions.findIndex(s => passageKey(s) === passageKey(fromSession))
@@ -417,7 +420,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   function recordPaceSampleIfNeeded(read = passage) {
     if (!showReadingClock || stepElapsedSeconds < 30 || !read?.words || read.chEnd < opened.from) return
     let words = 0
-    for (let ch = opened.from; ch <= read.chEnd; ch++) words += chapterSession(read, ch).words
+    for (let ch = opened.from; ch <= read.chEnd; ch++) if (!opened.skip.includes(ch)) words += chapterSession(read, ch).words
     const wordsPerMinute = Math.round((words / stepElapsedSeconds) * 60)
     if (wordsPerMinute > 0) {
       addReadingPaceSession({ wordsPerMinute, activeSeconds: stepElapsedSeconds, at: new Date().toISOString() }).catch(() => {})
@@ -432,12 +435,17 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     if (!place || passageDone) { finishReadingStep({ stop: true }); return }
     setStopSheetOpen(true)
   }
+  // O próximo por ler do trecho depois de `ch` (null: acabou).
+  const nextChapterAfter = ch => {
+    for (let c = ch + 1; c <= passage.chEnd; c++) if (!opened.skip.includes(c)) return c
+    return null
+  }
   const readNow = p => passageReadNow(p, readSet, planReadOf(session.todayRoutine))
   // Leu até o fim de `chapter`: antes do fim do trecho, a leitura de hoje
   // fica feita com o que foi lido e o plano segue do capítulo seguinte.
   function stopAt(chapter) {
     setStopSheetOpen(false)
-    if (chapter >= passage.chEnd) { finishReadingStep({ stop: true }); return }
+    if (nextChapterAfter(chapter) == null) { finishReadingStep({ stop: true }); return }
     const read = passageUpTo(passage, chapter)
     recordPaceSampleIfNeeded(read)
     onToggleSession(read, true, { plan: true, stop: true })
@@ -532,7 +540,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   function goToReflectionAfterReading({ stop = false } = {}) {
     if (heroSession.type === 'reflection' && onFinishBookReflection) { finishBookReflection(); return }
     if (opened.reread) onToggleSession(passage, true, { rereadOnly: true })
-    else onToggleSession(passage, true, { plan: true, stop })
+    else onToggleSession(passage, true, { plan: true, stop, openedOn: opened.day })
     if (onGoToReflection) onGoToReflection(readNow(passage))
     else onNavigate?.('reflection')
   }
@@ -569,7 +577,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     const next = getNextSessionFor(passage)
     if (!next) { goToReflectionAfterReading(); return }
     if (opened.reread) onToggleSession(passage, true, { rereadOnly: true })
-    else onToggleSession(passage, true, { plan: true, keepReading: true })
+    else onToggleSession(passage, true, { plan: true, keepReading: true, openedOn: opened.day })
     keepClockOnNextSessionChange.current = true
     featureSession(next)
   }
@@ -1608,7 +1616,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
           <StopSheet
             lang={lang}
             bookName={heroBookDisplayName}
-            passage={passage}
+            nextAfter={nextChapterAfter}
             options={stopOptions(passage, opened.page, readSet, planReadOf(session.todayRoutine))}
             resumeAt={firstUnreadChapter(passage, readSet)}
             onStopAt={stopAt}
@@ -2943,10 +2951,10 @@ function TimeUpSheet({ lang, remainingSeconds, finishedTitle, nextTitle, onConti
 // "Até onde você leu?" — a folha de "Terminar a leitura por aqui". Cada
 // resposta diz de onde o plano segue: parar antes não é dever pendente, o
 // plano recomeça dali (e a data de término anda junto).
-function StopSheet({ lang, bookName, passage, options, resumeAt, onStopAt, onLeave, onClose }) {
+function StopSheet({ lang, bookName, nextAfter, options, resumeAt, onStopAt, onLeave, onClose }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
   const ref = ch => `${bookName} ${ch}`
-  const goesOn = ch => (ch >= passage.chEnd ? L('stopWholeSub') : L('stopSub', { next: ref(ch + 1) }))
+  const goesOn = ch => (nextAfter(ch) == null ? L('stopWholeSub') : L('stopSub', { next: ref(nextAfter(ch)) }))
   return (
     <div className="folha-veu" style={sheetStyles.overlay} onClick={onClose}>
       <div className="folha-painel" role="dialog" aria-modal="true" aria-label={L('stopTitle')} style={sheetStyles.sheet} onClick={e => e.stopPropagation()}>

@@ -30,7 +30,7 @@ const READING_ONLY = ['reading']
 // Quantas leituras a lista mostra (a de hoje fica no cartão de cima).
 const NEXT_COUNT = 7
 
-export default function MeuPlanoGratisScreen({ session, completedSet, stepMinutes, upcomingSessions, onNavigate }) {
+export default function MeuPlanoGratisScreen({ session, completedSet, stepMinutes, upcomingSessions, onNavigate, onReadToday }) {
   const { lang, plan, dailyRoutine, hasNoPlan, todaySession } = session
   const P = (k, vars) => t(`planoTx.${k}`, vars, lang)
   // No laptop, a tela abre em duas colunas (a leitura e as próximas de um
@@ -83,7 +83,7 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   const card = fullCard.button ? { ...fullCard, button: { ...fullCard.button, extras: undefined } } : fullCard
 
   function handleAction(action) {
-    if (action === 'read') onNavigate?.(hasNoPlan ? 'readingGoal' : 'journey')
+    if (action === 'read') { if (hasNoPlan) onNavigate?.('readingGoal'); else onReadToday?.() }
     else if (action === 'goal') onNavigate?.('readingGoal')
     else if (action === 'retry') load()
   }

@@ -68,7 +68,7 @@ function paintPaper(ctx) {
 }
 
 // data: { dayNumber, dateLabel (já formatado), name, phrase (ou null),
-//   minutes: {prayer,reading,reflection} (segundos), totalSeconds,
+//   minutes: {prayer,reading,study,reflection} (segundos), totalSeconds,
 //   titleWithName/titleWithoutName (sem tempo: "Diego leu Gênesis 41
 //   hoje."), percentRead ("4,2%"), reads ({ livro: capítulos lidos }),
 //   currentBook (nome canônico do livro de hoje, ou null),
@@ -221,7 +221,7 @@ export async function renderDayCompleteImage(data, include) {
 
   // A barra dos passos, com o nome e os minutos de cada um.
   if (include.times) {
-    const steps = [['prayer', L.prayer], ['reading', L.reading], ['reflection', L.reflection]]
+    const steps = [['prayer', L.prayer], ['reading', L.reading], ['study', L.study], ['reflection', L.reflection]]
       .map(([key, label]) => ({ key, label, secs: data.minutes?.[key] ?? 0 }))
       .filter(st => st.secs > 0)
     if (steps.length) {

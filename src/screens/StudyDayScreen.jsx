@@ -51,7 +51,7 @@ function getSpeechRecognition() {
   return typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null
 }
 
-export default function StudyDayScreen({ session, authUser, study, day, dayIndex, totalDays, onBack, onOpenBiblePassage, onStudyUpdated, onCompleted, onSavedForLater }) {
+export default function StudyDayScreen({ session, authUser, study, day, dayIndex, totalDays, onBack, onOpenBiblePassage, onStudyUpdated, onStudyTime, onCompleted, onSavedForLater }) {
   const { lang } = session
   const L = (k, vars) => t(`studyDay.${k}`, vars, lang)
 
@@ -210,6 +210,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
       clearTimeout(draftTimerRef.current); draftTimerRef.current = null
       lastSavedAnswerRef.current = text
       flushedSecondsRef.current = elapsedRef.current
+      onStudyTime?.(seconds)
       saveStudyDayDraft(authUser.email, study.id, day.id, text, seconds)
         .then(updated => onStudyUpdated?.(updated))
         .catch(err => console.error('Failed to flush study day draft', err))
@@ -265,6 +266,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     clearTimeout(draftTimerRef.current); draftTimerRef.current = null
     try {
       const updated = await saveStudyDayDraft(authUser.email, study.id, day.id, answer, elapsedSeconds - flushedSecondsRef.current)
+      onStudyTime?.(elapsedSeconds - flushedSecondsRef.current)
       onStudyUpdated?.(updated)
       onSavedForLater?.()
     } catch (err) {
@@ -285,6 +287,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     clearTimeout(draftTimerRef.current); draftTimerRef.current = null
     try {
       const updated = await completeStudyDay(authUser.email, study.id, day.id, { answer, skippedQuestion: !answer.trim(), elapsedSeconds: elapsedSeconds - flushedSecondsRef.current })
+      onStudyTime?.(elapsedSeconds - flushedSecondsRef.current)
       onStudyUpdated?.(updated)
       // `isLastDay` calculado aqui (não relido de `aiStudies` em App.jsx)
       // — mesmo motivo do bug de "página errada" achado antes: o estado
