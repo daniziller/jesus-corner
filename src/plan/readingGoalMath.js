@@ -127,9 +127,10 @@ export function readingDaysUntil(end, weeklyDays, from = new Date(), pauses = nu
   return Math.max(0, count)
 }
 
-// Quantas sessões de leitura ainda têm capítulo por ler, com sessões de
-// `minutes` por dia. `books`: os livros do plano (null = a Bíblia inteira).
-// Também devolve capítulos e palavras que faltam.
+// Quantas sessões de leitura ainda faltam, com sessões de `minutes` por dia.
+// A divisão segue de onde a pessoa está (`completedSet`), igual à do plano:
+// cada sessão é toda lida ou toda por ler. `books`: os livros do plano (null
+// = a Bíblia inteira). Também devolve capítulos e palavras que faltam.
 export function remainingReading({ minutes, completedSet, books = null }) {
   const targetWords = minutes * WORDS_PER_MINUTE
   let sessions = 0
@@ -137,19 +138,15 @@ export function remainingReading({ minutes, completedSet, books = null }) {
   let words = 0
   let booksLeft = 0
   for (const book of books ?? ALL_BOOKS) {
-    let bookHasLeft = false
-    for (const s of buildBookSessions(book, targetWords, 1).sessions) {
-      if (s.type === 'reflection') continue
-      const span = s.chEnd - s.chStart + 1
-      let left = 0
-      for (let ch = s.chStart; ch <= s.chEnd; ch++) if (!completedSet.has(`${book}:${ch}`)) left++
-      if (left === 0) continue
-      sessions++
-      chapters += left
-      words += (s.words / span) * left
-      bookHasLeft = true
+    const left = buildBookSessions(book, targetWords, 1, null, completedSet).sessions
+      .filter(s => s.type !== 'reflection' && !completedSet.has(`${book}:${s.chStart}`))
+    if (!left.length) continue
+    booksLeft++
+    sessions += left.length
+    for (const s of left) {
+      chapters += s.chEnd - s.chStart + 1
+      words += s.words
     }
-    if (bookHasLeft) booksLeft++
   }
   return { sessions, chapters, words, booksLeft }
 }

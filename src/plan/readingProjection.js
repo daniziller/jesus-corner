@@ -58,7 +58,11 @@ export function countMarkedDays(weeklyDays) {
 // `from` é o dia de referência pra calcular a data final (default: agora).
 // `books`: os livros do plano, quando não é a Bíblia inteira ("minha
 // ordem"); null = a Bíblia inteira.
-export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang = 'pt', from = new Date(), books = null }) {
+// `readingDoneToday`: a leitura de hoje já foi feita — o que falta começa
+// amanhã. (Contar hoje de novo adiantava a data um dia, e ela voltava na
+// manhã seguinte.) Num dia sem ler, a conta recomeça do dia seguinte com o
+// mesmo tanto por ler: a data de término anda junto.
+export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDays, lang = 'pt', from = new Date(), books = null, readingDoneToday = false }) {
   const daysPerWeek = countMarkedDays(weeklyDays)
   if (!readingMinutesPerDay || readingMinutesPerDay <= 0 || daysPerWeek === 0) {
     return { chaptersRemaining: null, chaptersPerDay: null, monthsRemaining: null, finishDate: null, finishDateLabel: null }
@@ -71,10 +75,12 @@ export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDa
   // mais cedo do que a pessoa chega de verdade, e diferente da meta.
   const left = remainingReading({ minutes: readingMinutesPerDay, completedSet, books })
   const chaptersRemaining = left.chapters
-  const calendarDaysNeeded = daysForReadingDays(left.sessions, weeklyDays, from)
+  const start = new Date(from)
+  if (readingDoneToday && left.sessions > 0) start.setDate(start.getDate() + 1)
+  const calendarDaysNeeded = daysForReadingDays(left.sessions, weeklyDays, start)
 
-  // O último dia de leitura (hoje conta como o dia 1).
-  const finishDate = new Date(from)
+  // O último dia de leitura (o dia da próxima leitura conta como o dia 1).
+  const finishDate = new Date(start)
   finishDate.setDate(finishDate.getDate() + Math.max(0, calendarDaysNeeded - 1))
 
   const monthsRemaining = calendarDaysNeeded / 30.44 // média de dias por mês
@@ -91,6 +97,11 @@ export function computeProjection({ completedSet, readingMinutesPerDay, weeklyDa
     monthsRemaining: Math.round(monthsRemaining),
     finishDate,
     finishDateLabel,
+    // Com o dia ("12 de março de 2029"): é nele que se vê a data andar
+    // quando a pessoa para antes ou fica um dia sem ler.
+    finishDayLabel: lang === 'en'
+      ? `${monthNames[finishDate.getMonth()]} ${finishDate.getDate()}, ${finishDate.getFullYear()}`
+      : `${finishDate.getDate()} de ${monthNames[finishDate.getMonth()]} de ${finishDate.getFullYear()}`,
   }
 }
 

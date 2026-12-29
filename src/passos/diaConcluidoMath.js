@@ -24,6 +24,9 @@ export function minutesHeadline(totalSeconds, lang = 'pt') {
 // plano. A reflexão de fechamento de livro não é um trecho.
 export function readingLabel(readingSession, lang = 'pt') {
   if (!readingSession?.book || readingSession.type === 'reflection') return ''
+  // O registro do dia (dayReading) já traz tudo o que foi lido, mesmo em
+  // mais de um livro.
+  if (readingSession.label) return readingSession.label
   const { chStart, chEnd } = readingSession
   const book = bookNameFor(readingSession.book, lang)
   return chStart === chEnd || chEnd == null ? `${book} ${chStart}` : `${book} ${chStart}–${chEnd}`

@@ -43,7 +43,7 @@ const FONT = 'var(--font-bento)'
 
 export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onStartGuided, onNavigate, onOpenSeuPlano, onEndStudy }) {
   const wide = useIsWide()
-  const { lang, plan, routineModules, activeStudyId, dailyRoutine, currentBlock, hasNoPlan, lastReadPosition } = session
+  const { lang, plan, routineModules, activeStudyId, dailyRoutine, currentBlock, hasNoPlan } = session
   const [perguntar, folha] = useConfirmacao(lang)
   const P = (k, vars) => t(`planoTx.${k}`, vars, lang)
   const [stepDays, setStepDays] = useState(null)
@@ -99,6 +99,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   const ctx = {
     prayerMethod: methods.prayer, reflectionMethod: methods.reflection, readingPassage,
     study: activeStudy, studyToday: isStudyOnlyDay(state),
+    bookReflection: session.bookReflection ? bookNameFor(session.bookReflection.book, lang) : null,
   }
   // "Amanhã": a leitura é o PRÓXIMO trecho. Com o tempo de hoje trocado, as
   // sessões mudam de tamanho amanhã — aí vale a média dos outros dias.
@@ -112,7 +113,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   }, [minutes, goal, hasNoPlan, completedSet, session.planBooks, session.nextReadingMinutes])
   const tomorrow = tomorrowCard({ routineModules, stepDays, minutes: nextMinutes, todayIdx, lang })
   // Sem plano de leitura não há Bíblia a terminar (igual a Seu plano).
-  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks }) : null
+  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday }) : null
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
   const planName = readingPlanName({ planBooks: session.planBooks, hasNoPlan }, lang)
   // P3: "{Dia} já conta para a sua semana: {feitos} de {meta} dias" — a
@@ -135,10 +136,11 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
     onEndStudy?.()
   }
 
-  // Trecho da linha de passo feito: a leitura mostra o capítulo LIDO
-  // (lastReadPosition), não o próximo (que é o do cartão "Seu plano").
+  // Trecho da linha de passo feito: a leitura mostra o que foi LIDO hoje no
+  // plano, não o próximo (que é o do cartão "Seu plano") nem o último texto
+  // aberto na aba Bíblia.
   function passageFor(key) {
-    if (key === 'reading') return lastReadPosition?.book && lastReadPosition?.chapter ? `${bookNameFor(lastReadPosition.book, lang)} ${lastReadPosition.chapter}` : readingPassage
+    if (key === 'reading') return session.readingDonePassage || readingPassage
     if (key === 'study') return activeStudy?.reference ?? ''
     return ''
   }
@@ -253,7 +255,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   )
   const goalPauseNow = goal ? pauseOn(goal.pauses) : null
   const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({
-    minutes: minutes.reading, average: leituraPace?.average ?? null, finishLabel: proj?.finishDateLabel ?? null, lang,
+    minutes: minutes.reading, average: leituraPace?.average ?? null, finishLabel: proj?.finishDayLabel ?? null, lang,
     todayTitle: session.todayReadingTitle ?? '', todayMinutes: session.todayReadingMinutes ?? null,
     state: todayReadingState({ weeklyDays: stepDays.reading, dayEntry }),
   }) : []

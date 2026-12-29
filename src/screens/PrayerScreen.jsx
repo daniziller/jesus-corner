@@ -14,7 +14,7 @@
 //   · livre (36c, handoff-passos-36-37): sem etapas — não mudou.
 //
 // O motor é o mesmo dos dois: o relógio (useStepTimer), o aviso quando uma
-// etapa zera, o tempo que sobra de uma etapa pulada indo para as
+// etapa zera, o tempo que sobra (ou falta) de uma etapa indo para as
 // seguintes, e o que acontece ao terminar (finishPrayer).
 //
 // Privacidade: o que a pessoa escreve nas etapas vive só no estado desta
@@ -31,7 +31,7 @@ import { useStepTimer } from '../timer/useStepTimer'
 import { usePlanTotalToday } from '../timer/usePlanTotalToday'
 import { useStepClockInPlan } from '../timer/useStepClockInPlan'
 import { resolveMinutes } from '../meuPlano/meuPlanoMath'
-import { dayBarSegments, dayBarAria, stepSubtitle, actsTrail, actsTrailAria, stageCardLabel, actsFooter, stageClock, stageClockAria } from '../passos/passosMath'
+import { dayBarSegments, dayBarAria, stepSubtitle, actsTrail, actsTrailAria, stageCardLabel, actsFooter, stageClock, stageClockToggleAria, stageShare } from '../passos/passosMath'
 import { useKeyboardInset } from '../passos/useKeyboardInset'
 import { usePedidos } from '../pedidos/usePedidos'
 import { t } from '../i18n'
@@ -63,14 +63,16 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
   const totalMinutes = stepMinutes?.prayer ?? session.plan.prayerMinutes
   const TOTAL_SECONDS = totalMinutes * 60
 
-  // ACTS: duração de cada etapa (segundos) — começa igual (total ÷ 4),
-  // "Pular" redistribui o que sobrou da etapa atual pelas seguintes (ver
-  // advanceStage abaixo). currentStageIdx só avança por toque (etapa que
-  // zera não avança sozinha — o relógio só segue contando).
-  const baseStageSeconds = Math.round(TOTAL_SECONDS / 4)
-  const [stageDurations, setStageDurations] = useState(() => [baseStageSeconds, baseStageSeconds, baseStageSeconds, baseStageSeconds])
+  // ACTS: um relógio só (o da oração inteira, no cabeçalho). A etapa
+  // atual recebe, ao começar, uma parte igual do que SOBRA da oração
+  // (passosMath.js/stageShare) — então o relógio da etapa e o do cabeçalho
+  // contam a mesma coisa, e a última etapa termina junto com a oração.
+  // currentStageIdx só avança por toque (etapa que zera não avança
+  // sozinha — o relógio só segue contando).
   const [currentStageIdx, setCurrentStageIdx] = useState(initialStage)
   const [stageElapsedBefore, setStageElapsedBefore] = useState(0)
+  const stagesLeft = PRAYER_STAGES.length - currentStageIdx
+  const currentStageSeconds = stageShare(TOTAL_SECONDS, stageElapsedBefore, stagesLeft)
   const [stageNotes, setStageNotes] = useState({})
   const [freeNote, setFreeNote] = useState('')
   const [justZeroed, setJustZeroed] = useState(false)
@@ -107,7 +109,7 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
   function handleTick(now) {
     if (!acts) return
     const stageLocal = now - stageElapsedBefore
-    const remaining = stageDurations[currentStageIdx] - stageLocal
+    const remaining = currentStageSeconds - stageLocal
     if (remaining <= 0 && !zeroedStagesRef.current.has(currentStageIdx)) {
       zeroedStagesRef.current.add(currentStageIdx)
       navigator.vibrate?.(200)
@@ -135,23 +137,11 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
     start()
   }, [acts, active, start, plan.inPlan])
 
-  // Avança pra próxima etapa. `redistribute`=true (Pular) devolve o que
-  // sobrou da etapa atual pras seguintes; o botão nomeado (ex.:
-  // "Gratidão →") não mexe nas durações — só carrega o tempo REAL gasto.
-  function advanceStage(redistribute) {
-    const now = computeElapsed()
-    const usedInStage = now - stageElapsedBefore
-    if (redistribute) {
-      const leftover = Math.max(0, stageDurations[currentStageIdx] - usedInStage)
-      if (leftover > 0) {
-        const remainingCount = stageDurations.length - currentStageIdx - 1
-        if (remainingCount > 0) {
-          const share = leftover / remainingCount
-          setStageDurations(prev => prev.map((d, i) => (i > currentStageIdx ? d + share : d)))
-        }
-      }
-    }
-    setStageElapsedBefore(now)
+  // Avança pra próxima etapa ("Pular" ou o botão laranja com o nome dela):
+  // marca onde a etapa nova começou; o tempo dela sai de stageShare — o
+  // que sobrou (ou faltou) da etapa atual se divide pelas seguintes.
+  function advanceStage() {
+    setStageElapsedBefore(computeElapsed())
     setCurrentStageIdx(idx => idx + 1)
   }
 
@@ -203,9 +193,11 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
     const footer = actsFooter(PRAYER_STAGES, currentStageIdx, lang)
     // O relógio da etapa: o tempo dela que já passou é o total corrido menos
     // o que as etapas anteriores levaram.
-    const stageSeconds = stageDurations[currentStageIdx]
+    const stageSeconds = currentStageSeconds
     const stageElapsed = Math.max(0, elapsed - stageElapsedBefore)
-    const stageTimer = { ...stageClock(stageSeconds, stageElapsed), aria: stageClockAria(stageSeconds, stageElapsed, lang), running }
+    // Tocar no relógio da etapa (no cartão, na folha dos pedidos ou no
+    // pedido aberto) pausa e retoma a oração inteira, como o do cabeçalho.
+    const stageTimer = { ...stageClock(stageSeconds, stageElapsed), aria: stageClockToggleAria(stageSeconds, stageElapsed, running, lang), running, onToggle: toggleClock }
     return (
       <div style={{ ...styles.screen, paddingBottom: keyboardInset, boxSizing: 'border-box' }}>
         <CabecalhoDoPasso
@@ -219,7 +211,7 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
         <div ref={bodyRef} style={styles.actsBody}>
           <TrilhaActs trail={actsTrail(PRAYER_STAGES, currentStageIdx, lang)} ariaLabel={actsTrailAria(PRAYER_STAGES, currentStageIdx, lang)} />
           <CartaoAgora
-            label={stageCardLabel(currentStageIdx, PRAYER_STAGES.length, stageDurations[currentStageIdx], lang)}
+            label={stageCardLabel(currentStageIdx, PRAYER_STAGES.length, stageSeconds, lang)}
             clock={stageTimer}
             title={stage.title[lang] ?? stage.title.pt}
             text={stage.explanation[lang] ?? stage.explanation.pt}
@@ -243,8 +235,8 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
         </div>
 
         <RodapeDoPasso
-          secondary={{ label: footer.skip, onClick: footer.last ? finishPrayer : () => advanceStage(true) }}
-          primary={{ label: footer.primary, onClick: footer.last ? finishPrayer : () => advanceStage(false) }}
+          secondary={{ label: footer.skip, onClick: footer.last ? finishPrayer : advanceStage }}
+          primary={{ label: footer.primary, onClick: footer.last ? finishPrayer : advanceStage }}
         />
 
         {requestsSheetOpen && isSuplica && (

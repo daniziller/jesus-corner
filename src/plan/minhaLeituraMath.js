@@ -31,7 +31,7 @@ export function todayReadingState({ goal = null, weeklyDays = null, dayEntry = n
 // As linhas do cartão: [{ key, label, value, sub, action: { id, label } | null }].
 // Desde 2026-12-20 (pedido dela) a pessoa escolhe só o TEMPO de leitura por
 // dia, e o app diz quando termina:
-//   minutes — o tempo de leitura por dia;  finishLabel — "março de 2029";
+//   minutes — o tempo de leitura por dia;  finishLabel — "12 de março de 2029";
 //   todayTitle/todayMinutes — o trecho de hoje;  state — todayReadingState(...).
 // A única ação é 'goal' (Meu tempo de leitura — TempoLeituraScreen.jsx).
 // `average` (planPace(...).average): a média de verdade dos trechos que

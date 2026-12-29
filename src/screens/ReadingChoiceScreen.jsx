@@ -10,7 +10,7 @@ import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 
 export default function ReadingChoiceScreen({ session, onReadInApp, onReadPhysical, onBackToPlan }) {
-  const { lang, todaySession } = session
+  const { lang } = session
   const L = (k, vars) => t(`readingChoice.${k}`, vars, lang)
 
   return (
@@ -18,9 +18,8 @@ export default function ReadingChoiceScreen({ session, onReadInApp, onReadPhysic
       <div style={styles.body}>
         <p style={styles.eyebrow}>{L('pageTitle')}</p>
         <p style={styles.headline}>{L('question')}</p>
-        {todaySession?.title && (
-          <p style={styles.context}>{todaySession.title}{todaySession.subtitle ? ` · ${todaySession.subtitle}` : ''}</p>
-        )}
+        {/* O mesmo trecho do cartão do Hoje: só o que falta ler. */}
+        {session.todayReadingTitle && <p style={styles.context}>{session.todayReadingTitle}</p>}
 
         <button style={styles.optionCard} onClick={onReadInApp}>
           <span style={styles.optionIcon}><AppIcon name="BookOpen" size={20} strokeWidth={2} color="var(--bento-ink)" /></span>

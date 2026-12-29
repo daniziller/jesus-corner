@@ -76,7 +76,7 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   const todayTitle = session.todayReadingTitle ?? ''
   const fullCard = buildPlanCard({
     loadError, stepDays, routineModules: READING_ONLY, state, free: true,
-    ctx: { readingPassage: hasNoPlan ? '' : todayTitle, readingDonePassage: '', goalLine: '', pausedUntil, skippedToday, readingMinutes: session.todayReadingMinutes ?? sessionMinutes(todaySession) },
+    ctx: { readingPassage: hasNoPlan ? '' : todayTitle, readingDonePassage: session.readingDonePassage ?? '', goalLine: '', pausedUntil, skippedToday, readingMinutes: session.todayReadingMinutes ?? sessionMinutes(todaySession) },
     nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: READING_ONLY, stepDays, minutes, todayIdx })?.weekdayIdx ?? null) : null,
     lang,
   })
@@ -134,8 +134,8 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   // linha com a sua ação (src/plan/minhaLeituraMath.js).
   const dayEntry = dailyRoutine?.[dateKey(today)]
   const finishLabel = useMemo(
-    () => (stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books }).finishDateLabel : null),
-    [stepDays, hasNoPlan, completedSet, minutes.reading, lang, books],
+    () => (stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books, readingDoneToday: session.readingDoneToday }).finishDayLabel : null),
+    [stepDays, hasNoPlan, completedSet, minutes.reading, lang, books, session.readingDoneToday],
   )
   // A média de verdade dos trechos que faltam (o tempo escolhido é o máximo).
   const leituraPace = useMemo(

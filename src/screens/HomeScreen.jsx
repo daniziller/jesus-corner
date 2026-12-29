@@ -92,7 +92,7 @@ export default function HomeScreen({
   const {
     lang, userName, avatarInitials, todaySession,
     routineModules, plan, dailyRoutine, currentBlock, hasNoPlan,
-    lastReadPosition, activeStudyId,
+    activeStudyId,
   } = session
   const L = (k, vars) => translate(`home.${k}`, vars, lang)
   const email = authUser?.email
@@ -315,9 +315,9 @@ export default function HomeScreen({
   const freeGoalLine = useMemo(() => {
     if (!freePlan || hasNoPlan || !stepDays) return ''
     if (readingGoal) return goalHomeLine(goalProgress({ goal: readingGoal, minutes: planMinutes.reading, weeklyDays: stepDays.reading, completedSet: planSet, books: session.planBooks ?? null }), lang)
-    const { finishDateLabel } = computeProjection({ completedSet: planSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks ?? null })
+    const { finishDateLabel } = computeProjection({ completedSet: planSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks ?? null, readingDoneToday: session.readingDoneToday })
     return finishDateLabel ? translate('hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
-  }, [freePlan, hasNoPlan, stepDays, readingGoal, planSet, planMinutes.reading, session.planBooks, lang])
+  }, [freePlan, hasNoPlan, stepDays, readingGoal, planSet, planMinutes.reading, session.planBooks, session.readingDoneToday, lang])
   const pauseToday = freePlan && readingGoal ? pauseOn(readingGoal.pauses) : null
   // Só o que falta ler do trecho (readingTimes.js) — o par dos minutos.
   const todayReadingTitle = session.todayReadingTitle ?? ''
@@ -328,7 +328,8 @@ export default function HomeScreen({
       // No grátis o título é o trecho inteiro de hoje ("Gênesis 1–2"), que é
       // o que a meta pede; no plano guiado, o capítulo onde a pessoa está.
       readingPassage: hasNoPlan ? '' : todayReadingTitle || (currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''),
-      readingDonePassage: lastReadPosition?.book && lastReadPosition?.chapter ? `${bookNameFor(lastReadPosition.book, lang)} ${lastReadPosition.chapter}` : '',
+      // O que foi lido hoje no plano, não o último texto aberto.
+      readingDonePassage: session.readingDonePassage ?? '',
       goalLine: freeGoalLine,
       // O cartão oferece "Tempo de hoje" (sem meta ainda, a folha leva
       // para escolher uma). Com a leitura de hoje já feita, ou num plano

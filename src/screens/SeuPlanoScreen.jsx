@@ -65,7 +65,7 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
     [stepDays, routineModules, minutes, pace, session.todayReadingMinutes, dailyRoutine, lang],
   )
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
-  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks }) : null
+  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday }) : null
   // Com meta de leitura, a data é a combinada (e a tela diz se está em dia).
   const goalInfo = goal && stepDays && !hasNoPlan ? goalProgress({ goal, minutes: minutes.reading, weeklyDays: stepDays.reading, completedSet, books: session.planBooks ?? null }) : null
   const goalDate = goal ? formatGoalDate(parseGoalDateKey(goal.endKey), lang) : ''
@@ -112,7 +112,7 @@ export default function SeuPlanoScreen({ onOpenProfile, session, completedSet, s
           ) : proj?.finishDateLabel ? (
             <>
               <div style={s.divider} />
-              <p style={s.finish}>{P('finishesIn', { date: proj.finishDateLabel })}</p>
+              <p style={s.finish}>{P('finishesOn', { date: proj.finishDayLabel })}</p>
               <p style={s.pace}>{paceSentence(proj.chaptersPerDay, useLearnedPace, readingDays, lang)}</p>
             </>
           ) : !stepDays ? (

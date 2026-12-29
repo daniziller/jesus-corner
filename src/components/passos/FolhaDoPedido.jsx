@@ -22,6 +22,7 @@
 import { useState } from 'react'
 import AppIcon from '../../icons/AppIcon'
 import FolhaInferior from '../FolhaInferior'
+import RelogioDaEtapa from './RelogioDaEtapa'
 import SeletorDeTag from '../pedidos/SeletorDeTag'
 import Check from './Check'
 import { pedidoDetail, suplicaToggle } from '../../pedidos/pedidosMath.js'
@@ -62,9 +63,7 @@ export default function FolhaDoPedido({ pedido: p, tags, sessionMarks, clock, in
           {view.meta && <span style={s.meta}> · {view.meta}</span>}
         </h2>
         {clock && (
-          <span style={s.clock} role="img" aria-label={t('passosTx.sheetClockAria', { aria: clock.aria })}>
-            <span style={{ ...s.clockTime, ...(clock.overtime ? s.overtime : null), opacity: clock.running === false ? 0.6 : 1 }} aria-hidden="true">{clock.text}</span>
-          </span>
+          <RelogioDaEtapa clock={clock} ariaLabel={t('passosTx.sheetClockAria', { aria: clock.aria })} style={s.clock} timeStyle={s.clockTime} overtimeStyle={s.overtime} />
         )}
       </div>
 

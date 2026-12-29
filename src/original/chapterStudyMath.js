@@ -47,7 +47,8 @@ export function chaptersWithStudy(bookData, chStart, chEnd) {
 export function studyTeaser(study) {
   if (!study) return null
   const ctx = String(study.contexto ?? '').trim()
-  const m = ctx.match(/^.+?[.!?](?=\s|$)/)
+  // ("(cap. 36)", "v. 3" e "a.C." não terminam a frase.)
+  const m = ctx.match(/^.+?(?<!\b(?:caps?|vv?|ch|chap|vs|séc|a\.C|d\.C))[.!?](?=\s|$)/i)
   let intro = (m ? m[0] : ctx).trim()
   if (intro.length > 180) intro = `${intro.slice(0, 177).replace(/\s+\S*$/, '')}…`
   const question = String(study.leituras?.pergunta ?? '').trim() || null

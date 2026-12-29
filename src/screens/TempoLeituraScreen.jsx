@@ -31,8 +31,8 @@ export default function TempoLeituraScreen({ session, completedSet, stepMinutes,
   const weeklyDays = days
   const noDays = !days.some(Boolean)
   const proj = useMemo(
-    () => computeProjection({ completedSet, readingMinutesPerDay: minutes, weeklyDays, lang, books: planBooks ?? null }),
-    [completedSet, minutes, weeklyDays, lang, planBooks],
+    () => computeProjection({ completedSet, readingMinutesPerDay: minutes, weeklyDays, lang, books: planBooks ?? null, readingDoneToday: session.readingDoneToday }),
+    [completedSet, minutes, weeklyDays, lang, planBooks, session.readingDoneToday],
   )
   const finished = proj.chaptersRemaining === 0
 

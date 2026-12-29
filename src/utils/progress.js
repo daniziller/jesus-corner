@@ -1,4 +1,4 @@
-import { BIBLE_BLOCKS, SESSIONS_BY_PLAN } from '../data/bibleBlocks.js'
+import { BIBLE_BLOCKS, PLANS, SESSIONS_BY_PLAN } from '../data/bibleBlocks.js'
 import { buildDynamicSessionsByBlock } from '../data/dynamicSessions.js'
 
 // Ordem de percurso dos 8 blocos temáticos — 'ot_first' (padrão, sempre foi
@@ -52,9 +52,15 @@ function isSessionDone(session, completedSet) {
 // splitPoints ({ [livro]: capítulo }) — o ponto de partida do plano, quando
 // cai no meio de um livro: a divisão em sessões recomeça ali (ver
 // buildBookSessions em dynamicSessions.js).
-export function deriveProgress(completedSet, planId, readingOrder = 'ot_first', readingMinutesPerDay = null, splitPoints = null) {
-  const sessionsSource = readingMinutesPerDay !== null
-    ? buildDynamicSessionsByBlock(readingMinutesPerDay, splitPoints)
+//
+// readSet — o que já estava lido, para a divisão seguir de onde a pessoa
+// está (planBaseSet, plan/dayReadingMath.js). É o plano dela: quem ainda não
+// escolheu minutos usa os do ritmo (o Livre, um capítulo por vez) em vez da
+// divisão pronta, que é contada do capítulo 1.
+export function deriveProgress(completedSet, planId, readingOrder = 'ot_first', readingMinutesPerDay = null, splitPoints = null, readSet = null) {
+  const minutes = readingMinutesPerDay ?? (readSet ? (PLANS.find(p => p.id === planId) ?? PLANS.find(p => p.id === 'standard')).readingMinutes ?? 0 : null)
+  const sessionsSource = minutes !== null
+    ? buildDynamicSessionsByBlock(minutes, splitPoints, readSet)
     : SESSIONS_BY_PLAN[planId] ?? SESSIONS_BY_PLAN.standard
   const orderedBlocks = orderedBibleBlocks(readingOrder)
   const blocks = []

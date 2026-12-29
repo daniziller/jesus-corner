@@ -64,7 +64,9 @@ export function goalThemePicks(texts, goalMinutes) {
 // planOrder — { mode, customOrder, position, readingOrder }: a ordem da
 // leitura contínua e de onde o plano segue (ver bibleOrderMath.js). Vale
 // para o plano de sempre e o cronológico; `blocks`/`sessionsByBlock` já
-// chegam divididos pelo ponto de partida do plano de sempre.
+// chegam divididos pelo ponto de partida do plano de sempre. `readSet`: o que
+// já estava lido antes da leitura de hoje, de onde a divisão segue
+// (planBaseSet, dayReadingMath.js).
 //
 // Além dos totais, devolve `current` ({ session, block }) — a sessão onde
 // o plano está — e `queue` (a fila do plano; nula nos planos por tema e
@@ -200,7 +202,7 @@ export function resolveActivePlanSessions(activeAltPlan, themePlans, completedSe
     // hoje) — a meta de leitura e "Mudar só hoje" valem aqui também.
     const startSplit = splitPointsFor(queue.start)
     const chronoSplit = startSplit || planOrder?.extraSplit ? { ...(startSplit ?? {}), ...(planOrder?.extraSplit ?? {}) } : null
-    const chrono = deriveChronoProgress(completedSet, chronoPaceId, chronoSplit, readingMinutesOverride)
+    const chrono = deriveChronoProgress(completedSet, chronoPaceId, chronoSplit, readingMinutesOverride, planOrder?.readSet ?? null)
     const pace = PLANS.find(p => p.id === chronoPaceId) ?? PLANS.find(p => p.id === 'standard')
     const { done: doneCount, total: totalCount } = planTotals({ ...chrono, ...queue })
     return {

@@ -11,6 +11,7 @@
 import { supabase } from '../lib/supabaseClient'
 import * as device from './speech'
 import { apiUrl } from '../lib/apiUrl'
+import { watchPlayback, withTimeout } from './playbackWatch'
 
 // v2 (2026-12-09): a voz passou a ser da ElevenLabs. Trocar o nome deixa
 // pra trás os áudios da voz antiga guardados no aparelho (apagados abaixo),
@@ -24,6 +25,8 @@ function clearOldCaches() {
   try { for (const name of OLD_CACHES) caches.delete(name).catch(() => {}) } catch { /* sem Cache Storage */ }
 }
 const BATCH_CHARS = 700
+// Sem resposta nesse tempo, a voz do aparelho assume: melhor que o silêncio.
+const FETCH_TIMEOUT_MS = 15000
 
 export function isSpeechSupported() {
   // "Tem voz" = ou dá pra tocar <audio>, ou a voz do aparelho existe.
@@ -124,19 +127,30 @@ function audioEl() {
   return _audio
 }
 
+// A pessoa tocou em Pausar: um áudio que chegar agora fica pronto, mas só
+// toca no "Continuar" (resumeSpeech).
+let _held = false
+export function isSpeechHeld() { return _held }
+
 function playBlob(blob) {
   return new Promise((resolve, reject) => {
     const el = audioEl()
     if (!el) return reject(new Error('no_audio_el'))
     const url = URL.createObjectURL(blob)
+    let unwatch = () => {}
     const cleanup = () => {
+      unwatch()
       el.onended = el.onerror = null
       URL.revokeObjectURL(url)
     }
     el.onended = () => { cleanup(); resolve() }
     el.onerror = () => { cleanup(); reject(new Error('audio_error')) }
     el.src = url
-    el.play().catch(err => { cleanup(); reject(err) })
+    unwatch = watchPlayback(el, { isMine: () => el.src === url, isHeld: () => _held, onStalled: () => { cleanup(); reject(new Error('audio_stalled')) } })
+    if (_held) return
+    // AbortError: a pessoa pausou durante o carregamento (ou outro áudio
+    // entrou no lugar). Não é falha: o "Continuar" toca este mesmo áudio.
+    el.play().catch(err => { if (err?.name === 'AbortError') return; cleanup(); reject(err) })
   })
 }
 
@@ -173,7 +187,7 @@ export function speakSequence(chunks, { lang = 'pt', onChunk, onDone, deviceOnly
     for (let b = 0; b < batches.length && !stopped; b++) {
       if (fellBack) break
       try {
-        const blob = await getAudioBlob(batches[b].text, lang)
+        const blob = await withTimeout(getAudioBlob(batches[b].text, lang), FETCH_TIMEOUT_MS)
         if (stopped) break
         onChunk?.(batches[b].idx)
         await playBlob(blob)
@@ -218,18 +232,22 @@ export function stopSpeaking() {
 }
 
 export function pauseSpeech() {
+  _held = true
   try { audioEl()?.pause() } catch { /* noop */ }
   try { window.speechSynthesis?.pause() } catch { /* noop */ }
 }
 
 export function resumeSpeech() {
-  try { const el = audioEl(); if (el && el.src && el.paused) el.play().catch(() => {}) } catch { /* noop */ }
+  _held = false
+  // (Um aviso que já terminou não toca de novo ao continuar no silêncio.)
+  try { const el = audioEl(); if (el && el.src && el.paused && !el.ended) el.play().catch(() => {}) } catch { /* noop */ }
   try { window.speechSynthesis?.resume() } catch { /* noop */ }
 }
 
 // Destrava áudio no iOS a partir do gesto (tanto <audio> quanto a voz do
 // aparelho). Chamar DENTRO do onClick de "Iniciar".
 export function primeSpeech() {
+  _held = false
   try {
     const el = audioEl()
     if (el) {

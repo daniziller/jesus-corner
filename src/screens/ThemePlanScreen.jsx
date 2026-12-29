@@ -29,7 +29,7 @@
 // Lista sem quadro no handoff (a criação, 22a/22b, já é Bento desde a
 // Etapa 10) — cabeçalho e cartões seguem o mesmo padrão de tela
 // secundária já usado em GroupAdminScreen.jsx/GroupsScreen.jsx.
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect } from 'react'
 import { deleteThemePlan } from '../themePlans/themePlansStore'
 import { themePlanTitle, themePlanProgress } from '../plan/resolveActivePlan'
 import { deriveThemeTexts, themeTextKey } from '../themePlans/themeTexts'
@@ -48,7 +48,7 @@ const FONT = 'var(--font-bento)'
 // sem ela, cai em studyQuota só dos planos desta tela (mesmo mês e mesma
 // regra de origin, só sem os ai_studies). Antes contava 30 dias corridos
 // e todo plano, de qualquer origem — o contador discordava do servidor.
-export default function ThemePlanScreen({ session, authUser, completedSet, plans, quota, isAdmin, onPlansChanged, autoOpenPlanId, autoOpenKeys, onToggleSession, onToggleChapter, onNavigate, onCreateStudy, onGoToReflectionFrom, onBack }) {
+export default function ThemePlanScreen({ session, authUser, completedSet, plans, quota, isAdmin, onPlansChanged, autoOpenPlanId, autoOpenKeys, onToggleSession, onToggleChapter, onNavigate, onCreateStudy, onGoToReflectionFrom, onTextOpenChange, onBack }) {
   const { lang } = session
   const L = (k, vars) => t(`themePlan.${k}`, vars, lang)
   const [perguntar, folha] = useConfirmacao(lang)
@@ -56,6 +56,14 @@ export default function ThemePlanScreen({ session, authUser, completedSet, plans
   // Apagar que falhou — antes só ia pro console e o plano ficava ali
   // como se a pessoa não tivesse pedido nada.
   const [deleteFailed, setDeleteFailed] = useState(false)
+
+  // Com o texto aberto, o App tira a barra de abas (o rodapé é o da leitura).
+  const textOpen = plans.some(p => p.id === activePlanId)
+  useLayoutEffect(() => {
+    onTextOpenChange?.(textOpen)
+    return () => onTextOpenChange?.(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [textOpen])
 
   const planQuota = quota ?? studyQuota(plans)
   // Conta admin (mesma allowlist de api/_lib/adminAuth.js, ver isAdmin em
@@ -115,6 +123,7 @@ export default function ThemePlanScreen({ session, authUser, completedSet, plans
     }
     return (
       <ReadingBlockView
+        key={`${activePlan.id}:${(restrictKeys ?? []).join(',')}`}
         session={session}
         authUser={authUser}
         onNavigate={onNavigate}
@@ -126,7 +135,7 @@ export default function ThemePlanScreen({ session, authUser, completedSet, plans
         onToggleSession={onToggleSession}
         onToggleChapter={onToggleChapter}
         onBack={() => setActivePlanId(null)}
-        onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'themePlan', planId: activePlan.id, keys: [themeTextKey(heroSession)], book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
+        onGoToReflection={heroSession => onGoToReflectionFrom?.({ tab: 'themePlan', planId: activePlan.id, keys: [themeTextKey(heroSession.whole ?? heroSession)], book: heroSession.book, bookEn: heroSession.bookEn, chStart: heroSession.chStart, chEnd: heroSession.chEnd, words: heroSession.words, type: heroSession.type })}
       />
     )
   }

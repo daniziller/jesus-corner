@@ -32,6 +32,7 @@ check('guiado: estudo antes da leitura pula o que já foi feito', nextGuidedIdxA
 // 1. Convite e pergunta do estudo
 const estudo = { contexto: 'O capítulo se passa logo depois da Páscoa. Tem duas partes.', leituras: { pergunta: 'O que Jesus quis dizer?' } }
 check('convite: primeira frase e pergunta', studyTeaser(estudo), { intro: 'O capítulo se passa logo depois da Páscoa.', question: 'O que Jesus quis dizer?' })
+check('convite: "cap." e "v." não cortam a frase', studyTeaser({ contexto: 'Terminada a tenda (cap. 36), Bezalel faz a arca, como no v. 1. Depois, a mesa.' }).intro, 'Terminada a tenda (cap. 36), Bezalel faz a arca, como no v. 1.')
 check('convite: sem estudo, nada', studyTeaser(null), null)
 check('convite: frase longa é cortada', studyTeaser({ contexto: 'palavra '.repeat(40) }).intro.length <= 180, true)
 check('hoje: guarda o capítulo', withStudied(null, '2026-12-26', 'João:3'), { day: '2026-12-26', keys: ['João:3'] })

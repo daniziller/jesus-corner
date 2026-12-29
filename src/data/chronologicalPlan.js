@@ -91,7 +91,7 @@ export const CHRONOLOGICAL_MOVEMENTS = [
 
 // `readingMinutesPerDay`: o tamanho de sessão salvo (o tempo que a pessoa
 // escolheu, ou o que a meta de leitura pede) — vale no lugar do ritmo.
-function buildChronoSessionsByMovement(planPaceId, splitPoints = null, readingMinutesPerDay = null) {
+function buildChronoSessionsByMovement(planPaceId, splitPoints = null, readingMinutesPerDay = null, readSet = null) {
   const pace = PLANS.find(p => p.id === planPaceId) ?? PLANS.find(p => p.id === 'standard')
   // Livre não tem meta de tempo — targetWords 0 faz buildBookSessions nunca
   // agrupar 2 capítulos numa sessão só (a 1ª condição do chunking, "chunkWords
@@ -105,7 +105,7 @@ function buildChronoSessionsByMovement(planPaceId, splitPoints = null, readingMi
     let nextId = 1
     const sessions = []
     for (const book of movement.books) {
-      const { sessions: bookSessions, nextId: n } = buildBookSessions(book, targetWords, nextId, splitPoints?.[book] ?? null)
+      const { sessions: bookSessions, nextId: n } = buildBookSessions(book, targetWords, nextId, splitPoints?.[book] ?? null, readSet)
       sessions.push(...bookSessions)
       nextId = n
     }
@@ -118,9 +118,10 @@ function buildChronoSessionsByMovement(planPaceId, splitPoints = null, readingMi
 // cronológicos em vez dos 8 blocos temáticos — tudo em memória, sem rede
 // nem IA, já que a ordem é fixa (não depende do usuário nem muda com o tempo).
 // `splitPoints`: onde a divisão de um livro recomeça (o ponto de partida do
-// plano — ver buildBookSessions em dynamicSessions.js).
-export function deriveChronoProgress(completedSet, planPaceId, splitPoints = null, readingMinutesPerDay = null) {
-  const sessionsByMovementRaw = buildChronoSessionsByMovement(planPaceId, splitPoints, readingMinutesPerDay)
+// plano — ver buildBookSessions em dynamicSessions.js). `readSet`: o que já
+// estava lido, de onde a divisão segue (igual a deriveProgress).
+export function deriveChronoProgress(completedSet, planPaceId, splitPoints = null, readingMinutesPerDay = null, readSet = null) {
+  const sessionsByMovementRaw = buildChronoSessionsByMovement(planPaceId, splitPoints, readingMinutesPerDay, readSet)
   const blocks = []
   const sessionsByBlock = {}
 

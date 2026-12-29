@@ -139,8 +139,17 @@ export function speakSequence(chunks, { lang = 'pt', rate = 1, pitch = 1, onChun
         if (voice) u.voice = voice
         u.rate = rate
         u.pitch = pitch
-        u.onend = res
-        u.onerror = res
+        // Há aparelhos em que o fim da fala nunca é avisado, e a sequência
+        // ficava parada ali: calado por 3 s sem estar pausado, segue.
+        let quiet = 0
+        const poll = setInterval(() => {
+          const s = window.speechSynthesis
+          quiet = s.speaking || s.pending || s.paused ? 0 : quiet + 1
+          if (quiet >= 3) end()
+        }, 1000)
+        const end = () => { clearInterval(poll); res() }
+        u.onend = end
+        u.onerror = end
         window.speechSynthesis.speak(u)
       })
     }
