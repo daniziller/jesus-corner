@@ -398,17 +398,22 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // das três telas sem isso; mantém a tela acesa igual Oração/Reflexão
   // enquanto o relógio está rodando. Mantém o comportamento próprio de
   // Leitura de retomar sozinho ao voltar pra aba (diferente do "pausa de
-  // verdade" de Oração/Reflexão) — só a tela acesa é nova aqui.
+  // verdade" de Oração/Reflexão) — só a tela acesa é nova aqui. O navegador
+  // solta a trava ao esconder o app: ao voltar, pede de novo.
   useEffect(() => {
     if (!showReadingClock || clockPaused) return
     let wakeLock = null
     let cancelled = false
-    if ('wakeLock' in navigator) {
+    const keepScreenOn = () => {
+      if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return
+      if (wakeLock && !wakeLock.released) return
       navigator.wakeLock.request('screen')
         .then(lock => { if (cancelled) lock.release().catch(() => {}); else wakeLock = lock })
         .catch(err => console.error('[ReadingBlockView] wake lock request failed:', err.message))
     }
-    return () => { cancelled = true; wakeLock?.release().catch(() => {}) }
+    keepScreenOn()
+    document.addEventListener('visibilitychange', keepScreenOn)
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', keepScreenOn); wakeLock?.release().catch(() => {}) }
   }, [showReadingClock, clockPaused])
 
   // Ao zerar: toque discreto (haptic + pisca uma vez) e passa a contar pra

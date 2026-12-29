@@ -701,6 +701,7 @@ export const STRINGS = {
       whereYouWere: 'ONDE VOCÊ ESTAVA', clear: 'Limpar', recent: 'BUSCAS RECENTES', popular: 'PASSAGENS MAIS PROCURADAS', go: 'IR DIRETO',
       couldBe: 'TAMBÉM PODE SER', wholeChapter: 'O CAPÍTULO INTEIRO', testament: 'Testamento',
       booksLabel: 'LIVROS', passagesLabel: 'PASSAGENS', versesLabel: 'VERSÍCULOS', themesLabel: 'TEMAS', inNotes: 'NAS SUAS NOTAS',
+      versesFailedTitle: 'Não deu para carregar o texto da Bíblia.', versesFailedText: 'Os versículos ficaram de fora desta busca. Confira a conexão e tente de novo.', retry: 'Tentar de novo',
     },
     // Seletor de versões da Bíblia (BibleVersionChip.jsx).
     bibleVersionsTx: {
@@ -5892,6 +5893,7 @@ export const STRINGS = {
       whereYouWere: 'WHERE YOU WERE', clear: 'Clear', recent: 'RECENT SEARCHES', popular: 'MOST SEARCHED PASSAGES', go: 'GO STRAIGHT',
       couldBe: 'IT COULD ALSO BE', wholeChapter: 'THE WHOLE CHAPTER', testament: 'Testament',
       booksLabel: 'BOOKS', passagesLabel: 'PASSAGES', versesLabel: 'VERSES', themesLabel: 'THEMES', inNotes: 'IN YOUR NOTES',
+      versesFailedTitle: "Couldn't load the Bible text.", versesFailedText: 'Verses were left out of this search. Check your connection and try again.', retry: 'Try again',
     },
     bibleVersionsTx: {
       title: 'Bible version', chipAria: 'Bible version: {label}. Change or compare',
