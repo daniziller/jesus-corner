@@ -5,6 +5,7 @@
 // (que é 1 nota por sessão/passagem inteira) — ver comentário em
 // supabase/migrations/0032_highlights.sql pro formato de um item.
 import { fetchRow, updateRow, withRowLock } from '../backend/userDataStore'
+import { withVerseMarked } from './highlightsMath'
 
 export async function getHighlights(_email) {
   const row = await fetchRow()
@@ -17,6 +18,18 @@ export function saveHighlight(_email, highlight) {
   return withRowLock(async () => {
     const current = await getHighlights(_email)
     const next = [...current, highlight]
+    const updated = await updateRow({ highlights: next })
+    return updated?.highlights ?? next
+  })
+}
+
+// Marca um versículo sem duplicar (withVerseMarked): lê e grava na mesma
+// fila, então a marca feita agora há pouco na leitura também conta.
+export function markVerse(_email, highlight, options) {
+  return withRowLock(async () => {
+    const current = await getHighlights(_email)
+    const next = withVerseMarked(current, highlight, options)
+    if (next === current) return current
     const updated = await updateRow({ highlights: next })
     return updated?.highlights ?? next
   })

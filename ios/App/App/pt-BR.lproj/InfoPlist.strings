@@ -1,0 +1,6 @@
+/* Motivo de cada pedido de permissão do iPhone, em português.
+   Os nomes das chaves são os do Info.plist. */
+"NSCameraUsageDescription" = "Para tirar a foto do seu perfil, se você quiser.";
+"NSPhotoLibraryUsageDescription" = "Para escolher a foto do seu perfil na sua galeria.";
+"NSMicrophoneUsageDescription" = "Para você ditar em voz alta o tema de um estudo ou o texto de uma anotação.";
+"NSSpeechRecognitionUsageDescription" = "Para transformar em texto o que você ditou.";

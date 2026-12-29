@@ -28,9 +28,8 @@ import { WEEKDAY_ABBR3 } from '../routine/weeklyDaysMath'
 import { loadActiveStudy } from '../meuPlano/activeStudy'
 import WeekdayChipRow from '../components/WeekdayChipRow'
 import FolhaInferior from '../components/FolhaInferior'
-import { getReadingPaceSessions, getUseLearnedPace } from '../reading/readingPaceStore'
-import { estimateReadingPace, chaptersPerSession } from '../reading/readingPaceMath'
-import { BIBLE_TOTAL_WORDS } from '../data/bibleBlocks'
+import { chaptersPerSession } from '../reading/readingPaceMath'
+import { BIBLE_TOTAL_WORDS, WORDS_PER_MINUTE } from '../data/bibleBlocks'
 import { totalBibleChapters } from '../plan/readingProjection'
 import { reminderLine } from '../meuPlano/seuPlanoMath'
 import { stepName } from '../meuPlano/meuPlanoMath'
@@ -66,7 +65,6 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   const [loadError, setLoadError] = useState(false)
   const [loadTry, setLoadTry] = useState(0)
   const clockRowRef = useRef(null)
-  const [pace, setPace] = useState(null) // { wordsPerMinute, isColdStart } quando o ritmo aprendido está ligado
   const bodyRef = useRef(null)
   const rowRefs = useRef({})
   const daysRefs = useRef({})
@@ -79,11 +77,6 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
     // segurar o rascunho (sem push, a promessa pode nem resolver).
     setLoadError(false)
     getMyReminderSchedule().then(r => { if (alive) setReminder(r) }).catch(() => {})
-    Promise.all([getUseLearnedPace(), getReadingPaceSessions()]).then(([on, sessions]) => {
-      if (!alive) return
-      const est = estimateReadingPace(sessions)
-      setPace(on && !est.isColdStart ? est : null)
-    }).catch(() => {})
     Promise.all([getStepDays(), getReadingClockPrefs().catch(() => ({})), loadActiveStudy(activeStudyId, lang).catch(() => null), getReadingGoal().catch(() => null)])
       .then(([stepDays, clockPrefs, study, savedGoal]) => {
         if (!alive) return
@@ -110,16 +103,16 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   const draft = draftState?.draft ?? null
   const hasActiveStudy = !!activeStudy
   const changes = useMemo(() => (saved && draft ? diffPlans(saved, draft, lang) : []), [saved, draft, lang])
-  // O ritmo da leitura (média de um dia comum) aparece só no texto do passo.
-  // As colunas da semana somam os minutos ESCOLHIDOS em cada passo — os
-  // mesmos números dos cartões abaixo e do total "por semana" do rodapé.
+  // A leitura entra na semana pela MÉDIA de um dia comum, o mesmo número de
+  // Meu plano e Seu plano; o tempo escolhido no cartão é o máximo, e o texto
+  // do passo aberto explica os dois.
   const readingPace = useMemo(
     () => (draft?.enabled.reading && !hasNoPlan ? planPace({ cap: draft.minutes.reading, goal, completedSet, books: session.planBooks ?? null }) : null),
-    [draft?.enabled.reading, draft?.minutes.reading, hasNoPlan, goal, completedSet, session.planBooks],
+    [draft?.enabled.reading, draft?.minutes.reading, hasNoPlan, goal, completedSet, session.planBooks, session.readingWpm],
   )
   const mins = useMemo(
-    () => (draft ? weekMinutes(draft, hasActiveStudy) : null),
-    [draft, hasActiveStudy],
+    () => (draft ? weekMinutes(draft, hasActiveStudy, readingPace?.average ?? null) : null),
+    [draft, hasActiveStudy, readingPace],
   )
   const proj = draft && draft.enabled.reading && !hasNoPlan
     ? computeProjection({ completedSet, readingMinutesPerDay: draft.minutes.reading, weeklyDays: draft.stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday })
@@ -187,7 +180,8 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   function timeHint(key) {
     if (key === 'prayer') return draft.prayerMethod === 'acts' ? stageMinutes(draft.minutes.prayer, lang) : null
     if (key === 'reading') {
-      if (pace) return chaptersApprox(chaptersPerSession(pace.wordsPerMinute, draft.minutes.reading, AVG_WORDS_PER_CHAPTER), lang)
+      // Montando pelo ritmo da pessoa, quantos capítulos dão nesse tempo.
+      if (session.readingWpm > 0 && session.readingWpm !== WORDS_PER_MINUTE) return chaptersApprox(chaptersPerSession(session.readingWpm, draft.minutes.reading, AVG_WORDS_PER_CHAPTER), lang)
       // O número ao lado é o TETO: a leitura fecha no fim do capítulo, então
       // um dia comum dá um pouco menos — e é a média que as outras telas mostram.
       return readingPace && readingPace.average < draft.minutes.reading ? P('ajReadingAvg', { avg: readingPace.average }) : null
@@ -259,7 +253,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                   </div>
                 ))}
               </div>
-              <p style={s.weekFooter}>{weekFooter(draft, hasActiveStudy, finishLabel, lang, { customPlan: Array.isArray(session.planBooks) })}</p>
+              <p style={s.weekFooter}>{weekFooter(draft, hasActiveStudy, finishLabel, lang, { customPlan: Array.isArray(session.planBooks), readingAverage: readingPace?.average ?? null })}</p>
             </div>
 
             {/* Sozinho ou com o grupo (meta de leitura do grupo, 0117). */}

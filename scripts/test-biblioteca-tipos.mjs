@@ -166,6 +166,12 @@ check('Perguntas: resumo', [questionsSummary(perguntas), questionsSummary(pergun
 check('cartão de pergunta', questionCard(perguntas[0], { now: agora }), { key: perguntas[0].key, question: 'Por que dois anos?', pill: { label: 'Gn 41:1', book: 'Gênesis', chapter: 41, verse: 1 }, answer: 'O texto só marca o tempo.', when: '29 out' })
 check('cartão de pergunta sem resposta guardada', [questionCard(perguntas[1], { now: agora }).answer, questionCard(perguntas[1], { now: agora }).pill.label], ['', 'Jo 3:16–18'])
 
+// A reflexão de fim de livro é guardada com as perguntas do app: o cartão
+// mostra a resposta da pessoa, nunca a pergunta.
+const fimDeRute = libraryItems({ notes: { 'Rute:reflection': { text: 'O que Rute ensina?\nFicar por amor.\n\nE Boaz?\nEle cuidou.', updatedAt: ha(3) }, 'recap:2026-10': { text: 'Outubro foi bom?\nFoi.', updatedAt: ha(3) } } })
+check('fim de livro: o cartão mostra a primeira resposta', reflectionCard(fimDeRute[0], { now: agora }).excerpt, 'Ficar por amor.')
+check('retrospectiva do mês: o texto como está', reflectionCard(fimDeRute[1], { now: agora }).excerpt, 'Outubro foi bom? Foi.')
+
 // ── A página de leitura ───────────────────────────────────────────────
 check('blocos: pergunta e resposta; folha livre', reflectionBlocks('O que mostra?\nResposta um.\nSegunda linha.\n\nSem pergunta aqui.'), [{ question: 'O que mostra?', answer: 'Resposta um.\nSegunda linha.' }, { question: null, answer: 'Sem pergunta aqui.' }])
 check('blocos: texto vazio', reflectionBlocks('   '), [])

@@ -13,6 +13,7 @@
 //
 // Puro, sem I/O nem React — testado em scripts/test-meta-leitura.mjs.
 import { BIBLE_BLOCKS, WORDS_PER_MINUTE } from '../data/bibleBlocks.js'
+import { readingWpm } from './readingSpeed.js'
 import { buildBookSessions } from '../data/dynamicSessions.js'
 import { getChapterWords } from '../data/chapterWordCounts.js'
 import { tr, trN } from '../i18n/tr.js'
@@ -128,11 +129,14 @@ export function readingDaysUntil(end, weeklyDays, from = new Date(), pauses = nu
 }
 
 // Quantas sessões de leitura ainda faltam, com sessões de `minutes` por dia.
-// A divisão segue de onde a pessoa está (`completedSet`), igual à do plano:
-// cada sessão é toda lida ou toda por ler. `books`: os livros do plano (null
-// = a Bíblia inteira). Também devolve capítulos e palavras que faltam.
-export function remainingReading({ minutes, completedSet, books = null }) {
-  const targetWords = minutes * WORDS_PER_MINUTE
+// A divisão segue de onde a pessoa está (`completedSet`), igual à do plano;
+// de uma sessão que passa por cima de capítulos já lidos, contam só os que
+// faltam. `books`: os livros do plano (null = a Bíblia inteira). Também
+// devolve capítulos e palavras que faltam.
+// `wpm`: a velocidade que monta o plano da pessoa (readingSpeed.js); as
+// contas da meta passam a de sempre, igual para todos do grupo.
+export function remainingReading({ minutes, completedSet, books = null, wpm = readingWpm() }) {
+  const targetWords = minutes * wpm
   let sessions = 0
   let chapters = 0
   let words = 0
@@ -144,7 +148,7 @@ export function remainingReading({ minutes, completedSet, books = null }) {
     booksLeft++
     sessions += left.length
     for (const s of left) {
-      chapters += s.chEnd - s.chStart + 1
+      for (let ch = s.chStart; ch <= s.chEnd; ch++) if (!completedSet.has(`${book}:${ch}`)) chapters++
       words += s.words
     }
   }
@@ -164,7 +168,7 @@ export function computeGoal({ days = null, end = null, weeklyDays, completedSet,
   const endDate = end ? startOfDay(end) : goalEndDate(days, from)
   const base = { end: endDate, endKey: goalDateKey(endDate) }
   if (!weeklyDays.some(Boolean)) return { status: 'noDays', ...base }
-  const atMax = remainingReading({ minutes: MAX_READING_MINUTES, completedSet, books })
+  const atMax = remainingReading({ minutes: MAX_READING_MINUTES, completedSet, books, wpm: WORDS_PER_MINUTE })
   if (atMax.chapters === 0) return { status: 'done', ...base }
   const readingDays = readingDaysUntil(endDate, weeklyDays, from, pauses)
   if (atMax.sessions > readingDays) {
@@ -176,10 +180,10 @@ export function computeGoal({ days = null, end = null, weeklyDays, completedSet,
   let hi = MAX_READING_MINUTES
   while (lo < hi) {
     const mid = Math.floor((lo + hi) / 2)
-    if (remainingReading({ minutes: mid, completedSet, books }).sessions <= readingDays) hi = mid
+    if (remainingReading({ minutes: mid, completedSet, books, wpm: WORDS_PER_MINUTE }).sessions <= readingDays) hi = mid
     else lo = mid + 1
   }
-  const at = remainingReading({ minutes: lo, completedSet, books })
+  const at = remainingReading({ minutes: lo, completedSet, books, wpm: WORDS_PER_MINUTE })
   return {
     status: 'ok', ...base,
     // `minutes` é o tamanho da sessão (o dia mais longo); `averageMinutes`,
@@ -218,7 +222,7 @@ export function daysForReadingDays(n, weeklyDays, from = new Date(), pauses = nu
 export function goalProgress({ goal, minutes, weeklyDays, completedSet, books = null, from = new Date() }) {
   const end = parseGoalDateKey(goal?.endKey)
   if (!end) return null
-  const left = remainingReading({ minutes: minutes || 1, completedSet, books })
+  const left = remainingReading({ minutes: minutes || 1, completedSet, books, wpm: WORDS_PER_MINUTE })
   if (left.chapters === 0) return { status: 'done', end }
   const readingDays = readingDaysUntil(end, weeklyDays, from, goal.pauses)
   if (startOfDay(from) > end) return { status: 'late', end, sessions: left.sessions }
@@ -227,7 +231,7 @@ export function goalProgress({ goal, minutes, weeklyDays, completedSet, books = 
   // dias: a conta que vale é a dos minutos guardados na troca (`others`).
   const today = todayOverride(goal, from)
   if (today) {
-    const others = Number.isFinite(today.others) && today.others > 0 ? remainingReading({ minutes: today.others, completedSet, books }).sessions : 0
+    const others = Number.isFinite(today.others) && today.others > 0 ? remainingReading({ minutes: today.others, completedSet, books, wpm: WORDS_PER_MINUTE }).sessions : 0
     if (others <= readingDays) return { status: 'onTrack', end, sessions: left.sessions, readingDays }
   }
   return { status: 'behind', end, sessions: left.sessions, readingDays, daysBehind: left.sessions - readingDays }
@@ -392,11 +396,11 @@ export const DAILY_MINUTES_STEP = 5
 export function goalFromDailyMinutes({ minutes, weeklyDays, completedSet, books = null, from = new Date(), pauses = null }) {
   if (!(minutes > 0)) return null
   if (!weeklyDays.some(Boolean)) return { status: 'noDays' }
-  if (remainingReading({ minutes: MAX_READING_MINUTES, completedSet, books }).chapters === 0) return { status: 'done' }
+  if (remainingReading({ minutes: MAX_READING_MINUTES, completedSet, books, wpm: WORDS_PER_MINUTE }).chapters === 0) return { status: 'done' }
   let best = null
   const top = Math.min(MAX_READING_MINUTES, minutes * 3 + 20)
   for (let cap = minutes; cap <= top; cap++) {
-    const left = remainingReading({ minutes: cap, completedSet, books })
+    const left = remainingReading({ minutes: cap, completedSet, books, wpm: WORDS_PER_MINUTE })
     const average = Math.max(1, Math.round(left.words / left.sessions / WORDS_PER_MINUTE))
     const diff = Math.abs(average - minutes)
     if (!best || diff < best.diff) best = { cap, sessions: left.sessions, average, diff }

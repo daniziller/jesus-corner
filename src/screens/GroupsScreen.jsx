@@ -6,7 +6,7 @@ import { computeBookChapterCounts } from '../utils/progress'
 import { getFriends, getPendingRequests, respondToFriendRequest } from '../friends/friendsStore'
 import {
   getMyGroups, getPendingGroupInvites, getGroupDetail, createGroup, respondToGroupInvite, leaveGroup,
-  redeemGroupInviteCode, getGroupMemberCounts, leaveGroupWithNewModerator, deleteGroup, getPendingJoinRequests,
+  redeemGroupInviteCode, getGroupMemberCounts, leaveGroupWithNewModerator, deleteGroup, getPendingJoinRequests, getModerationPending,
 } from '../groups/groupsStore'
 import AddFriendsScreen from './AddFriendsScreen'
 import CreateGroupSheet from '../components/CreateGroupSheet'
@@ -37,7 +37,7 @@ const BOOK_CHAPTER_COUNTS = computeBookChapterCounts(SESSIONS_BY_PLAN.standard)
 
 // A leitura de um grupo em que a pessoa ainda não leu nada.
 const NO_KEYS = new Set()
-export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarChange, pendingGroupPlanInvites, onRespondGroupPlanInvite, onSocialChange, onOpenGroupRoom, onOpenBiblePassage, onOpenMessages, onOpenProfile, onOpenAdjustPlan, onGroupGoalChanged, onChooseGroupReading, groupGoalProgress = null, onMarkGroupReading, onUnmarkGroupReading, readingDays = null, entryTarget, onEntryTargetConsumed }) {
+export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarChange, pendingGroupPlanInvites, onRespondGroupPlanInvite, onSocialChange, onOpenGroupRoom, onOpenBiblePassage, onOpenMessages, onOpenProfile, onOpenGroupAdmin, onOpenAdjustPlan, onGroupGoalChanged, onChooseGroupReading, groupGoalProgress = null, onMarkGroupReading, onUnmarkGroupReading, readingDays = null, entryTarget, onEntryTargetConsumed }) {
   const { lang } = session
   const [myGroups, setMyGroups] = useState([])
   const [memberCounts, setMemberCounts] = useState({})
@@ -45,6 +45,11 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
   const [openGroupId, setOpenGroupId] = useState(null)
   const [friendsOpen, setFriendsOpen] = useState(false)
   const [createSheetOpen, setCreateSheetOpen] = useState(false)
+  // Por qual parte o grupo abre: 'people' quando a pessoa vem responder um
+  // pedido de entrada; a tela do grupo nos outros casos.
+  const [openGroupView, setOpenGroupView] = useState('home')
+  // Pedidos de entrada e denúncias dos grupos que a pessoa modera.
+  const [moderation, setModeration] = useState([])
   const [reloadKey, setReloadKey] = useState(0)
   // Amigos e pedidos de amizade recebidos — a raiz mostra os primeiros
   // amigos numa fileira e deixa responder aos pedidos ali mesmo.
@@ -63,6 +68,11 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
   const [groupGoals, setGroupGoals] = useState([])
   const goalLabels = Object.fromEntries(groupGoals.map(g => [g.groupId, groupGoalScopeText(g, lang)]))
 
+  function openGroupAt(groupId, view = 'home') {
+    setOpenGroupView(view)
+    setOpenGroupId(groupId)
+  }
+
   function reload() {
     setReloadKey(k => k + 1)
     onSocialChange?.()
@@ -76,6 +86,7 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
       setMyGroups(groups)
       if (groups.length) getGroupMemberCounts(groups.map(g => g.groupId)).then(setMemberCounts).catch(() => {})
     }).catch(err => console.error('Failed to load groups', err)).finally(() => setLoaded(true))
+    getModerationPending().then(setModeration).catch(err => console.error('Failed to load moderation pending', err))
     getPendingGroupInvites().then(setGroupInvites).catch(err => console.error('Failed to load group invites', err))
     getFriends().then(setFriends).catch(() => {})
     getPendingRequests().then(setFriendRequests).catch(() => {})
@@ -98,6 +109,7 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
     const id = openGroupId
     const refresh = () => {
       getGroupMessagesSummary().then(setMessagesSummary).catch(() => {})
+      getModerationPending().then(setModeration).catch(() => {})
       onSocialChange?.()
     }
     markGroupRead(id).then(refresh)
@@ -111,7 +123,7 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
   // muda de verdade (App.jsx zera pra null depois de consumido).
   useEffect(() => {
     if (!entryTarget) return
-    if (entryTarget.type === 'group') setOpenGroupId(entryTarget.groupId)
+    if (entryTarget.type === 'group') { setFriendsOpen(false); openGroupAt(entryTarget.groupId, entryTarget.view) }
     else if (entryTarget.type === 'friends') setFriendsOpen(true)
     onEntryTargetConsumed?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -124,7 +136,7 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
     // mostraria "grupo indisponível" por um instante.
     await getMyGroups().then(setMyGroups).catch(() => {})
     reload()
-    setOpenGroupId(created.groupId)
+    openGroupAt(created.groupId)
   }
 
   // "Esperando você": responder a um convite de plano do grupo, a um
@@ -156,8 +168,9 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
         <ComunidadeRaiz
           session={session} authUser={authUser} avatarUrl={avatarUrl} onAvatarChange={onAvatarChange}
           loaded={loaded} groups={myGroups} memberCounts={memberCounts} goalLabels={goalLabels} messagesSummary={messagesSummary} messages={messages}
-          planInvites={pendingGroupPlanInvites} groupInvites={groupInvites} friendRequests={friendRequests} friends={friends}
-          onOpenMessages={() => onOpenMessages?.()} onOpenProfile={() => onOpenProfile?.()} onOpenGroup={setOpenGroupId} onOpenFriends={() => setFriendsOpen(true)}
+          planInvites={pendingGroupPlanInvites} groupInvites={groupInvites} friendRequests={friendRequests} moderation={moderation} friends={friends}
+          onOpenModeration={item => (item.kind === 'reports' ? onOpenGroupAdmin?.(item.ref) : openGroupAt(item.ref, 'people'))}
+          onOpenMessages={() => onOpenMessages?.()} onOpenProfile={() => onOpenProfile?.()} onOpenGroup={id => openGroupAt(id)} onOpenFriends={() => setFriendsOpen(true)}
           onCreateGroup={() => setCreateSheetOpen(true)} onJoinWithCode={joinWithCode} onAnswer={answerWaiting}
         />
       </div>
@@ -168,7 +181,8 @@ export default function GroupsScreen({ session, authUser, avatarUrl, onAvatarCha
           <AddFriendsScreen session={session} authUser={authUser} onBack={() => setFriendsOpen(false)} onChange={reload} />
         ) : openGroup ? (
           <GroupDetailView
-            key={`${openGroupId}:${session.groupPrefsVersion ?? 0}`}
+            key={`${openGroupId}:${openGroupView}:${session.groupPrefsVersion ?? 0}`}
+            initialView={openGroupView}
             groupId={openGroupId}
             groupName={openGroup.name}
             goalLabel={goalLabels[openGroupId] ?? null}
@@ -225,10 +239,10 @@ function GroupsEmptyState({ lang, onBack = null }) {
 // Desafio e Pessoas abrem a partir dos quadros dela. Sair do grupo passa
 // por uma folha de confirmação — e, para a única moderadora, por escolher
 // quem assume (ver leavePlan em comunidadeMath.js).
-function GroupDetailView({ groupId, groupName, goalLabel = null, lang, authUser, hasAI, onOpenGroupRoom, onOpenBiblePassage, groupSchedule = null, readingWithThisGroup = false, onOpenAdjustPlan, onGroupGoalChanged, onChooseGroupReading, groupProgress = null, onMarkGroupReading, onUnmarkGroupReading, readingDays = null, joinedKey = null, onBack, onLeft }) {
+function GroupDetailView({ initialView = 'home', groupId, groupName, goalLabel = null, lang, authUser, hasAI, onOpenGroupRoom, onOpenBiblePassage, groupSchedule = null, readingWithThisGroup = false, onOpenAdjustPlan, onGroupGoalChanged, onChooseGroupReading, groupProgress = null, onMarkGroupReading, onUnmarkGroupReading, readingDays = null, joinedKey = null, onBack, onLeft }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   // 'home' | 'challenge' | 'prayer' | 'writePrayer' | 'talk' | 'people' | 'invite' | 'leaveModerator'
-  const [view, setView] = useState('home')
+  const [view, setView] = useState(initialView)
   const [detail, setDetail] = useState(null)
   const [detailLoadError, setDetailLoadError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)

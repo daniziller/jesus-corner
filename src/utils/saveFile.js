@@ -4,6 +4,7 @@
 // saveMethod.js (T-x3 da varredura).
 import { Capacitor } from '@capacitor/core'
 import { isIosLike, chooseSaveMethod } from './saveMethod'
+import { saveFailed } from './saveFailed'
 
 function currentEnv() {
   return {
@@ -12,6 +13,12 @@ function currentEnv() {
     platform: typeof navigator !== 'undefined' ? navigator.platform : '',
     maxTouchPoints: typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0,
   }
+}
+
+// No iPhone/iPad salvar é pela folha do sistema, que só abre logo depois de
+// um toque: quem demora a gerar o arquivo pede outro toque antes.
+export function savesByShareSheet() {
+  return isIosLike(currentEnv())
 }
 
 function download(blob, fileName) {
@@ -26,8 +33,10 @@ function download(blob, fileName) {
 }
 
 // Devolve 'shared', 'cancelled' (a pessoa fechou a folha), 'opened' (iPhone
-// sem folha de compartilhar: abriu o arquivo) ou 'downloaded'.
-export async function saveBlobAsFile(blob, fileName, { title } = {}) {
+// sem folha de compartilhar: abriu o arquivo), 'downloaded' ou 'failed' (o
+// app de iPhone não conseguiu; a pessoa já foi avisada, a menos que `quiet`,
+// para quem mostra o aviso na própria tela).
+export async function saveBlobAsFile(blob, fileName, { title, quiet = false } = {}) {
   if (!blob) return 'cancelled'
   const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
   const canShareFiles = typeof navigator !== 'undefined' && !!navigator.canShare?.({ files: [file] })
@@ -41,6 +50,8 @@ export async function saveBlobAsFile(blob, fileName, { title } = {}) {
       console.error('[saveFile] folha de compartilhar falhou:', err)
     }
   }
+  // No app de iPhone não existe outra janela onde abrir o arquivo.
+  if (Capacitor.getPlatform() === 'ios') return quiet ? 'failed' : saveFailed()
   // No iPhone/iPad o download é ignorado: abre o arquivo, e a visualização
   // do sistema tem o botão de compartilhar/salvar.
   if (ios) {

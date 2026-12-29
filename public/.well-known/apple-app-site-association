@@ -1,0 +1,12 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["XC3ANC4HT4.com.jesuscorner.app"],
+        "components": [
+          { "/": "/d/*", "comment": "Convite de amigo: abre no app de iPhone" }
+        ]
+      }
+    ]
+  }
+}

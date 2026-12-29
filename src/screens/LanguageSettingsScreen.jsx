@@ -1,21 +1,16 @@
 // LanguageSettingsScreen.jsx — "Idioma e versão da Bíblia" (quadro 19b).
-// Alcançada por ProfileSheet.jsx ("Idioma" e "Versão da Bíblia", no card
-// "Meus dados").
+// Alcançada pelo Perfil ("Idioma", em Preferências, e "Versão da Bíblia",
+// em Leitura).
 //
-// Regra Zero, aplicada: o quadro 19b mostra 3 idiomas (PT/EN/ES) e 4
-// versões por idioma (NVT/NVI/ARA/NTLH) com seleção livre. O app de
-// verdade só tem 2 idiomas (pt/en — ver i18n/index.js) e exatamente 1
-// versão bíblica por idioma (ver data/bibleVersions.js, que já documenta:
-// "Quando um idioma só tem 1 opção, o seletor de versão não aparece na
-// UI" — mesma regra aplicada em BibleTextPanel/ReadingBlockView.jsx).
-// Por isso o card de versão aqui é informativo, não um seletor: mostra a
-// versão do idioma escolhido, sem opção de trocar (não existe outra pra
-// trocar), com uma nota explicando o porquê.
+// O app tem dois idiomas (i18n/index.js). A versão da Bíblia pode ser
+// qualquer uma das licenciadas (data/bibleVersions.js), de qualquer idioma,
+// e é a mesma escolha do seletor de dentro da leitura
+// (bibleVersionSelection.js). Nada vale até tocar em "Aplicar".
 import { useState } from 'react'
 import { t, LANGUAGES } from '../i18n'
 import AppIcon from '../icons/AppIcon'
-import { findBibleVersion } from '../data/bibleVersions'
-import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
+import { BIBLE_VERSIONS, BIBLE_LANGUAGE_NAMES, bibleLanguagesFor } from '../data/bibleVersions'
+import { getSelectedVersionId, setSelectedVersionId } from '../bible-text/bibleVersionSelection'
 
 export default function LanguageSettingsScreen({ session, authUser, onBack, onChangeLanguage }) {
   const lang = session.lang
@@ -23,10 +18,13 @@ export default function LanguageSettingsScreen({ session, authUser, onBack, onCh
   const [selected, setSelected] = useState(authUser.language ?? 'pt')
   const [saved, setSaved] = useState(false)
 
-  const version = findBibleVersion(getSelectedVersionId(selected))
+  // A versão marcada em cada idioma do app (a escolha é guardada por idioma).
+  const [versionByLang, setVersionByLang] = useState({})
+  const versionId = versionByLang[selected] ?? getSelectedVersionId(selected)
   const dirty = selected !== (authUser.language ?? 'pt')
 
   function apply() {
+    setSelectedVersionId(selected, versionId)
     if (dirty) onChangeLanguage?.(selected)
     setSaved(true)
     setTimeout(() => onBack?.(), 400)
@@ -66,9 +64,27 @@ export default function LanguageSettingsScreen({ session, authUser, onBack, onCh
 
         <div style={styles.card}>
           <p style={styles.sectionLabel}>{L('bibleVersionTitle')}</p>
-          <div style={styles.versionRow}>
-            <span style={styles.optionLabel}>{version?.label ?? '—'}</span>
-            <span style={styles.versionBadge}>{version?.short}</span>
+          <div role="radiogroup" aria-label={L('bibleVersionTitle')}>
+            {bibleLanguagesFor(selected).map(code => (
+              <div key={code}>
+                <p style={styles.versionLang}>{BIBLE_LANGUAGE_NAMES[code]}</p>
+                {BIBLE_VERSIONS[code].map(v => {
+                  const on = v.id === versionId
+                  return (
+                    <button
+                      key={v.id} type="button" role="radio" aria-checked={on}
+                      style={styles.optionRow}
+                      onClick={() => setVersionByLang(prev => ({ ...prev, [selected]: v.id }))}
+                    >
+                      <span style={styles.optionLabel}>{v.label}</span>
+                      <span style={{ ...styles.checkbox, ...(on ? styles.checkboxOn : {}) }}>
+                        {on && <AppIcon name="Check" size={12} strokeWidth={3} color="#fff" />}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
           </div>
         </div>
 
@@ -97,8 +113,7 @@ const styles = {
   optionLabel: { fontFamily: 'var(--font-bento)', fontSize: 14.5, fontWeight: 700, color: 'var(--bento-ink)' },
   checkbox: { width: 22, height: 22, borderRadius: 7, border: '2px solid var(--bento-line)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' },
   checkboxOn: { background: 'var(--bento-accent)', border: '2px solid var(--bento-accent)' },
-  versionRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '4px 0' },
-  versionBadge: { fontFamily: 'var(--font-bento)', fontSize: 10.5, fontWeight: 800, letterSpacing: '.06em', color: 'var(--bento-t3)', background: 'var(--bento-line)', borderRadius: 99, padding: '4px 10px' },
+  versionLang: { fontFamily: 'var(--font-bento)', fontSize: 12, fontWeight: 700, lineHeight: 1.2, color: 'var(--bento-t3)', margin: '10px 0 0' },
   noteCard: { borderRadius: 20, background: 'var(--bento-sand)', padding: '15px 18px' },
   noteText: { fontFamily: 'var(--font-bento)', fontSize: 12, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-sand-ink)', margin: 0 },
   footer: { flexShrink: 0, padding: '12px 20px calc(20px + var(--safe-bottom))' },

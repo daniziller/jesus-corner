@@ -47,7 +47,7 @@ check('12 o App diz quem está logado', app.includes('setGroupReadingOwner(authU
 check('13 escolha feita sem rede vence a da conta',
   mergeGroupReadingPrefs({ g1: { separate: false }, g2: { separate: false } }, { g1: { separate: true }, g2: { separate: true } }, ['g1']),
   { g1: { separate: true }, g2: { separate: false } })
-check('13 telas do grupo releem quando a conta traz escolhas novas', src('src/screens/GroupsScreen.jsx').includes('key={`${openGroupId}:${session.groupPrefsVersion ?? 0}`}'), true)
+check('13 telas do grupo releem quando a conta traz escolhas novas', /key=\{`\$\{openGroupId\}:[^`]*\$\{session\.groupPrefsVersion \?\? 0\}`\}/.test(src('src/screens/GroupsScreen.jsx')), true)
 
 // ── 9 e 10: entrar e sair da leitura do grupo ──
 const goal = { scope: 'books', books: ['Rute', 'Jonas'], startKey: '2026-12-01', endKey: '2027-01-31' }

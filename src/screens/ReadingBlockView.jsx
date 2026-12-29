@@ -2,7 +2,7 @@ import { Fragment, useState, useEffect, useLayoutEffect, useRef, useMemo, useCal
 import { createPortal } from 'react-dom'
 import { BOOK_INFO } from '../data/bookInfo'
 import { BOOK_INFO_EN } from '../data/bookInfo.en'
-import { getNotes, saveNote, noteKeyFor, noteTextOf } from '../notes/notesStore'
+import { getNotes, saveNote, updateNote, noteKeyFor, noteTextOf, notesForPassage } from '../notes/notesStore'
 import { getHighlights, saveHighlight, updateHighlightText, hideHighlight } from '../highlights/highlightsStore'
 import { getMessages, sendMessage, getDailyLimitStatus } from '../aiChat/aiChatStore'
 import { formatVerseRanges } from '../utils/verseRanges'
@@ -61,9 +61,9 @@ import { resolveMinutes } from '../meuPlano/meuPlanoMath'
 import { formatClock } from '../timer/formatClock'
 import { unreadPassageMinutes, minutesForToday } from '../plan/readingTimes'
 import { sessionKeys } from '../utils/progress'
-import { chapterSession, passageUpTo, passageKey, firstUnreadChapter, chapterPlace, stopOptions, planReadOf, passageReadNow } from '../plan/dayReadingMath'
+import { chapterSession, passageUpTo, passageKey, firstUnreadChapter, chapterPlace, alreadyReadChapters, nextPlanEntry, stopOptions, planReadOf, passageReadNow } from '../plan/dayReadingMath'
 
-export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialPassage = null, planReadSet = null, initialTextOpen, initialFocusVerse, onBack, onCelebrateNow, onGoToReflection, onFinishBookReflection, onApplicationChanged, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
+export default function ReadingBlockView({ session, authUser, stepMinutes, onNavigate, blockId, blocks, sessionsByBlock, mode = 'session', completedSet, onToggleSession, onToggleChapter, initialSessionId, initialPassage = null, planReadSet = null, initialTextOpen, initialFocusVerse, initialNoteKey = null, onBack, onCelebrateNow, onGoToReflection, onFinishBookReflection, onApplicationChanged, onOpenGroupRoom, onMovePlan, forceChapterContext = false }) {
   const { lang, hasPremium, hasAI } = session
   // A leitura é sempre de tela cheia (redesign 1b): cabeçalho que some ao
   // rolar, o texto num cartão e o rodapé fixo, sem barra de navegação. É
@@ -155,15 +155,19 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // divisão do plano muda quando a pessoa lê, e o texto trocaria sozinho.
   //   from    — o capítulo em que a pessoa entrou (o primeiro por ler);
   //   minutes — o tempo do que falta ler, o mesmo número do cartão do Hoje;
-  //   reread  — já estava todo lido ao abrir.
+  //   reread  — já estava todo lido ao abrir;
+  //   skip    — os capítulos do meio lidos em outro dia, que a leitura pula;
+  //   day     — o dia em que o trecho abriu (a leitura pode virar a noite).
   const readSet = planReadSet ?? completedSet
   const openPassageState = (passage, chapter = null) => {
-    if (!passage || passage.type === 'reflection') return { passage, page: null, from: null, minutes: null, reread: false }
+    if (!passage || passage.type === 'reflection') return { passage, page: null, from: null, minutes: null, reread: false, skip: [], day: dateKey() }
     const from = firstUnreadChapter(passage, readSet)
     return {
       passage, from, page: chapter ?? from,
       minutes: unreadPassageMinutes(passage, readSet),
       reread: sessionKeys(passage).every(k => readSet.has(k)),
+      skip: alreadyReadChapters(passage, readSet, planReadOf(session.todayRoutine)),
+      day: dateKey(),
     }
   }
   const [opened, setOpened] = useState(() => (freeReading ? null : openPassageState(initialPassage ?? sessions.find(s => s.id === initialSessionId) ?? autoHeroSession)))
@@ -181,7 +185,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   const passage = freeReading ? null : opened.passage
   const passageDone = !!passage && sessionKeys(passage).every(k => readSet.has(k))
   // O capítulo dentro do trecho: "1 de 4", o anterior e o próximo.
-  const place = passage && passage.type !== 'reflection' ? chapterPlace(passage, opened.page) : null
+  const place = passage && passage.type !== 'reflection' ? chapterPlace(passage, opened.page, opened.skip) : null
 
   // O que está na tela: na leitura livre, o capítulo aberto; na do plano, o
   // capítulo da vez (ou a página do fim do livro). Texto, contexto, notas,
@@ -218,10 +222,9 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     // nem sempre é a seguinte da lista do bloco.
     if (!freeReading && session.planQueue) {
       const ordered = orderedPlanSessions({ blocks, sessionsByBlock, ...session.planQueue })
-      // Pelo trecho, não pelo id. Terminada a leitura, a divisão já é outra
-      // e o trecho pode não estar mais nela: a seguinte é a primeira por ler.
-      const at = ordered.findIndex(e => passageKey(e.session) === passageKey(fromSession))
-      const next = at === -1 ? ordered.find(e => e.session.status !== 'done') : ordered[at + 1]
+      // Pelo trecho, não pelo id: a divisão muda conforme a pessoa lê
+      // (nextPlanEntry, dayReadingMath.js).
+      const next = nextPlanEntry(ordered, fromSession)
       return next && next.block.id === block.id ? next.session : null
     }
     const idx = sessions.findIndex(s => passageKey(s) === passageKey(fromSession))
@@ -417,7 +420,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   function recordPaceSampleIfNeeded(read = passage) {
     if (!showReadingClock || stepElapsedSeconds < 30 || !read?.words || read.chEnd < opened.from) return
     let words = 0
-    for (let ch = opened.from; ch <= read.chEnd; ch++) words += chapterSession(read, ch).words
+    for (let ch = opened.from; ch <= read.chEnd; ch++) if (!opened.skip.includes(ch)) words += chapterSession(read, ch).words
     const wordsPerMinute = Math.round((words / stepElapsedSeconds) * 60)
     if (wordsPerMinute > 0) {
       addReadingPaceSession({ wordsPerMinute, activeSeconds: stepElapsedSeconds, at: new Date().toISOString() }).catch(() => {})
@@ -432,12 +435,17 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     if (!place || passageDone) { finishReadingStep({ stop: true }); return }
     setStopSheetOpen(true)
   }
+  // O próximo por ler do trecho depois de `ch` (null: acabou).
+  const nextChapterAfter = ch => {
+    for (let c = ch + 1; c <= passage.chEnd; c++) if (!opened.skip.includes(c)) return c
+    return null
+  }
   const readNow = p => passageReadNow(p, readSet, planReadOf(session.todayRoutine))
   // Leu até o fim de `chapter`: antes do fim do trecho, a leitura de hoje
   // fica feita com o que foi lido e o plano segue do capítulo seguinte.
   function stopAt(chapter) {
     setStopSheetOpen(false)
-    if (chapter >= passage.chEnd) { finishReadingStep({ stop: true }); return }
+    if (nextChapterAfter(chapter) == null) { finishReadingStep({ stop: true }); return }
     const read = passageUpTo(passage, chapter)
     recordPaceSampleIfNeeded(read)
     onToggleSession(read, true, { plan: true, stop: true })
@@ -532,7 +540,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   function goToReflectionAfterReading({ stop = false } = {}) {
     if (heroSession.type === 'reflection' && onFinishBookReflection) { finishBookReflection(); return }
     if (opened.reread) onToggleSession(passage, true, { rereadOnly: true })
-    else onToggleSession(passage, true, { plan: true, stop })
+    else onToggleSession(passage, true, { plan: true, stop, openedOn: opened.day })
     if (onGoToReflection) onGoToReflection(readNow(passage))
     else onNavigate?.('reflection')
   }
@@ -569,7 +577,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
     const next = getNextSessionFor(passage)
     if (!next) { goToReflectionAfterReading(); return }
     if (opened.reread) onToggleSession(passage, true, { rereadOnly: true })
-    else onToggleSession(passage, true, { plan: true, keepReading: true })
+    else onToggleSession(passage, true, { plan: true, keepReading: true, openedOn: opened.day })
     keepClockOnNextSessionChange.current = true
     featureSession(next)
   }
@@ -713,26 +721,43 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // abaixo), em estado próprio: abrir ou fechar a IA não mexe no texto.
   const [aiChatOpen, setAiChatOpen] = useState(false)
 
-  const [noteText, setNoteText] = useState('')
   const heroNoteKey = noteKeyFor(heroSession)
-
-  // A nota da sessão em destaque (folha Ferramentas → Notas).
+  // As notas da pessoa (folha Ferramentas → Notas): a deste texto e as de
+  // trechos maiores que passam por ele, cada uma na sua chave (ver
+  // notesForPassage). null = carregando; false = não deu para carregar.
+  const [notesMap, setNotesMap] = useState(null)
+  const [notesAttempt, setNotesAttempt] = useState(0)
   useEffect(() => {
-    // Zera antes de buscar: com a busca lenta ou falhando (offline), a nota
-    // do capítulo ANTERIOR ficava no painel e o Salvar a gravava na chave
-    // deste. `alive` descarta a resposta de uma troca de capítulo já velha.
-    setNoteText('')
+    // Zera antes de buscar: com a busca lenta ou falhando (offline), o painel
+    // não deixa escrever por cima de uma nota que ainda não chegou. `alive`
+    // descarta a resposta de uma troca de capítulo já velha.
+    setNotesMap(null)
     if (!authUser?.email) return undefined
     let alive = true
     getNotes(authUser.email)
-      .then(map => { if (alive) setNoteText(noteTextOf(map[heroNoteKey])) })
-      .catch(err => { console.error('Failed to load notes', err) })
+      .then(map => { if (alive) setNotesMap(map) })
+      .catch(err => { console.error('Failed to load notes', err); if (alive) setNotesMap(false) })
     return () => { alive = false }
-  }, [heroNoteKey, authUser?.email])
+  }, [heroNoteKey, authUser?.email, notesAttempt])
+  const passageNotes = notesMap && heroSession.type !== 'reflection' ? notesForPassage(notesMap, heroSession, initialNoteKey) : []
+  const hasPassageNote = passageNotes.some(n => n.text.trim())
 
-  function handleSaveNote(text) {
-    setNoteText(text)
-    saveNote(authUser?.email, heroNoteKey, text).catch(err => {
+  // Chegar pela nota de um capítulo (Biblioteca, ou "Nas suas notas" da
+  // busca): a folha abre já nela, uma vez só.
+  const [toolsStartKey, setToolsStartKey] = useState(null)
+  const noteKeyToOpenRef = useRef(initialNoteKey)
+  useEffect(() => {
+    const key = noteKeyToOpenRef.current
+    if (!key || !hasPremium || !notesMap || !passageNotes.some(n => n.key === key)) return
+    noteKeyToOpenRef.current = null
+    setToolsStartKey('notas')
+    setToolsOpen(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notesMap])
+
+  function handleSaveNote(key, text) {
+    setNotesMap(prev => ({ ...(prev || {}), [key]: { ...(typeof prev?.[key] === 'object' ? prev[key] : null), text } }))
+    saveNote(authUser?.email, key, text).catch(err => {
       console.error('Failed to persist note', err)
     })
   }
@@ -1090,8 +1115,9 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
   // aberta (nunca sobrevive a uma troca de capítulo).
   function saveAnswerToNote(question, replyText) {
     const addition = `${question}\n${replyText}`
-    const combined = noteText.trim() ? `${noteText}\n\n${addition}` : addition
-    handleSaveNote(combined)
+    updateNote(authUser?.email, heroNoteKey, saved => (saved.trim() ? `${saved}\n\n${addition}` : addition))
+      .then(map => setNotesMap(prev => ({ ...(prev || map), [heroNoteKey]: map[heroNoteKey] })))
+      .catch(err => { console.error('Failed to persist note', err) })
   }
 
   // Tocar direto numa cor, na etapa de escolha (sem escrever nada) — grifa
@@ -1608,7 +1634,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
           <StopSheet
             lang={lang}
             bookName={heroBookDisplayName}
-            passage={passage}
+            nextAfter={nextChapterAfter}
             options={stopOptions(passage, opened.page, readSet, planReadOf(session.todayRoutine))}
             resumeAt={firstUnreadChapter(passage, readSet)}
             onStopAt={stopAt}
@@ -1630,7 +1656,8 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
         )}
         <ToolsSheet
           open={toolsOpen}
-          onClose={() => setToolsOpen(false)}
+          startKey={toolsStartKey}
+          onClose={() => { setToolsOpen(false); setToolsStartKey(null) }}
           lang={lang}
           title={t('reading.toolsBtn', undefined, lang)}
           subtitle={t('reading.toolsSubtitle', {
@@ -1661,7 +1688,7 @@ export default function ReadingBlockView({ session, authUser, stepMinutes, onNav
             ] : []),
             // No fim do livro as anotações são as respostas da própria página
             // (RecapDoLivro) — este painel gravaria por cima delas.
-            ...(hasPremium && heroSession.type !== 'reflection' ? [{ key: 'notas', icon: 'StickyNote', label: t('reading.toolsNotesTitle', undefined, lang), sub: t(noteText.trim() ? 'reading.toolsNotesSubHas' : 'reading.toolsNotesSubEmpty', undefined, lang), node: <NotesPanel value={noteText} onSave={handleSaveNote} lang={lang} /> }] : []),
+            ...(hasPremium && heroSession.type !== 'reflection' ? [{ key: 'notas', icon: 'StickyNote', label: t('reading.toolsNotesTitle', undefined, lang), sub: t(hasPassageNote ? 'reading.toolsNotesSubHas' : 'reading.toolsNotesSubEmpty', undefined, lang), node: <NotesPanel notes={passageNotes} status={notesMap ? 'ready' : notesMap === false ? 'error' : 'loading'} bookName={heroBookDisplayName} onSave={handleSaveNote} onRetry={() => setNotesAttempt(n => n + 1)} lang={lang} /> }] : []),
             ...(heroBooks.length > 0 ? [
               { key: 'curiosidades', icon: 'Lightbulb', label: t('reading.tagTrivia', undefined, lang), sub: t('reading.toolsTriviaSub', { n: heroBooks[0].info.curiosities.length }, lang), node: <InfoPanel type="curiosidades" books={heroBooks} chStart={heroSession.chStart} chEnd={heroSession.chEnd} lang={lang} /> },
             ] : []),
@@ -2943,10 +2970,10 @@ function TimeUpSheet({ lang, remainingSeconds, finishedTitle, nextTitle, onConti
 // "Até onde você leu?" — a folha de "Terminar a leitura por aqui". Cada
 // resposta diz de onde o plano segue: parar antes não é dever pendente, o
 // plano recomeça dali (e a data de término anda junto).
-function StopSheet({ lang, bookName, passage, options, resumeAt, onStopAt, onLeave, onClose }) {
+function StopSheet({ lang, bookName, nextAfter, options, resumeAt, onStopAt, onLeave, onClose }) {
   const L = (k, vars) => t(`reading.${k}`, vars, lang)
   const ref = ch => `${bookName} ${ch}`
-  const goesOn = ch => (ch >= passage.chEnd ? L('stopWholeSub') : L('stopSub', { next: ref(ch + 1) }))
+  const goesOn = ch => (nextAfter(ch) == null ? L('stopWholeSub') : L('stopSub', { next: ref(nextAfter(ch)) }))
   return (
     <div className="folha-veu" style={sheetStyles.overlay} onClick={onClose}>
       <div className="folha-painel" role="dialog" aria-modal="true" aria-label={L('stopTitle')} style={sheetStyles.sheet} onClick={e => e.stopPropagation()}>
@@ -3135,7 +3162,26 @@ function AiChatPanel({ session, lang }) {
   )
 }
 
-function NotesPanel({ value, onSave, lang }) {
+// As notas do texto aberto: a do capítulo e, se houver, as de um trecho que
+// passa por ele (cada uma com o nome do trecho e o seu Salvar).
+function NotesPanel({ notes, status, bookName, onSave, onRetry, lang }) {
+  if (status !== 'ready') {
+    return (
+      <div style={styles.panel}>
+        <p style={styles.panelBookLabel} role="status">{t(status === 'error' ? 'reading.notesLoadError' : 'groups.loading', undefined, lang)}</p>
+        {status === 'error' && <button style={styles.notesSaveBtn} onClick={onRetry}>{t('reading.notesRetry', undefined, lang)}</button>}
+      </div>
+    )
+  }
+  return notes.map(note => (
+    <NoteEditor
+      key={note.key} value={note.text} onSave={text => onSave(note.key, text)} lang={lang}
+      label={notes.length > 1 ? `${bookName} ${note.chStart}${note.chEnd !== note.chStart ? `–${note.chEnd}` : ''}` : t('reading.notesLabel', undefined, lang)}
+    />
+  ))
+}
+
+function NoteEditor({ value, onSave, label, lang }) {
   const [text, setText] = useState(value)
   const [justSaved, setJustSaved] = useState(false)
 
@@ -3159,9 +3205,10 @@ function NotesPanel({ value, onSave, lang }) {
 
   return (
     <div style={styles.panel}>
-      <p style={styles.panelBookLabel}>{t('reading.notesLabel', undefined, lang)}</p>
+      <p style={styles.panelBookLabel}>{label}</p>
       <textarea
         style={styles.notesTextarea}
+        aria-label={label}
         value={text}
         onChange={e => setText(e.target.value)}
         placeholder={t('reading.notesPlaceholder', undefined, lang)}

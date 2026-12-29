@@ -19,13 +19,14 @@ import { splitBold } from '../utils/boldSubstring'
 import LeituraEmGrupo from '../components/LeituraEmGrupo'
 import { getStepDays, setStepDays as persistStepDays } from '../routine/stepDaysStore'
 import { customBookLists, keepBooks, planQueue, resolveNextChapter } from '../reading/bibleOrderMath'
-import { getReadingPaceSessions, getUseLearnedPace, setUseLearnedPace } from '../reading/readingPaceStore'
-import { estimateReadingPace, earlyReadingPace, chaptersPerSession, previewPaceBlock } from '../reading/readingPaceMath'
+import { setUseLearnedPace } from '../reading/readingPaceStore'
+import { estimateReadingPace, earlyReadingPace, chaptersPerSession } from '../reading/readingPaceMath'
 import { totalBibleChapters } from '../plan/readingProjection'
 import { planFinish } from '../plan/readingTimes'
+import { samplesBefore } from '../plan/readingSpeed'
+import { dateKey } from '../utils/dateKey'
 import { getReadingGoal } from '../plan/readingGoalStore'
 import { BIBLE_TOTAL_WORDS } from '../data/bibleBlocks'
-import { getChapterWords } from '../data/chapterWordCounts'
 import { getSelectedVersionId, setSelectedVersionId } from '../bible-text/bibleVersionSelection'
 import { BIBLE_VERSIONS, findBibleVersion, BIBLE_LANGUAGE_NAMES, bibleLanguagesFor } from '../data/bibleVersions'
 import { bookNameFor } from '../utils/progress'
@@ -47,7 +48,7 @@ const ORDER_OPTIONS = [
   { key: 'free', title: 'orderFreeTitle', sub: 'orderFreeSub' },
 ]
 
-export default function ReadingOrganizeScreen({ session, completedSet, blocks, bookChapterCounts, stepMinutes, bibleOrderMode: orderMode, customBookOrder, planPosition, readingOrder, onSaveBibleOrderMode, onSaveCustomBookOrder, onChooseGroupReading, onReadingDaysChanged, onSetStartPosition, onBack, draftReading = null, onDraftReadingDays }) {
+export default function ReadingOrganizeScreen({ session, learnedPace = null, onLearnedPace, completedSet, blocks, bookChapterCounts, stepMinutes, bibleOrderMode: orderMode, customBookOrder, planPosition, readingOrder, onSaveBibleOrderMode, onSaveCustomBookOrder, onChooseGroupReading, onReadingDaysChanged, onSetStartPosition, onBack, draftReading = null, onDraftReadingDays }) {
   const { lang, plan } = session
   // Aberta de dentro do Ajustar plano, a tela mostra (e muda) os dias e os
   // minutos do RASCUNHO de lá — `draftReading: { days, minutes }` — para as
@@ -57,15 +58,15 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
   const L = (k, vars) => t(`readingOrganize.${k}`, vars, lang)
 
   const [stepDays, setStepDaysState] = useState(null)
-  const [paceSessions, setPaceSessions] = useState([])
-  const [useLearnedPace, setUseLearnedPaceState] = useState(false)
+  // O interruptor e as leituras medidas moram no App: ligar aqui refaz a
+  // divisão do plano na hora (readingSpeed.js).
+  const paceSessions = learnedPace?.samples ?? []
+  const useLearnedPace = !!learnedPace?.on
   const [versionOpen, setVersionOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
 
   useEffect(() => {
     getStepDays().then(setStepDaysState).catch(() => {})
-    getReadingPaceSessions().then(setPaceSessions).catch(() => {})
-    getUseLearnedPace().then(setUseLearnedPaceState).catch(() => {})
   }, [])
 
   // A fila do plano nesta ordem — os livros, e de onde o plano segue — e o
@@ -97,15 +98,15 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
   const early = earlyReadingPace(paceSessions)
   // "1,4 capítulo por 15 min" (35i) é uma referência fixa de 15 min, pra
   // comparar ritmos entre si sem depender de quanto a pessoa configurou.
-  // "Hoje daria X em Y min" usa os minutos REAIS configurados pra leitura.
+  const num = n => n.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR')
   const chaptersFor15 = chaptersPerSession(pace.wordsPerMinute, 15, AVG_WORDS_PER_CHAPTER)
-  // "Hoje daria Gênesis 41–42 em 15 min" (35i) — o bloco de VERDADE que o
-  // ritmo monta a partir de onde a pessoa está, não uma contagem abstrata
-  // (ver previewPaceBlock, mesma regra de tolerância de 15% do HANDOFF).
-  const todayBlock = position ? previewPaceBlock(getChapterWords(position.book), position.chapter, pace.wordsPerMinute, readingMinutes) : null
-  const todayBlockLabel = todayBlock
-    ? `${bookNameFor(position.book, lang)} ${todayBlock.chStart === todayBlock.chEnd ? todayBlock.chStart : `${todayBlock.chStart}–${todayBlock.chEnd}`}`
-    : ''
+  // O que o interruptor faz agora: a leitura de hoje já montada nesse ritmo,
+  // ou por que ele ainda não mudou nada.
+  const paceSub = session.groupReading ? L('paceToggleGroupSub')
+    : !useLearnedPace ? L('paceToggleOffSub')
+    : estimateReadingPace(samplesBefore(paceSessions, dateKey())).isColdStart ? L('paceToggleWaitSub')
+    : !session.readingDoneToday && session.todayReadingTitle && session.todayReadingMinutes ? L('paceToggleOnSub', { block: session.todayReadingTitle, min: session.todayReadingMinutes })
+    : L('paceToggleOnDoneSub')
 
   const versionId = getSelectedVersionId(lang)
   const version = findBibleVersion(versionId)
@@ -140,7 +141,7 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
           <div style={styles.row}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <p style={styles.rowTitle}>{L('versionLabel')}</p>
-              <p style={styles.rowSub}>{version ? `${version.short} · ${version.label}` : ''}</p>
+              <p style={styles.rowSub}>{version?.label ?? ''}</p>
             </div>
             <button style={styles.linkBtn} onClick={() => setVersionOpen(v => !v)}>{L('change')}</button>
           </div>
@@ -149,7 +150,7 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
               {versions.map(v => (
                 <button key={v.id} style={styles.versionRow} onClick={() => { setSelectedVersionId(lang, v.id); setVersionOpen(false) }}>
                   <span style={{ ...styles.radio, ...(v.id === versionId ? styles.radioOn : {}) }}>{v.id === versionId && <span style={styles.radioDot} />}</span>
-                  <span style={styles.versionLabel}>{v.short} · {v.label}{v.lang !== lang ? ` · ${BIBLE_LANGUAGE_NAMES[v.lang]}` : ''}</span>
+                  <span style={styles.versionLabel}>{v.label}{v.lang !== lang ? ` · ${BIBLE_LANGUAGE_NAMES[v.lang]}` : ''}</span>
                 </button>
               ))}
             </div>
@@ -207,15 +208,15 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
             <span style={styles.darkDiamond} />
             <p style={styles.darkLabel}>{L('paceLabel')}</p>
           </div>
-          <p style={styles.paceValue}>{L('paceValue', { chapters: chaptersFor15, min: 15 })}</p>
+          <p style={styles.paceValue}>{L(chaptersFor15 >= 2 ? 'paceValueMany' : 'paceValue', { chapters: num(chaptersFor15), min: 15 })}</p>
           <p style={styles.darkHint}>
             {pace.isColdStart ? L('paceHintColdStart') : L('paceHintAvg', { n: pace.sampleCount })}
             {!pace.isColdStart && early != null && early !== pace.wordsPerMinute && (
               <>
                 {' '}
                 {pace.wordsPerMinute > early
-                  ? L('paceHintImproved', { early: chaptersPerSession(early, 15, AVG_WORDS_PER_CHAPTER) })
-                  : L('paceHintSlower', { early: chaptersPerSession(early, 15, AVG_WORDS_PER_CHAPTER) })}
+                  ? L('paceHintImproved', { early: num(chaptersPerSession(early, 15, AVG_WORDS_PER_CHAPTER)) })
+                  : L('paceHintSlower', { early: num(chaptersPerSession(early, 15, AVG_WORDS_PER_CHAPTER)) })}
               </>
             )}
           </p>
@@ -224,12 +225,13 @@ export default function ReadingOrganizeScreen({ session, completedSet, blocks, b
             <div style={{ flex: 1, minWidth: 0 }}>
               <p style={{ ...styles.rowTitle, color: '#fff' }}>{L('paceToggleTitle')}</p>
               <p style={{ ...styles.rowSub, color: 'rgba(255,255,255,.5)' }}>
-                {useLearnedPace ? L('paceToggleOnSub', { block: todayBlockLabel, min: readingMinutes }) : L('paceToggleOffSub')}
+                {paceSub}
               </p>
             </div>
             <button
               role="switch" aria-checked={useLearnedPace}
-              onClick={() => { const next = !useLearnedPace; setUseLearnedPaceState(next); setUseLearnedPace(next).catch(() => {}) }}
+              aria-label={L('paceToggleTitle')}
+              onClick={() => { const next = !useLearnedPace; onLearnedPace?.(next); setUseLearnedPace(next).catch(() => onLearnedPace?.(!next)) }}
               style={{ ...styles.switch, background: useLearnedPace ? 'var(--bento-accent)' : 'rgba(255,255,255,.15)', justifyContent: useLearnedPace ? 'flex-end' : 'flex-start' }}
             >
               <span style={styles.switchThumb} />
@@ -318,7 +320,7 @@ const styles = {
   row: { display: 'flex', alignItems: 'center', gap: 12, padding: '4px 0' },
   rowTitle: { fontFamily: 'var(--font-bento)', fontSize: 15.5, fontWeight: 800, lineHeight: 1.2, color: 'var(--bento-ink)', margin: '0 0 3px' },
   rowSub: { fontFamily: 'var(--font-bento)', fontSize: 12, fontWeight: 500, color: 'var(--bento-t3)', margin: 0 },
-  linkBtn: { flexShrink: 0, border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 700, color: 'var(--bento-accent)' },
+  linkBtn: { flexShrink: 0, border: 'none', background: 'none', padding: '13px 12px', margin: '-13px -12px', cursor: 'pointer', fontFamily: 'var(--font-bento)', fontSize: 13.5, fontWeight: 700, color: 'var(--bento-accent)' },
   divider: { height: 1, background: 'var(--bento-line)', margin: '14px 0' },
   versionList: { marginTop: 10, borderTop: '1px solid var(--bento-line)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 4 },
   versionRow: { display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', padding: '8px 0', cursor: 'pointer', textAlign: 'left' },

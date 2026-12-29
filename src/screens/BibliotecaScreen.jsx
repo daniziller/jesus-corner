@@ -34,16 +34,22 @@ import { t } from '../i18n'
 
 const TYPE_SCREENS = { nota: NotasScreen, marcacao: MarcacoesScreen, reflexao: ReflexoesScreen, pregacao: PregacoesScreen, aplicacao: AplicacoesScreen, pergunta: PerguntasScreen }
 
+// O "voltar" de quem foi aberto por outra tela do app (ver goBackFrom).
+const OUTSIDE_VIEW = { name: 'fora' }
+
 export default function BibliotecaScreen({
   session, api = bibliotecaApi, refreshKey = 0, initialView = null, initialSearch = null, initialNew = false, searchRequest = null,
   onPastRootChange, onNewNote, onNewVerseNote, onOpenVerseNote, onOpenStudies, onOpenStudy, onCreateStudy, onOpenSermonNote, onOpenBible,
-  onEditApplication, onApplicationChanged,
+  onEditApplication, onApplicationChanged, onLeaveToOrigin,
 }) {
   const { lang } = session
   const [perguntar, folha] = useConfirmacao(lang)
   const bib = useBiblioteca({ api, refreshKey })
   const [view, setView] = useState(initialView ?? { name: 'raiz' })
-  const pastRoot = view.name !== 'raiz'
+  // Uma reflexão pedida de fora (`itemKey`) abre assim que os itens
+  // chegam; até lá, a raiz.
+  const readingItem = view.name === 'leitura' ? view.item ?? bib.items.find(i => i.key === view.itemKey) ?? null : null
+  const pastRoot = view.name !== 'raiz' && !(view.name === 'leitura' && !readingItem)
   // useLayoutEffect: a moldura do laptop (coluna larga só na raiz) troca
   // antes de pintar, sem a tela "pular" de largura ao abrir um tipo.
   useLayoutEffect(() => { onPastRootChange?.(pastRoot) }, [pastRoot]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -63,14 +69,28 @@ export default function BibliotecaScreen({
   const searchScroll = useRef(0)
   // `browse`: os resultados sem termo — tudo o que está guardado, por
   // tipo, do mais recente para o mais antigo (o "Ver tudo" da raiz).
-  function openSearch(type = 'all', { browse = false } = {}) {
-    setSearch({ query: '', type, ...NO_REFINE, browse })
+  function openSearch(type = 'all', { browse = false, book = null, back = null } = {}) {
+    setSearch({ query: '', type, ...NO_REFINE, book, browse })
     setRecents(getLibraryRecentSearches())
     searchScroll.current = 0
-    setView(prev => ({ name: 'busca', back: prev.name === 'busca' ? prev.back : prev }))
+    setView(prev => ({ name: 'busca', back: back ?? (prev.name === 'busca' ? prev.back : prev) }))
   }
-  // A lupa da tela Estudos (fora da aba) pede a busca já em "Estudos".
-  useEffect(() => { if (searchRequest) openSearch(searchRequest.type) }, [searchRequest]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Pedidos de fora da aba: a lupa da tela Estudos (a busca já em
+  // "Estudos") e o selo de um livro (as notas dele, ou a reflexão do
+  // último dia). Com `fromOutside`, o "voltar" devolve à tela de origem.
+  useEffect(() => {
+    if (!searchRequest) return
+    const back = searchRequest.fromOutside ? OUTSIDE_VIEW : null
+    if (searchRequest.itemKey) setView({ name: 'leitura', itemKey: searchRequest.itemKey, back })
+    else openSearch(searchRequest.type, { book: searchRequest.book ?? null, back })
+  }, [searchRequest]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // O "voltar" da busca e da página de leitura: a tela anterior da aba ou,
+  // se a pessoa veio de outra tela, ela (a aba fica na raiz).
+  function goBackFrom(back) {
+    if (back === OUTSIDE_VIEW && onLeaveToOrigin) { setView({ name: 'raiz' }); onLeaveToOrigin() }
+    else setView(back && back !== OUTSIDE_VIEW ? back : { name: 'raiz' })
+  }
 
   // O destino de cada tipo: a anotação longa, na tela da anotação guardada
   // (um rascunho, direto na página de escrever); a nota de
@@ -84,7 +104,7 @@ export default function BibliotecaScreen({
     else if (item.type === 'estudo') openStudy(item.id)
     else if (item.type === 'marcacao') onOpenBible(item.book, item.chapter, item.verses[0], item.note ? { noteId: item.id } : undefined)
     else if (item.type === 'nota' && item.id) onOpenVerseNote(item.id)
-    else if (item.type === 'nota') onOpenBible(item.book, item.chapter)
+    else if (item.type === 'nota') onOpenBible(item.book, item.chapter, undefined, { noteKey: item.noteKey })
     else setView(prev => ({ name: 'leitura', item, back: prev }))
   }
 
@@ -166,12 +186,12 @@ export default function BibliotecaScreen({
           search={search} onSearchChange={setSearch} scrollMemory={searchScroll}
           recents={recents} onClearRecents={() => setRecents(clearLibraryRecentSearches())}
           onRemember={entry => setRecents(rememberLibraryRecentSearch(entry, lang))}
-          onBack={() => setView(view.back ?? { name: 'raiz' })} onOpenItem={openItem}
+          onBack={() => goBackFrom(view.back)} onOpenItem={openItem}
         />
-      ) : view.name === 'leitura' ? (
+      ) : readingItem ? (
         <LeituraDoItemScreen
-          lang={lang} page={readingPage(view.item, { items: bib.items, readByDay: bib.readByDay, lang })}
-          onBack={() => setView(view.back ?? { name: 'raiz' })} onOpenPassage={openPassage}
+          lang={lang} page={readingPage(readingItem, { items: bib.items, readByDay: bib.readByDay, lang })}
+          onBack={() => goBackFrom(view.back)} onOpenPassage={openPassage}
         />
       ) : TypeScreen ? (
         <TypeScreen

@@ -11,6 +11,11 @@ const tx = (lang, key, vars) => tr(lang, `passosTx.${key}`, vars)
 
 const minutesOf = seconds => Math.round(Math.max(0, seconds ?? 0) / 60)
 
+// Os segundos do dia inteiro: Oração, Leitura, Estudo e Reflexão.
+export function daySeconds(seconds) {
+  return ['prayer', 'reading', 'study', 'reflection'].reduce((sum, k) => sum + Math.max(0, seconds?.[k] ?? 0), 0)
+}
+
 // "32 minutos / com Deus." — as duas linhas do topo. Qualquer tempo
 // registrado conta pelo menos 1 minuto; sem tempo registrado nenhum (os
 // passos foram marcados sem relógio), a tela não inventa um número.
@@ -42,8 +47,9 @@ export function studyDayDone(study) {
 // As linhas do cartão preto, uma por passo feito, e a barra do dia: `flex`
 // são os minutos reais do passo (no mínimo um fio, pra o passo sem tempo
 // registrado não sumir da barra) e `minutes` o texto à direita ("17 min";
-// vazio quando o passo não tem tempo registrado — o estudo, hoje).
-// seconds: { prayer, reading, reflection } de hoje.
+// vazio quando o passo não tem tempo registrado — a leitura na Bíblia
+// física, por exemplo).
+// seconds: { prayer, reading, study, reflection } de hoje.
 export function dayRows({ steps, seconds, reading = '', study = null, lang = 'pt' }) {
   return (steps ?? []).map(key => {
     const secs = seconds?.[key] ?? 0

@@ -9,6 +9,8 @@ import { bookInfo, blockById } from '../data/gamificationBlocks.js'
 import { dateKey, parseLocalDateKey } from '../utils/dateKey.js'
 import { formatInt, formatDuration, dayMonthLong } from './format.js'
 import { bookShort } from '../biblioteca/tiposMath.js'
+import { libraryItems } from '../biblioteca/bibliotecaMath.js'
+import { noteTextOf } from '../notes/noteKeys.js'
 import { bookNameFor } from '../utils/progress.js'
 import { blockLabel } from '../data/achievements.js'
 import { tr, trN } from '../i18n/tr.js'
@@ -54,6 +56,19 @@ export function firstHighlightOf(nome, highlights) {
 // Notas de leitura deste livro ("Livro:a-b" — ver notesStore.noteKeyFor).
 export function countBookNotes(nome, notes) {
   return Object.keys(notes ?? {}).filter(k => k.startsWith(`${nome}:`) && /:\d+-\d+$/.test(k)).length
+}
+
+// "Suas notas neste livro" (G10): as notas de leitura e as de versículo —
+// a mesma conta de Notas na Biblioteca, que é onde a linha abre.
+export function bookNotesInLibrary(nome, { notes, highlights } = {}) {
+  return libraryItems({ notes: notes ?? {}, highlights: highlights ?? [] }).filter(i => i.type === 'nota' && i.book === nome).length
+}
+
+// "Sua reflexão do último dia" (G10): a chave da nota. No fim de um livro a
+// reflexão é a do próprio livro ("Livro:reflection"); sem ela, a do dia em
+// que ele terminou. Null quando não há nenhuma.
+export function lastReflectionKey(nome, lastDayKey, notes) {
+  return [`${nome}:reflection`, lastDayKey ? `reflection:${lastDayKey}` : null].find(key => key && noteTextOf(notes?.[key]).trim()) ?? null
 }
 
 // Linha de G8: o que este livro representa.

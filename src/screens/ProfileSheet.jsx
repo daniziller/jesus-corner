@@ -17,7 +17,7 @@ import AppIcon from '../icons/AppIcon'
 import { getMyProfile, updateProfile } from '../profile/profileStore'
 import { termsUrl, privacyUrl } from '../utils/legalLinks'
 import { getManageSubscriptionUrl } from '../billing/subscriptionStore'
-import { exportMyData, deleteMyAccount } from '../privacy/privacyStore'
+import { deleteMyAccount } from '../privacy/privacyStore'
 import { setConsent, PURPOSES } from '../privacy/consent'
 import { isUnderMinAge } from '../privacy/minAge'
 import { PrivacyChoices } from './ProfileScreen'
@@ -25,6 +25,10 @@ import { canManageSubscription, subscriptionSub } from './profileSubscription'
 import { calculateAge, ageToApproxBirthdate } from '../utils/age'
 import { getShowApplicationCard, setShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
 import { PROFILE_GROUPS } from './profileMenu'
+import { useDataExport } from '../privacy/useDataExport'
+import { profileReadingOrder } from './profileReadingOrderMath'
+import { bibleVersionName, useAppVersionLabel, useHasPassword, ExportStatus } from './perfilComum'
+import TrocarSenhaSheet from '../components/TrocarSenhaSheet'
 import ReiniciarLeituraSheet from '../components/biblia/ReiniciarLeituraSheet'
 import { useBackHandler } from '../navigation/systemBack'
 import TrilhaPerfil from '../components/gamificacao/TrilhaPerfil'
@@ -68,7 +72,11 @@ export default function ProfileSheet({
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
 
-  const [exportState, setExportState] = useState('idle')
+  const { exportState, handleExport, saveExport } = useDataExport()
+  const hasPassword = useHasPassword()
+  const [passwordOpen, setPasswordOpen] = useState(false)
+  const versionLabel = useAppVersionLabel(session.lang)
+  const readingOrderNow = profileReadingOrder({ hasPremium: session.hasPremium, groupReading: session.groupReading, orderMode: session.bibleOrderMode, readingOrder: session.readingOrder })
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   const lang = session.lang
@@ -214,17 +222,6 @@ export default function ProfileSheet({
   }
 
 
-  async function handleExport() {
-    setExportState('loading')
-    try {
-      await exportMyData()
-      setExportState('idle')
-    } catch (err) {
-      console.error('Falha ao exportar dados', err)
-      setExportState('error')
-    }
-  }
-
   // Qualquer navegação pra outra tela fecha a folha antes — não faz
   // sentido a folha continuar "aberta" por cima de uma tela diferente.
   function go(tab) {
@@ -281,7 +278,7 @@ export default function ProfileSheet({
                   {isCampaignViewer && <Row icon="TrendingUp" label={L('campaignsPanelLabel')} sub={L('campaignsPanelSub')} onPress={() => go('admin')} last />}
                 </div>
               )}
-              <p style={s.versionText}>{L('versionLabel')}</p>
+              <p style={s.versionText}>{versionLabel}</p>
             </>
           )}
 
@@ -306,26 +303,27 @@ export default function ProfileSheet({
           {page === 'reading' && (
             <>
               <div style={s.card}>
-                <Row icon="ArrowUp" label={L('readingOrderLabel')} sub={L(session.readingOrder === 'nt_first' ? 'readingOrderSubNt' : 'readingOrderSubOt')} onPress={() => setReadingOrderPickerOpen(v => !v)} last={readingOrderPickerOpen} />
-                {readingOrderPickerOpen && (
+                <Row icon="ArrowUp" label={L('readingOrderLabel')} sub={t(readingOrderNow.labelKey, undefined, lang)} onPress={() => readingOrderNow.picker ? setReadingOrderPickerOpen(v => !v) : go('readingOrganize')} last={readingOrderNow.picker && readingOrderPickerOpen} />
+                {readingOrderNow.picker && readingOrderPickerOpen && (
                   <div style={s.expandPanel}>
                     <button onClick={() => { onChangeReadingOrder?.('ot_first'); setReadingOrderPickerOpen(false) }} style={{ ...s.chip, width: '100%', marginBottom: 6, ...(session.readingOrder !== 'nt_first' ? s.chipActive : {}) }}>{L('readingOrderOtFirstBtn')}</button>
                     <button onClick={() => { onChangeReadingOrder?.('nt_first'); setReadingOrderPickerOpen(false) }} style={{ ...s.chip, width: '100%', ...(session.readingOrder === 'nt_first' ? s.chipActive : {}) }}>{L('readingOrderNtFirstBtn')}</button>
+                    {session.hasPremium && <button onClick={() => go('readingOrganize')} style={{ ...s.chip, width: '100%', marginTop: 6 }}>{L('readingOrderMoreBtn')}</button>}
                   </div>
                 )}
-                <Row icon="BookOpen" label={L('bibleVersionLabel')} sub={L('bibleVersionSub')} onPress={() => go('language')} />
+                <Row icon="BookOpen" label={L('bibleVersionLabel')} sub={bibleVersionName(lang)} onPress={() => go('language')} />
                 {session.hasPremium && <Row icon="StickyNote" label={t('nav.notes', undefined, lang)} sub={L('notesLinkSub')} onPress={() => go('notes')} />}
                 {session.hasPremium && <Row icon="GraduationCap" label={t('nav.studies', undefined, lang)} sub={L('studiesLinkSub')} onPress={() => go('addStudy')} />}
                 <Row icon="Sparkles" label={L('applicationPhrasesLabel')} sub={L('applicationPhrasesSub')} onPress={() => go('applicationPhrases')} />
                 <Row
                   icon="Pin" label={L('applicationCardLabel')} sub={L('applicationCardSub')}
-                  right={<Switch value={showApplicationCard} onChange={() => { const next = !showApplicationCard; setShowApplicationCardState(next); setShowApplicationCard(next) }} />}
+                  right={<Switch label={L('applicationCardLabel')} value={showApplicationCard} onChange={() => { const next = !showApplicationCard; setShowApplicationCardState(next); setShowApplicationCard(next) }} />}
                   last
                 />
               </div>
               {/* Ação que apaga progresso: separada das escolhas comuns. */}
               <div style={s.card}>
-                <Row icon="RefreshCw" label={L('resetReadingLabel')} sub={L('resetReadingSub', { block: session.firstBlockName })} onPress={() => setRestartOpen(true)} last />
+                <Row icon="RefreshCw" label={L('resetReadingLabel')} sub={L('resetReadingSub')} onPress={() => setRestartOpen(true)} last />
               </div>
             </>
           )}
@@ -335,7 +333,7 @@ export default function ProfileSheet({
               <Row
                 icon="Bell" label={L('remindersLabel')} sub={`${reminderHourLabel()} · ${reminderDaysLabel()}`}
                 onPress={() => setRemindersConfigOpen(v => !v)}
-                right={<Switch value={notifications} onChange={handleToggleReminders} disabled={remindersBusy} />}
+                right={<Switch label={L('remindersLabel')} value={notifications} onChange={handleToggleReminders} disabled={remindersBusy} />}
                 last={remindersConfigOpen}
               />
               {remindersConfigOpen && (
@@ -390,7 +388,7 @@ export default function ProfileSheet({
                         <p style={s.toggleLabel}>{L('publicProfileLabel')}</p>
                         <p style={s.toggleSub}>{L('publicProfileSub')}</p>
                       </div>
-                      <Switch value={editIsPublic} onChange={() => setEditIsPublic(v => !v)} />
+                      <Switch label={L('publicProfileLabel')} value={editIsPublic} onChange={() => setEditIsPublic(v => !v)} />
                     </div>
                     {saveError && <p style={s.errorText}>{saveError}</p>}
                     <div style={{ display: 'flex', gap: 8 }}>
@@ -399,6 +397,7 @@ export default function ProfileSheet({
                     </div>
                   </div>
                 )}
+                {hasPassword && <Row icon="Lock" label={t('changePassword.rowLabel', undefined, lang)} sub={t('changePassword.rowSub', undefined, lang)} onPress={() => setPasswordOpen(true)} />}
                 {/* Privacidade (escrita assistida, resumo por e-mail,
                     novidades): os textos do app e do e-mail de descadastro
                     mandam a pessoa a "Perfil → Conta e privacidade". */}
@@ -408,8 +407,7 @@ export default function ProfileSheet({
                 <Row icon="Ban" label={L('blockedPeopleLabel')} sub={L('blockedPeopleSub')} onPress={() => go('blockedPeople')} />
                 <Row icon="Download" label={L('exportDataLabel')} sub={L('exportDataSub')} onPress={handleExport} last />
               </div>
-              {exportState === 'loading' && <p style={s.hintText}>{L('exportDataLoading')}</p>}
-              {exportState === 'error' && <p style={s.errorText}>{L('exportDataError')}</p>}
+              <ExportStatus state={exportState} onSave={saveExport} lang={lang} />
               <div style={s.card}>
                 <Row icon="Trash2" iconColor="var(--bento-accent)" label={L('deleteAccountLabel')} sub={L('deleteAccountSub')} onPress={() => setDeleteOpen(true)} last />
               </div>
@@ -435,7 +433,7 @@ export default function ProfileSheet({
                 {'   ·   '}
                 <span style={s.legalLink} onClick={() => window.open(termsUrl(authUser.language ?? 'pt'), '_blank', 'noopener,noreferrer')}>{L('termsLabel')}</span>
               </p>
-              <p style={s.versionText}>{L('versionLabel')}</p>
+              <p style={s.versionText}>{versionLabel}</p>
             </>
           )}
         </div>
@@ -464,6 +462,7 @@ export default function ProfileSheet({
       />
     )}
     {/* Fora do véu do Perfil: um toque no véu desta folha fecha só ela. */}
+    {passwordOpen && <TrocarSenhaSheet lang={lang} onClose={() => setPasswordOpen(false)} />}
     {restartOpen && (
       <ReiniciarLeituraSheet
         lang={lang}
@@ -495,10 +494,10 @@ function Row({ icon, iconColor, label, sub, onPress, right, last }) {
   )
 }
 
-function Switch({ value, onChange, disabled }) {
+function Switch({ value, onChange, disabled, label }) {
   return (
     <button
-      role="switch" aria-checked={value} disabled={disabled}
+      role="switch" aria-checked={value} aria-label={label} disabled={disabled}
       onClick={e => { e.stopPropagation(); onChange() }}
       style={{ ...s.switch, background: value ? 'var(--bento-ink)' : 'var(--bento-toggle-off)', justifyContent: value ? 'flex-end' : 'flex-start', opacity: disabled ? 0.5 : 1 }}
     >

@@ -20,8 +20,8 @@ const FRIEND_TONES = ['var(--bento-accent)', 'var(--bento-sand)', 'var(--bento-m
 
 export default function ComunidadeRaiz({
   session, authUser, avatarUrl, onAvatarChange, photoApi,
-  loaded, groups, memberCounts, goalLabels = {}, messagesSummary, messages, planInvites, groupInvites, friendRequests, friends,
-  onOpenMessages, onOpenProfile, onOpenGroup, onOpenFriends, onCreateGroup, onJoinWithCode, onAnswer,
+  loaded, groups, memberCounts, goalLabels = {}, messagesSummary, messages, planInvites, groupInvites, friendRequests, moderation, friends,
+  onOpenModeration, onOpenMessages, onOpenProfile, onOpenGroup, onOpenFriends, onCreateGroup, onJoinWithCode, onAnswer,
 }) {
   const { lang } = session
   const wide = useIsWide()
@@ -30,7 +30,7 @@ export default function ComunidadeRaiz({
   const [showAll, setShowAll] = useState(false)
 
   const news = newsCard(messagesSummary, messages)
-  const waiting = waitingItems({ planInvites, groupInvites, friendRequests })
+  const waiting = waitingItems({ planInvites, groupInvites, friendRequests, moderation })
   const list = groupRows(groups, messagesSummary, showAll)
   const row = friendTiles(friends)
   const empty = loaded && groups.length === 0
@@ -92,7 +92,7 @@ export default function ComunidadeRaiz({
           </section>
         )}
 
-        {loaded && waiting.length > 0 && <Waiting lang={lang} items={waiting} onAnswer={onAnswer} />}
+        {loaded && waiting.length > 0 && <Waiting lang={lang} items={waiting} onAnswer={onAnswer} onOpen={onOpenModeration} />}
 
         {empty && (
           <>
@@ -184,7 +184,7 @@ function Skeleton() {
 
 // Convites e pedidos que esperam resposta. Cada linha some ao responder;
 // se a resposta não for gravada, a linha fica e a tela avisa.
-function Waiting({ lang, items, onAnswer }) {
+function Waiting({ lang, items, onAnswer, onOpen }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const [busy, setBusy] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -207,6 +207,18 @@ function Waiting({ lang, items, onAnswer }) {
       <p style={s.waitingLabel}>{L('waitingLabel', { n: items.length })}</p>
       {items.map((item, i) => {
         const title = lang === 'en' && item.titleEn ? item.titleEn : item.title
+        if (item.open) {
+          return (
+            <button key={item.id} type="button" style={{ ...s.waitingRow, ...s.waitingOpen, ...(i === items.length - 1 ? s.rowLast : null) }} data-espera={item.kind} onClick={() => onOpen?.(item)}>
+              <span aria-hidden="true" style={{ ...s.waitingAvatar, borderRadius: 13 }}>{avatarInitialsOf(item.title)}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ ...s.waitingTitle, display: 'block' }}>{title}</span>
+                <span style={{ ...s.waitingSub, display: 'block' }}>{t(item.sub.key, item.sub.vars, lang)}</span>
+              </span>
+              <AppIcon name="ChevronRight" size={16} strokeWidth={2.4} color="var(--bento-sand-ink-strong)" />
+            </button>
+          )
+        }
         return (
           <div key={item.id} style={{ ...s.waitingRow, ...(i === items.length - 1 ? s.rowLast : null) }} data-espera={item.kind}>
             <span aria-hidden="true" style={{ ...s.waitingAvatar, borderRadius: item.kind === 'friend' ? 99 : 13 }}>
@@ -329,6 +341,7 @@ const s = {
   waiting: { borderRadius: 24, background: 'var(--bento-sand)', padding: '16px 18px 8px' },
   waitingLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--bento-sand-ink)', margin: '0 0 6px' },
   waitingRow: { display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--bento-sand-line)' },
+  waitingOpen: { width: '100%', borderTop: 'none', borderLeft: 'none', borderRight: 'none', background: 'none', textAlign: 'left', cursor: 'pointer' },
   waitingAvatar: { width: 38, height: 38, flexShrink: 0, overflow: 'hidden', background: 'var(--bento-sand-icon)', color: 'var(--bento-sand)', fontFamily: FONT, fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' },
   waitingTitle: { fontFamily: FONT, fontSize: 14, fontWeight: 800, color: 'var(--bento-sand-ink-strong)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   waitingSub: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.3, color: 'var(--bento-sand-ink)', margin: '2px 0 0' },

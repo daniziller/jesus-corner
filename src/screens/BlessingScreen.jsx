@@ -15,13 +15,14 @@ function cap(s) { return s[0].toUpperCase() + s.slice(1) }
 // entrada; goToReadingBtn é o fallback se algo inesperado chegar aqui.
 const GO_TO_BTN_KEY = { reading: 'goToReadingBtn', study: 'goToStudyBtn', reflection: 'goToReflectionBtn' }
 
-export default function BlessingScreen({ session, stepMinutes, onContinueSession, onNavigate, onFinishDay, onBackToPlan, onOpenActiveStudy }) {
+export default function BlessingScreen({ session, stepMinutes, prayerSeconds = 0, onContinueSession, onNavigate, onFinishDay, onBackToPlan, onOpenActiveStudy }) {
   const { lang, userName, todaySession, hasNoPlan } = session
   const L = (k, vars) => t(`blessing.${k}`, vars, lang)
   // No laptop, o fundo escuro vira um cartão no meio da tela (a tela inteira
   // escura é do celular; numa janela larga ela ficava um bloco solto).
   const desktop = useIsDesktop()
-  const totalMinutes = stepMinutes?.prayer ?? session.plan.prayerMinutes
+  // O tempo que a oração durou (o mesmo do Dia concluído), não o planejado.
+  const prayedMinutes = prayerSeconds >= 1 ? Math.max(1, Math.round(prayerSeconds / 60)) : null
 
   const todaysSteps = session.todaysSteps ?? []
   // Próximo passo ainda NÃO feito hoje (varredura 2026-10-25) — antes era
@@ -68,7 +69,7 @@ export default function BlessingScreen({ session, stepMinutes, onContinueSession
   const content = (
     <>
       <div style={styles.top}>
-        <p style={styles.doneTag}>{L('doneTag', { n: totalMinutes })}</p>
+        <p style={styles.doneTag}>{prayedMinutes ? L('doneTag', { n: prayedMinutes }) : L('doneTagNoTime')}</p>
       </div>
 
       <div style={styles.middle}>

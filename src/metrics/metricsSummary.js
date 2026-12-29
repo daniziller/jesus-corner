@@ -4,7 +4,7 @@
 // daqui pra poder testar com `node` puro — ver
 // scripts/test-metrics-summary.mjs.
 import { mondayOf } from '../routine/routineStreak.js'
-import { parseLocalDateKey } from '../utils/dateKey.js'
+import { planReadOf } from '../plan/dayReadingMath.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -66,29 +66,31 @@ export function hourRangeLabel(hour) {
   return `${hour}h–${(hour + 1) % 24}h`
 }
 
-// Capítulos com traço em chapters_read (qualquer origem — 'sessao' ou
-// 'manual', ver chapterReadLog.js) dentro do período, contados por
-// created_at. Limitação real, disclosed: só conta o que foi marcado DEPOIS
-// da mudança que fez sessões normais gravarem aqui também (Bloco 7) — quem
-// já lia antes disso vê "30 dias"/"este ano" mais baixos que o real pros
-// primeiros dias após o lançamento. "Desde o começo" nunca usa esta função
-// (usa countChaptersRead de readingProjection.js, sobre completed_keys,
-// sempre correto) — ver MetricsScreen.jsx.
-export function chaptersReadInPeriod(chapterReadRows, sinceDate, untilDate = null) {
-  if (!sinceDate && !untilDate) return chapterReadRows.length
-  // parseLocalDateKey, não `new Date(sinceDate)` direto — sinceDate/
-  // untilDate são "YYYY-MM-DD", e o construtor puro lê isso como meia-noite
-  // UTC: pra quem está em UTC-3 (o público do app é todo BR) isso equivale
-  // a ~21h do dia ANTERIOR, deslocando os dois limites do período em ~3h
-  // (bug real, achado na varredura de 2026-09-19).
-  const cutoff = sinceDate ? parseLocalDateKey(sinceDate) : null
-  // +1 dia pro teto incluir o dia INTEIRO de `untilDate` (created_at tem
-  // hora; um "até 10/09" tem que pegar qualquer horário de 10/09, não só
-  // 00h00).
-  const ceiling = untilDate ? new Date(parseLocalDateKey(untilDate).getTime() + DAY_MS) : null
-  return chapterReadRows.filter(r =>
-    r.created_at && (!cutoff || new Date(r.created_at) >= cutoff) && (!ceiling || new Date(r.created_at) < ceiling)
-  ).length
+// Os capítulos que a pessoa LEU de fato no período, sem repetir: os que o
+// plano registrou em cada dia (daily_routine[dia].planRead — é o único
+// lugar onde uma releitura fica com a data) mais os do registro de leitura
+// (chapters_read) que não vieram da marcação em lote. "Já li Gênesis
+// inteiro" (origem 'manual') é informar o que foi lido antes: não é leitura
+// deste período, e somava 50 capítulos numa semana parada. Quem lia antes
+// do registro existir vê os primeiros meses mais baixos que o real.
+// "Desde o começo" nunca usa esta função (usa countChaptersRead, sobre os
+// capítulos marcados) — ver MetricsScreen.jsx.
+//
+// Sem limite nenhum, vale tudo o que tem data. `dayOf` diz o dia de um
+// instante: no aparelho, o fuso dele; no servidor, o do Brasil.
+export function chaptersReadBetween({ chapterReadRows = [], dailyRoutine = {}, sinceDate = null, untilDate = null, dayOf = iso => isoDate(new Date(iso)) }) {
+  const within = day => !!day && (!sinceDate || day >= sinceDate) && (!untilDate || day <= untilDate)
+  const found = new Map()
+  const add = (book, capitulo) => { const key = `${book}:${capitulo}`; if (!found.has(key)) found.set(key, { book, capitulo }) }
+  for (const day of Object.keys(dailyRoutine ?? {}).sort()) {
+    if (!within(day)) continue
+    for (const key of planReadOf(dailyRoutine[day])) { const i = key.lastIndexOf(':'); add(key.slice(0, i), Number(key.slice(i + 1))) }
+  }
+  for (const row of chapterReadRows ?? []) {
+    if (row?.origem === 'manual' || !row?.created_at || !within(dayOf(row.created_at))) continue
+    add(row.livro, Number(row.capitulo))
+  }
+  return [...found.values()]
 }
 
 // Dias com o passo de reflexão concluído no período, a partir do mapa

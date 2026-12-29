@@ -32,7 +32,10 @@ export function countDaysWithSomething(stepDays, routineModules) {
 // feitos em marrom e o total de minutos — sem vermelho, sem "perdido".
 // `todayMinutes`: os minutos de HOJE, quando diferem dos de um dia comum (a
 // leitura de hoje é o trecho de hoje de verdade — readingTimes.js).
-export function computeWeekRows({ stepDays, routineModules, minutes, todayMinutes = null, dailyRoutine, today = new Date(), lang = 'pt' }) {
+// `nextReading`: os minutos da próxima leitura de verdade (o cartão "Amanhã"
+// do Meu Plano); vale no primeiro dia de leitura depois de hoje, e os
+// seguintes ficam com a média.
+export function computeWeekRows({ stepDays, routineModules, minutes, todayMinutes = null, nextReading = null, dailyRoutine, today = new Date(), lang = 'pt' }) {
   const enabled = new Set(routineModules ?? [])
   const active = STEP_KEYS.filter(k => enabled.has(k))
   const monday = mondayOf(today)
@@ -40,6 +43,7 @@ export function computeWeekRows({ stepDays, routineModules, minutes, todayMinute
   const satisfied = {}
   for (const k of active) satisfied[k] = stepDays ? stepSatisfiedDays(stepDays[k], dailyRoutine, k, monday, today).satisfied : new Array(7).fill(false)
   const rows = []
+  let nextUsed = false
   for (let i = 0; i < 7; i++) {
     const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)
     const key = dateKey(d)
@@ -60,24 +64,29 @@ export function computeWeekRows({ stepDays, routineModules, minutes, todayMinute
     else if (fulfilled) state = 'done'
     else if (isToday) state = 'today'
     else if (key < todayKey) state = 'past'
+    let dayMinutes = isToday && todayMinutes ? todayMinutes : minutes
+    if (!nextUsed && key > todayKey && nextReading > 0 && scheduled.includes('reading')) {
+      dayMinutes = { ...minutes, reading: nextReading }
+      nextUsed = true
+    }
     rows.push({
       idx: i, key, dayNumber: d.getDate(), abbr: (WEEKDAY_ABBR3[lang] ?? WEEKDAY_ABBR3.pt)[i].toUpperCase(), isToday, state, chips,
-      minutes: scheduled.reduce((s, k) => s + ((isToday && todayMinutes ? todayMinutes[k] : minutes[k]) ?? 0), 0), fulfilled,
+      minutes: scheduled.reduce((s, k) => s + (dayMinutes[k] ?? 0), 0), fulfilled,
     })
   }
   return rows
 }
 
-// "Nesse ritmo: um capítulo por dia de leitura, 3 dias por semana"
-export function paceSentence(chaptersPerDay, useLearnedPace, readingDays, lang = 'pt') {
+// "Nesse ritmo: cerca de 3,5 capítulos por dia de leitura, 7 dias por semana"
+export function paceSentence(chaptersPerDay, readingDays, lang = 'pt') {
   const days = txN(lang, 'daysPerWeek', readingDays)
-  if (!useLearnedPace || !chaptersPerDay) return tx(lang, 'paceOne', { days })
+  if (!chaptersPerDay) return ''
   const n = Math.round(chaptersPerDay * 10) / 10
   const label = n.toLocaleString(localeOf(lang), { maximumFractionDigits: 1 })
   return tx(lang, n === 1 ? 'paceAboutOne' : 'paceAboutMany', { n: label, days })
 }
 
-// "Gênesis 41 de 50" e "Pentateuco · 40 de 1.189 capítulos lidos"
+// "Gênesis 41 de 50" e "Lei · 40 de 1.189 capítulos lidos"
 export function readingHeadline(book, nextChapter, bookChapters, lang = 'pt') {
   return `${book} ${tx(lang, 'passageOf', { passage: nextChapter, n: bookChapters })}`
 }

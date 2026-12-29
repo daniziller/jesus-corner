@@ -11,6 +11,7 @@ import { authErrorMessage } from '../auth/authErrors'
 import { savePendingConsents } from '../privacy/consent'
 import ConsentChoices, { EMPTY_CHOICES, requiredChecked, consentRecords } from '../privacy/ConsentChoices'
 import { pendingCampaignCode } from '../analytics/campaignCode'
+import { isNativeApp } from '../lib/apiUrl'
 import { t } from '../i18n'
 import { getAppLanguage } from '../i18n/appLanguageStore'
 import { AccountShell, AccountField, AccountPasswordField, AccountPrimaryButton, AccountError, FONT, ui } from './accountUi'
@@ -108,6 +109,9 @@ export default function LoginScreen({ onAuthenticated, onBack, onGoSignup, onGoF
           <AccountField label={L('emailLabel')} type="email" value={email} onChange={setEmail} height={52} marginBottom={16} autoComplete="email" inputMode="email" />
           <AccountPasswordField label={L('passwordLabel')} value={password} onChange={setPassword} height={52} autoComplete="current-password" />
           <button type="button" style={styles.forgotLink} onClick={onGoForgot}>{L('forgotLink')}</button>
+          {/* No app de iPhone não há os botões do Google e da Apple: quem
+              criou a conta por eles no site não sabia como entrar. */}
+          {isNativeApp() && <p style={styles.providerHint}>{L('providerAccountHint')}</p>}
           <AccountError text={error} />
         </div>
         <AccountPrimaryButton type="submit" label={loading ? t('auth.loading', undefined, lang) : L('loginBtn')} disabled={loading} style={{ margin: '0 0 22px' }} />
@@ -158,6 +162,7 @@ const styles = {
   subtitle: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--bento-t3)', margin: '0 0 24px' },
   card: { borderRadius: 24, background: 'var(--bento-card)', padding: 20, margin: '0 0 12px' },
   forgotLink: { display: 'block', border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, lineHeight: 1, color: 'var(--bento-accent)', margin: '16px 0 0', textAlign: 'left' },
+  providerHint: { fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.45, color: 'var(--bento-t3)', margin: '12px 0 0' },
   dividerRow: { display: 'flex', alignItems: 'center', gap: 14, margin: '0 0 16px' },
   dividerLine: { flex: 1, height: 1, background: 'var(--bento-divider)' },
   dividerText: { fontFamily: FONT, fontSize: 11.5, fontWeight: 600, lineHeight: 1, color: 'var(--bento-t4)' },

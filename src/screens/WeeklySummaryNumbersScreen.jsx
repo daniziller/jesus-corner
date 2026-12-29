@@ -8,10 +8,16 @@ import { useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import WeekPickerSheet from '../components/WeekPickerSheet'
-import { weekRangeLabel, chaptersRangeLabel } from '../recap/weeklySummaryMath'
+import { weekRangeLabel, chaptersRangeLabel, weekGoalView } from '../recap/weeklySummaryMath'
 import { WEEKDAY_ABBR3, WEEKDAY_FULL } from '../routine/weeklyDaysMath'
 
 const FONT = 'var(--font-bento)'
+
+// "sábado" · "sábado e domingo" · "terça, sábado e domingo".
+function listSentence(items, lang) {
+  if (items.length < 2) return items[0] ?? ''
+  return `${items.slice(0, -1).join(', ')} ${lang === 'en' ? 'and' : 'e'} ${items[items.length - 1]}`
+}
 
 function fmtMin(seconds) {
   return Math.round(seconds / 60)
@@ -44,20 +50,19 @@ export default function WeeklySummaryNumbersScreen({ session, weeklyDays, summar
 
   const abbr3 = WEEKDAY_ABBR3[lang] ?? WEEKDAY_ABBR3.pt
   const full = WEEKDAY_FULL[lang] ?? WEEKDAY_FULL.pt
-  const markedDays = current.daysMet
-    .map((done, i) => ({ done, index: i }))
-    .filter((_, i) => weeklyDays?.[i])
-
-  // O número grande conta só os dias MARCADOS cumpridos — os mesmos das
-  // casinhas e da nota embaixo (daysMetCount conta os 7 dias e chegava a
-  // mostrar "5 de 5" com duas casinhas vazias, ou "7 de 5").
-  const metMarked = markedDays.filter(d => d.done).length
-  const missingMarked = markedDays.filter(d => !d.done)
+  // A meta conta QUANTOS dias, dentro ou fora dos marcados (weekGoalView):
+  // as casinhas são os dias marcados daquela semana, e a leitura fora deles
+  // ganha uma frase própria.
+  const week = weekGoalView(current, weeklyDays)
   let statusLine
-  if (missingMarked.length === 0) statusLine = L('goalMetLine')
-  else if (missingMarked.length === 1) statusLine = L('goalMissedOneLine', { day: full[missingMarked[0].index] })
-  else statusLine = L('goalMissedManyLine', { n: missingMarked.length })
-  const streakLine = current.weeksMetStreak.of > 0
+  if (week.goalMet) statusLine = L('goalMetLine')
+  else if (week.missing === 1) statusLine = week.missedDay == null ? L('goalMissedOneDayLine') : L('goalMissedOneLine', { day: full[week.missedDay] })
+  else statusLine = L('goalMissedManyLine', { n: week.missing })
+  const extraLine = week.extra.length > 0 && week.extra.length < 7 && week.marked.length > 0
+    ? L('goalExtraLine', { days: listSentence(week.extra.map(i => full[i]), lang) })
+    : ''
+  // Na primeira semana, "1 das últimas 1 semanas" não diz nada.
+  const streakLine = current.weeksMetStreak?.of > 1
     ? L('streakLine', { met: current.weeksMetStreak.met, of: current.weeksMetStreak.of })
     : ''
 
@@ -89,14 +94,14 @@ export default function WeeklySummaryNumbersScreen({ session, weeklyDays, summar
         <div style={s.darkCard}>
           <div style={s.darkHeadRow}>
             <p style={s.darkLabel}>{L('goalLabel')}</p>
-            <span style={s.markedTag}>{L('daysMarkedTag', { n: markedDays.length })}</span>
+            <span style={s.markedTag}>{L('daysMarkedTag', { n: week.marked.length })}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, margin: '0 0 16px' }}>
-            <p style={s.bigNumber}>{L('metOfTotal', { met: metMarked, total: markedDays.length })}</p>
+            <p style={s.bigNumber}>{L('metOfTotal', { met: week.count, total: week.goal })}</p>
             <p style={s.bigNumberSub}>{L('daysMetSuffix')}</p>
           </div>
           <div style={{ display: 'flex', gap: 8, margin: '0 0 14px' }}>
-            {markedDays.map(({ done, index }) => (
+            {week.marked.map(({ done, index }) => (
               <div key={index} style={{ ...s.dayCell, background: done ? 'var(--bento-accent)' : 'rgba(255,255,255,.08)' }}>
                 {done
                   ? <AppIcon name="Check" size={13} strokeWidth={3} color="var(--bento-ink)" />
@@ -105,7 +110,7 @@ export default function WeeklySummaryNumbersScreen({ session, weeklyDays, summar
               </div>
             ))}
           </div>
-          <p style={s.darkFootnote}>{statusLine} {streakLine}</p>
+          <p style={s.darkFootnote}>{[statusLine, extraLine, streakLine].filter(Boolean).join(' ')}</p>
         </div>
 
         <div style={{ display: 'flex', gap: 8 }}>

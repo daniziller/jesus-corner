@@ -146,7 +146,7 @@ const s = {
   tileCap: { fontFamily: FONT, fontSize: 11, fontWeight: 700, color: '#9C948B', margin: '2px 0 0' },
   sectionHead: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, padding: '18px 20px 0' },
   sectionLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: '#9C948B', margin: 0 },
-  mapLink: { border: 'none', background: 'none', padding: '6px 0', cursor: 'pointer', fontFamily: FONT, fontSize: 12, fontWeight: 700, color: '#cfc7be', whiteSpace: 'nowrap' },
+  mapLink: { border: 'none', background: 'none', padding: '14px 10px', margin: '-8px -10px', cursor: 'pointer', fontFamily: FONT, fontSize: 12, fontWeight: 700, color: '#cfc7be', whiteSpace: 'nowrap' },
   verses: { display: 'flex', flexDirection: 'column', gap: 10, padding: '10px 20px 4px' },
   verse: { position: 'relative', borderRadius: 20, background: 'rgba(255,255,255,.06)', padding: '16px 16px 14px 40px' },
   verseMark: { position: 'absolute', left: 14, top: 8, fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1, color: 'var(--bento-accent)' },

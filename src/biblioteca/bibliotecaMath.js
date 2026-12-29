@@ -9,6 +9,7 @@
 // A oração nunca entra — pickLibraryData só deixa passar as colunas
 // daqui, então nem chega às contas.
 import { parseNoteKey, noteTextOf, noteUpdatedAtOf } from '../notes/noteKeys.js'
+import { previousAnswersOf } from '../studies/meusEstudosMath.js'
 import { sermonOwnWordsText } from '../notes/sermonText.js'
 import { dateKey } from '../utils/dateKey.js'
 import { formatVerseRanges } from '../utils/verseRanges.js'
@@ -274,6 +275,11 @@ export function reflectionFirstAnswer(text) {
   return oneLine(answer)
 }
 
+// A reflexão guardada como perguntas e respostas: a do dia e a do fim de
+// livro (RecapDoLivro.jsx usa o mesmo combineQaText). Cartões e busca
+// mostram a resposta da pessoa, nunca a pergunta do app.
+export const reflectionHasQuestions = item => item?.kind === 'dia' || item?.kind === 'livro'
+
 const firstWords = (text, max = 6) => oneLine(text).split(' ').slice(0, max).join(' ')
 
 // O título de um item nas listas que misturam tipos ("Recentes", L1 §2.6):
@@ -292,7 +298,7 @@ export function itemTitle(item, { readByDay = {}, lang = 'pt' } = {}) {
 // trecho (`verseTexts[key]`, carregado à parte — a marcação não guarda o
 // texto do versículo).
 export function itemLine(item, { verseTexts = {} } = {}) {
-  if (item.type === 'reflexao') return item.kind === 'dia' ? reflectionFirstAnswer(item.text) : oneLine(item.text)
+  if (item.type === 'reflexao') return reflectionHasQuestions(item) ? reflectionFirstAnswer(item.text) : oneLine(item.text)
   if (item.type === 'pregacao') return oneLine(item.text)
   if (item.type === 'nota') return oneLine(item.text)
   if (item.type === 'marcacao') return oneLine(item.note) || (verseTexts[item.key] ? `"${oneLine(verseTexts[item.key])}"` : '')
@@ -346,8 +352,8 @@ export function studiesSummary({ catalog = [], ai = [], inductive = [], complete
   return { count, active: current }
 }
 
-// Os estudos da pessoa como itens, para a busca: o nome e em que dia
-// está ("dia 2 de 6"; concluído, o total).
+// Os estudos da pessoa como itens, para a busca: o nome, o que ela
+// respondeu em cada dia (também de outras vezes) e em que dia está ("dia 2 de 6"; concluído, o total).
 export function studyItems({ ai = [], inductive = [], completed = [] } = {}) {
   const done = new Set(completed)
   return [...ai, ...inductive].filter(s => s?.id).map(study => {
@@ -357,6 +363,7 @@ export function studyItems({ ai = [], inductive = [], completed = [] } = {}) {
     return {
       key: `estudo:${study.id}`, type: 'estudo', id: study.id, title: String(study.title ?? study.titleEn ?? '').trim(), titleEn: study.titleEn ? String(study.titleEn).trim() : null,
       at: study.createdAt ?? null, day: Math.min(doneCount + 1, Math.max(total, 1)), total, finished: total > 0 && doneCount >= total,
+      answers: sessions.flatMap(d => [d.answer, ...previousAnswersOf(d).map(p => p.answer)]).filter(Boolean).join('\n\n'),
       books: [...new Set([study.book, ...sessions.map(s => s.book)].filter(Boolean))],
     }
   })

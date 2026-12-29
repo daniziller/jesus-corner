@@ -23,8 +23,9 @@ import { fetchBookText, groupIntoParagraphs } from '../bible-text/bibleTextStore
 import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
 import { verseLabel } from '../bible-text/versionChoice'
 import { generateStudyDayContent, updateStudyDay, saveStudyDayDraft, completeStudyDay } from '../studies/studyDayStore'
-import { saveHighlight } from '../highlights/highlightsStore'
-import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS } from '../data/highlightColors'
+import { getHighlights, markVerse } from '../highlights/highlightsStore'
+import { highlightOfVerse } from '../highlights/highlightsMath'
+import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS, highlightColorBg } from '../data/highlightColors'
 import { renderVerseShareImage, shareVerseImage } from '../home/verseShareImage'
 import { dateKey } from '../utils/dateKey'
 import { studyBookName } from '../studies/studyBookName'
@@ -51,7 +52,7 @@ function getSpeechRecognition() {
   return typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null
 }
 
-export default function StudyDayScreen({ session, authUser, study, day, dayIndex, totalDays, onBack, onOpenBiblePassage, onStudyUpdated, onCompleted, onSavedForLater }) {
+export default function StudyDayScreen({ session, authUser, study, day, dayIndex, totalDays, onBack, onOpenBiblePassage, onStudyUpdated, onStudyTime, onCompleted, onSavedForLater }) {
   const { lang } = session
   const L = (k, vars) => t(`studyDay.${k}`, vars, lang)
 
@@ -65,7 +66,12 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   const [confirmSkip, setConfirmSkip] = useState(false)
   const [listening, setListening] = useState(false)
   const [heldVerse, setHeldVerse] = useState(null) // { chapter, verse, text } | null
-  const [savedAnchor, setSavedAnchor] = useState(false)
+  // As marcações da pessoa: pintam o trecho e dizem se o versículo de
+  // "Guarde esta" já está na Biblioteca. `markError`: onde a última
+  // tentativa de marcar falhou ('verse' na folha, 'anchor' no cartão).
+  const [highlights, setHighlights] = useState([])
+  const [marking, setMarking] = useState(false)
+  const [markError, setMarkError] = useState(null)
   const [sharingAnchor, setSharingAnchor] = useState(false)
   const [copiedVerse, setCopiedVerse] = useState(false)
   // Erro de "Concluir"/"Salvar e voltar depois" — antes só ia pro console
@@ -143,6 +149,12 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     fetchBookText(versionId, bookKey).then(setChapters).catch(err => console.error('Failed to load Bible text for study day', err))
   }, [day.book, day.bookEn, lang])
 
+  useEffect(() => {
+    let alive = true
+    getHighlights(authUser?.email).then(list => { if (alive) setHighlights(list) }).catch(err => console.error('Failed to load highlights for study day', err))
+    return () => { alive = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Ensino/versículo-âncora/pergunta — gerado uma vez, guardado com o dia.
   // genAttempt: o "Tentar de novo" roda isto outra vez sem sair da tela.
   // Se a geração deu certo e só a gravação falhou, a nova tentativa só
@@ -210,6 +222,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
       clearTimeout(draftTimerRef.current); draftTimerRef.current = null
       lastSavedAnswerRef.current = text
       flushedSecondsRef.current = elapsedRef.current
+      onStudyTime?.(seconds)
       saveStudyDayDraft(authUser.email, study.id, day.id, text, seconds)
         .then(updated => onStudyUpdated?.(updated))
         .catch(err => console.error('Failed to flush study day draft', err))
@@ -265,6 +278,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     clearTimeout(draftTimerRef.current); draftTimerRef.current = null
     try {
       const updated = await saveStudyDayDraft(authUser.email, study.id, day.id, answer, elapsedSeconds - flushedSecondsRef.current)
+      onStudyTime?.(elapsedSeconds - flushedSecondsRef.current)
       onStudyUpdated?.(updated)
       onSavedForLater?.()
     } catch (err) {
@@ -285,6 +299,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     clearTimeout(draftTimerRef.current); draftTimerRef.current = null
     try {
       const updated = await completeStudyDay(authUser.email, study.id, day.id, { answer, skippedQuestion: !answer.trim(), elapsedSeconds: elapsedSeconds - flushedSecondsRef.current })
+      onStudyTime?.(elapsedSeconds - flushedSecondsRef.current)
       onStudyUpdated?.(updated)
       // `isLastDay` calculado aqui (não relido de `aiStudies` em App.jsx)
       // — mesmo motivo do bug de "página errada" achado antes: o estado
@@ -300,25 +315,38 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   }
 
   function startHold(chapterNum, verseNum, verseText) {
-    holdTimerRef.current = setTimeout(() => setHeldVerse({ chapter: chapterNum, verse: verseNum, text: verseText }), HOLD_MS)
+    holdTimerRef.current = setTimeout(() => { setMarkError(null); setHeldVerse({ chapter: chapterNum, verse: verseNum, text: verseText }) }, HOLD_MS)
   }
   function cancelHold() {
     clearTimeout(holdTimerRef.current)
   }
 
-  async function handleMarkHeldVerse(colorId) {
-    if (!heldVerse) return
+  const highlightAt = (chapter, verse) => highlightOfVerse(highlights, { book: day.book, chapter, verse })
+
+  // Marca um versículo (sem duplicar o que já está marcado) e pinta na
+  // hora. Devolve se deu certo; se não deu, `where` diz onde avisar.
+  async function mark(where, { chapter, verse }, color, options) {
+    if (marking) return false
+    setMarking(true)
+    setMarkError(null)
     try {
-      await saveHighlight(authUser.email, {
+      setHighlights(await markVerse(authUser.email, {
         id: `hl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        book: day.book, bookEn: day.bookEn, chapter: heldVerse.chapter, verses: [heldVerse.verse],
-        text: '', color: colorId, createdAt: new Date().toISOString(), date: dateKey(), sessionMode: 'browse',
-      })
+        book: day.book, bookEn: day.bookEn, chapter, verses: [verse],
+        text: '', color, createdAt: new Date().toISOString(), date: dateKey(), sessionMode: 'browse',
+      }, options))
+      return true
     } catch (err) {
       console.error('Failed to mark verse from study day', err)
+      setMarkError(where)
+      return false
     } finally {
-      setHeldVerse(null)
+      setMarking(false)
     }
+  }
+
+  async function handleMarkHeldVerse(colorId) {
+    if (heldVerse && await mark('verse', heldVerse, colorId)) setHeldVerse(null)
   }
 
   async function handleCopyHeldVerse() {
@@ -344,18 +372,10 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
     }
   }
 
+  const savedAnchor = !!anchorVerse && !!highlightAt(anchorVerse.chapter, anchorVerse.verse)
   async function handleSaveAnchor() {
     if (savedAnchor || !anchorVerse) return
-    setSavedAnchor(true)
-    try {
-      await saveHighlight(authUser.email, {
-        id: `hl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        book: day.book, bookEn: day.bookEn, chapter: anchorVerse.chapter, verses: [anchorVerse.verse],
-        text: '', color: DEFAULT_HIGHLIGHT_COLOR, createdAt: new Date().toISOString(), date: dateKey(), sessionMode: 'browse',
-      })
-    } catch (err) {
-      console.error('Failed to save anchor verse', err)
-    }
+    await mark('anchor', anchorVerse, DEFAULT_HIGHLIGHT_COLOR, { keepColor: true })
   }
 
   async function handleShareAnchor() {
@@ -419,7 +439,7 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
                       {verseNums.map((v, vIdx) => (
                         <span
                           key={v}
-                          style={{ ...s.verseSpan, ...(heldVerse?.chapter === ch && heldVerse?.verse === v ? s.verseSpanHeld : {}) }}
+                          style={{ ...s.verseSpan, ...verseMark(highlightAt(ch, v)), ...(heldVerse?.chapter === ch && heldVerse?.verse === v ? s.verseSpanHeld : {}) }}
                           onTouchStart={() => startHold(ch, v, chapter.verses[String(v)])}
                           onTouchEnd={cancelHold}
                           onTouchMove={cancelHold}
@@ -509,9 +529,10 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
             <p style={s.sandLabel}>{L('anchorLabel')}</p>
             <p style={s.anchorText}>&ldquo;{anchorVerse.text}&rdquo;</p>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button style={s.sandBtn} onClick={handleSaveAnchor}>{L(savedAnchor ? 'savedToLibrary' : 'saveToLibrary')}</button>
+              <button style={s.sandBtn} onClick={handleSaveAnchor} disabled={marking || savedAnchor}>{L(savedAnchor ? 'savedToLibrary' : 'saveToLibrary')}</button>
               <button style={s.sandBtn} onClick={handleShareAnchor} disabled={sharingAnchor}>{L('shareAction')}</button>
             </div>
+            {markError === 'anchor' && <p role="alert" style={s.markError}>{L('actionError')}</p>}
           </div>
         )}
 
@@ -553,10 +574,11 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
             <div style={s.verseSheetHandleWrap}><div className="folha-alca" style={s.verseSheetHandle} /></div>
             <p style={s.verseSheetTitle}>{bookName} {heldVerse.chapter}:{heldVerse.verse}</p>
             <div style={s.verseSheetColorRow}>
-              {HIGHLIGHT_COLORS.map(c => (
-                <button key={c.id} type="button" style={{ ...s.verseSheetColorSwatch, background: c.swatch }} onClick={() => handleMarkHeldVerse(c.id)} aria-label={c.id} />
+              {HIGHLIGHT_COLORS.map((c, i) => (
+                <button key={c.id} type="button" style={{ ...s.verseSheetColorSwatch, background: c.swatch, ...(highlightAt(heldVerse.chapter, heldVerse.verse)?.color === c.id ? s.verseSheetColorOn : null) }} disabled={marking} aria-pressed={highlightAt(heldVerse.chapter, heldVerse.verse)?.color === c.id} onClick={() => handleMarkHeldVerse(c.id)} aria-label={t('reading.verseColorPosition', { n: i + 1 }, lang)} />
               ))}
             </div>
+            {markError === 'verse' && <p role="alert" style={s.markError}>{L('actionError')}</p>}
             <div style={{ display: 'flex', gap: 8 }}>
               <button style={s.verseSheetActionBtn} onClick={handleCopyHeldVerse}>{copiedVerse ? L('copied') : L('copyAction')}</button>
               <button style={s.verseSheetActionBtn} onClick={handleShareHeldVerse}>{L('shareAction')}</button>
@@ -590,6 +612,13 @@ export default function StudyDayScreen({ session, authUser, study, day, dayIndex
   )
 }
 
+// A marca do versículo: o fundo na cor escolhida e, com nota, o mesmo
+// sublinhado da leitura (verseAnnotatedUnderline em ReadingBlockView.jsx).
+function verseMark(highlight) {
+  if (!highlight) return null
+  return { background: highlightColorBg(highlight.color), ...(highlight.text ? s.verseWithNote : null) }
+}
+
 const s = {
   screen: { height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bento-bg)' },
   header: { flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 0' },
@@ -614,6 +643,8 @@ const s = {
   // .jsx) — pedido dela, 2026-09-09.
   passageText: { fontFamily: FONT, fontWeight: 500, fontSize: 16.5, lineHeight: 1.72, color: 'var(--bento-ink)', margin: '0 0 12px', textWrap: 'pretty' },
   verseSpan: { borderRadius: 4 },
+  verseWithNote: { textDecorationLine: 'underline', textDecorationColor: 'rgba(0,0,0,.38)', textDecorationThickness: 1.5, textUnderlineOffset: 3 },
+  markError: { fontFamily: FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-accent)', margin: '10px 0' },
   verseSpanHeld: { background: 'rgba(240,102,43,.16)' },
   // Mesmo estilo de bibleTextVerseNum (ReadingBlockView.jsx) — laranja,
   // não mais cinza (pedido dela, 2026-09-09).
@@ -671,5 +702,6 @@ const s = {
   verseSheetTitle: { fontFamily: FONT, fontSize: 14, fontWeight: 800, color: 'var(--bento-ink)', margin: 0, textAlign: 'center' },
   verseSheetColorRow: { display: 'flex', justifyContent: 'center', gap: 12 },
   verseSheetColorSwatch: { width: 34, height: 34, borderRadius: '50%', border: '2px solid rgba(0,0,0,.06)', cursor: 'pointer' },
+  verseSheetColorOn: { border: '2px solid var(--bento-ink)' },
   verseSheetActionBtn: { flex: 1, height: 44, borderRadius: 14, border: 'none', background: 'var(--bento-card)', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'var(--bento-ink)', cursor: 'pointer' },
 }

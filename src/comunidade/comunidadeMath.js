@@ -70,12 +70,17 @@ export function newsCard(summary, messages) {
 
 // Tudo o que pede uma resposta da pessoa, numa lista só: convites de plano
 // do grupo, convites para entrar num grupo e pedidos de amizade — nessa
-// ordem (o que mexe na leitura de hoje vem primeiro).
-export function waitingItems({ planInvites, groupInvites, friendRequests }) {
+// ordem (o que mexe na leitura de hoje vem primeiro). Depois, para quem
+// modera, os pedidos de entrada e as denúncias de cada grupo (`moderation`,
+// de moderationPending): esses abrem a tela onde se responde (`open`), em
+// vez de aceitar ou recusar ali mesmo.
+export function waitingItems({ planInvites, groupInvites, friendRequests, moderation }) {
   return [
     ...(planInvites ?? []).map(inv => ({ kind: 'plan', id: `plan:${inv.planId}`, ref: inv.planId, title: inv.book, titleEn: inv.bookEn ?? inv.book, sub: { key: 'community.waitingPlan', vars: { group: inv.groupName } } })),
     ...(groupInvites ?? []).map(inv => ({ kind: 'group', id: `group:${inv.groupId}`, ref: inv.groupId, title: inv.groupName, sub: { key: 'community.waitingGroup', vars: { name: inv.invitedByName } } })),
     ...(friendRequests ?? []).map(req => ({ kind: 'friend', id: `friend:${req.friendshipId}`, ref: req.friendshipId, title: req.name, avatarUrl: req.avatarUrl ?? null, sub: { key: 'community.waitingFriend', vars: {} } })),
+    ...(moderation ?? []).filter(g => g.joinRequests > 0).map(g => ({ kind: 'joinRequests', open: true, id: `joinRequests:${g.groupId}`, ref: g.groupId, title: g.groupName, sub: plural('community.waitingJoin', g.joinRequests) })),
+    ...(moderation ?? []).filter(g => g.reports > 0).map(g => ({ kind: 'reports', open: true, id: `reports:${g.groupId}`, ref: g.groupId, title: g.groupName, sub: plural('community.waitingReport', g.reports) })),
   ]
 }
 

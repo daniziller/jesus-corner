@@ -45,7 +45,7 @@ import { getThemePlans, getStudyGenerationsThisMonth, MAX_STUDIES_PER_MONTH } fr
 import { usedThisMonth } from '../studies/studyGenerationQuota'
 import { STUDIES } from '../data/studies'
 import { meusEstudosApi } from '../studies/meusEstudosApi'
-import { savedStudyEntries, savedStudyPreview, removalOf, progressLine, publishedLine, inviteRow, matchesStudyQuery } from '../studies/meusEstudosMath'
+import { savedStudyEntries, savedStudyPreview, studyHasHistory, removalOf, progressLine, publishedLine, inviteRow, matchesStudyQuery } from '../studies/meusEstudosMath'
 import CabecalhoDoPasso from '../components/passos/CabecalhoDoPasso'
 import { BotaoDaLupa } from '../components/biblioteca/TelaDeTipo'
 import { useConfirmacao } from '../components/FolhaDeConfirmacao'
@@ -53,7 +53,7 @@ import { useConfirmacao } from '../components/FolhaDeConfirmacao'
 const FONT = 'var(--font-bento)'
 const CHIPS = ['all', 'jesusCorner', 'groups', 'public', 'saved']
 
-export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, onOpenSearch = null, onCreateStudy, onChangeStudyDays, onOpenPreview, onOpenPublicBank, onOpenStudyDetail, onOpenCatalogStudy }) {
+export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, onOpenSearch = null, onCreateStudy, onChangeStudyDays, onOpenPreview, onOpenPublicBank, onOpenStudyDetail, onOpenCatalogStudy, onOpenMyStudy }) {
   const { lang, activeStudyId } = session
   const L = (k, vars) => t(`addStudy.${k}`, vars, lang)
   const [perguntar, folha] = useConfirmacao(lang)
@@ -182,6 +182,9 @@ export default function AddStudyScreen({ session, api = meusEstudosApi, onBack, 
   function openSaved(entry) {
     const { study } = entry
     if (entry.kind === 'catalog') { onOpenCatalogStudy?.(study.id); return }
+    // Já feito (ou parado no meio): abre por dentro, com as respostas — o
+    // mesmo destino da Biblioteca (libraryStudyDestination).
+    if (entry.kind === 'ai' && studyHasHistory(study) && onOpenMyStudy) { onOpenMyStudy(study.id); return }
     // O mesmo rascunho que a Biblioteca abre (savedStudyPreview).
     onOpenPreview?.(savedStudyPreview(study))
   }

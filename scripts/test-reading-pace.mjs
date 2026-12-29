@@ -4,6 +4,7 @@
 // (35f) — aqui só a conta pura. Roda com:
 // node scripts/test-reading-pace.mjs
 import { estimateReadingPace, earlyReadingPace, chaptersPerSession, pushPaceSession, COLD_START_WORDS_PER_MINUTE } from '../src/reading/readingPaceMath.js'
+import { WORDS_PER_MINUTE } from '../src/data/bibleBlocks.js'
 
 let failures = 0
 function check(label, actual, expected) {
@@ -16,7 +17,7 @@ function check(label, actual, expected) {
   }
 }
 
-check('sem nenhuma sessão: cold start em 200 palavras/min', estimateReadingPace([]), { wordsPerMinute: COLD_START_WORDS_PER_MINUTE, isColdStart: true, sampleCount: 0 })
+check('sem nenhuma sessão: cold start na velocidade do plano', estimateReadingPace([]), { wordsPerMinute: COLD_START_WORDS_PER_MINUTE, isColdStart: true, sampleCount: 0 })
 check('sem sessões, earlyReadingPace é null', earlyReadingPace([]), null)
 
 const s = (wpm, activeSeconds = 300) => ({ wordsPerMinute: wpm, activeSeconds })
@@ -41,7 +42,8 @@ check('chaptersPerSession: sem tamanho médio de capítulo devolve 0', chaptersP
 check('chaptersPerSession: 100 palavras/min, 15 min, 1071 palavras/capítulo ≈ 1,4', chaptersPerSession(100, 15, 1071.4), 1.4)
 
 check('pushPaceSession: entra na frente (mais recente primeiro)', pushPaceSession([s(100)], s(200))[0].wordsPerMinute, 200)
-check('pushPaceSession: capa em 12', pushPaceSession(Array.from({ length: 12 }, () => s(100)), s(200)).length, 12)
+check('pushPaceSession: capa em 20', pushPaceSession(Array.from({ length: 20 }, () => s(100)), s(200)).length, 20)
+check('sem medida ainda, a velocidade é a que monta o plano de todos', COLD_START_WORDS_PER_MINUTE, WORDS_PER_MINUTE)
 
 if (failures > 0) {
   console.error(`\n${failures} verificação(ões) falharam.`)

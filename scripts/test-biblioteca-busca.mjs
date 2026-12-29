@@ -198,6 +198,17 @@ check('acha na nota da marcação', bate('m2', 'companhia'), true)
 check('acha pela etiqueta — e a etiqueta não vai no trecho mostrado', [bate('m1', 'espera'), matchItem(item('m1'), q('espera'), ctx).ranges], [true, {}])
 check('acha no título, no pregador, na instituição e no tipo da pregação', [bate('s1', 'fidelidade explica'), bate('s1', 'joão silva'), bate('s1', 'batista'), bate('s2', 'vídeo'), bate('s2', 'keller')], [true, true, true, true, true])
 check('acha pela referência escrita na pregação', bate('s1', 'romanos'), true)
+// O que a pessoa respondeu num estudo (agora e de outras vezes) e na
+// reflexão de fim de livro; a pergunta do app não é palavra dela.
+const respondidos = [
+  ...studyItems({ ai: [{ id: 'e9', title: 'Jó', createdAt: ha(5), sessions: [{ id: 1, book: 'Jó', completedAt: ha(4), answer: 'Deus me sustenta no deserto.', previousAnswers: [{ answer: 'Eu tinha medo.', at: ha(300) }] }, { id: 2, book: 'Jó', completedAt: ha(3), previousAnswer: 'Reclamei demais.' }] }] }),
+  ...libraryItems({ notes: { 'Rute:reflection': { text: 'O que Rute ensina?\nFicar por amor.', updatedAt: ha(2) } } }),
+]
+const acha = query => searchLibrary({ items: respondidos, search: { query, type: 'all' }, now: agora }).groups.flatMap(g => g.rows)
+check('estudo: acha na resposta e mostra o trecho com o realce', acha('deserto').map(r => [r.item.id, r.excerpt.find(p => p.highlighted)?.text]), [['e9', 'deserto']])
+check('estudo: acha nas respostas de outras vezes', [acha('medo').length, acha('reclamei').length], [1, 1])
+check('estudo: achado pelo nome, sem trecho', acha('jó').map(r => r.excerpt), [null])
+check('fim de livro: acha na resposta e não na pergunta', [acha('amor').length, acha('ensina').length], [1, 0])
 check('acha no nome do estudo', bate('e1', 'filipenses'), true)
 check('várias palavras: todas precisam aparecer (em qualquer campo)', [bate('s1', 'fiel batista'), bate('s1', 'fiel inexistente')], [true, false])
 check('a pergunta gerada da reflexão não conta: só as respostas da pessoa', [ownReflectionText(item(`reflection:${dia(0)}`)), bate(`reflection:${dia(0)}`, 'josé'), bate(`reflection:${dia(0)}`, 'desperdiça')], ['Deus não desperdiça o tempo.\n\nEu espero sem cobrar.', false, true])

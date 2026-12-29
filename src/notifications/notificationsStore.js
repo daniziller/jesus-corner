@@ -15,13 +15,18 @@ export async function getRecentNotifications() {
   const userId = await getUserId()
   if (!userId) return []
   const since = new Date(Date.now() - 30 * 864e5).toISOString()
-  const { data, error } = await supabase
+  const load = columns => supabase
     .from('notifications')
-    .select('id, type, title, body, read, created_at')
+    .select(columns)
     .eq('user_id', userId)
     .gte('created_at', since)
     .order('created_at', { ascending: false })
     .limit(20)
+  const BASE = 'id, type, title, body, read, created_at'
+  // `group_id` (de que grupo é o aviso) vem da migration 0128. Enquanto ela
+  // não estiver no banco, os avisos continuam chegando sem ele.
+  let { data, error } = await load(`${BASE}, group_id`)
+  if (error?.code === '42703') ({ data, error } = await load(BASE))
   if (error) { console.error('[notificationsStore] getRecentNotifications failed:', error.message); return [] }
   return data ?? []
 }
@@ -48,6 +53,15 @@ export function getActivitySeenAt() {
 export function setActivitySeenAt(iso = new Date().toISOString()) {
   try { localStorage.setItem(ACTIVITY_SEEN_KEY, iso) } catch {}
   return iso
+}
+
+// Abrir o resumo da semana por qualquer caminho (Hoje, push, sino) já leu o
+// aviso dele: o sino não continua contando.
+export async function markNotificationsReadOfType(type) {
+  const userId = await getUserId()
+  if (!userId) return
+  const { error } = await supabase.from('notifications').update({ read: true }).eq('user_id', userId).eq('type', type).eq('read', false)
+  if (error) console.error('[notificationsStore] markNotificationsReadOfType failed:', error.message)
 }
 
 export async function markNotificationRead(id) {

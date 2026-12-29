@@ -1,6 +1,6 @@
 // ReadingSummaryScreen.jsx — Antes de refletir (pacote 36-37, quadro 37e).
 // Abre entre "Concluir"/"Finalizar por aqui" da leitura e a Reflexão (ver
-// goToReflectionFrom/beginReflectionFromSummary em App.jsx) — não consome
+// goToReflectionFrom/leaveReadingSummary em App.jsx) — não consome
 // tempo de passo, é só transição. Cabeçalho segue o PNG, não o texto do
 // handoff: eles divergem ("Leitura feita"/ícone areia com check/"passo N
 // de M" no texto vs. "Antes de refletir"/seta simples/"N min lidos" no
@@ -25,13 +25,19 @@ import { fetchBookText } from '../bible-text/bibleTextStore'
 import { getSelectedVersionId } from '../bible-text/bibleVersionSelection'
 import { formatVerseRanges } from '../utils/verseRanges'
 import { dateKey } from '../utils/dateKey'
-import { WORDS_PER_MINUTE } from '../data/bibleBlocks'
+import { readingWpm } from '../plan/readingSpeed'
 
 function verseSpan(start, end) {
   return start === end ? `${start}` : `${start}-${end}`
 }
 
-export default function ReadingSummaryScreen({ session, authUser, descriptor, onBeginReflection, onBeginStudy, onBackToReading }) {
+// O texto de cada saída da tela (afterReadingPath, passosDoDiaMath.js).
+const PRIMARY_KEY = { reflection: 'beginReflectionBtn', study: 'beginStudyBtn', prayer: 'goToPrayerBtn', finish: 'finishDayBtn', home: 'backHomeBtn' }
+const SECONDARY_KEY = { reflection: 'writeReflectionBtn', finish: 'finishDayBtn', home: 'laterBtn' }
+
+// `path`: { primary, secondary } — o próximo passo de hoje e a outra saída;
+// `onGo(para)` leva até lá.
+export default function ReadingSummaryScreen({ session, authUser, descriptor, path, onGo, onBackToReading }) {
   const { lang } = session
   const L = (k, vars) => t(`readingSummary.${k}`, vars, lang)
   const email = authUser?.email
@@ -41,7 +47,7 @@ export default function ReadingSummaryScreen({ session, authUser, descriptor, on
   // 2026-11-18 — a conta grátis não usa nada gerado). No grátis a tela
   // mostra o que já é da pessoa (marcações, tempo) e segue pra Reflexão.
   const canSummarize = hasChapter && !!session.hasAI
-  const minutes = Math.max(1, Math.round((descriptor?.words ?? 0) / WORDS_PER_MINUTE))
+  const minutes = Math.max(1, Math.round((descriptor?.words ?? 0) / readingWpm()))
   const chapterLabel = hasChapter ? `${bookNameFor(descriptor.book, lang)} ${verseSpan(descriptor.chStart, descriptor.chEnd)}` : ''
 
   const [summary, setSummary] = useState(null)
@@ -96,7 +102,7 @@ export default function ReadingSummaryScreen({ session, authUser, descriptor, on
           <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={styles.title}>{L('pageTitle')}</p>
+          <p style={styles.title}>{L([path.primary, path.secondary].includes('reflection') ? 'pageTitle' : 'pageTitleDone')}</p>
           {hasChapter && <p style={styles.subtitle}>{chapterLabel} · {L('minutesRead', { n: minutes })}</p>}
         </div>
       </div>
@@ -193,10 +199,15 @@ export default function ReadingSummaryScreen({ session, authUser, descriptor, on
       </div>
 
       <div style={styles.footer}>
-        <button style={styles.primaryBtn} onClick={onBeginStudy ?? onBeginReflection}>
-          <span>{onBeginStudy ? L('beginStudyBtn') : L('beginReflectionBtn')}</span>
+        <button style={styles.primaryBtn} onClick={() => onGo(path.primary)}>
+          <span>{L(PRIMARY_KEY[path.primary])}</span>
           <span><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
         </button>
+        {path.secondary && (
+          <button style={styles.secondaryBtn} onClick={() => onGo(path.secondary)}>
+            {L(path.secondary === 'home' && !session.todayRoutine?.reading ? 'backHomeBtn' : SECONDARY_KEY[path.secondary])}
+          </button>
+        )}
         <button style={styles.backLink} onClick={onBackToReading}>{L('seeChapterAgainBtn')}</button>
       </div>
     </div>
@@ -257,5 +268,6 @@ const styles = {
 
   footer: { flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 20px calc(20px + var(--safe-bottom))' },
   primaryBtn: { height: 54, borderRadius: 18, border: 'none', background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer', fontFamily: FONT, fontSize: 15, fontWeight: 800, color: 'var(--bento-ink)' },
-  backLink: { border: 'none', background: 'none', padding: '4px 0', cursor: 'pointer', fontFamily: FONT, fontSize: 13, fontWeight: 600, color: 'var(--bento-t4)', textAlign: 'center' },
+  secondaryBtn: { minHeight: 48, borderRadius: 18, border: 'none', background: 'var(--bento-card)', cursor: 'pointer', fontFamily: FONT, fontSize: 14, fontWeight: 700, color: 'var(--bento-ink)' },
+  backLink: { border: 'none', background: 'none', minHeight: 44, padding: '4px 0', cursor: 'pointer', fontFamily: FONT, fontSize: 13, fontWeight: 600, color: 'var(--bento-t4)', textAlign: 'center' },
 }

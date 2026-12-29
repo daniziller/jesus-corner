@@ -47,7 +47,7 @@ globalThis.setInterval = realSet; globalThis.clearInterval = realClear
 
 // ── Ligado na tela ──
 const tela = ler('src/screens/HandsFreeScreen.jsx')
-check('etapas e textos ficam os do começo', [/startedRef\.current = \{ steps, queue: readingQueue \}/.test(tela), /startedRef\.current\?\.steps \?\? liveSteps/.test(tela), /startedRef\.current\?\.queue \?\? liveQueue/.test(tela)], [true, true, true])
+check('etapas e textos ficam os do começo', [/startedRef\.current = \{ steps, queue: readingQueue, day: dateKey\(\) \}/.test(tela), /startedRef\.current\?\.steps \?\? liveSteps/.test(tela), /startedRef\.current\?\.queue \?\? liveQueue/.test(tela)], [true, true, true])
 check('cada capítulo ouvido até o fim fica marcado (gravação e voz)', (tela.match(/onChapterRead\?\.\(rs, /g) ?? []).length, 2)
 check('App marca o capítulo sem encerrar o dia', /onChapterRead=\{markChapterFromHandsFree\}/.test(ler('src/App.jsx')), true)
 check('gravação e voz conferem se o som anda', ['recordedBible', 'premiumSpeech'].map(f => /watchPlayback\(el, /.test(ler(`src/audio/${f}.js`))), [true, true])

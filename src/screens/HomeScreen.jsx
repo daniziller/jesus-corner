@@ -83,9 +83,9 @@ function weekdayIndexMonday(date) {
 
 export default function HomeScreen({
   session, authUser, completedSet, stepMinutes,
-  onNavigate, onOpenProfile, onOpenGroupReading,
+  onNavigate, onReadToday, onOpenProfile, onOpenGroupReading,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
-  applicationRefreshKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
+  applicationRefreshKey, todayKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
   bell = null, primeirosPassos = null,
   active = true, pedidosApi = realPedidosApi,
 }) {
@@ -141,7 +141,7 @@ export default function HomeScreen({
     loadStepDays()
     setPrayerMethodState(getPrayerMethod())
     setReflectionMethodState(getReflectionMethod())
-  }, [])
+  }, [session.accountVersion])
 
   useEffect(() => {
     let alive = true
@@ -169,7 +169,8 @@ export default function HomeScreen({
       })
     })
     return () => { alive = false }
-  }, [session.myGroups, session.hasPremium])
+    // (`todayKey`: com o app aberto na virada do dia, o dia do desafio vira junto.)
+  }, [session.myGroups, session.hasPremium, todayKey])
 
   async function handleMarkChallengeDone() {
     if (!groupChallenge || groupChallenge.doneToday) return
@@ -197,7 +198,6 @@ export default function HomeScreen({
   // para quando a frase muda com a Home na frente.
   useEffect(() => {
     let alive = true
-    setLoading(true)
     // getPinnedApplicationEntry funciona pra convidado também
     // (userDataStore.js resolve local vs. Supabase por dentro); uma falha
     // isolada não derruba a outra busca nem o resto da tela. O versículo
@@ -215,7 +215,7 @@ export default function HomeScreen({
     })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email, lang, applicationRefreshKey])
+  }, [email, lang, applicationRefreshKey, todayKey])
 
   const verseData = verse ?? { text: '', ref: '', version: null }
   const dateLabel = formatToday(lang)
@@ -353,7 +353,8 @@ export default function HomeScreen({
   function handlePlanAction(action) {
     if (action === 'plan') onNavigate?.('routine')
     else if (action === 'listen') onNavigate?.('handsFree')
-    else if (action === 'read') onNavigate?.(hasNoPlan ? 'adjustPlan' : 'journey')
+    // Direto no texto de hoje, não na raiz da Bíblia.
+    else if (action === 'read') { if (hasNoPlan) onNavigate?.('adjustPlan'); else onReadToday?.() }
     else if (action === 'adjust') onNavigate?.('adjustPlan')
     else if (action === 'goal') onNavigate?.('readingGoal')
     else if (action === 'todayTime') onNavigate?.('todayTime')

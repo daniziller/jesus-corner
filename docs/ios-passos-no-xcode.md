@@ -118,8 +118,9 @@ aparece no topo da janela.
 
 ## Passo 3 — Pôr os dois arquivos Swift no alvo App
 
-Os arquivos `StoreKitPlugin.swift` e `MainViewController.swift` já estão na
-pasta `ios/App/App`, mas o Xcode ainda não sabe deles.
+**Já feito no projeto.** `StoreKitPlugin.swift`, `MainViewController.swift` e
+`AppInfoPlugin.swift` estão no `project.pbxproj`. Só siga este passo se o
+Xcode não mostrar algum deles, ou mostrar em vermelho.
 
 1. Na coluna da esquerda (Project navigator), clique com o botão direito na
    pasta amarela **App** (a de dentro, onde está o `AppDelegate.swift`).
@@ -331,5 +332,83 @@ tudo bem, o servidor aceita os dois jeitos.
 - **Lembretes:** para testar, ligue o lembrete em Perfil para daqui a 2
   minutos, feche o app e espere a notificação. Se o iPhone não perguntar
   a permissão, confira em Ajustes → Jesus' Corner → Notificações.
-- **Sem internet:** o site embutido abre sem internet, mas tudo que fala
-  com o servidor (IA, assinatura) precisa de conexão.
+- **Sem internet:** quem abre o app sem conexão vê "Sem conexão", com
+  "Ler a Bíblia sem internet": os textos vão dentro do app. Essa leitura
+  não marca progresso. Tudo que fala com o servidor (conta, plano,
+  assinatura, áudio gravado) precisa de conexão.
+
+## Áudio com a tela bloqueada
+
+O `Info.plist` pede o modo de áudio em segundo plano
+(`UIBackgroundModes` = `audio`) e o `AppDelegate.swift` escolhe o tipo de
+som "playback", sem ativar a sessão ao abrir: quem ativa é o próprio
+player, quando algo começa a tocar. No Xcode, confira em Signing &
+Capabilities do alvo App: deve aparecer **Background Modes**, com "Audio,
+AirPlay, and Picture in Picture" marcado.
+
+Teste num iPhone de verdade (o simulador não serve para isto):
+
+1. Toque uma música em outro app e abra o Jesus' Corner. A música
+   **continua** até você tocar em ouvir.
+2. Na leitura, toque em ouvir e bloqueie a tela. A voz continua, passa
+   para o capítulo seguinte e os botões da tela bloqueada funcionam.
+3. Repita com a chave lateral no silencioso: a voz continua saindo.
+4. Entre no modo mãos-livres ("Prefiro só ouvir"), bloqueie a tela e deixe
+   correr oração, leitura e reflexão. As passagens de uma etapa para a
+   outra são faladas com a tela bloqueada.
+5. Ouça um trecho, pare e dite uma anotação. O ditado escreve o que você
+   fala, e depois dele a leitura em voz alta volta a sair pelo alto-falante.
+6. Receba uma ligação durante a leitura: depois dela, dá para continuar.
+
+Nota ao revisor (App Store Connect → App Review Information → Notes):
+
+> The app uses the audio background mode to keep playing audible content
+> while the screen is locked: recorded Bible chapters read aloud, and a
+> hands-free mode that guides the user through prayer, Bible reading and
+> reflection with spoken announcements and a chime between steps. To test:
+> open a Bible chapter, tap the listen button and lock the screen; the
+> narration continues and can be controlled from the lock screen. During the
+> timed prayer step of the hands-free mode the app plays a very low sound,
+> so that the timer and the next spoken announcement go on with the screen
+> locked.
+
+A Apple recusa o modo de áudio quando o app toca silêncio só para seguir
+aberto (regra 2.5.4). No modo mãos-livres, durante a oração, o app toca um
+som quase inaudível para o relógio da etapa não parar (`keepAwake`, em
+`src/audio/playbackWatch.js`). É o ponto que pode gerar pergunta do
+revisor, por isso a nota fala dele. Se um dia a oração tiver um som de
+fundo suave e audível, troque a última frase da nota.
+
+## Convite de amigo que abre no app
+
+O link `https://app.jesuscorner.app/d/nome` abre direto no app de iPhone.
+Três lados precisam concordar: o arquivo do site
+(`public/.well-known/apple-app-site-association`, com o Team ID
+`XC3ANC4HT4`), o domínio no app (`ios/App/App/App.entitlements`) e a conta
+da Apple.
+
+1. O site precisa estar publicado com o arquivo **antes** de instalar o
+   build: a Apple o lê na instalação. Confira que
+   https://app.jesuscorner.app/.well-known/apple-app-site-association abre
+   um JSON, sem redirecionar.
+2. No Xcode, alvo App → **Signing & Capabilities**: deve aparecer
+   **Associated Domains** com `applinks:app.jesuscorner.app`. Com a
+   assinatura automática, o Xcode liga essa capacidade na conta sozinho. Se
+   aparecer erro de "provisioning profile", ligue à mão em
+   developer.apple.com → Identifiers → com.jesuscorner.app → Associated
+   Domains, e volte ao Xcode.
+3. Teste no aparelho: mande o link para você mesmo por Mensagens ou Notas e
+   toque nele, com o app aberto e com o app fechado. O app abre e pergunta
+   se quer adicionar a pessoa. Digitar o endereço no Safari não abre o app:
+   é assim em todo iPhone.
+4. No navegador, a página do convite tem o botão "Abrir no app". Ele
+   funciona a partir deste build; nos anteriores o app abre, mas não faz a
+   pergunta.
+
+## Idiomas e versão
+
+- Os motivos das permissões (câmera, fotos, microfone, ditado) ficam em
+  `pt-BR.lproj/InfoPlist.strings` e `en.lproj/InfoPlist.strings`. Para
+  testar, troque o idioma do iPhone, reinstale o app e use o ditado.
+- O Perfil mostra a versão e o build lidos do próprio app
+  (`AppInfoPlugin.swift`). Confira se batem com os do Xcode.

@@ -76,6 +76,16 @@ export function computeWeeksInGoal(dailyRoutine, history, currentGoal, today = n
   return computeMetWeeks(dailyRoutine, history, currentGoal, today).length
 }
 
+// "Você bateu a meta em 3 das últimas 5 semanas" (resumo da semana): das
+// últimas `max` semanas, cada uma com a meta que valia NELA. `of` só conta
+// a partir da primeira semana com leitura — quem começou há duas semanas
+// não "deixou de bater" as dezessete anteriores.
+export function recentWeeksMet(dailyRoutine, history, currentGoal, today = new Date(), max = 19) {
+  const first = Object.keys(dailyRoutine ?? {}).filter(k => isDayGoalMet(dailyRoutine[k])).sort()[0] ?? null
+  const weeks = first ? computeWeekCapsules(dailyRoutine, history, currentGoal, first, today, max).filter(w => !w.beforeStart) : []
+  return { met: weeks.filter(w => w.met).length, of: weeks.length }
+}
+
 // As últimas `n` semanas, mais antiga primeiro, a atual por último —
 // as cápsulas de G3. `beforeStart`: a semana inteira é anterior ao
 // primeiro registro de atividade da conta (`firstActivityKey`), então o

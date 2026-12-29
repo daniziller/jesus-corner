@@ -167,7 +167,7 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
     pause()
     logSessionSeconds('prayer', elapsed).catch(err => console.error('Failed to log prayer session seconds', err))
     incrementPrayerStat(email, 'timerCompletions').catch(() => {})
-    onPrayerCompleted?.()
+    onPrayerCompleted?.(elapsed)
   }
 
   // Pedido dela (2026-10-22): o relógio da Oração já continua contando

@@ -8,6 +8,7 @@
 import { useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
+import { chapterRunsLabel } from '../data/dynamicSessions'
 
 export default function PhysicalReadingScreen({ session, done: doneProp, onMarkDone, onReadInApp, onBack }) {
   const { lang, guided } = session
@@ -27,8 +28,11 @@ export default function PhysicalReadingScreen({ session, done: doneProp, onMarkD
   const book = lang === 'en' ? (todaySession?.bookEn || todaySession?.book) : todaySession?.book
   const chStart = todaySession?.chStart
   const chEnd = todaySession?.chEnd ?? chStart
-  const reference = chStart == null ? book : (chStart === chEnd ? `${book} ${chStart}` : `${book} ${chStart}–${chEnd}`)
-  const chapterCount = chStart == null ? 0 : chEnd - chStart + 1
+  // (Capítulos já lidos no meio do trecho ficam de fora: `runs`.)
+  const runs = chStart == null ? [] : todaySession.runs ?? [[chStart, chEnd]]
+  const chapters = runs.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i))
+  const reference = chStart == null ? book : `${book} ${chapterRunsLabel(runs)}`
+  const chapterCount = chapters.length
   // Até onde leu: o trecho inteiro, a não ser que a pessoa diga que parou
   // antes — o plano segue do capítulo seguinte.
   const [upTo, setUpTo] = useState(chEnd)
@@ -69,11 +73,11 @@ export default function PhysicalReadingScreen({ session, done: doneProp, onMarkD
           <div role="group" aria-label={L('upToLabel')}>
             <p style={styles.upToLabel}>{L('upToLabel')}</p>
             <div style={styles.chips}>
-              {Array.from({ length: chapterCount }, (_, i) => chStart + i).map(ch => (
+              {chapters.map(ch => (
                 <button key={ch} type="button" aria-pressed={upTo === ch} style={{ ...styles.chip, ...(upTo === ch ? styles.chipOn : null) }} onClick={() => setUpTo(ch)}>{ch}</button>
               ))}
             </div>
-            {upTo < chEnd && <p style={styles.upToSub}>{L('upToSub', { next: `${book} ${upTo + 1}` })}</p>}
+            {upTo < chEnd && <p style={styles.upToSub}>{L('upToSub', { next: `${book} ${chapters.find(ch => ch > upTo)}` })}</p>}
           </div>
         )}
 

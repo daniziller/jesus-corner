@@ -7,8 +7,7 @@
 //
 // weekly_goal_days continua na tabela e é mantido em sincronia por esta
 // store (não por trigger no banco, pra manter a lógica em um lugar só) —
-// assim o código que já lia weekly_goal_days (computeWeeksInGoal,
-// computeRecentWeeksStatus em routineStreak.js) continua funcionando sem
+// assim o código que já lia weekly_goal_days continua funcionando sem
 // mudança nenhuma.
 //
 // As constantes e o cálculo puro (sem I/O) vivem em weeklyDaysMath.js, pra
