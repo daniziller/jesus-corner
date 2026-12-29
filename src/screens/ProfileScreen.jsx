@@ -383,7 +383,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
         </div>
         {/* Ação que apaga progresso: separada das escolhas comuns. */}
         <div style={s.card}>
-          <Row icon="RefreshCw" label={L('resetReadingLabel')} sub={L('resetReadingSub', { block: session.firstBlockName })} onPress={() => setRestartOpen(true)} last />
+          <Row icon="RefreshCw" label={L('resetReadingLabel')} sub={L('resetReadingSub')} onPress={() => setRestartOpen(true)} last />
         </div>
       </>
     ),

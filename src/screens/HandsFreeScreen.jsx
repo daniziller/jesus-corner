@@ -698,7 +698,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
                         <AppIcon name={STEP_ICON[s]} size={15} color="white" /> {name}
                       </span>
                       <span style={styles.pickDetail}>
-                        {s === 'reading' ? (available ? `${readingRefText} · ${L('readingAuto')}` : readingOff === 'done' ? L('readingOffDone') : readingOff === 'rest' ? L('readingOffRest') : L('readingNone')) : off === 'done' ? L('stepOffDone') : off === 'rest' ? L('stepOffRest') : null}
+                        {s === 'reading' ? (available ? readingRefText : readingOff === 'done' ? L('readingOffDone') : readingOff === 'rest' ? L('readingOffRest') : L('readingNone')) : off === 'done' ? L('stepOffDone') : off === 'rest' ? L('stepOffRest') : null}
                       </span>
                     </span>
                   </button>

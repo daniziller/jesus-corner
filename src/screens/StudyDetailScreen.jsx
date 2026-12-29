@@ -68,7 +68,8 @@ export default function StudyDetailScreen({ session, study, stepDays, review = f
   const sessions = study.sessions ?? []
   const total = sessions.length
   const { index: currentIdx } = currentDayOf(study)
-  const totalSeconds = sessions.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0)
+  // A soma dos minutos que cada dia feito mostra embaixo (nunca menos de 1).
+  const totalSeconds = sessions.reduce((sum, s) => sum + (s.completedAt ? Math.max(1, Math.round((s.durationSeconds ?? 0) / 60)) * 60 : s.durationSeconds ?? 0), 0)
 
   const [titleMain, titleSub] = study.title?.includes(':')
     ? [study.title.split(':')[0].trim(), study.title.split(':').slice(1).join(':').trim()]

@@ -435,7 +435,6 @@ function buildSession(authUser, blocks, sessionsByBlock, dailyRoutine, planId, c
     // Nome do 1º bloco na ordem ATUAL (Pentateuco ou Evangelhos) — usado no
     // texto de "Reiniciar leitura" da aba Perfil, pra não ficar hardcoded
     // "Pentateuco" quando a ordem for NT primeiro (ver ProfileScreen.jsx).
-    firstBlockName: lang === 'en' ? blocks[0].nameEn : blocks[0].name,
     dailyRoutine,
     todayRoutine,
     currentBlock,
@@ -2043,7 +2042,11 @@ export default function App() {
     let i = hist.length - 1
     // Oração, Reflexão e (no Premium) Anotações/Estudos não estão no mapa
     // `screens` — ficam montadas por fora — e não podem ser puladas.
-    while (i >= 0 && !persistentTabsRef.current.has(hist[i]) && screensRef.current?.[hist[i]] == null) i--
+    // Com a leitura de hoje feita, "Onde você vai ler hoje?" também sai do
+    // caminho: ela já mostraria o trecho de amanhã como se fosse o de hoje.
+    const readingDone = !!dailyRoutine[dateKey()]?.reading
+    const gone = tab => (screensRef.current?.[tab] == null && !persistentTabsRef.current.has(tab)) || (readingDone && (tab === 'readingChoice' || tab === 'physicalReading'))
+    while (i >= 0 && gone(hist[i])) i--
     const target = i >= 0 ? hist[i] : 'home'
     setTabHistory(i >= 0 ? hist.slice(0, i) : [])
     setActiveTab(target)
