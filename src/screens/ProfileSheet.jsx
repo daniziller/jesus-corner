@@ -270,12 +270,12 @@ export default function ProfileSheet({
                 ))}
               </div>
 
-              {/* Só para quem administra: o grupo, o site, as campanhas. */}
+              {/* Só para quem administra: o grupo, o site, o marketing. */}
               {(moderatedGroup || isAdmin || isCampaignViewer) && (
                 <div style={s.card}>
                   {moderatedGroup && <Row icon="Wrench" label={L('groupAdminLabel')} sub={moderatedGroup.name} onPress={() => go('groupAdmin')} last={!isAdmin && !isCampaignViewer} />}
-                  {isAdmin && <Row icon="Wrench" label={L('adminLabel')} sub={L('adminSub')} onPress={() => go('admin')} last={!isCampaignViewer} />}
-                  {isCampaignViewer && <Row icon="TrendingUp" label={L('campaignsPanelLabel')} sub={L('campaignsPanelSub')} onPress={() => go('admin')} last />}
+                  {isAdmin && <Row icon="Wrench" label={L('adminLabel')} sub={L('adminSub')} onPress={() => go('admin')} />}
+                  {(isAdmin || isCampaignViewer) && <Row icon="TrendingUp" label={L('campaignsPanelLabel')} sub={L('campaignsPanelSub')} onPress={() => go('marketing')} last />}
                 </div>
               )}
               <p style={s.versionText}>{versionLabel}</p>

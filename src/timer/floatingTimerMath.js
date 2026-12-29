@@ -6,7 +6,7 @@
 
 // Onde um relógio parado só atrapalharia: os próprios passos e as telas que
 // tomam conta do momento.
-const QUIET_TABS = new Set(['prayer', 'reflection', 'handsFree', 'blessing', 'routineComplete', 'admin'])
+const QUIET_TABS = new Set(['prayer', 'reflection', 'handsFree', 'blessing', 'routineComplete', 'admin', 'marketing'])
 
 export function floatingTimerFor({ inPlan, activeTab, prayer, reflection }) {
   // Dentro do plano guiado quem flutua é o relógio do plano.

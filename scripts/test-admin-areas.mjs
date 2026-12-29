@@ -25,8 +25,9 @@ const ler = caminho => readFileSync(new URL(`../${caminho}`, import.meta.url), '
 const areas = AREAS.map(a => a.id)
 check('cinco áreas', areas, ['today', 'people', 'groups', 'inbox', 'reports'])
 // As 15 abas de antes. "users" virou a própria área Pessoas; "ai" e
-// "moderation" viraram a Caixa, com o caso na gaveta.
-const ANTIGAS = { today: 'today', groups: 'groups', activity: 'people', subscriptions: 'people', access: 'people', invites: 'people', messages: 'inbox', onboarding: 'reports', aiCost: 'reports', campaigns: 'reports', marketing: 'reports', overview: 'reports' }
+// "moderation" viraram a Caixa, com o caso na gaveta. "campaigns" e
+// "marketing" foram para o painel de Marketing (test-aba-marketing.mjs).
+const ANTIGAS = { today: 'today', groups: 'groups', activity: 'people', subscriptions: 'people', access: 'people', invites: 'people', messages: 'inbox', onboarding: 'reports', aiCost: 'reports', overview: 'reports' }
 check('toda aba antiga tem uma área', Object.entries(ANTIGAS).filter(([aba, area]) => areaOf(aba) !== area), [])
 check('uma tela de detalhe não é área, e a área é ela mesma', [Object.keys(DETAIL_AREA).filter(d => areas.includes(d)), areas.map(areaOf), isDetail('people'), isDetail('access')], [[], areas, false, true])
 check('todo relatório é da área Relatórios, e nenhum ficou de fora', [REPORTS.filter(r => DETAIL_AREA[r] !== 'reports'), Object.keys(DETAIL_AREA).filter(d => DETAIL_AREA[d] === 'reports' && !REPORTS.includes(d))], [[], []])

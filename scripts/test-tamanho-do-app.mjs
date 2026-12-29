@@ -32,7 +32,7 @@ check('a tela de métricas trata falha na exportação', /exportMetricsPdf\(\{[\
 const importaAdmin = src.filter(f => /^import .* from '[./]*(screens\/)?AdminScreen'/m.test(readFileSync(f, 'utf8')) && !f.endsWith('src/screens/AdminScreen.jsx'))
 check('o painel admin só é importado sob demanda', importaAdmin, [])
 const app = ler('src/App.jsx')
-check('App: AdminScreen com lazy e Suspense', [/const AdminScreen = lazy\(\(\) => import\('\.\/screens\/AdminScreen'\)\)/.test(app), /<Suspense fallback=\{null\}><AdminScreen session=\{session\} onExitAdmin=\{exitAdmin\} \/><\/Suspense>/.test(app)], [true, true])
+check('App: AdminScreen com lazy e Suspense', [/const AdminScreen = lazy\(\(\) => import\('\.\/screens\/AdminScreen'\)\)/.test(app), /<Suspense fallback=\{null\}><AdminScreen session=\{session\} onExitAdmin=\{exitAdmin\} onSwitchPanel=\{setActiveTab\} \/><\/Suspense>/.test(app)], [true, true])
 
 // ── A conferência do build ──────────────────────────────────────────────
 check('limite de 4 MiB, igual ao vite.config.js', [PRECACHE_LIMIT_BYTES, /maximumFileSizeToCacheInBytes: 4 \* 1024 \* 1024/.test(ler('vite.config.js'))], [4 * 1024 * 1024, true])

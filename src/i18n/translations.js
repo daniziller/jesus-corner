@@ -2264,8 +2264,8 @@ export const STRINGS = {
       contactSub: 'Dúvidas, sugestões ou problemas',
       adminLabel: 'Admin',
       adminSub: 'Métricas, usuários e mensagens',
-      campaignsPanelLabel: 'Campanhas',
-      campaignsPanelSub: 'Resultado dos anúncios e links',
+      campaignsPanelLabel: 'Marketing',
+      campaignsPanelSub: 'Campanhas, visitas, cadastros e assinaturas',
       instagramLabel: 'Instagram',
       instagramSub: '@jesuscorner.app',
       privacyLabel: 'Política de Privacidade',
@@ -4453,8 +4453,6 @@ export const STRINGS = {
         title_onboarding: 'Onde param no começo', sub_onboarding: 'Em que passo as pessoas novas desistem',
         title_retention: 'Quem continua voltando', sub_retention: 'Uso do app semana a semana depois do cadastro',
         title_aiCost: 'Custo do assistente', sub_aiCost: 'Gasto do mês por recurso e por pessoa',
-        title_campaigns: 'Campanhas', sub_campaigns: 'Links de anúncio e o que cada um trouxe',
-        title_marketing: 'Marketing', sub_marketing: 'Visitas, cadastros e assinaturas por canal',
         title_overview: 'Todos os números', sub_overview: 'A visão geral completa do app',
         returnWhy: 'Das contas criadas nas últimas 12 semanas, quantas leram, oraram ou refletiram em cada semana depois do cadastro. Só entra quem já teve a semana inteira. Toque para ver quem voltou.',
         returnEmpty: 'Ainda não há contas com tempo suficiente para esta conta.', returnWeek: 'Semana {n}', returnOf: '{n} de {total}',
@@ -4672,7 +4670,8 @@ export const STRINGS = {
       // com 9 seções, 5 reais e 4 que o mockup nomeia mas não desenha.
       // Área Campanhas (2026-12-15) — CampaignsSection.jsx. Só totais por
       // código de anúncio; é a única parte do painel que a agência vê.
-      campaignsPanel: { caption: 'Campanhas', openApp: 'Abrir o app', logout: 'Sair', tab_campaigns: 'Campanhas', tab_marketing: 'Marketing' },
+      panels: { label: 'Escolher o painel', admin: 'Admin', marketing: 'Marketing' },
+      campaignsPanel: { caption: 'Marketing', openApp: 'Abrir o app', logout: 'Sair', tab_campaigns: 'Campanhas', tab_marketing: 'Marketing' },
       // Seletor de período das abas Campanhas e Marketing (src/admin/PeriodPicker.jsx).
       period: {
         label: 'Período',
@@ -7262,8 +7261,8 @@ export const STRINGS = {
       contactSub: 'Questions, suggestions, or issues',
       adminLabel: 'Admin',
       adminSub: 'Metrics, users, and messages',
-      campaignsPanelLabel: 'Campaigns',
-      campaignsPanelSub: 'Ad results and links',
+      campaignsPanelLabel: 'Marketing',
+      campaignsPanelSub: 'Campaigns, visits, sign-ups and subscriptions',
       instagramLabel: 'Instagram',
       instagramSub: '@jesuscorner.app',
       privacyLabel: 'Privacy Policy',
@@ -9226,8 +9225,6 @@ export const STRINGS = {
         title_onboarding: 'Where new people stop', sub_onboarding: 'At which step new people give up',
         title_retention: 'Who keeps coming back', sub_retention: 'App use week by week after sign-up',
         title_aiCost: 'Assistant cost', sub_aiCost: 'This month’s spend by feature and by person',
-        title_campaigns: 'Campaigns', sub_campaigns: 'Ad links and what each one brought',
-        title_marketing: 'Marketing', sub_marketing: 'Visits, sign-ups and subscriptions by channel',
         title_overview: 'All numbers', sub_overview: 'The full overview of the app',
         returnWhy: 'Of the accounts created in the last 12 weeks, how many read, prayed or reflected in each week after signing up. Only people who have had the whole week are counted. Tap to see who came back.',
         returnEmpty: 'There are no accounts old enough for this yet.', returnWeek: 'Week {n}', returnOf: '{n} of {total}',
@@ -9442,7 +9439,8 @@ export const STRINGS = {
       },
       // New sidebar shell (Bloco 14, quadros 23a-23d) — 232px sidebar with
       // 9 sections, 5 real and 4 the mockup names but doesn't design.
-      campaignsPanel: { caption: 'Campaigns', openApp: 'Open the app', logout: 'Log out', tab_campaigns: 'Campaigns', tab_marketing: 'Marketing' },
+      panels: { label: 'Choose the panel', admin: 'Admin', marketing: 'Marketing' },
+      campaignsPanel: { caption: 'Marketing', openApp: 'Open the app', logout: 'Log out', tab_campaigns: 'Campaigns', tab_marketing: 'Marketing' },
       period: {
         label: 'Period',
         month: 'This month',

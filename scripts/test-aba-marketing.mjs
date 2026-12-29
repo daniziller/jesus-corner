@@ -88,15 +88,27 @@ check('base vazia não quebra', buildMarketing({ now, days: 30 }).retention.d1, 
 
 const api = src('api/admin/marketing.js')
 check('endpoint aberto ao admin e à agência, sem ler e-mail nem valores', [/requireCampaignAccess\(req, res\)/.test(api), /amount_cents|currency|email/.test(api)], [true, false])
-check('aba no painel do admin (computador e celular) e no da agência', [
-  /<AreaDetalhe section/.test(src('src/screens/AdminScreen.jsx')) && /marketing: MarketingSection/.test(src('src/admin/AreaDetalhe.jsx')),
-  /<AreaDetalhe section=\{section\} lang=\{lang\} compact=\{compact\}/.test(src('src/screens/AdminScreen.jsx')),
-  /<MarketingSection lang=\{lang\} compact=\{!isDesktop\} fetchMarketing=\{fetchMarketing\} \/>/.test(src('src/screens/CampaignsPanelScreen.jsx')),
-], [true, true, true])
+// Dois painéis separados: Admin (só a superadmin) e Marketing (ela e a agência).
+const app = src('src/App.jsx'), painelMk = src('src/screens/CampaignsPanelScreen.jsx'), painelAdmin = src('src/screens/AdminScreen.jsx')
+check('Campanhas e Marketing ficam no painel de Marketing, e não dentro do Admin', [
+  /<CampaignsSection lang=\{lang\} compact=\{!isDesktop\} api=\{campaignsApi\} \/>/.test(painelMk),
+  /<MarketingSection lang=\{lang\} compact=\{!isDesktop\} fetchMarketing=\{fetchMarketing\} \/>/.test(painelMk),
+  /CampaignsSection|MarketingSection/.test(src('src/admin/AreaDetalhe.jsx') + painelAdmin),
+], [true, true, false])
+check('Admin só abre para a superadmin; Marketing, para ela e a agência', [
+  (app.match(/\{ admin: </g) ?? []).length, /\.\.\.\(isAdmin \? \{ admin: </.test(app),
+  (app.match(/\{ marketing: </g) ?? []).length, /\.\.\.\(isAdmin \|\| isCampaignViewer \? \{ marketing: <AdminMfaGate /.test(app),
+], [1, true, 1, true])
+check('a agência cai direto no Marketing ao entrar', [(app.match(/adminStatus === 'campaigns'\) setActiveTab\('marketing'\)/g) ?? []).length, /adminStatus === 'campaigns'\) setActiveTab\('admin'\)/.test(app)], [2, false])
+check('a troca entre os painéis só aparece para a superadmin', [/onSwitchPanel=\{isAdmin \? setActiveTab : undefined\}/.test(app), /const panelSwitch = onSwitchPanel \? <PanelSwitch current="marketing"/.test(painelMk), /<PanelSwitch current="admin"/.test(painelAdmin)], [true, true, true])
+for (const f of ['ProfileScreen', 'ProfileSheet']) {
+  const perfil = src(`src/screens/${f}.jsx`)
+  check(`${f}: Admin só para a superadmin; Marketing para as duas contas`, [/\{isAdmin && <Row icon="Wrench"[^\n]*\('admin'\)\} \/>\}/.test(perfil), /<Row icon="TrendingUp"[^\n]*\('marketing'\)\} last \/>/.test(perfil), /\(isAdmin \|\| isCampaignViewer\) && /.test(perfil)], [true, true, true])
+}
 for (const lang of ['pt', 'en']) {
   const mk = STRINGS[lang].admin.marketing
   const keys = ['title', 'subtitle', 'signupsTitle', 'usageTitle', 'retentionTitle', 'funnelTitle', 'premiumTitle', 'conversionOf']
-  check(`textos (${lang})`, [keys.filter(k => typeof mk[k] !== 'string'), Object.keys(mk.funnel).length, typeof STRINGS[lang].admin.areas.title_marketing, typeof STRINGS[lang].admin.campaignsPanel.tab_marketing], [[], 5, 'string', 'string'])
+  check(`textos (${lang})`, [keys.filter(k => typeof mk[k] !== 'string'), Object.keys(mk.funnel).length, typeof STRINGS[lang].admin.panels.marketing, typeof STRINGS[lang].admin.campaignsPanel.tab_marketing], [[], 5, 'string', 'string'])
 }
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1) }
