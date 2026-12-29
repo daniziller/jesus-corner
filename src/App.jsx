@@ -5833,6 +5833,16 @@ export default function App() {
         {inPlan && (
           <PlanClockBar lang={session.lang} running={planClock.running} computeSeconds={planClock.computeSeconds} onToggle={planClock.toggle} onOpen={openCurrentPlanStep} />
         )}
+        {floatingTimer && (
+          <FloatingTimerPill
+            lang={session.lang}
+            key={floatingTimer.tab}
+            running={floatingTimer.running}
+            controlsRef={floatingTimer.tab === 'prayer' ? prayerTimerControlsRef : reflectionTimerControlsRef}
+            onOpen={() => goToTab(floatingTimer.tab)}
+            onDismiss={() => setDismissedTimers(prev => ({ ...prev, [floatingTimer.tab]: true }))}
+          />
+        )}
 
         {/* Conteúdo da tela ativa */}
         <div className="app-content">
@@ -5888,17 +5898,6 @@ export default function App() {
             de tela cheia ("Ver texto" abre a leitura no capítulo). */}
         <EscutaGlobal lang={session.lang} navHidden={navHidden} onOpenText={openBiblePassage} />
       </div>
-
-      {floatingTimer && (
-        <FloatingTimerPill
-          lang={session.lang}
-          key={floatingTimer.tab}
-          running={floatingTimer.running}
-          controlsRef={floatingTimer.tab === 'prayer' ? prayerTimerControlsRef : reflectionTimerControlsRef}
-          onOpen={() => goToTab(floatingTimer.tab)}
-          onDismiss={() => setDismissedTimers(prev => ({ ...prev, [floatingTimer.tab]: true }))}
-        />
-      )}
 
       {logoutSheet}
       {groupReadingEndedNotice && (

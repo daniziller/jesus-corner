@@ -4,7 +4,8 @@
 // (prayerVisitedRef/reflectionVisitedRef, App.jsx) — o relógio em si
 // nunca parou de contar ao trocar de aba, só não tinha onde aparecer.
 //
-// Mora no nível do App (fixed, acima de qualquer tela), e tem o PRÓPRIO
+// Mora no nível do App, numa faixa acima da tela (como o PlanClockBar),
+// para não cobrir o título nem os botões do cabeçalho, e tem o PRÓPRIO
 // intervalo de atualização — chama `controlsRef.current.computeElapsed()`
 // direto na instância de useStepTimer que já está rodando dentro da tela
 // escondida, em vez de duplicar o motor do relógio ou forçar o App
@@ -38,6 +39,7 @@ export default function FloatingTimerPill({ lang, running, controlsRef, onOpen, 
   const display = shown.text
 
   return (
+    <div style={styles.strip}>
     <div style={styles.wrap}>
       <button type="button" style={styles.toggleBtn} onClick={e => { e.stopPropagation(); controlsRef.current?.toggle?.() }} aria-label={running ? t('timer.pauseFloating', undefined, lang) : t('timer.resumeFloating', undefined, lang)}>
         <AppIcon name={running ? 'Pause' : 'Play'} size={13} strokeWidth={2.4} color="var(--bento-ink)" fill="var(--bento-ink)" />
@@ -56,15 +58,16 @@ export default function FloatingTimerPill({ lang, running, controlsRef, onOpen, 
         </button>
       )}
     </div>
+    </div>
   )
 }
 
 const FONT = 'var(--font-bento)'
 const styles = {
+  strip: { flexShrink: 0, display: 'flex', justifyContent: 'center', padding: '10px 16px 0', background: 'var(--bento-bg)' },
   wrap: {
-    position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 10px)', left: '50%', transform: 'translateX(-50%)',
-    zIndex: 130, display: 'flex', alignItems: 'center', gap: 2,
-    height: 42, borderRadius: 21, background: 'var(--bento-ink)', boxShadow: '0 8px 20px rgba(0,0,0,.22)',
+    display: 'flex', alignItems: 'center', gap: 2,
+    height: 42, borderRadius: 21, background: 'var(--bento-ink)', boxShadow: '0 6px 16px rgba(0,0,0,.16)',
     padding: 3,
   },
   toggleBtn: { flexShrink: 0, width: 34, height: 34, border: 'none', borderRadius: '50%', background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
