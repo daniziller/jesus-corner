@@ -10,7 +10,7 @@
 // handoff-admin-42, Bloco 5 (42a-42e): "Master mobile é o desktop
 // adaptado" (Regra 6.10), reaproveitando os mesmos endpoints/stores desta
 // tela, não uma versão reduzida do mesmo componente.
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import BrandMark from '../components/BrandMark'
@@ -18,7 +18,7 @@ import BrandLogo from '../components/BrandLogo'
 import { formatAmount } from '../billing/formatAmount'
 import {
   getAdminMetrics, listContactMessages, replyToContactMessage, deleteContactMessage,
-  sendBroadcast, listBroadcastLog, searchAdminUsers, getAdminUserDetail, listReadingGroupsForAdmin,
+  sendBroadcast, listBroadcastLog, searchAdminUsers, listReadingGroupsForAdmin,
   createInvite, listAdminInvites, revokeInvite, listAnswerReports, updateAnswerReport,
 } from '../admin/adminStore'
 import {
@@ -36,6 +36,8 @@ import LiveCard from '../admin/LiveCard'
 import ActivitySection from '../admin/ActivitySection'
 import OnboardingSection from '../admin/OnboardingSection'
 import AiCostSection from '../admin/AiCostSection'
+import HojeSection from '../admin/HojeSection'
+import { PainelProvider, usePainel } from '../admin/Painel'
 import { blockBillingNote, blockBillingIsWarning } from '../admin/blockBillingNote'
 import { useIsDesktop } from '../utils/useIsDesktop'
 
@@ -54,27 +56,29 @@ import { useIsDesktop } from '../utils/useIsDesktop'
 // com "Saúde técnica"); "invites" (Convites, já construído antes deste
 // pacote, sem lugar no mockup novo) fica no fim, preservado.
 const NAV_SECTIONS = [
-  { id: 'overview', icon: 'BarChart3', built: true },
-  { id: 'users', icon: 'Users', built: true },
-  { id: 'activity', icon: 'Calendar', built: true },
-  { id: 'subscriptions', icon: 'Crown', built: true },
-  { id: 'onboarding', icon: 'Compass', built: true },
-  { id: 'ai', icon: 'Sparkles', built: true },
-  { id: 'aiCost', icon: 'Gem', built: true },
-  { id: 'groups', icon: 'Landmark', built: true },
-  { id: 'moderation', icon: 'Shield', built: true },
-  { id: 'access', icon: 'Ticket', built: true },
-  { id: 'messages', icon: 'Megaphone', built: true },
-  { id: 'campaigns', icon: 'TrendingUp', built: true },
-  { id: 'marketing', icon: 'Rocket', built: true },
-  { id: 'health', icon: 'Wrench', built: false },
-  { id: 'invites', icon: 'Gift', built: true },
+  { id: 'today', icon: 'Home' },
+  { id: 'users', icon: 'Users' },
+  { id: 'activity', icon: 'Calendar' },
+  { id: 'subscriptions', icon: 'Crown' },
+  { id: 'onboarding', icon: 'Compass' },
+  { id: 'ai', icon: 'Sparkles' },
+  { id: 'aiCost', icon: 'Gem' },
+  { id: 'groups', icon: 'Landmark' },
+  { id: 'moderation', icon: 'Shield' },
+  { id: 'access', icon: 'Ticket' },
+  { id: 'messages', icon: 'Megaphone' },
+  { id: 'campaigns', icon: 'TrendingUp' },
+  { id: 'marketing', icon: 'Rocket' },
+  { id: 'invites', icon: 'Gift' },
+  // A antiga Visão geral: funil, retenção, origem das contas e a planilha.
+  { id: 'overview', icon: 'BarChart3' },
 ]
 
 export default function AdminScreen({ session, onExitAdmin }) {
   const { lang } = session
-  const [section, setSection] = useState('overview')
-  const activeNav = NAV_SECTIONS.find(s => s.id === section)
+  const [section, setSection] = useState('today')
+  // O caso ou grupo que uma linha da tela Hoje (ou da ficha) mandou abrir.
+  const [focus, setFocus] = useState(null)
   // Badge "Moderação (com contador)" (README do pacote 42, "a navegação
   // lateral passa a ter... Moderação com contador") — precisa aparecer
   // não importa qual seção está aberta, então busca aqui em cima, uma vez,
@@ -90,10 +94,14 @@ export default function AdminScreen({ session, onExitAdmin }) {
     getModerationQueue().then(d => setModerationCount(d.queue?.length ?? 0)).catch(() => {})
   }, [isDesktop])
 
+  const goTo = useCallback((id, next = null) => { setFocus(next); setSection(id) }, [])
+  const openGroup = useCallback(id => goTo('groups', { id }), [goTo])
+  const openCase = useCallback(c => goTo('moderation', c), [goTo])
+
   if (!isDesktop) return <AdminMobileShell session={session} onExitAdmin={onExitAdmin} />
 
   return (
-    <>
+    <PainelProvider lang={lang} onOpenGroup={openGroup} onOpenCase={openCase}>
       <div style={styles.shell}>
         <aside style={styles.sidebar}>
           <div style={styles.brandRow}>
@@ -108,7 +116,7 @@ export default function AdminScreen({ session, onExitAdmin }) {
             {NAV_SECTIONS.map(s => {
               const active = s.id === section
               return (
-                <button key={s.id} style={{ ...styles.navItem, ...(active ? styles.navItemActive : null) }} onClick={() => setSection(s.id)}>
+                <button key={s.id} style={{ ...styles.navItem, ...(active ? styles.navItemActive : null) }} onClick={() => goTo(s.id)}>
                   <span style={{ ...styles.navDot, background: active ? 'var(--bento-accent)' : 'var(--bento-t6)' }} />
                   <span style={{ ...styles.navLabel, color: active ? '#fff' : 'var(--bento-t2)' }}>{t(`admin.nav.${s.id}`, undefined, lang)}</span>
                   {s.id === 'moderation' && moderationCount > 0 && <span style={styles.navBadge}>{moderationCount}</span>}
@@ -127,29 +135,24 @@ export default function AdminScreen({ session, onExitAdmin }) {
         </aside>
 
         <main style={styles.main}>
-          {activeNav?.built ? (
-            <>
-              {section === 'overview' && <OverviewSection lang={lang} onNavigate={setSection} />}
-              {section === 'users' && <UsersSection lang={lang} onNavigate={setSection} />}
-              {section === 'activity' && <ActivitySection lang={lang} />}
-              {section === 'onboarding' && <OnboardingSection lang={lang} />}
-              {section === 'subscriptions' && <RecentSection lang={lang} />}
-              {section === 'ai' && <AiSection lang={lang} />}
-              {section === 'aiCost' && <AiCostSection lang={lang} />}
-              {section === 'messages' && <MessagesSection lang={lang} />}
-              {section === 'invites' && <InvitesSection lang={lang} />}
-              {section === 'groups' && <GroupsAdminSection lang={lang} />}
-              {section === 'moderation' && <ModerationSection lang={lang} onDecided={() => getModerationQueue().then(d => setModerationCount(d.queue?.length ?? 0)).catch(() => {})} />}
-              {section === 'access' && <AccessSection lang={lang} />}
-              {section === 'campaigns' && <CampaignsSection lang={lang} />}
-              {section === 'marketing' && <MarketingSection lang={lang} />}
-            </>
-          ) : (
-            <NotBuiltSection lang={lang} sectionId={section} />
-          )}
+          {section === 'today' && <HojeSection lang={lang} />}
+          {section === 'overview' && <OverviewSection lang={lang} onNavigate={goTo} />}
+          {section === 'users' && <UsersSection lang={lang} onNavigate={goTo} />}
+          {section === 'activity' && <ActivitySection lang={lang} />}
+          {section === 'onboarding' && <OnboardingSection lang={lang} />}
+          {section === 'subscriptions' && <RecentSection lang={lang} />}
+          {section === 'ai' && <AiSection lang={lang} />}
+          {section === 'aiCost' && <AiCostSection lang={lang} />}
+          {section === 'messages' && <MessagesSection lang={lang} />}
+          {section === 'invites' && <InvitesSection lang={lang} />}
+          {section === 'groups' && <GroupsAdminSection key={focus?.id ?? 'todos'} lang={lang} focusId={focus?.id ?? null} />}
+          {section === 'moderation' && <ModerationSection key={focus?.id ?? 'fila'} lang={lang} focus={focus} onDecided={() => getModerationQueue().then(d => setModerationCount(d.queue?.length ?? 0)).catch(() => {})} />}
+          {section === 'access' && <AccessSection lang={lang} />}
+          {section === 'campaigns' && <CampaignsSection lang={lang} />}
+          {section === 'marketing' && <MarketingSection lang={lang} />}
         </main>
       </div>
-    </>
+    </PainelProvider>
   )
 }
 
@@ -163,19 +166,6 @@ function SectionHeader({ title, subtitle, right }) {
         {subtitle && <p style={styles.sectionSubtitle}>{subtitle}</p>}
       </div>
       {right && <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>{right}</div>}
-    </div>
-  )
-}
-
-function NotBuiltSection({ lang, sectionId }) {
-  return (
-    <div style={styles.sectionBody}>
-      <SectionHeader title={t(`admin.nav.${sectionId}`, undefined, lang)} />
-      <div style={styles.notBuiltCard}>
-        <AppIcon name={NAV_SECTIONS.find(s => s.id === sectionId)?.icon ?? 'Wrench'} size={26} color="var(--bento-t4)" />
-        <p style={styles.notBuiltTitle}>{t('admin.notBuilt.title', undefined, lang)}</p>
-        <p style={styles.notBuiltBody}>{t('admin.notBuilt.body', undefined, lang)}</p>
-      </div>
     </div>
   )
 }
@@ -500,9 +490,7 @@ function UsersSection({ lang, onNavigate }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
-  const [detail, setDetail] = useState(null)
-  const [detailError, setDetailError] = useState('')
-  const [loadingDetail, setLoadingDetail] = useState(false)
+  const { openPerson } = usePainel()
 
   useEffect(() => {
     if (!query.trim()) { setResults([]); setSearching(false); return }
@@ -517,18 +505,6 @@ function UsersSection({ lang, onNavigate }) {
     return () => { cancelled = true; clearTimeout(timer) }
   }, [query])
 
-  function selectUser(u) {
-    setResults([])
-    setQuery('')
-    setDetail(null)
-    setDetailError('')
-    setLoadingDetail(true)
-    getAdminUserDetail(u.id)
-      .then(setDetail)
-      .catch(err => setDetailError(err.message))
-      .finally(() => setLoadingDetail(false))
-  }
-
   return (
     <div style={styles.sectionBody}>
       <SectionHeader
@@ -536,8 +512,8 @@ function UsersSection({ lang, onNavigate }) {
         subtitle={t('admin.section.users.subtitle', undefined, lang)}
         right={<button type="button" className="btn-primary" style={{ width: 'auto', padding: '9px 16px' }} onClick={() => onNavigate('messages')}>{t('admin.users.sendMessageBtn', undefined, lang)}</button>}
       />
-      <div style={styles.twoPane}>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ maxWidth: 760 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={styles.searchBar}>
             <AppIcon name="Search" size={16} color="var(--bento-t4)" />
             <input style={styles.searchInput} type="text" value={query} onChange={e => setQuery(e.target.value)} placeholder={t('admin.users.searchPlaceholder', undefined, lang)} />
@@ -546,94 +522,18 @@ function UsersSection({ lang, onNavigate }) {
           {results.length > 0 && (
             <div style={styles.whiteCard}>
               {results.map(u => (
-                <button key={u.id} type="button" style={styles.userRow} onClick={() => selectUser(u)}>
+                <button key={u.id} type="button" style={styles.userRow} onClick={() => openPerson(u.id)}>
                   <span style={styles.userRowName}>{u.name ?? u.email}</span>
                   {u.name && <span style={styles.userRowEmail}>{u.email}</span>}
                 </button>
               ))}
             </div>
           )}
-          {!query.trim() && !detail && <p style={styles.hint}>{t('admin.users.searchPlaceholder', undefined, lang)}</p>}
+          {!query.trim() && <p style={styles.hint}>{t('admin.users.searchPlaceholder', undefined, lang)}</p>}
           {!query.trim() && <LiveCard lang={lang} show="signups" />}
         </div>
 
-        <div style={{ width: 340, flexShrink: 0 }}>
-          {loadingDetail && <p style={styles.hint}>{t('admin.loading', undefined, lang)}</p>}
-          {detailError && <p style={styles.errorMsg}>{detailError}</p>}
-          {detail && <UserDetailCard detail={detail} lang={lang} />}
-        </div>
       </div>
-    </div>
-  )
-}
-
-function UserDetailCard({ detail, lang }) {
-  const sub = detail.subscription
-  const locale = lang === 'en' ? 'en-US' : 'pt-BR'
-  const joined = new Date(detail.createdAt).toLocaleDateString(locale)
-  const lastSignIn = detail.lastSignInAt ? new Date(detail.lastSignInAt).toLocaleDateString(locale) : '—'
-
-  return (
-    <div style={styles.userDetailCard}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={styles.userDetailAvatar}>{(detail.name ?? detail.email ?? '?').slice(0, 2).toUpperCase()}</div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <p style={styles.userDetailName}>{detail.name ?? detail.email}</p>
-          <p style={styles.userDetailEmail}>{detail.email}</p>
-        </div>
-        <span style={styles.userDetailLangBadge}>{detail.language.toUpperCase()}</span>
-      </div>
-
-      <div style={styles.userDetailGrid}>
-        <UserDetailStat label={t('admin.users.joined', undefined, lang)} value={joined} />
-        <UserDetailStat label={t('admin.users.lastSignIn', undefined, lang)} value={lastSignIn} />
-        <UserDetailStat label={t('admin.users.streak', undefined, lang)} value={detail.progress.streak} />
-        <UserDetailStat label={t('admin.users.biblePercent', undefined, lang)} value={`${detail.progress.biblePercent}%`} />
-      </div>
-
-      <div>
-        <p style={styles.userDetailSectionTitle}>{t('admin.users.subscription', undefined, lang)}</p>
-        {sub ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-            <StatusBadge status={sub.status} lang={lang} />
-            <span style={styles.userDetailSubDetail}>
-              {sub.accessType === 'recurring'
-                ? `${t(sub.plan === 'annual' ? 'admin.metric.annual' : 'admin.metric.monthly', undefined, lang)} · ${formatAmount(sub.amountCents, sub.currency ?? 'brl')}`
-                : t(`admin.users.accessType.${sub.accessType}`, undefined, lang)}
-            </span>
-          </div>
-        ) : (
-          <p style={styles.hint}>{t('admin.users.noSubscription', undefined, lang)}</p>
-        )}
-      </div>
-
-      <div>
-        <p style={styles.userDetailSectionTitle}>{t('admin.users.profile', undefined, lang)}</p>
-        <p style={styles.userDetailSubDetail}>{t(detail.profile?.isPublic ? 'admin.users.profilePublic' : 'admin.users.profilePrivate', undefined, lang)}</p>
-      </div>
-
-      <a href={`mailto:${detail.email}`} style={styles.userDetailMailBtn}>{t('admin.users.emailBtn', undefined, lang)}</a>
-    </div>
-  )
-}
-
-function StatusBadge({ status, lang }) {
-  const isGood = status === 'active' || status === 'trialing'
-  return (
-    <span style={{ ...styles.statusBadge, ...(isGood ? styles.statusBadgeGood : styles.statusBadgeBad) }}>
-      {/* Status do Stripe fora do dicionário (incomplete, unpaid, paused…)
-          mostrava a chave crua (varredura 2026-10-25) — cai no próprio
-          status. */}
-      {(() => { const label = t(`admin.users.status.${status}`, undefined, lang); return label.startsWith('admin.users.status.') ? status : label })()}
-    </span>
-  )
-}
-
-function UserDetailStat({ label, value }) {
-  return (
-    <div style={styles.userDetailStatBox}>
-      <p style={styles.userDetailStatLabel}>{label}</p>
-      <p style={styles.userDetailStatValue}>{value}</p>
     </div>
   )
 }
@@ -1332,11 +1232,11 @@ function downloadCsv(filename, rows) {
   downloadCsvRows(filename, [headers, ...rows.map(r => headers.map(h => r[h]))])
 }
 
-function ModerationSection({ lang, onDecided }) {
+function ModerationSection({ lang, focus = null, onDecided }) {
   const M = (k, vars) => t(`admin.moderation.${k}`, vars, lang)
   const [data, setData] = useState(null)
-  const [filter, setFilter] = useState('queue')
-  const [selected, setSelected] = useState(null)
+  const [filter, setFilter] = useState(focus?.kind === 'ai_answer' ? 'ai' : 'queue')
+  const [selected, setSelected] = useState(focus)
   const [caseDetail, setCaseDetail] = useState(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -1589,10 +1489,10 @@ function ModerationCaseCard({ detail, lang }) {
 }
 
 // ══════════════════════════ Grupos e igrejas (42g, Bloco 4) ══════════════════════════
-function GroupsAdminSection({ lang }) {
+function GroupsAdminSection({ lang, focusId = null }) {
   const G = (k, vars) => t(`admin.groups.${k}`, vars, lang)
   const [data, setData] = useState(null)
-  const [selectedId, setSelectedId] = useState(null)
+  const [selectedId, setSelectedId] = useState(focusId)
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')
   const [confirmName, setConfirmName] = useState('')
@@ -2012,33 +1912,13 @@ const styles = {
   funnelBarFill:      { height: '100%', borderRadius: 5, background: 'var(--bento-t4)', minWidth: 3 },
   funnelBarFillHighlight: { background: 'var(--bento-accent)' },
   funnelCount:        { font: '800 11.5px/1 var(--font-bento)', color: 'var(--bento-ink)', textAlign: 'right' },
-  notBuiltCard:       { borderRadius: 24, background: 'var(--bento-card)', padding: '48px 32px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 10, maxWidth: 460 },
-  notBuiltTitle:      { font: '800 15px/1.3 var(--font-bento)', color: 'var(--bento-ink)', margin: 0 },
-  notBuiltBody:       { font: '500 13px/1.55 var(--font-bento)', color: 'var(--bento-t3)', margin: 0 },
-  mobileNotice:       { display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 10, padding: '60px 28px', height: '100%', justifyContent: 'center', background: 'var(--bento-bg)' },
-  mobileNoticeTitle:  { font: '800 16px/1.3 var(--font-bento)', color: 'var(--bento-ink)', margin: 0 },
-  mobileNoticeBody:   { font: '500 13px/1.55 var(--font-bento)', color: 'var(--bento-t3)', margin: 0, maxWidth: 320 },
   twoPane:            { display: 'flex', gap: 10, alignItems: 'flex-start' },
   searchBar:          { display: 'flex', alignItems: 'center', gap: 10, height: 42, borderRadius: 14, background: 'var(--bento-card)', padding: '0 16px' },
   searchInput:        { flex: 1, border: 'none', outline: 'none', background: 'none', font: '500 13px/1 var(--font-bento)', color: 'var(--bento-ink)' },
   userRow:            { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, width: '100%', textAlign: 'left', border: 'none', background: 'none', padding: '9px 4px', cursor: 'pointer', borderBottom: '1px solid var(--bento-line)' },
   userRowName:        { font: '700 13.5px/1.2 var(--font-bento)', color: 'var(--bento-ink)', margin: 0 },
   userRowEmail:       { font: '500 11px/1.2 var(--font-bento)', color: 'var(--bento-t4)', margin: '2px 0 0' },
-  userDetailCard:     { borderRadius: 24, background: 'var(--bento-card)', padding: '20px 20px 22px', display: 'flex', flexDirection: 'column', gap: 14 },
-  userDetailAvatar:   { width: 44, height: 44, borderRadius: 15, background: 'var(--bento-sand)', font: '800 14px/44px var(--font-bento)', color: 'var(--bento-sand-icon)', textAlign: 'center', flexShrink: 0 },
-  userDetailName:     { font: '800 15.5px/1.2 var(--font-bento)', color: 'var(--bento-ink)', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-  userDetailEmail:    { font: '500 12px/1.2 var(--font-bento)', color: 'var(--bento-t3)', margin: '2px 0 0' },
-  userDetailLangBadge: { font: '800 10.5px/1 var(--font-bento)', color: 'var(--bento-t3)', background: 'var(--bento-line)', borderRadius: 7, padding: '4px 7px', flexShrink: 0 },
-  userDetailGrid:     { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 },
   userDetailStatBox:  { background: 'var(--bento-line)', borderRadius: 12, padding: '9px 11px' },
-  userDetailStatLabel: { font: '700 10px/1 var(--font-bento)', color: 'var(--bento-t4)', textTransform: 'uppercase', letterSpacing: '.3px', margin: '0 0 3px' },
-  userDetailStatValue: { font: '800 14.5px/1 var(--font-bento)', color: 'var(--bento-ink)', margin: 0 },
-  userDetailSectionTitle: { font: '700 11px/1 var(--font-bento)', color: 'var(--bento-t4)', textTransform: 'uppercase', letterSpacing: '.3px', margin: '0 0 5px' },
-  userDetailSubDetail: { font: '600 12.5px/1 var(--font-bento)', color: 'var(--bento-ink)', margin: 0 },
-  userDetailMailBtn:  { textAlign: 'center', width: '100%', border: '1px solid var(--bento-divider)', background: 'var(--bento-line)', borderRadius: 12, padding: 11, font: '700 13px/1 var(--font-bento)', color: 'var(--bento-ink)', textDecoration: 'none', boxSizing: 'border-box' },
-  statusBadge:        { font: '800 10.5px/1 var(--font-bento)', borderRadius: 7, padding: '3px 8px', textTransform: 'uppercase', letterSpacing: '.3px' },
-  statusBadgeGood:    { color: '#2E8B57', background: 'rgba(46,139,87,.12)' },
-  statusBadgeBad:     { color: 'var(--bento-accent)', background: 'rgba(240,102,43,.14)' },
   hint:               { font: '500 12.5px/1 var(--font-bento)', color: 'var(--bento-t4)', padding: '10px 2px' },
   errorMsg:           { font: '600 12.5px/1.4 var(--font-bento)', color: 'var(--bento-accent)', background: 'rgba(240,102,43,.1)', borderRadius: 8, padding: '8px 10px' },
   resultMsg:          { font: '600 12.5px/1.4 var(--font-bento)', color: '#2E8B57', background: 'rgba(46,139,87,.1)', borderRadius: 8, padding: '8px 10px' },

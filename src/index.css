@@ -467,6 +467,46 @@ body {
 }
 .btn-primary:active { transform: scale(0.97); box-shadow: 0 6px 16px rgba(240,102,43,.3); }
 
+/* Tela Hoje e gaveta do painel (src/admin/): o que se toca mostra que se
+   toca — sublinhado na frase, realce na linha e no cartão. */
+.painel-frase {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--bento-accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+.painel-nome {
+  display: block;
+  border: none;
+  background: none;
+  padding: 6px 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-bento);
+  text-decoration: underline;
+  text-decoration-color: var(--bento-t6);
+  text-underline-offset: 3px;
+}
+@media (hover: hover) {
+  .painel-frase:hover { text-decoration-thickness: 5px; }
+  .painel-nome:hover, .painel-linha:hover .painel-linha-nome { text-decoration: underline; text-decoration-color: var(--bento-accent); text-underline-offset: 3px; }
+  .painel-numero:hover { box-shadow: inset 0 0 0 2px var(--bento-accent); }
+}
+.painel-frase:focus-visible, .painel-nome:focus-visible, .painel-linha:focus-visible, .painel-numero:focus-visible {
+  outline: 3px solid var(--bento-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.painel-numero:focus-visible { border-radius: 22px; }
+
 .btn-secondary {
   background: var(--bento-line);
   border-radius: 9px;

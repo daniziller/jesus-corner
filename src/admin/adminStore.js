@@ -32,6 +32,12 @@ export async function checkAdminRole() {
   }
 }
 
+// A tela Hoje: os números do período (1, 7 ou 30 dias) com quem está por
+// trás de cada um.
+export async function getAdminToday({ days = 1 } = {}) {
+  return authorizedPost('/api/admin/today', { days })
+}
+
 // Últimas assinaturas, cancelamentos, testes, cortesias e cadastros.
 export async function getAdminRecent() {
   return authorizedPost('/api/admin/recent')
@@ -83,10 +89,6 @@ export async function deleteContactMessage({ id }) {
 export async function searchAdminUsers(query) {
   const { users } = await authorizedPost('/api/admin/search-users', { query })
   return users
-}
-
-export async function getAdminUserDetail(userId) {
-  return authorizedPost('/api/admin/user-detail', { userId })
 }
 
 export async function listReadingGroupsForAdmin() {

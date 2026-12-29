@@ -1,0 +1,117 @@
+// Painel.jsx — a gaveta do painel do admin: a lista por trás de um número,
+// a ficha de uma pessoa, uma mensagem do Fale Conosco. Abre sempre do mesmo
+// jeito (à direita no computador, tela cheia no celular) e empilha: da
+// lista para a pessoa, e "Voltar" devolve à lista.
+//
+// Qualquer parte do painel abre uma ficha com `usePainel().openPerson(id)`.
+// Fora do <PainelProvider> (pré-visualizações antigas em dev/) openPerson é
+// null e os nomes ficam sem toque.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { t } from '../i18n'
+import AppIcon from '../icons/AppIcon'
+import { useBackHandler } from '../navigation/systemBack'
+import { painelApi } from './painelApi'
+import PessoaPanel from './PessoaPanel'
+import { ListPanel, EventsPanel, AttentionPanel, ContactPanel, AlertPanel } from './HojePaineis'
+
+const PainelContext = createContext({ openPerson: null, open: null, version: 0, api: painelApi })
+export const usePainel = () => useContext(PainelContext)
+
+export function PainelProvider({ lang, api = painelApi, onOpenGroup, onOpenCase, children }) {
+  const [stack, setStack] = useState([])
+  // Sobe quando algo foi resolvido na gaveta: a tela Hoje se recarrega.
+  const [version, setVersion] = useState(0)
+  const open = useCallback(panel => setStack(s => [...s, panel]), [])
+  const close = useCallback(() => setStack([]), [])
+  const back = useCallback(() => setStack(s => s.slice(0, -1)), [])
+  // `resolved`: o item que acabou de ser resolvido sai também da lista
+  // "Precisa de você" que estiver aberta por baixo.
+  const changed = useCallback(resolved => {
+    setVersion(v => v + 1)
+    if (resolved) setStack(st => st.map(x => (x.type === 'attention' ? { ...x, items: x.items.filter(i => i.id !== resolved) } : x)))
+  }, [])
+
+  const value = useMemo(() => ({
+    api, version, open, close, back, changed,
+    openPerson: userId => open({ type: 'person', userId }),
+    openGroup: id => { close(); onOpenGroup?.(id) },
+    openCase: c => { close(); onOpenCase?.(c) },
+  }), [api, version, open, close, back, changed, onOpenGroup, onOpenCase])
+
+  const top = stack[stack.length - 1]
+  return (
+    <PainelContext.Provider value={value}>
+      {children}
+      {top && (
+        <Gaveta lang={lang} depth={stack.length} onBack={back} onClose={close}>
+          {top.type === 'person' && <PessoaPanel key={top.userId} lang={lang} userId={top.userId} />}
+          {top.type === 'list' && <ListPanel lang={lang} id={top.id} list={top.list} days={top.days} amount={top.amount} />}
+          {top.type === 'events' && <EventsPanel lang={lang} events={top.events} days={top.days} />}
+          {top.type === 'attention' && <AttentionPanel lang={lang} items={top.items} />}
+          {top.type === 'contact' && <ContactPanel key={top.item.id} lang={lang} item={top.item} />}
+          {top.type === 'alert' && <AlertPanel key={top.item.id} lang={lang} item={top.item} />}
+        </Gaveta>
+      )}
+    </PainelContext.Provider>
+  )
+}
+
+const FOCUSABLE = 'button:not([disabled]), a[href], textarea, input, select'
+
+function Gaveta({ lang, depth, onBack, onClose, children }) {
+  const ref = useRef(null)
+  const scrollRef = useRef(null)
+  const backRef = useRef(onBack)
+  backRef.current = onBack
+  // Voltar do Android: um nível por vez, como o botão da gaveta.
+  useBackHandler(() => backRef.current())
+
+  // Ao fechar, o foco volta para o número ou nome que abriu a gaveta.
+  useEffect(() => {
+    const opener = document.activeElement
+    return () => { if (opener?.isConnected) opener.focus?.() }
+  }, [])
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0
+    ref.current?.focus()
+  }, [depth])
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (e.key === 'Escape') { e.preventDefault(); backRef.current(); return }
+      if (e.key !== 'Tab') return
+      const items = [...(ref.current?.querySelectorAll(FOCUSABLE) ?? [])]
+      if (!items.length) return
+      const first = items[0], last = items[items.length - 1]
+      const active = document.activeElement
+      if (!ref.current.contains(active)) { e.preventDefault(); first.focus() }
+      else if (e.shiftKey && (active === first || active === ref.current)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  return createPortal(
+    <div style={s.veil} onClick={onClose}>
+      <aside ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('admin.today.panelLabel', undefined, lang)} style={s.drawer} onClick={e => e.stopPropagation()}>
+        <div style={s.bar}>
+          {depth > 1
+            ? <button type="button" style={s.barBtn} onClick={onBack} data-voltar=""><AppIcon name="ChevronLeft" size={18} color="var(--bento-ink)" />{t('admin.today.back', undefined, lang)}</button>
+            : <span />}
+          <button type="button" style={s.barBtn} onClick={onClose}>{t('admin.today.close', undefined, lang)}</button>
+        </div>
+        <div ref={scrollRef} style={s.scroll}>{children}</div>
+      </aside>
+    </div>,
+    document.body,
+  )
+}
+
+const s = {
+  veil: { position: 'fixed', inset: 0, zIndex: 130, background: 'rgba(26,23,20,.45)' },
+  drawer: { position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(480px, 100vw)', background: 'var(--bento-bg)', display: 'flex', flexDirection: 'column', outline: 'none', fontFamily: 'var(--font-bento)', color: 'var(--bento-ink)' },
+  bar: { display: 'flex', justifyContent: 'space-between', gap: 8, padding: 'calc(env(safe-area-inset-top, 0px) + 12px) 16px 8px', flexShrink: 0 },
+  barBtn: { display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 44, padding: '0 14px', border: 'none', borderRadius: 12, background: 'var(--bento-card)', cursor: 'pointer', font: '700 14px/1 var(--font-bento)', color: 'var(--bento-ink)' },
+  scroll: { flex: 1, minHeight: 0, overflowY: 'auto', padding: '6px 18px calc(env(safe-area-inset-bottom, 0px) + 32px)' },
+}

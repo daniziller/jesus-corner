@@ -72,7 +72,7 @@ for (const lang of ['pt', 'en']) {
 const pessoas = ler('src/components/comunidade/GrupoPessoas.jsx')
 check('tela de pessoas usa a regra e traduz o erro', [/canChangeRole\(m, \{ members, myUserId, isModerator, createdBy \}\)/.test(pessoas), /roleErrorKey\(msg\)/.test(pessoas)], [true, true])
 check('a tela recebe quem criou o grupo', /<GrupoPessoas [^>]*createdBy=\{detail\.createdBy\}/.test(ler('src/screens/GroupsScreen.jsx')), true)
-const painel = ler('src/screens/AdminMobileShell.jsx')
+const painel = ler('src/admin/moderacaoTexto.js')
 check('painel descreve as trocas de papel', [/'promoted_moderator'/.test(painel), /'demoted_moderator'/.test(painel)], [true, true])
 
 if (failures) { console.log(`\n${failures} teste(s) falharam.`); process.exit(1) }
