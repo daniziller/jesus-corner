@@ -39,7 +39,10 @@ export function useGravaNota(store = defaultStore) {
       failedRef.current = false
       return true
     }
-    if (mountedRef.current) setState('saving')
+    // Sem conexão, ou tentando de novo depois de falhar, o aviso continua
+    // dizendo onde o texto está, em vez de voltar a "Salvando…".
+    const waiting = (failedRef.current && !show) || globalThis.navigator?.onLine === false
+    if (mountedRef.current) setState(!waiting ? 'saving' : keptRef.current ? 'kept' : 'error')
     const results = await Promise.all(keys.map(key => {
       const sent = lastRef.current.get(key)
       // O que vai agora pode chegar mesmo sem resposta.

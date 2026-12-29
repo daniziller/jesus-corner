@@ -3,6 +3,7 @@
 // nenhum plano. Aqui: a simulação dia a dia (a data prometida é a real, para
 // quem reflete e para quem não reflete), o fim do plano, a reflexão que fica
 // esperando e as telas que dependem disso.
+import { planTitle } from '../src/hoje/hojeMath.js'
 import { readFileSync } from 'node:fs'
 import { deriveProgress, sessionKeys } from '../src/utils/progress.js'
 import { findPlanSession, orderedPlanSessions, planQueue, planTotals, splitPointsFor } from '../src/reading/bibleOrderMath.js'
@@ -238,4 +239,8 @@ const src = file => readFileSync(new URL(`../src/${file}`, import.meta.url), 'ut
 }
 
 console.log(failed ? `\n${failed} falha(s)` : '\nTodos os testes da varredura de 29/12 (plano) passaram.')
+// Sem leitura hoje, o cartão do Hoje leva o nome do passo que falta.
+const semLeitura = oracao => ({ steps: [{ key: 'prayer', status: oracao }, { key: 'reflection', status: 'todo' }] })
+check('título do cartão: o passo que falta', [planTitle('before', semLeitura('now'), {}), planTitle('during', semLeitura('done'), {})], ['Oração', 'Reflexão'])
+
 if (failed) process.exitCode = 1
