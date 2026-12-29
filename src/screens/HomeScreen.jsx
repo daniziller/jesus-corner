@@ -177,12 +177,14 @@ export default function HomeScreen({
 
   async function handleMarkChallengeDone() {
     if (!groupChallenge || groupChallenge.doneToday) return
+    setMarkFailed(false)
     setGroupChallenge(c => ({ ...c, doneToday: true }))
     try {
       await markGroupChallengeDayDone(groupChallenge.id, groupChallenge.dayIndex)
     } catch (err) {
       console.error('Failed to mark challenge day done', err)
       setGroupChallenge(c => (c ? { ...c, doneToday: false } : c))
+      setMarkFailed(true)
     }
   }
 
@@ -398,11 +400,16 @@ export default function HomeScreen({
     getGroupActivities(null, todayKeyStr).then(list => { if (alive) setActivities(list ?? []) }).catch(err => console.error('[hoje] desafios do grupo', err))
     return () => { alive = false }
   }, [active, inGroups, todayKeyStr, session.accountVersion])
+  // A marca que não foi gravada volta atrás; sem o aviso, parecia que o
+  // toque não tinha funcionado.
+  const [markFailed, setMarkFailed] = useState(false)
   async function markActivity(id) {
+    setMarkFailed(false)
     setActivities(list => withMark(list, id, todayKeyStr, true))
     try { await markGroupActivity(id, true, todayKeyStr) } catch (err) {
       console.error('[hoje] marcar desafio', err)
       setActivities(list => withMark(list, id, todayKeyStr, false))
+      setMarkFailed(true)
     }
   }
 
@@ -556,7 +563,10 @@ export default function HomeScreen({
   )
   // Bloco 4 — PARA HOJE (handoff-hoje-50 §6).
   const blocoParaHoje = paraHoje.length > 0 && (
-    <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
+    <div>
+      <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
+      {markFailed && <p style={styles.markFailed} role="alert">{translate('groupActivities.markFailed', undefined, lang)}</p>}
+    </div>
   )
   const blocoFrase = phrase && <CartaoFrase phrase={phrase} wide={wide} onOpen={() => onNavigate?.('applicationPhrases')} />
   // Teste grátis de 3 dias (TrialBanner): só enquanto vale.
@@ -659,6 +669,7 @@ function recapPeriodLabel(summary, lang) {
 const FONT = 'var(--font-bento)'
 const styles = {
   // O convite para o desafio de leitura do grupo.
+  markFailed: { fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-now-text)', margin: '8px 4px 0' },
   invite: { flexShrink: 0, borderRadius: 24, background: 'var(--bento-sand)', padding: '16px 18px' },
   inviteLabel: { display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-bento)', fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--bento-sand-ink)', margin: 0 },
   inviteTitle: { fontFamily: 'var(--font-bento)', fontSize: 19, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-.5px', color: 'var(--bento-sand-ink-strong)', margin: '8px 0 0' },

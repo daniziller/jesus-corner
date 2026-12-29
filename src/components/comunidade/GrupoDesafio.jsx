@@ -25,7 +25,7 @@ const realApi = {
   aiChallenge: getActiveGroupChallenge, aiProgress: getMyGroupChallengeProgress, aiMarkDay: markGroupChallengeDayDone,
 }
 
-export default function GrupoDesafio({ lang, groupId, groupName, isModerator, myUserId, chapterCounts, blocks, onBack, onOpenBible, groupSchedule = null, readingWithThisGroup = false, onReadTogether, onGoalChanged, goalApi, groupProgress = null, onMarkRead, onUnmarkRead, planDays = null, planReadingDone = false, dayApi, joinedKey = null, api = realApi }) {
+export default function GrupoDesafio({ lang, groupId, groupName, isModerator, myUserId, chapterCounts, blocks, onBack, onOpenBible, groupSchedule = null, readingWithThisGroup = false, onReadTogether, onGoalChanged, goalApi, groupProgress = null, onMarkRead, onUnmarkRead, planDays = null, planReadingDone = false, dayApi, joinedKey = null, startNew = false, onLeaveReading, api = realApi }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
   const say = piece => t(piece.key, piece.vars, lang)
   // null enquanto carrega; depois, [{ challenge, leaderboard }].
@@ -87,6 +87,7 @@ export default function GrupoDesafio({ lang, groupId, groupName, isModerator, my
           lang={lang} groupId={groupId} isModerator={isModerator} chapterCounts={chapterCounts} blocks={blocks}
           schedule={groupSchedule} readingWithThisGroup={readingWithThisGroup} onReadTogether={onReadTogether} onChanged={onGoalChanged} {...(goalApi ? { api: goalApi } : {})}
           groupProgress={groupProgress} onMarkRead={onMarkRead} onUnmarkRead={onUnmarkRead} planDays={planDays} planReadingDone={planReadingDone} onOpenBible={onOpenBible} dayApi={dayApi} joinedKey={joinedKey}
+          startNew={startNew} onLeaveReading={onLeaveReading}
         />
         {/* Desafio criado com IA: a leitura de hoje, o progresso e os dias. */}
         {items && active.length === 0 && current && !aiView && (

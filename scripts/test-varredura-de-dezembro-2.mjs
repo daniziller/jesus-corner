@@ -66,7 +66,7 @@ check('início novo há mais de um ano: não', validateGroupGoalForm(antiga), 's
 check('o formulário passa o início guardado', /keptStartKey = initial\?\.startKey \?\? null/.test(src('src/components/comunidade/FolhaMetaDoGrupo.jsx')), true)
 
 check('só alimenta a leitura dos grupos que a pessoa respondeu e que já começaram',
-  /const answered = groupReadingRef\.current\?\.groupId === goal\.groupId \|\| keptGroupReadingSeparate\(goal\.groupId\)\s*if \(!answered \|\| \(goal\.startKey && goal\.startKey > today\)\) continue/.test(app), true)
+  /const answered = takesPart\(groupReadingRef\.current, goal\.groupId\) \|\| keptGroupReadingSeparate\(goal\.groupId\)\s*if \(!answered \|\| \(goal\.startKey && goal\.startKey > today\)\) continue/.test(app), true)
 check('capítulo que o servidor não contou volta como erro', /'not_counted'/.test(app), true)
 check('marcar no Desafio marca também a Bíblia de quem lê no plano', /onMarkGroupReading=\{markGroupDayRead\} onUnmarkGroupReading=\{unmarkGroupDayRead\}/.test(app), true)
 check('rodada nova refaz "o que reler"', /groupRereadForGoal\(/.test(app) && /goalStamp: groupGoalStamp\(goal\)/.test(app), true)

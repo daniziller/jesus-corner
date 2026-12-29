@@ -50,7 +50,7 @@ export default function GrupoDesafiosVariados({ lang, groupId, groupName, isMode
         {failed && (
           <section style={e.card} role="alert">
             <p style={e.empty}>{A('loadFailed')}</p>
-            <button type="button" style={{ ...e.small, marginTop: 12 }} onClick={reload}>{t('community.retry', undefined, lang)}</button>
+            <button type="button" style={{ ...e.small, marginTop: 12 }} onClick={() => reload()}>{t('community.retry', undefined, lang)}</button>
           </section>
         )}
 

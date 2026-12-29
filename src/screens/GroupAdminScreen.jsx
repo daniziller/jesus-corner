@@ -90,8 +90,9 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
   // Quantos leram hoje e na semana (null = banco sem a 0129).
   const [pulseTotals, setPulseTotals] = useState(null)
   const goalBehind = goalPanel ? goalPanel.behind.length : null
-  // A meta de leitura do grupo (null = nenhuma), para o cartão do resumo.
-  const [goal, setGoal] = useState(null)
+  // A meta de leitura do grupo (null = nenhuma; undefined = ainda não se
+  // sabe, ou a busca falhou), para o cartão do resumo.
+  const [goal, setGoal] = useState(undefined)
   const [activity, setActivity] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -151,6 +152,7 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
     })
     // À parte do resto: se falhar, o painel abre do mesmo jeito.
     setGoalPanel(null)
+    setGoal(undefined)
     Promise.all([getGroupGoalPanelData(groupId), getGroupReadingPulse(groupId)])
       .then(([{ goal: goalNow, rows }, totals]) => {
         if (cancelled) return
@@ -357,7 +359,7 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
               <>
                 <p style={styles.statLabel}>{L('goalLabel')}</p>
                 <p style={styles.statValue}>{goal ? groupGoalScopeText(goal, lang) : '—'}</p>
-                <p style={styles.statSub}>{goal ? groupGoalDates(goal, lang) : L('goalNone')}</p>
+                <p style={styles.statSub}>{goal ? groupGoalDates(goal, lang) : goal === null ? L('goalNone') : ''}</p>
               </>
             ) : (
               <>
