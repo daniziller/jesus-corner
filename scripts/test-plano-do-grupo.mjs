@@ -81,9 +81,9 @@ check('o Desafio faz a mesma conta', groupDailyPlan({ goal: curto, completedSet:
 // ── O plano do app monta exatamente a parte do grupo ──
 function montar(goal, readSet, weeklyDays, today, planBase = readSet) {
   const plano = groupPlanFor({ goal, readSet: planBase, weeklyDays, today })
-  const order = { mode: 'custom', customOrder: goal.books, position: null, readingOrder: 'ot_first', groupKeys: plano.todayKeys, readingOnly: true }
+  const order = { mode: 'custom', customOrder: goal.books, position: null, readingOrder: 'ot_first', groupKeys: plano.todayKeys }
   const { blocks, sessionsByBlock } = deriveProgress(readSet, 'standard', 'ot_first', 20, null, planBase, plano.cuts)
-  const queue = { ...planQueue('fixed', 'custom', goal.books, null, 'ot_first'), readingOnly: true }
+  const queue = planQueue('fixed', 'custom', goal.books, null, 'ot_first')
   return { plano, blocks, sessionsByBlock, queue, active: resolveActivePlanSessions(null, [], readSet, blocks, sessionsByBlock, 'standard', null, [], 20, order) }
 }
 const titulos = m => orderedPlanSessions({ ...m, ...m.queue }).filter(e => e.session.type !== 'reflection').map(e => `${e.session.book} ${e.session.chStart}-${e.session.chEnd}`)
@@ -95,9 +95,9 @@ check('lendo hoje, a parte de hoje não muda', [andou.active.todayKeys, andou.ac
 const fim = new Set(['Rute:1', 'Rute:2', 'Rute:3', 'Rute:4'])
 const comReflexao = montar(curto, fim, TODOS, d(2027, 3, 3))
 check('a reflexão do livro por fazer não segura a leitura do grupo', [comReflexao.active.current.session.book, comReflexao.active.current.session.type !== 'reflection'], ['Jonas', true])
-check('…e fora do grupo segura, como sempre', findPlanSession({ ...comReflexao, ...comReflexao.queue, readingOnly: false }).session.type, 'reflection')
+check('…nem fora do grupo (regra dela, 2026-12-29)', findPlanSession({ ...comReflexao, ...comReflexao.queue }).session.book, 'Jonas')
 const ordenadas = orderedPlanSessions({ ...comReflexao, ...comReflexao.queue })
-check('terminou o livro hoje: a reflexão do livro junta com a do dia', mergedBookReflection({ current: bookFinishedToday(ordenadas, ['Rute:3', 'Rute:4']), planKind: 'fixed', todaysSteps: ['reading', 'reflection'], todayRoutine: {} })?.book, 'Rute')
+check('terminou o livro hoje: a reflexão do livro junta com a do dia', mergedBookReflection({ finished: bookFinishedToday(ordenadas, ['Rute:3', 'Rute:4']), planKind: 'fixed', todaysSteps: ['reading', 'reflection'], todayRoutine: {} })?.book, 'Rute')
 check('terminou outro dia: não junta', [bookFinishedToday(ordenadas, ['Jonas:1']), bookFinishedToday(ordenadas, [])], [null, null])
 
 // ── O dia fecha com todos os trechos lidos ──

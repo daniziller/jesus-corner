@@ -106,9 +106,10 @@ export function dayReading(entry, lang = 'pt') {
   return { book: p.book, bookEn: session.bookEn, chStart: p.chStart, chEnd: p.chEnd, words: session.words, label: readLabel(keys, lang) }
 }
 
-// O dia em que o plano pede a reflexão do fim de um livro não tem capítulo
-// para ler: o dia guarda o livro (`bookReflection: "Êxodo"`), senão as telas
-// mostravam o trecho SEGUINTE como lido ("Levítico 1–6", 2026-12-29).
+// Até 2026-12-29 a reflexão do fim de um livro ocupava um dia inteiro, e o
+// dia guardava o livro (`bookReflection: "Êxodo"`). Hoje nenhum dia novo é
+// assim, mas os antigos continuam feitos: as telas ainda leem o campo, e
+// desmarcar a reflexão ainda o tira.
 export function withBookReflection(entry, book, done = true) {
   const { bookReflection, ...rest } = entry ?? {}
   if (done) return { ...rest, bookReflection: book }
@@ -125,13 +126,6 @@ export function bookReflectionLabel(book, lang = 'pt') {
 // trecho nenhum, nunca o próximo do plano.
 export function doneReadingLabel(entry, lang = 'pt') {
   return dayReading(entry, lang)?.label || bookReflectionLabel(entry?.bookReflection, lang)
-}
-
-// Marcar algo como lido completa a leitura de hoje quando o plano está na
-// reflexão de um livro (`today`)? Só essa reflexão feita, ou a leitura do
-// plano que a pessoa preferiu seguir; um capítulo avulso não.
-export function bookReflectionDayComplete(today, set, plan = false) {
-  return plan || set.has(`${today.book}:reflection`)
 }
 
 // ── De onde o plano recomeça ────────────────────────────────────────────
@@ -185,11 +179,14 @@ export function passageKey(passage) {
 // muda conforme a pessoa lê —, então a seguinte é a primeira por ler DEPOIS do
 // fim dele: antes voltava ao capítulo que ela acabou de ler ("Êxodo 6–7"
 // depois de Êxodo 4–6). Uma sessão que começa dentro do trecho entra cortada.
-export function nextPlanEntry(ordered, passage) {
+// A reflexão do fim de um livro não é o trecho seguinte de ninguém: a leitura
+// passa direto para o próximo livro. Depois dela, segue de onde o plano está.
+export function nextPlanEntry(all, passage) {
+  const ordered = all.filter(e => e.session.type !== 'reflection')
   const at = ordered.findIndex(e => passageKey(e.session) === passageKey(passage))
   if (at !== -1) return ordered[at + 1] ?? null
   if (!passage || passage.type === 'reflection') return ordered.find(e => e.session.status !== 'done') ?? null
-  const isChapter = e => e.session.type !== 'reflection' && e.session.book === passage.book
+  const isChapter = e => e.session.book === passage.book
   let last = -1
   ordered.forEach((e, i) => { if (isChapter(e) && e.session.chStart <= passage.chEnd && e.session.chEnd >= passage.chStart) last = i })
   const inside = ordered[last]

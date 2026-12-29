@@ -14,13 +14,15 @@ const weekdayIdx = date => (date.getDay() + 6) % 7
 
 // Como está a leitura de HOJE:
 //   'done'    — já foi feita;
+//   'reflected' — um dia antigo, feito só da reflexão do fim de um livro
+//     (até 2026-12-29): nada foi lido, então não se diz "Leitura feita";
 //   'skipped' — "Hoje não vou ler" (pausa só de hoje);
 //   'paused'  — hoje cai numa pausa da meta (férias);
 //   'rest'    — hoje não é dia de leitura;
 //   'changed' — a pessoa mudou o trecho só hoje;
 //   'goal'    — o que a meta pede;  'plan' — sem meta, a leitura do plano.
 export function todayReadingState({ goal = null, weeklyDays = null, dayEntry = null, from = new Date() }) {
-  if (dayEntry?.reading) return 'done'
+  if (dayEntry?.reading) return dayEntry.bookReflection && !dayEntry.planRead?.length ? 'reflected' : 'done'
   if (goal && todayOnlyPause(goal, from)) return 'skipped'
   if (goal && pauseOn(goal.pauses, from)) return 'paused'
   if (weeklyDays && !weeklyDays[weekdayIdx(new Date(from))]) return 'rest'
@@ -41,7 +43,9 @@ export function todayReadingState({ goal = null, weeklyDays = null, dayEntry = n
 // (varredura 2026-12-26; antes dizia "30 min por dia, em média").
 // `withGroup`: lendo com o grupo, a data é a do grupo e o que se muda são os
 // dias da semana.
-export function minhaLeituraRows({ minutes = null, average = null, finishLabel = null, todayTitle = '', todayMinutes = null, state = 'plan', lang = 'pt', withGroup = false }) {
+// `donePassage`: o que foi feito hoje na leitura; `started`: já leu parte do
+// trecho de hoje (os minutos são só os que faltam).
+export function minhaLeituraRows({ minutes = null, average = null, finishLabel = null, todayTitle = '', todayMinutes = null, state = 'plan', lang = 'pt', withGroup = false, donePassage = '', started = false }) {
   const rows = []
   // ── Tempo ──
   rows.push({
@@ -57,10 +61,13 @@ export function minhaLeituraRows({ minutes = null, average = null, finishLabel =
   // O tempo escolhido é uma MÉDIA (pedido dela, 2026-12-24): a leitura não
   // corta capítulo e cada livro termina num dia só dele, então o trecho de
   // hoje pode sair bem acima ou abaixo (o fim de Êxodo dá 23 min com 30 por
-  // dia). Quando a diferença aparece (3 min ou mais), o cartão explica.
-  const varies = (state === 'plan' || state === 'goal') && minutes > 0 && todayMinutes > 0 && Math.abs(todayMinutes - minutes) >= TODAY_VARIES_MIN
+  // dia). Quando a diferença da média aparece (3 min ou mais), o cartão
+  // explica — não quando o tempo é menor só porque ela já leu uma parte.
+  const usual = average > 0 && average < minutes ? average : minutes
+  const varies = (state === 'plan' || state === 'goal') && !started && usual > 0 && todayMinutes > 0 && Math.abs(todayMinutes - usual) >= TODAY_VARIES_MIN
   const today = {
     done: { value: [tx(lang, 'mlTodayDone'), todayMinutes ? formatDailyMinutes(todayMinutes) : null].filter(Boolean).join(' · '), sub: '' },
+    reflected: { value: [donePassage, todayMinutes ? formatDailyMinutes(todayMinutes) : null].filter(Boolean).join(' · '), sub: '' },
     rest: { value: tx(lang, 'mlTodayRest'), sub: '' },
     plan: { value: passage, sub: tx(lang, 'mlTodayPlan') },
   }[state] ?? { value: passage, sub: '' }

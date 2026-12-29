@@ -135,14 +135,16 @@ export function readingDaysUntil(end, weeklyDays, from = new Date(), pauses = nu
 // devolve capítulos e palavras que faltam.
 // `wpm`: a velocidade que monta o plano da pessoa (readingSpeed.js); as
 // contas da meta passam a de sempre, igual para todos do grupo.
-export function remainingReading({ minutes, completedSet, books = null, wpm = readingWpm() }) {
+// `start`: o ponto de partida do plano (planStart). No meio de um livro, o
+// plano recomeça a divisão ali, e isso pode dar uma leitura a mais.
+export function remainingReading({ minutes, completedSet, books = null, wpm = readingWpm(), start = null }) {
   const targetWords = minutes * wpm
   let sessions = 0
   let chapters = 0
   let words = 0
   let booksLeft = 0
   for (const book of books ?? ALL_BOOKS) {
-    const left = buildBookSessions(book, targetWords, 1, null, completedSet).sessions
+    const left = buildBookSessions(book, targetWords, 1, start?.book === book && start.chapter > 1 ? start.chapter : null, completedSet).sessions
       .filter(s => s.type !== 'reflection' && !completedSet.has(`${book}:${s.chStart}`))
     if (!left.length) continue
     booksLeft++

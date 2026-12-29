@@ -118,7 +118,7 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
     [draft, hasActiveStudy, readingPace],
   )
   const proj = draft && draft.enabled.reading && !hasNoPlan
-    ? computeProjection({ completedSet, readingMinutesPerDay: draft.minutes.reading, weeklyDays: draft.stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday, groupGoal })
+    ? computeProjection({ completedSet, readingMinutesPerDay: draft.minutes.reading, weeklyDays: draft.stepDays.reading, lang, books: session.planBooks, start: session.planStart, readingDoneToday: session.readingDoneToday, groupGoal })
     : null
   // Os minutos que o cartão de cada passo mostra.
   const shownMinutes = key => (key === 'reading' && groupGoal && readingPace ? readingPace.average : draft.minutes[key])

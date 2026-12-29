@@ -190,20 +190,16 @@ export function sessionAt({ blocks, sessionsByBlock }, book, chapter) {
   return session ? { session, block } : null
 }
 
-// A sessão onde o plano está: a primeira ainda não concluída, na ordem da
-// fila. Com tudo lido, devolve a última (e `finished: true`).
-// `readingOnly` (lendo com o grupo): a reflexão de um livro que ficou por
-// fazer não segura a leitura do grupo, que tem data para terminar.
+// A leitura onde o plano está: a primeira ainda não lida, na ordem da fila.
+// A reflexão do fim de um livro nunca ocupa um dia nem segura a fila
+// (decisão dela, 2026-12-29): junta-se com a Reflexão do dia em que o livro
+// termina, ou fica esperando como opcional (bookRecapMath.js). Com tudo
+// lido, devolve a última leitura e `finished: true`.
 export function findPlanSession(queue) {
-  const ordered = orderedPlanSessions(queue)
-  if (ordered.length === 0) return null
-  if (queue.readingOnly) {
-    const reading = ordered.filter(e => e.session.type !== 'reflection')
-    const unread = reading.find(e => e.session.status !== 'done')
-    return unread ? { ...unread, finished: false } : { ...ordered[ordered.length - 1], finished: true }
-  }
-  const next = ordered.find(e => e.session.status !== 'done')
-  return next ? { ...next, finished: false } : { ...ordered[ordered.length - 1], finished: true }
+  const reading = orderedPlanSessions(queue).filter(e => e.session.type !== 'reflection')
+  if (reading.length === 0) return null
+  const next = reading.find(e => e.session.status !== 'done')
+  return next ? { ...next, finished: false } : { ...reading[reading.length - 1], finished: true }
 }
 
 // Quantas sessões do plano estão feitas e quantas são no total (só os

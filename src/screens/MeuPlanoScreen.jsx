@@ -28,6 +28,10 @@ import { activeGoal, goalMonthLabel, todayOverride, goalProgress, pauseOn, today
 import { minhaLeituraRows, todayReadingState } from '../plan/minhaLeituraMath'
 import { goalStatusText } from '../meuPlano/planoGratisMath'
 import CartaoMinhaLeitura from '../components/plano/CartaoMinhaLeitura'
+import PlanoTerminado from '../components/plano/PlanoTerminado'
+import ReflexaoEsperando from '../components/plano/ReflexaoEsperando'
+import { modulesFor } from '../plan/planEndMath'
+import { planReadOf } from '../plan/dayReadingMath'
 import { minutesForToday, minutesForNext, planPace } from '../plan/readingTimes'
 import { loadActiveStudy, loadStudiesSummary } from '../meuPlano/activeStudy'
 import { dateKey } from '../utils/dateKey'
@@ -42,7 +46,7 @@ import { bookNameFor } from '../utils/progress'
 
 const FONT = 'var(--font-bento)'
 
-export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onStartGuided, onNavigate, onOpenSeuPlano, onEndStudy, waitingStudy = null, onOpenWaiting }) {
+export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onStartGuided, onNavigate, onOpenSeuPlano, onEndStudy, onOpenBookReflection, onLeaveGroupReading, waitingStudy = null, onOpenWaiting }) {
   const wide = useIsWide()
   const { lang, plan, routineModules, activeStudyId, dailyRoutine, currentBlock, hasNoPlan } = session
   const [perguntar, folha] = useConfirmacao(lang)
@@ -86,7 +90,8 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   const minutes = useMemo(() => resolveMinutes(stepMinutes, plan), [stepMinutes, plan])
   const todayMinutes = useMemo(() => minutesForToday(minutes, session), [minutes, session.todayReadingMinutes])
   const dayEntry = dailyRoutine?.[dateKey(today)]
-  const todayModules = routineModules
+  // Plano terminado: hoje não há leitura a pedir (planEndMath.js).
+  const todayModules = useMemo(() => modulesFor(routineModules, session.readingOver), [routineModules, session.readingOver])
   const state = useMemo(
     () => computeMeuPlano({ routineModules: todayModules, stepDays, minutes: todayMinutes, dayEntry, todayIdx, extraElapsed: { reading: readingSecondsToday }, hasActiveStudy: !!activeStudyId }),
     [todayModules, stepDays, todayMinutes, dayEntry, todayIdx, readingSecondsToday, activeStudyId],
@@ -99,7 +104,6 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   const readingPassage = hasNoPlan ? '' : session.todayReadingTitle || positionPassage
   const ctx = {
     prayerMethod: methods.prayer, reflectionMethod: methods.reflection, readingPassage,
-    readingIsReflection: !hasNoPlan && session.todaySession?.type === 'reflection',
     study: activeStudy, studyToday: isStudyOnlyDay(state),
     bookReflection: session.bookReflection ? bookNameFor(session.bookReflection.book, lang) : null,
   }
@@ -115,9 +119,9 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
     return minutesForNext(minutes, session)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [minutes, goal, hasNoPlan, completedSet, session.planBooks, session.nextReadingMinutes, session.readingWpm])
-  const tomorrow = tomorrowCard({ routineModules, stepDays, minutes: nextMinutes, todayIdx, lang })
+  const tomorrow = tomorrowCard({ routineModules: modulesFor(routineModules, session.readingOver, 'tomorrow'), stepDays, minutes: nextMinutes, todayIdx, lang })
   // Sem plano de leitura não há Bíblia a terminar (igual a Seu plano).
-  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday, groupGoal }) : null
+  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, start: session.planStart, readingDoneToday: session.readingDoneToday, groupGoal }) : null
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
   const planName = readingPlanName({ planBooks: session.planBooks, hasNoPlan, withGroup: !!groupGoal }, lang)
   // P3: "{Dia} já conta para a sua semana: {feitos} de {meta} dias" — a
@@ -129,7 +133,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   // P5 — cartão de pausa da leitura: só em dia de estudo (estudo no
   // caminho e leitura fora dele), com estudo ativo e plano de leitura.
   const studyOnly = isStudyOnlyDay(state)
-  const pause = studyOnly && activeStudy && !hasNoPlan && currentBlock?.book
+  const pause = studyOnly && activeStudy && !hasNoPlan && currentBlock?.book && currentBlock.chapter
     ? {
         title: P('pausedAt', { book: bookNameFor(currentBlock.book, lang), ch: currentBlock.chapter }),
         returnDate: stepDays ? studyReturnDate(today, stepDays.study, activeStudy.dayTotal - activeStudy.dayDone, !!dayEntry?.study) : null,
@@ -151,6 +155,10 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
 
   const blocosDoDia = loading ? null : (
     <>
+      <PlanoTerminado
+        end={session.planEnd} group={session.planEndGroup} wholeBible={!session.planBooks} hasPremium
+        lang={lang} onNavigate={onNavigate} onLeaveGroup={onLeaveGroupReading}
+      />
       {state.kind !== 'rest' && (
         <div>
           <BarraDoDia segments={state.steps} height={6} role="progressbar" aria-valuemin={0} aria-valuemax={state.total} aria-valuenow={state.doneCount} aria-label={stepsCountText(state.doneCount, state.total, lang)} />
@@ -207,7 +215,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
                           laranja de ponta a ponta com o outro embaixo. */}
                       <div style={wide ? s.actionsWide : undefined}>
                         <button type="button" style={wide ? s.ctaWide : s.cta} onClick={() => onStartGuided?.()}>
-                          <span>{st.key === 'reading' && ctx.readingIsReflection ? t('bookRecap.openReflection') : buttonLabel(state, lang)}</span>
+                          <span>{buttonLabel(state, lang)}</span>
                           <AppIcon name="ArrowRight" size={16} strokeWidth={2.2} color="var(--bento-ink)" />
                         </button>
                         <button type="button" style={wide ? s.listenWide : s.listen} onClick={() => onNavigate?.('handsFree')}>
@@ -228,12 +236,13 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
         <div style={{ ...s.bigCard, marginTop: 6 }}>
           <p style={{ ...s.bigLabel, color: 'var(--bento-sand-icon)' }}>{P('planDone')}</p>
           <p style={s.doneTitle}>{doneTitle(state.total, lang)}</p>
-          {weekGoal && <p style={s.bigText}>{weekCountSentence(todayIdx, weekGoal.doneCount, weekGoal.markedCount, lang)}</p>}
+          {/* Só oração e reflexão fecham o dia, mas não contam na meta da semana. */}
+          {(dayEntry?.reading || dayEntry?.study) && <p style={s.bigText}>{weekCountSentence(todayIdx, weekGoal.doneCount, weekGoal.markedCount, lang)}</p>}
           <button type="button" style={s.secondary} onClick={() => onNavigate?.('journey')}>{P('readMore')}</button>
         </div>
       )}
 
-      {state.kind === 'rest' && (
+      {state.kind === 'rest' && todayModules.length > 0 && (
         <div style={{ ...s.bigCard, padding: '20px 18px 16px' }}>
           <p style={s.bigLabel}>{P('restLabel')}</p>
           <p style={s.restTitle}>{P('restTitle')}</p>
@@ -258,16 +267,18 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
     [groupGoal, stepDays, session.readingDoneToday, hasNoPlan, minutes.reading, goal, completedSet, session.planBooks, session.readingWpm],
   )
   const goalPauseNow = goal ? pauseOn(goal.pauses) : null
-  const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({
+  const leituraRows = stepDays && !hasNoPlan && !session.planFinished ? minhaLeituraRows({
     minutes: groupGoal && leituraPace ? leituraPace.average : minutes.reading, average: leituraPace?.average ?? null, finishLabel: proj?.finishDayLabel ?? null, withGroup: !!proj?.byGroup, lang,
     todayTitle: session.todayReadingTitle ?? '', todayMinutes: session.todayReadingMinutes ?? null,
     state: todayReadingState({ weeklyDays: stepDays.reading, dayEntry }),
+    donePassage: session.readingDonePassage ?? '', started: planReadOf(dayEntry).length > 0,
   }) : []
   function handleLeitura() {
     onNavigate?.('readingGoal')
   }
   const blocosDoLado = loading ? null : (
     <>
+      <ReflexaoEsperando pending={session.pendingBookReflection} lang={lang} onOpen={onOpenBookReflection} />
       {tomorrow && (
         <div style={{ ...s.tomorrow, marginTop: !wide && !pause && (state.kind === 'during' || state.kind === 'before') ? 6 : 0 }}>
           <p style={s.tomorrowLabel}>{tomorrow.label}</p>
@@ -280,7 +291,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={s.planLabel}>{P('yourPlan')}</span>
             <span style={s.planTitle}>{[planName, positionPassage ? P('passageOf', { passage: positionPassage, n: currentBlock.bookChapters }) : ''].filter(Boolean).join(' · ')}</span>
-            <span style={s.planLine}>{seuPlanoLine(readingDays, (goal && !hasNoPlan ? goalMonthLabel(goal, lang) : null) ?? proj?.finishDateLabel ?? null, lang)}</span>
+            <span style={s.planLine}>{seuPlanoLine(readingDays, session.planFinished ? null : (goal && !hasNoPlan ? goalMonthLabel(goal, lang) : null) ?? proj?.finishDateLabel ?? null, lang)}</span>
           </span>
           <AppIcon name="ChevronRight" size={14} strokeWidth={2} color="var(--bento-t5)" />
         </button>
@@ -288,7 +299,7 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
 
       {/* "Minha leitura": a meta, o ritmo e a leitura de hoje, cada linha
           com a sua ação (src/plan/minhaLeituraMath.js). */}
-      {!studyOnly && !hasNoPlan && stepDays && (
+      {!studyOnly && leituraRows.length > 0 && (
         <CartaoMinhaLeitura label={P('mlLabel')} rows={leituraRows} onAction={handleLeitura} />
       )}
 

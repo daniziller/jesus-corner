@@ -38,6 +38,8 @@ import { getReflectionMethod } from '../reflection/reflectionMethodStore'
 import { computeMeuPlano, resolveMinutes, tomorrowCard } from '../meuPlano/meuPlanoMath'
 import { loadActiveStudy } from '../meuPlano/activeStudy'
 import CartaoPlano from '../components/hoje/CartaoPlano'
+import PlanoTerminado from '../components/plano/PlanoTerminado'
+import { modulesFor } from '../plan/planEndMath'
 import CartaoTrilha from '../components/hoje/CartaoTrilha'
 import ParaHoje from '../components/hoje/ParaHoje'
 import CartaoFrase from '../components/hoje/CartaoFrase'
@@ -87,7 +89,7 @@ function weekdayIndexMonday(date) {
 
 export default function HomeScreen({
   session, authUser, completedSet, stepMinutes,
-  onNavigate, onReadToday, onOpenProfile, onOpenGroupReading, onOpenGroupActivities, challengeInvite = null,
+  onNavigate, onReadToday, onLeaveGroupReading, onOpenProfile, onOpenGroupReading, onOpenGroupActivities, challengeInvite = null,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
   applicationRefreshKey, todayKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
   bell = null, primeirosPassos = null, waitingStudy = null, onOpenWaiting,
@@ -299,7 +301,8 @@ export default function HomeScreen({
   // aparece — pedido dela, 2026-12-15. Ver buildFreePlanCard em hojeMath.js.
   const freePlan = !session.hasPremium
   const cardModules = useMemo(() => (freePlan ? ['reading'] : routineModules), [freePlan, routineModules])
-  const todayModules = cardModules
+  // Plano terminado: hoje não há leitura a pedir (planEndMath.js).
+  const todayModules = useMemo(() => modulesFor(cardModules, session.readingOver), [cardModules, session.readingOver])
   const planState = useMemo(
     () => (stepDays ? computeMeuPlano({ routineModules: todayModules, stepDays, minutes: todayMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx, hasActiveStudy: !!activeStudyId }) : null),
     [todayModules, stepDays, todayMinutes, planDayEntry, todayWeekdayIdx, activeStudyId],
@@ -319,11 +322,11 @@ export default function HomeScreen({
   // O que o plano considera lido (sem o que ele ainda vai reler).
   const planSet = session.planCompletedSet ?? completedSet
   const freeGoalLine = useMemo(() => {
-    if (!freePlan || hasNoPlan || !stepDays) return ''
+    if (!freePlan || hasNoPlan || !stepDays || session.planFinished) return ''
     if (readingGoal) return goalHomeLine(goalProgress({ goal: readingGoal, minutes: planMinutes.reading, weeklyDays: stepDays.reading, completedSet: planSet, books: session.planBooks ?? null }), lang)
-    const { finishDateLabel } = computeProjection({ completedSet: planSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks ?? null, readingDoneToday: session.readingDoneToday })
+    const { finishDateLabel } = computeProjection({ completedSet: planSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks ?? null, start: session.planStart, readingDoneToday: session.readingDoneToday })
     return finishDateLabel ? translate('hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
-  }, [freePlan, hasNoPlan, stepDays, readingGoal, planSet, planMinutes.reading, session.planBooks, session.readingDoneToday, lang])
+  }, [freePlan, hasNoPlan, stepDays, readingGoal, planSet, planMinutes.reading, session.planBooks, session.planStart?.book, session.planStart?.chapter, session.planFinished, session.readingDoneToday, lang])
   const pauseToday = freePlan && readingGoal ? pauseOn(readingGoal.pauses) : null
   // Só o que falta ler do trecho (readingTimes.js) — o par dos minutos.
   const todayReadingTitle = session.todayReadingTitle ?? ''
@@ -351,7 +354,7 @@ export default function HomeScreen({
       // dão dias menores que o tamanho da sessão).
       readingMinutes: session.todayReadingMinutes ?? null,
     },
-    nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: cardModules, stepDays, minutes: planMinutes, todayIdx: todayWeekdayIdx })?.weekdayIdx ?? null) : null,
+    nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: modulesFor(cardModules, session.readingOver, 'tomorrow'), stepDays, minutes: planMinutes, todayIdx: todayWeekdayIdx })?.weekdayIdx ?? null) : null,
     lang,
   })
   // O botão do cartão: 'start' é a MESMA função do botão do Meu Plano
@@ -532,13 +535,18 @@ export default function HomeScreen({
           </div>
         </section>
       )}
-      <CartaoPlano
+      <PlanoTerminado
+        end={session.planEnd} group={session.planEndGroup} wholeBible={!session.planBooks} hasPremium={session.hasPremium}
+        lang={lang} onNavigate={onNavigate} onLeaveGroup={onLeaveGroupReading}
+      />
+      {/* Só havia a leitura no dia, e o plano terminou: o cartão acima basta. */}
+      {todayModules.length > 0 || cardModules.length === 0 ? <CartaoPlano
         wide={wide} card={planCard}
         challenge={challengeMark && {
           ...challengeMark, action: translate(challengeMark.behind ? 'groupGoal.homeBehindAction' : 'groupGoal.homeTodayAction', undefined, lang),
           onOpen: challengeMark.behind ? () => onNavigate?.('adjustPlan') : onOpenGroupReading,
         }}
-        onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} />
+        onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} /> : null}
     </>
   )
   // Bloco 3 — SUA TRILHA, com esqueleto enquanto a carga não vem. A trilha

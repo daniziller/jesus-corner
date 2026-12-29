@@ -12,7 +12,7 @@ import { chapterRunsLabel } from '../data/dynamicSessions'
 import { keysToRanges } from '../groups/groupGoalMath'
 import { bookNameFor } from '../utils/progress'
 
-export default function PhysicalReadingScreen({ session, done: doneProp, onMarkDone, onReadInApp, onBack }) {
+export default function PhysicalReadingScreen({ session, done: doneProp, onMarkDone, onReadInApp, onBack, onOpenPlan }) {
   const { lang, guided } = session
   const L = (k, vars) => t(`physicalReading.${k}`, vars, lang)
 
@@ -60,6 +60,8 @@ export default function PhysicalReadingScreen({ session, done: doneProp, onMarkD
   // (advanceGuided via toggleSession) — a tela só mostra o "marcada" até
   // lá. Fora do modo guiado, finishPhysicalReading já volta pra Meu Plano.
   const waitingNext = done && guided?.step === 'reading'
+  // Aberta com o plano já terminado: não há capítulo a marcar.
+  const [ended] = useState(() => session.readingOver === 'today')
 
   return (
     <div style={styles.screen}>
@@ -73,6 +75,15 @@ export default function PhysicalReadingScreen({ session, done: doneProp, onMarkD
         </div>
       </div>
 
+      {ended ? (
+        <div style={styles.body}>
+          <div style={styles.card}>
+            <p style={styles.reference}>{t(session.planBooks ? 'planEnd.planTitle' : 'planEnd.bibleTitle', undefined, lang)}</p>
+          </div>
+          <p style={styles.hint}>{t('planEnd.physicalText', undefined, lang)}</p>
+          <button style={styles.markBtn} onClick={onOpenPlan}>{t('planEnd.physicalButton', undefined, lang)}</button>
+        </div>
+      ) : <>
       <div style={styles.body}>
         <div style={styles.card}>
           <p style={styles.cardLabel}>{L('readLabel')}</p>
@@ -105,6 +116,7 @@ export default function PhysicalReadingScreen({ session, done: doneProp, onMarkD
         </button>
         {!done && <button style={styles.readInAppLink} onClick={onReadInApp}>{L('readInAppLink')}</button>}
       </div>
+      </>}
     </div>
   )
 }

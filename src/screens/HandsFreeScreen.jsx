@@ -128,9 +128,9 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     () => (todayPassage && todaySession ? { ...todaySession, chStart: todayPassage.chStart, chEnd: todayPassage.chEnd, title: null, titleEn: null } : todaySession),
     [todaySession, todayPassage],
   )
-  // Leitura de hoje já feita, ou dia sem leitura: a etapa fica de fora
+  // Leitura de hoje já feita, plano terminado, ou dia sem leitura: a etapa fica de fora
   // (antes lia e marcava o trecho de amanhã sem a pessoa perceber).
-  const readingOff = session.readingDoneToday ? 'done' : session.readingDayToday === false ? 'rest' : null
+  const readingOff = session.readingDoneToday ? 'done' : session.planFinished ? 'end' : session.readingDayToday === false ? 'rest' : null
   // Plano por tema com vários textos hoje: lê todos, na ordem
   // (session.todayPassages, App.jsx); senão, o trecho de hoje.
   const multiPassages = session.todayPassages?.length ? session.todayPassages : null
@@ -698,7 +698,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
                         <AppIcon name={STEP_ICON[s]} size={15} color="white" /> {name}
                       </span>
                       <span style={styles.pickDetail}>
-                        {s === 'reading' ? (available ? readingRefText : readingOff === 'done' ? L('readingOffDone') : readingOff === 'rest' ? L('readingOffRest') : L('readingNone')) : off === 'done' ? L('stepOffDone') : off === 'rest' ? L('stepOffRest') : null}
+                        {s === 'reading' ? (available ? readingRefText : readingOff === 'done' ? L('readingOffDone') : readingOff === 'rest' ? L('readingOffRest') : readingOff === 'end' ? L('readingPlanEnd') : L(todaySession?.needsThemePick ? 'readingPick' : 'readingNone')) : off === 'done' ? L('stepOffDone') : off === 'rest' ? L('stepOffRest') : null}
                       </span>
                     </span>
                   </button>

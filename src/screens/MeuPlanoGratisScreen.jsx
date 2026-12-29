@@ -24,13 +24,17 @@ import { upcomingReadings, upcomingRowsText, goalStatusText, sessionMinutes } fr
 import { minutesForToday, planPace } from '../plan/readingTimes'
 import { minhaLeituraRows, todayReadingState } from '../plan/minhaLeituraMath'
 import CartaoMinhaLeitura from '../components/plano/CartaoMinhaLeitura'
+import PlanoTerminado from '../components/plano/PlanoTerminado'
+import ReflexaoEsperando from '../components/plano/ReflexaoEsperando'
+import { planReadOf } from '../plan/dayReadingMath'
+import { modulesFor } from '../plan/planEndMath'
 
 const FONT = 'var(--font-bento)'
 const READING_ONLY = ['reading']
 // Quantas leituras a lista mostra (a de hoje fica no cartão de cima).
 const NEXT_COUNT = 7
 
-export default function MeuPlanoGratisScreen({ session, completedSet, stepMinutes, upcomingSessions, onNavigate, onReadToday }) {
+export default function MeuPlanoGratisScreen({ session, completedSet, stepMinutes, upcomingSessions, onNavigate, onReadToday, onOpenBookReflection }) {
   const { lang, plan, dailyRoutine, hasNoPlan, todaySession } = session
   const P = (k, vars) => t(`planoTx.${k}`, vars, lang)
   // No laptop, a tela abre em duas colunas (a leitura e as próximas de um
@@ -77,7 +81,7 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   const fullCard = buildPlanCard({
     loadError, stepDays, routineModules: READING_ONLY, state, free: true,
     ctx: { readingPassage: hasNoPlan ? '' : todayTitle, readingDonePassage: session.readingDonePassage ?? '', goalLine: '', pausedUntil, skippedToday, readingMinutes: session.todayReadingMinutes ?? sessionMinutes(todaySession) },
-    nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: READING_ONLY, stepDays, minutes, todayIdx })?.weekdayIdx ?? null) : null,
+    nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: modulesFor(READING_ONLY, session.readingOver, 'tomorrow'), stepDays, minutes, todayIdx })?.weekdayIdx ?? null) : null,
     lang,
   })
   const card = fullCard.button ? { ...fullCard, button: { ...fullCard.button, extras: undefined } } : fullCard
@@ -92,8 +96,6 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   // cartão, então a lista começa na seguinte.
   const nextRows = useMemo(() => {
     if (!stepDays || hasNoPlan || !upcomingSessions?.length) return []
-    // (Com a reflexão de fim de livro na vez, o cartão não mostra um
-    // trecho: a leitura seguinte continua na lista, como a de hoje.)
     const todayPending = (fullCard.kind === 'before' || fullCard.kind === 'during') && !!todayTitle
     const rows = upcomingReadings({ sessions: upcomingSessions, weeklyDays: stepDays.reading, pauses: goal?.pauses, skipToday: fullCard.kind === 'done' })
     const list = todayPending ? rows.filter(r => !(r.kind === 'reading' && r.isToday)) : rows
@@ -128,24 +130,25 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   const status = goalStatusText({ progress, pausedUntil: skippedToday ? '' : pausedUntil, lang })
   // Hoje com o tempo trocado: as próximas leituras mudam de tamanho
   // amanhã, então a lista de hoje não valeria.
-  const changedTodayActive = !!(goal && todayOverride(goal))
+  const changedTodayActive = !session.planFinished && !!(goal && todayOverride(goal))
 
   // "Minha leitura": a meta, o ritmo e a leitura de hoje num cartão só, cada
   // linha com a sua ação (src/plan/minhaLeituraMath.js).
   const dayEntry = dailyRoutine?.[dateKey(today)]
   const finishLabel = useMemo(
-    () => (stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books, readingDoneToday: session.readingDoneToday }).finishDayLabel : null),
-    [stepDays, hasNoPlan, completedSet, minutes.reading, lang, books, session.readingDoneToday, session.readingWpm],
+    () => (stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books, start: session.planStart, readingDoneToday: session.readingDoneToday }).finishDayLabel : null),
+    [stepDays, hasNoPlan, completedSet, minutes.reading, lang, books, session.planStart?.book, session.planStart?.chapter, session.readingDoneToday, session.readingWpm],
   )
   // A média de verdade dos trechos que faltam (o tempo escolhido é o máximo).
   const leituraPace = useMemo(
     () => (hasNoPlan ? null : planPace({ cap: minutes.reading, goal, completedSet, books })),
     [hasNoPlan, minutes.reading, goal, completedSet, books, session.readingWpm],
   )
-  const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({
+  const leituraRows = stepDays && !hasNoPlan && !session.planFinished ? minhaLeituraRows({
     minutes: minutes.reading, average: leituraPace?.average ?? null, finishLabel, lang,
     todayTitle, todayMinutes: session.todayReadingMinutes ?? null,
     state: todayReadingState({ weeklyDays: stepDays.reading, dayEntry }),
+    donePassage: session.readingDonePassage ?? '', started: planReadOf(dayEntry).length > 0,
   }) : []
   function handleLeitura() {
     onNavigate?.('readingGoal')
@@ -171,8 +174,14 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
       </div>
     )
   )
+  // Plano terminado: o cartão do fim no lugar da leitura de hoje (os dois, no
+  // dia em que a última leitura foi feita).
   const blocoHoje = (
-    <CartaoPlano card={card} wide={wide} onOpenPlan={() => handleAction(card.button?.action ?? 'read')} onAction={handleAction} />
+    <>
+      <PlanoTerminado end={session.planEnd} wholeBible={!books} lang={lang} onNavigate={onNavigate} />
+      {session.readingOver !== 'today' && <CartaoPlano card={card} wide={wide} onOpenPlan={() => handleAction(card.button?.action ?? 'read')} onAction={handleAction} />}
+      <ReflexaoEsperando pending={session.pendingBookReflection} lang={lang} onOpen={onOpenBookReflection} />
+    </>
   )
   const blocoProximas = changedTodayActive ? (
     <div style={s.card}>

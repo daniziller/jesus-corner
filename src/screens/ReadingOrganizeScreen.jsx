@@ -91,7 +91,7 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
   const [readingGoal, setReadingGoal] = useState(null)
   useEffect(() => { getReadingGoal().then(g => setReadingGoal(g ?? null)).catch(() => {}) }, [])
   const proj = readingDays
-    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet, readingMinutesPerDay: readingMinutes, weeklyDays: readingDays, lang, books: planBooks, readingDoneToday: session.readingDoneToday, groupGoal: session.groupPlanGoal ?? null })
+    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet, readingMinutesPerDay: readingMinutes, weeklyDays: readingDays, lang, books: planBooks, start: queue.start, readingDoneToday: session.readingDoneToday, groupGoal: session.groupPlanGoal ?? null })
     : null
   // Lendo com o grupo (quem espera o início segue no próprio plano).
   const inGroup = !!session.groupReading && !session.groupReading.waiting
@@ -284,7 +284,7 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
               {proj.byGroup ? <>{renderBold(`${t('groupGoal.projection', { n: daysCount }, lang)} ${proj.finishDayLabel}.`, proj.finishDayLabel)} {t('groupGoal.finishSub', undefined, lang)}</> : <>{renderBold(`${L(proj.byGoal ? 'projectionPrefixGoal' : planBooks ? 'projectionPrefixPlan' : 'projectionPrefix', { n: daysCount })} ${proj.finishDateLabel}.`, proj.finishDateLabel)} {L(proj.byGoal ? 'projectionSuffixGoal' : 'projectionSuffix')}</>}
             </p>
           ) : (
-            <p style={styles.projText}>{L('projectionNoPlan')}</p>
+            <p style={styles.projText}>{L(proj?.chaptersRemaining === 0 ? (planBooks ? 'planComplete' : 'bibleComplete') : 'projectionNoPlan')}</p>
           )}
         </div>
       </div>
