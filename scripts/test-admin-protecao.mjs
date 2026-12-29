@@ -51,7 +51,7 @@ check('o app lê o papel que o servidor mandou', [
 ], ['admin', 'campaigns', 'admin', null, null, null, null])
 const appSrc = ler('src/App.jsx')
 check('conta de Campanhas nunca vira admin no app', [/const isAdmin = adminRole === 'admin'\n/.test(appSrc), /const isCampaignViewer = adminRole === 'campaigns'\n/.test(appSrc), /setIsAdmin/.test(appSrc)], [true, true, false])
-check('o painel de Campanhas também fica atrás da segunda etapa e não monta o painel do admin', /\.\.\.\(isCampaignViewer \? \{ admin: <AdminMfaGate lang=\{session\.lang\} onExit=\{exitAdmin\} variant="campaigns"><Suspense fallback=\{null\}><CampaignsPanelScreen /.test(appSrc), true)
+check('o painel de Marketing também fica atrás da segunda etapa e não monta o painel do admin', /\.\.\.\(isAdmin \|\| isCampaignViewer \? \{ marketing: <AdminMfaGate lang=\{session\.lang\} onExit=\{exitAdmin\} variant="campaigns"><Suspense fallback=\{null\}><CampaignsPanelScreen /.test(appSrc), true)
 const painel = ler('src/screens/CampaignsPanelScreen.jsx')
 check('a tela da agência só importa as áreas Campanhas e Marketing do painel', (painel.match(/^import .*$/gm) ?? []).filter(l => /admin\/|AdminScreen|AdminMobileShell/.test(l)), ["import CampaignsSection from '../admin/CampaignsSection'", "import MarketingSection from '../admin/MarketingSection'"])
 check('a área Marketing só fala com o endpoint de Marketing', /import \{ getAdminMarketing \} from '\.\/adminStore'/.test(ler('src/admin/MarketingSection.jsx')) && !/getAdminMetrics|getAdminLive|searchAdminUsers|listContactMessages/.test(ler('src/admin/MarketingSection.jsx')), true)

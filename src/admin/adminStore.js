@@ -20,8 +20,8 @@ async function authorizedPost(path, body) {
 // Usado só no bootstrap do app pra decidir qual painel a conta tem — nunca
 // deixa o erro subir (conta comum recebe 403, tratado aqui como "nenhum",
 // não como falha).
-//   'admin'      o painel inteiro
-//   'campaigns'  só a área Campanhas (a agência dos anúncios)
+//   'admin'      os dois painéis (Admin e Marketing)
+//   'campaigns'  só o painel de Marketing (a agência dos anúncios)
 //   null         conta comum
 // (roleFromCheck.js lê a resposta do servidor.)
 export async function checkAdminRole() {

@@ -1,7 +1,8 @@
 // areasMath.js — as 5 áreas do painel do admin e a que área pertence cada
 // tela de detalhe. As antigas 15 abas viraram filtro, botão, ficha ou
 // relatório; aqui fica o mapa, e scripts/test-admin-areas.mjs confere que
-// nenhuma ficou sem lugar.
+// nenhuma ficou sem lugar. Campanhas e Marketing têm painel próprio
+// (src/screens/CampaignsPanelScreen.jsx).
 export const AREAS = [
   { id: 'today', icon: 'Calendar' },
   { id: 'people', icon: 'User' },
@@ -14,9 +15,9 @@ export const AREAS = [
 export const DETAIL_AREA = {
   activity: 'people', subscriptions: 'people', access: 'people', invites: 'people',
   messages: 'inbox',
-  onboarding: 'reports', retention: 'reports', aiCost: 'reports', campaigns: 'reports', marketing: 'reports', overview: 'reports',
+  onboarding: 'reports', retention: 'reports', aiCost: 'reports', overview: 'reports',
 }
-export const REPORTS = ['onboarding', 'retention', 'aiCost', 'campaigns', 'marketing', 'overview']
+export const REPORTS = ['onboarding', 'retention', 'aiCost', 'overview']
 
 export const areaOf = section => DETAIL_AREA[section] ?? section
 export const isDetail = section => section in DETAIL_AREA

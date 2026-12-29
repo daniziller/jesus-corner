@@ -332,8 +332,8 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
       </div>
       {(isAdmin || isCampaignViewer) && (
         <div style={s.card}>
-          {isAdmin && <Row icon="Wrench" label={L('adminLabel')} sub={L('adminSub')} onPress={() => onNavigate('admin')} last={!isCampaignViewer} />}
-          {isCampaignViewer && <Row icon="TrendingUp" label={L('campaignsPanelLabel')} sub={L('campaignsPanelSub')} onPress={() => onNavigate('admin')} last />}
+          {isAdmin && <Row icon="Wrench" label={L('adminLabel')} sub={L('adminSub')} onPress={() => onNavigate('admin')} />}
+          <Row icon="TrendingUp" label={L('campaignsPanelLabel')} sub={L('campaignsPanelSub')} onPress={() => onNavigate('marketing')} last />
         </div>
       )}
       <div style={s.card}>

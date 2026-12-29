@@ -640,8 +640,8 @@ export default function App() {
   // Só true pra quem está na allowlist ADMIN_EMAILS (checado no servidor,
   // ver api/_lib/adminAuth.js) — controla só se a aba Admin aparece; a
   // segurança de verdade é sempre re-checada em cada api/admin/*.js.
-  // Qual painel a conta tem: 'admin' (tudo), 'campaigns' (só a área
-  // Campanhas — a agência dos anúncios) ou nenhum. Vem do servidor
+  // Qual painel a conta tem: 'admin' (os dois: Admin e Marketing),
+  // 'campaigns' (só o de Marketing — a agência) ou nenhum. Vem do servidor
   // (api/admin/check.js), que é quem de fato libera ou recusa cada pedido.
   const [adminRole, setAdminRole] = useState(null)
   const isAdmin = adminRole === 'admin'
@@ -719,7 +719,7 @@ export default function App() {
   // travando o React inteiro em branco ("Rendered more hooks than during
   // the previous render") assim que alguém terminava o cadastro/onboarding.
   useEffect(() => {
-    document.documentElement.classList.toggle('admin-active', activeTab === 'admin')
+    document.documentElement.classList.toggle('admin-active', activeTab === 'admin' || activeTab === 'marketing')
   }, [activeTab])
   // Voltar do sistema no Android instalado (SH3, ver navigation/systemBack.js):
   // fecha a folha aberta, senão faz o que a seta da tela faz, senão vai
@@ -1967,8 +1967,8 @@ export default function App() {
       setSubscription(finalSubscription)
       setTrial(myTrial)
       setAdminRole(adminStatus)
-      // Quem só tem o painel de Campanhas cai direto nele ao entrar.
-      if (adminStatus === 'campaigns') setActiveTab('admin')
+      // Quem só tem o painel de Marketing cai direto nele ao entrar.
+      if (adminStatus === 'campaigns') setActiveTab('marketing')
       // Consentimento em dia? Se a política mudou de versão desde o último
       // "aceito", reapresenta antes de liberar o app (LGPD — não basta
       // pegar quem passa pelo login). Falha fechada, com o que o aparelho
@@ -3838,7 +3838,7 @@ export default function App() {
     setSubscription(finalSubscription)
     setTrial(myTrial)
     setAdminRole(adminStatus)
-    if (adminStatus === 'campaigns') setActiveTab('admin')
+    if (adminStatus === 'campaigns') setActiveTab('marketing')
   }
 
   // Chamado pelo ProfileScreen depois de salvar uma edição de perfil —
@@ -5724,8 +5724,10 @@ export default function App() {
       : null,
     // Chave só existe pra quem é admin — evita montar (e disparar as
     // buscas de) AdminScreen pra qualquer conta comum.
-    ...(isAdmin ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin}><Suspense fallback={null}><AdminScreen session={session} onExitAdmin={exitAdmin} /></Suspense></AdminMfaGate> } : {}),
-    ...(isCampaignViewer ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin} variant="campaigns"><Suspense fallback={null}><CampaignsPanelScreen session={session} onOpenApp={exitAdmin} onLogout={requestLogout} /></Suspense></AdminMfaGate> } : {}),
+    ...(isAdmin ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin}><Suspense fallback={null}><AdminScreen session={session} onExitAdmin={exitAdmin} onSwitchPanel={setActiveTab} /></Suspense></AdminMfaGate> } : {}),
+    // O painel de Marketing é da superadmin e da agência. A troca entre os
+    // dois não entra no histórico: "Voltar ao app" sai do painel de vez.
+    ...(isAdmin || isCampaignViewer ? { marketing: <AdminMfaGate lang={session.lang} onExit={exitAdmin} variant="campaigns"><Suspense fallback={null}><CampaignsPanelScreen session={session} onOpenApp={exitAdmin} onLogout={requestLogout} onSwitchPanel={isAdmin ? setActiveTab : undefined} /></Suspense></AdminMfaGate> } : {}),
     // Notas e Estudos são Premium — pra assinante ficam montadas persistentes
     // (display:contents, mais abaixo); pra grátis caem aqui.
     ...(hasPremium ? {} : {
@@ -5754,8 +5756,8 @@ export default function App() {
   // Sub-telas Bento cujo quadro não tem barra inferior (5a: o rodapé é o
   // botão "Salvar plano"; 10f: o rodapé é o aviso de offline; 10d: o
   // rodapé é "Próxima pergunta"); saem pela própria seta de voltar / ao
-  // concluir. 'admin' (23a-d, Bloco 14) tem sidebar e cabeçalho PRÓPRIOS —
-  // roda fora do chrome do app inteiro (ver .admin-active em index.css).
+  // concluir. 'admin' e 'marketing' (23a-d, Bloco 14) têm sidebar e cabeçalho PRÓPRIOS —
+  // rodam fora do chrome do app inteiro (ver .admin-active em index.css).
   // 'contact'/'applicationPhrases' também saem sozinhas (tela de
   // utilidade cheia, sem rodapé de rotina).
   // 35h (addStudy) fica DE FORA desta lista de propósito — HANDOFF-35 pede
@@ -5790,8 +5792,8 @@ export default function App() {
     { target: '[data-tour="reader-tools"]', title: T('readerToolsTitle'), body: T('readerToolsBody') },
     { target: '[data-tour="reader-conclude"]', title: T('readerConcludeTitle'), body: T('readerConcludeBody') },
   ] : [])
-  const navHidden = immersiveReading || (activeTab === 'notes' && libraryPastRoot) || ['adjustPlan', 'readingOrganize', 'studyOrganize', 'metrics', 'metricsBlocks', 'aiSettings', 'contact', 'blockedPeople', 'applicationPhrases', 'suaBiblia', 'conquistas', 'familia', 'novaConquista', 'livroCompleto', 'trilha', 'mapaTrilha', 'novaParada', 'estante', 'selo', 'seuPlano', 'readingGoal', 'chapterRoom', 'sermonNote', 'verseNote', 'monthRecap', 'prayer', 'prayerRequestDetail', 'blessing', 'readingChoice', 'physicalReading', 'readingSummary', 'reflection', 'routineComplete', 'language', 'appearance', 'groupAdmin', 'createStudy', 'studyProposal', 'createAiStudy', 'studyProposalNew', 'weeklySummaryNumbers', 'weeklySummaryText', 'weeklySummaryPrayerGroup', 'admin', 'groupMessages', 'publicStudies', 'studyDay', 'studyDayComplete', 'studyDetail', 'studyReview', 'studyDayRead', 'studyComplete', 'handsFree'].includes(activeTab)
-  const isAdminScreen = activeTab === 'admin'
+  const navHidden = immersiveReading || (activeTab === 'notes' && libraryPastRoot) || ['adjustPlan', 'readingOrganize', 'studyOrganize', 'metrics', 'metricsBlocks', 'aiSettings', 'contact', 'blockedPeople', 'applicationPhrases', 'suaBiblia', 'conquistas', 'familia', 'novaConquista', 'livroCompleto', 'trilha', 'mapaTrilha', 'novaParada', 'estante', 'selo', 'seuPlano', 'readingGoal', 'chapterRoom', 'sermonNote', 'verseNote', 'monthRecap', 'prayer', 'prayerRequestDetail', 'blessing', 'readingChoice', 'physicalReading', 'readingSummary', 'reflection', 'routineComplete', 'language', 'appearance', 'groupAdmin', 'createStudy', 'studyProposal', 'createAiStudy', 'studyProposalNew', 'weeklySummaryNumbers', 'weeklySummaryText', 'weeklySummaryPrayerGroup', 'admin', 'marketing', 'groupMessages', 'publicStudies', 'studyDay', 'studyDayComplete', 'studyDetail', 'studyReview', 'studyDayRead', 'studyComplete', 'handsFree'].includes(activeTab)
+  const isAdminScreen = activeTab === 'admin' || activeTab === 'marketing'
 
   // Pill flutuante global (pedido dela, 2026-10-22) — qual relógio (se
   // algum) mostrar fora da própria tela de Oração/Reflexão. Os dois

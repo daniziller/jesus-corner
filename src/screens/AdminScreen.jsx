@@ -5,12 +5,14 @@
 // `compact` só aperta o espaço: as telas de src/admin/ são as mesmas. O que
 // antes era uma aba própria abre por dentro da sua área
 // (src/admin/AreaDetalhe.jsx), e fichas e listas abrem na gaveta
-// (src/admin/Painel.jsx).
+// (src/admin/Painel.jsx). Campanhas e Marketing são outro painel
+// (CampaignsPanelScreen), a um toque daqui pela troca Admin | Marketing.
 import { useState, useCallback } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import BrandMark from '../components/BrandMark'
 import BrandLogo from '../components/BrandLogo'
+import PanelSwitch from '../components/PanelSwitch'
 import HojeSection from '../admin/HojeSection'
 import PessoasSection from '../admin/PessoasSection'
 import GruposSection from '../admin/GruposSection'
@@ -23,7 +25,7 @@ import { useIsDesktop } from '../utils/useIsDesktop'
 
 const SCREENS = { today: HojeSection, people: PessoasSection, groups: GruposSection, inbox: CaixaSection, reports: RelatoriosSection }
 
-export default function AdminScreen({ session, onExitAdmin }) {
+export default function AdminScreen({ session, onExitAdmin, onSwitchPanel }) {
   const { lang } = session
   // `filter`: a lista com que a área já abre (de um número clicado).
   const [{ section, filter }, setPlace] = useState({ section: 'today', filter: null })
@@ -31,13 +33,15 @@ export default function AdminScreen({ session, onExitAdmin }) {
   const compact = !useIsDesktop()
   const area = areaOf(section)
   const Area = SCREENS[section]
+  const panelSwitch = onSwitchPanel ? <PanelSwitch current="admin" lang={lang} onChange={onSwitchPanel} style={compact ? s.switchPhone : side.switch} /> : null
 
   return (
     <PainelProvider lang={lang} onGo={goTo}>
       <div style={{ ...s.shell, ...(compact ? s.shellPhone : null) }}>
-        <Menu session={session} area={area} compact={compact} onGo={goTo} onExit={onExitAdmin} />
+        <Menu session={session} area={area} compact={compact} onGo={goTo} onExit={onExitAdmin} panelSwitch={panelSwitch} />
         {/* `key`: cada tela abre no alto, não onde a anterior estava. */}
         <main key={section} style={{ ...s.main, ...(compact ? s.mainPhone : null) }}>
+          {compact && !isDetail(section) && panelSwitch}
           {isDetail(section)
             ? <AreaDetalhe section={section} lang={lang} compact={compact} onBack={() => goTo(area)} />
             : <Area lang={lang} compact={compact} {...(filter ? { initialFilter: filter } : null)} />}
@@ -48,7 +52,7 @@ export default function AdminScreen({ session, onExitAdmin }) {
 }
 
 // O menu das áreas, com a saída do painel sempre à vista.
-function Menu({ session, area, compact, onGo, onExit }) {
+function Menu({ session, area, compact, onGo, onExit, panelSwitch }) {
   const { lang } = session
   const A = key => t(`admin.areas.${key}`, undefined, lang)
   const look = compact ? phone : side
@@ -75,6 +79,7 @@ function Menu({ session, area, compact, onGo, onExit }) {
           <p style={side.caption}>{t('admin.nav.brandCaption', undefined, lang)}</p>
         </div>
       </div>
+      {panelSwitch}
       {areas}
       <div style={side.foot}>
         {exit}
@@ -102,11 +107,13 @@ const s = {
   // No celular o painel cobre o app inteiro, com o menu embaixo.
   shellPhone: { position: 'fixed', inset: 0, height: 'auto', flexDirection: 'column-reverse' },
   main: { flex: 1, minWidth: 0, height: '100%', overflowY: 'auto' },
+  switchPhone: { margin: '12px 16px 0' },
   mainPhone: { minHeight: 0, height: 'auto', paddingTop: 'env(safe-area-inset-top, 0px)' },
 }
 const side = {
   nav: { width: 232, flexShrink: 0, boxSizing: 'border-box', padding: '22px 16px', display: 'flex', flexDirection: 'column', gap: 4, borderRight: '1px solid rgba(0,0,0,.05)', height: '100%', overflowY: 'auto' },
   brand: { display: 'flex', alignItems: 'center', gap: 10, padding: '4px 10px 22px' },
+  switch: { margin: '0 0 14px', flexShrink: 0 },
   caption: { font: '700 12px/1 var(--font-bento)', color: 'var(--bento-t2)', margin: '4px 0 0' },
   item: { display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 46, padding: '0 14px', borderRadius: 14, border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left' },
   itemOn: { background: 'var(--bento-ink)' },
