@@ -101,10 +101,12 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
     study: activeStudy, studyToday: isStudyOnlyDay(state),
     bookReflection: session.bookReflection ? bookNameFor(session.bookReflection.book, lang) : null,
   }
+  // Lendo com o grupo, a data é a do grupo e o tempo por dia sai dela.
+  const groupGoal = session.groupPlanGoal ?? null
   // "Amanhã": a leitura é o PRÓXIMO trecho. Com o tempo de hoje trocado, as
   // sessões mudam de tamanho amanhã — aí vale a média dos outros dias.
   const nextMinutes = useMemo(() => {
-    if (!hasNoPlan && goal && todayOverride(goal)) {
+    if (!hasNoPlan && goal && !groupGoal && todayOverride(goal)) {
       const pace = planPace({ cap: minutes.reading, goal, completedSet, books: session.planBooks ?? null })
       if (pace) return { ...minutes, reading: pace.average }
     }
@@ -113,9 +115,9 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
   }, [minutes, goal, hasNoPlan, completedSet, session.planBooks, session.nextReadingMinutes, session.readingWpm])
   const tomorrow = tomorrowCard({ routineModules, stepDays, minutes: nextMinutes, todayIdx, lang })
   // Sem plano de leitura não há Bíblia a terminar (igual a Seu plano).
-  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday }) : null
+  const proj = stepDays && !hasNoPlan ? computeProjection({ completedSet, readingMinutesPerDay: minutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday, groupGoal }) : null
   const readingDays = stepDays ? stepDays.reading.filter(Boolean).length : 0
-  const planName = readingPlanName({ planBooks: session.planBooks, hasNoPlan }, lang)
+  const planName = readingPlanName({ planBooks: session.planBooks, hasNoPlan, withGroup: !!groupGoal }, lang)
   // P3: "{Dia} já conta para a sua semana: {feitos} de {meta} dias" — a
   // mesma conta da meta semanal do Hoje (dias com leitura ou estudo, contra
   // a meta escolhida); antes contava só os dias com TODOS os passos feitos
@@ -250,12 +252,12 @@ export default function MeuPlanoScreen({ session, completedSet, stepMinutes, onS
     </>
   )
   const leituraPace = useMemo(
-    () => (hasNoPlan ? null : planPace({ cap: minutes.reading, goal, completedSet, books: session.planBooks ?? null })),
-    [hasNoPlan, minutes.reading, goal, completedSet, session.planBooks, session.readingWpm],
+    () => (hasNoPlan ? null : planPace({ cap: minutes.reading, goal, completedSet, books: session.planBooks ?? null, groupGoal, weeklyDays: stepDays?.reading, readingDoneToday: session.readingDoneToday })),
+    [groupGoal, stepDays, session.readingDoneToday, hasNoPlan, minutes.reading, goal, completedSet, session.planBooks, session.readingWpm],
   )
   const goalPauseNow = goal ? pauseOn(goal.pauses) : null
   const leituraRows = stepDays && !hasNoPlan ? minhaLeituraRows({
-    minutes: minutes.reading, average: leituraPace?.average ?? null, finishLabel: proj?.finishDayLabel ?? null, lang,
+    minutes: groupGoal && leituraPace ? leituraPace.average : minutes.reading, average: leituraPace?.average ?? null, finishLabel: proj?.finishDayLabel ?? null, withGroup: !!proj?.byGroup, lang,
     todayTitle: session.todayReadingTitle ?? '', todayMinutes: session.todayReadingMinutes ?? null,
     state: todayReadingState({ weeklyDays: stepDays.reading, dayEntry }),
   }) : []

@@ -57,10 +57,13 @@ function isSessionDone(session, completedSet) {
 // está (planBaseSet, plan/dayReadingMath.js). É o plano dela: quem ainda não
 // escolheu minutos usa os do ritmo (o Livre, um capítulo por vez) em vez da
 // divisão pronta, que é contada do capítulo 1.
-export function deriveProgress(completedSet, planId, readingOrder = 'ot_first', readingMinutesPerDay = null, splitPoints = null, readSet = null) {
+//
+// dayCuts — lendo com o grupo, onde começa cada dia de leitura
+// (groupPlanMath.js).
+export function deriveProgress(completedSet, planId, readingOrder = 'ot_first', readingMinutesPerDay = null, splitPoints = null, readSet = null, dayCuts = null) {
   const minutes = readingMinutesPerDay ?? (readSet ? (PLANS.find(p => p.id === planId) ?? PLANS.find(p => p.id === 'standard')).readingMinutes ?? 0 : null)
   const sessionsSource = minutes !== null
-    ? buildDynamicSessionsByBlock(minutes, splitPoints, readSet)
+    ? buildDynamicSessionsByBlock(minutes, splitPoints, readSet, dayCuts)
     : SESSIONS_BY_PLAN[planId] ?? SESSIONS_BY_PLAN.standard
   const orderedBlocks = orderedBibleBlocks(readingOrder)
   const blocks = []

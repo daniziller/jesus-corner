@@ -17,7 +17,9 @@ const FIRST_DAYS = 7
 const MORE_DAYS = 30
 const realApi = { days: groupReadingDays, setDays: setGroupReadingDays, dayStart: groupDayStartDone, marked: groupMarkedToday, setMarked: setGroupMarkedToday }
 
-export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, chapterCounts, planDays = null, readingWithThisGroup = false, joinedKey = null, onOpenBible, onMarkRead, onUnmarkRead, api = realApi }) {
+// `planReadingDone`: quem lê com o grupo já terminou a leitura de hoje no
+// plano — o que falta vai para os próximos dias, aqui e lá.
+export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, chapterCounts, planDays = null, planReadingDone = false, readingWithThisGroup = false, joinedKey = null, onOpenBible, onMarkRead, onUnmarkRead, api = realApi }) {
   const G = (k, vars) => t(`groupGoal.${k}`, vars, lang)
   // Os dias escolhidos só para a leitura do grupo; sem escolha, começam
   // iguais aos do plano da pessoa.
@@ -34,9 +36,9 @@ export default function GrupoLeituraPorDia({ lang, groupId, goal, completedSet, 
   const plan = useMemo(() => {
     const done = chaptersReadIn(groupGoalBooks(goal), completedSet, chapterCounts)
     const doneAtDayStart = api.dayStart ? api.dayStart(groupId, dateKey(), done) : done
-    return groupDailyPlan({ goal, completedSet, chapterCounts, weeklyDays: days, doneAtDayStart })
+    return groupDailyPlan({ goal, completedSet, chapterCounts, weeklyDays: days, doneAtDayStart, todayClosed: readingWithThisGroup && planReadingDone })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goal, completedSet, chapterCounts, days.join(), groupId])
+  }, [readingWithThisGroup, planReadingDone, goal, completedSet, chapterCounts, days.join(), groupId])
   // Quem mantém separado não tem o cronograma do plano: a conta de quanto
   // está adiantada é feita aqui, com os dias que escolheu para o grupo.
   const ahead = useMemo(() => {

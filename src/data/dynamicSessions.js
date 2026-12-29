@@ -83,7 +83,10 @@ function makePartialSession(id, book, chapters, chapterWords) {
   return { ...whole, title, titleEn, passage: title, passageEn: titleEn, words, minutes: Math.max(1, Math.round(words / readingWpm())), chapters }
 }
 
-export function buildBookSessions(book, targetWords, startId, splitAt = null, readSet = null) {
+// `dayCuts` (lendo com o grupo, groupPlanMath.js): os capítulos em que começa
+// um dia novo de leitura. O que falta ler é dividido só neles — o tamanho de
+// cada dia vem da data do grupo, não do tempo da pessoa.
+export function buildBookSessions(book, targetWords, startId, splitAt = null, readSet = null, dayCuts = null) {
   const chapterWords = getChapterWords(book)
   const sessions = []
   let id = startId
@@ -95,6 +98,7 @@ export function buildBookSessions(book, targetWords, startId, splitAt = null, re
   let chunkRead = false
   let gap = []
   const isRead = ch => !!readSet?.has(`${book}:${ch}`)
+  const target = () => (dayCuts && !chunkRead ? Infinity : targetWords)
   const start = (chapters, read) => {
     chunk = []
     chunkWords = 0
@@ -104,7 +108,7 @@ export function buildBookSessions(book, targetWords, startId, splitAt = null, re
   const close = () => { if (chunk.length) sessions.push(makePartialSession(id++, book, chunk, chapterWords)) }
   function add(ch) {
     const words = chapterWords[ch - 1]
-    if (chunkWords > 0 && chunkWords + words > targetWords) { close(); chunk = []; chunkWords = 0 }
+    if (chunkWords > 0 && chunkWords + words > target()) { close(); chunk = []; chunkWords = 0 }
     chunk.push(ch)
     chunkWords += words
   }
@@ -117,10 +121,10 @@ export function buildBookSessions(book, targetWords, startId, splitAt = null, re
   chapterWords.forEach((words, i) => {
     const ch = i + 1
     const read = isRead(ch)
-    if (ch === splitAt) { closeGap(); start([ch], read); return }
+    if (ch === splitAt || (!read && dayCuts?.has(ch))) { closeGap(); start([ch], read); return }
     if (!chunk.length) { start([ch], read); return }
     if (read === chunkRead) {
-      if (gap.length && chunkWords + words > targetWords) { closeGap(); start([ch], read); return }
+      if (gap.length && chunkWords + words > target()) { closeGap(); start([ch], read); return }
       gap = []
       add(ch)
       return
@@ -148,14 +152,15 @@ export function buildBookSessions(book, targetWords, startId, splitAt = null, re
 // sessão por capítulo, sem meta de tempo).
 // `splitPoints` ({ [livro]: capítulo }): onde a divisão de um livro
 // recomeça (ver buildBookSessions). `readSet`: idem, onde o lido termina.
-export function buildDynamicSessionsByBlock(readingMinutesPerDay, splitPoints = null, readSet = null) {
+// `dayCuts` ({ [livro]: Set }): idem, os dias da leitura do grupo.
+export function buildDynamicSessionsByBlock(readingMinutesPerDay, splitPoints = null, readSet = null, dayCuts = null) {
   const targetWords = readingMinutesPerDay ? readingMinutesPerDay * readingWpm() : 0
   const sessionsByBlock = {}
   for (const block of BIBLE_BLOCKS) {
     let nextId = 1
     const sessions = []
     for (const book of block.books) {
-      const { sessions: bookSessions, nextId: n } = buildBookSessions(book, targetWords, nextId, splitPoints?.[book] ?? null, readSet)
+      const { sessions: bookSessions, nextId: n } = buildBookSessions(book, targetWords, nextId, splitPoints?.[book] ?? null, readSet, dayCuts?.[book] ?? null)
       sessions.push(...bookSessions)
       nextId = n
     }

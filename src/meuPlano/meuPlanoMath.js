@@ -212,8 +212,9 @@ export function tomorrowCard({ routineModules, stepDays, minutes, todayIdx, lang
 // a pessoa escolheu os livros (planBooks — a projeção também usa só eles),
 // "Bíblia inteira" no plano canônico, e nenhum (null) para quem está sem
 // plano de leitura — mostrar "Bíblia inteira" ali era afirmar o que não é.
-export function readingPlanName({ planBooks, hasNoPlan }, lang = 'pt') {
+export function readingPlanName({ planBooks, hasNoPlan, withGroup = false }, lang = 'pt') {
   if (hasNoPlan) return null
+  if (withGroup) return tr(lang, 'readingOrganize.groupReadingLabel')
   return tr(lang, Array.isArray(planBooks) ? 'readingOrganize.orderCustomTitle' : 'routine.bibleWholeLabel')
 }
 

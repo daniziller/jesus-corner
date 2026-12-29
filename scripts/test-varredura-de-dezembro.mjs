@@ -3,7 +3,7 @@
 // A–C (migration 0124: rodada nova, painel só de quem lê a leitura do
 // grupo, barra "já leram" pela leitura do grupo).
 import { readFileSync } from 'node:fs'
-import { joinGroupReading, leaveGroupReading, groupRereadOnJoin, groupRereadOnLeave, groupTodayLine } from '../src/groups/groupGoalMath.js'
+import { joinGroupReading, leaveGroupReading, groupRereadOnJoin, groupRereadOnLeave, groupTogetherLine } from '../src/groups/groupGoalMath.js'
 import { mergeGroupReadingPrefs } from '../src/groups/groupReadingPrefsMath.js'
 import { nextReadingMinutes } from '../src/plan/readingTimes.js'
 import { clampMinutes, MAX_MINUTES } from '../src/meuPlano/ajustarMath.js'
@@ -72,9 +72,8 @@ check('8 a primeira marcação do dia registra o começo do dia antes', /groupDa
 check('11 "ler com o grupo" sem plano liga o plano', /if \(planId === 'none'\) selectPlan\('standard'\)/.test(app), true)
 
 // ── 14: Hoje sem frases que se contradizem ──
-const plan = { status: 'running', today: { isReadingDay: true, finished: true }, days: [{ isToday: true, count: 2, ranges: [] }] }
-check('14 em dia: "parte de hoje feita"', groupTodayLine(plan, 'pt'), STRINGS.pt.groupGoal.homeTodayDone)
-check('14 atrasado: não diz "feita"', groupTodayLine(plan, 'pt', { behind: true }), '')
+check('14 a linha do grupo não fala se hoje está feito', /feit/.test(groupTogetherLine({ status: 'running', endKey: '2027-03-04' }, 'pt')), false)
+check('14 atrasado: só o aviso do atraso', src('src/screens/HomeScreen.jsx').includes("groupBehind ? '' : groupTogetherLine("), true)
 
 // ── 15 a 20 ──
 check('15 Ajustar aceita até o teto de "Tempo de leitura"', [MAX_MINUTES === DAILY_MINUTES_MAX, clampMinutes(90)], [true, 90])

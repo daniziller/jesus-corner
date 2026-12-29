@@ -2,8 +2,9 @@
 // React. O moderador define o que o grupo lê (a Bíblia inteira, o Antigo ou
 // o Novo Testamento, ou livros escolhidos) e de quando a quando; cada membro
 // escolhe em "Ajustar meu plano" se lê sozinho ou com o grupo. Lendo com o
-// grupo, o plano dele passa a ser "Minha ordem" com os livros da meta (os
-// dias e o ritmo continuam dele) e o app compara o que ele já leu com o
+// grupo, o plano dele passa a ser "Minha ordem" com os livros da meta. Todos
+// começam e terminam juntos: os dias da semana são de cada um, e o tempo de
+// cada dia sai da conta (groupPlanMath.js). O app compara o que ele já leu com o
 // cronograma do grupo: quanto o grupo deveria ter lido até hoje, se a
 // leitura fosse distribuída por igual entre o início e a data final.
 //
@@ -11,7 +12,7 @@
 // de readingGoalMath.js). Capítulos lidos como 'Livro:capítulo', a chave do
 // completedSet.
 import { canonicalBookOrder } from '../reading/bibleOrderMath.js'
-import { computeGoal, goalDateKey, parseGoalDateKey, formatGoalDate, readingDaysUntil } from '../plan/readingGoalMath.js'
+import { goalDateKey, parseGoalDateKey, formatGoalDate, readingDaysUntil } from '../plan/readingGoalMath.js'
 import { tr, trN } from '../i18n/tr.js'
 import { bookNameFor } from '../utils/progress.js'
 
@@ -135,20 +136,6 @@ export function groupSchedule({ goal, completedSet, chapterCounts, weeklyDays = 
   const elapsedToday = now > end ? totalDays : now < from ? 0 : readingDaysUntil(now, days, from)
   const coveredDays = Math.floor((done * totalDays) / total)
   return { ...base, status: 'onTrack', chaptersAhead: done - expected, daysAhead: Math.max(0, coveredDays - elapsedToday) }
-}
-
-// Quanto tempo por dia de leitura a pessoa precisa, nos dias da semana que
-// ela escolheu, para terminar os livros da meta até a data final do grupo.
-// Reaproveita a conta da meta pessoal (computeGoal). null se a meta já
-// acabou ou não tem livros.
-export function groupPace({ goal, weeklyDays, completedSet, today = new Date() }) {
-  const end = parseGoalDateKey(goal?.endKey)
-  const books = groupGoalBooks(goal)
-  if (!end || books.length === 0 || daysBetween(today, end) < 0) return null
-  // Antes do início, a conta parte do primeiro dia da meta.
-  const start = parseGoalDateKey(goal.startKey)
-  const from = start && daysBetween(today, start) > 0 ? start : startOfDay(today)
-  return computeGoal({ end, weeklyDays, completedSet, books, from })
 }
 
 // "Ler com o grupo": o plano da pessoa vira "Minha ordem" com os livros da
@@ -319,31 +306,18 @@ export function groupScheduleLine(schedule, lang = 'pt') {
   }
 }
 
-// O tempo sugerido arredondado para cima no passo do Ajustar (5 min), entre
-// os limites dele.
-export function roundPaceMinutes(minutes, step = 5, min = 5, max = 120) {
-  if (!(minutes > 0)) return null
-  return Math.min(max, Math.max(min, Math.ceil(minutes / step) * step))
-}
-
 // O aviso do Hoje para quem lê com o grupo e ficou para trás.
 export function groupBehindLine(schedule, lang = 'pt') {
   if (schedule?.status !== 'behind') return ''
   return tr(lang, 'groupGoal.homeBehind', { days: trN(lang, 'groupGoal.days', schedule.daysBehind) })
 }
 
-// A parte de hoje da leitura do grupo, em capítulos, para o Hoje de quem lê
-// com o grupo ("Hoje no grupo: Marcos 3–5 (3 capítulos)."). '' quando hoje
-// não é dia de leitura ou a leitura não está em andamento.
-//
-// `behind`: a pessoa está atrás do cronograma do grupo. Aí "parte de hoje
-// feita" não aparece (o aviso de atraso já está na tela e as duas frases
-// juntas se contradiziam); só a parte de hoje, se ainda falta.
-export function groupTodayLine(plan, lang = 'pt', { behind = false } = {}) {
-  if (plan?.status !== 'running' || !plan.today?.isReadingDay) return ''
-  const today = plan.days.find(d => d.isToday)
-  if (plan.today.finished || !today || today.count === 0) return behind ? '' : tr(lang, 'groupGoal.homeTodayDone')
-  return tr(lang, 'groupGoal.homeTodayPart', { ref: groupDayRangesText(today.ranges, lang), chapters: trN(lang, 'groupGoal.chapters', today.count) })
+// Para o Hoje de quem lê com o grupo: o cartão do plano já mostra a parte de
+// hoje do grupo, e esta linha diz por que ela é essa — todos terminam na mesma
+// data. '' quando a leitura do grupo não está em andamento.
+export function groupTogetherLine(plan, lang = 'pt') {
+  if (plan?.status !== 'running') return ''
+  return tr(lang, 'groupGoal.homeTogether', { date: formatGoalDate(parseGoalDateKey(plan.endKey), lang) })
 }
 
 // ── A leitura do grupo, independente da de cada um ─────────────────────
@@ -421,6 +395,9 @@ export function groupOwnProgress(goal, progressSet, chapterCounts) {
 // `doneAtDayStart`: quantos capítulos da meta ela tinha lido quando o dia
 // começou (guardado no aparelho). Sem isso, ler a parte de hoje faria a
 // conta repartir de novo e "hoje" nunca acabaria.
+// `todayClosed`: a leitura de hoje já terminou (inteira ou "por aqui"): o
+// que falta vai para os próximos dias. No último dia não há próximo, e o
+// que falta continua sendo de hoje.
 //
 // Devolve null sem meta válida; senão { status, total, done, remaining,
 // readingDays, perDay, everyDayFallback, endKey, today, days }:
@@ -428,7 +405,7 @@ export function groupOwnProgress(goal, progressSet, chapterCounts) {
 //   today  { isReadingDay, count, readToday, finished } (a parte de hoje);
 //   days   [{ dateKey, isToday, count, ranges: [{ book, from, to }] }] —
 //          só os dias com capítulo (e hoje, se for dia de leitura).
-export function groupDailyPlan({ goal, completedSet, chapterCounts, weeklyDays = null, today = new Date(), doneAtDayStart = null }) {
+export function groupDailyPlan({ goal, completedSet, chapterCounts, weeklyDays = null, today = new Date(), doneAtDayStart = null, todayClosed = false }) {
   const start = parseGoalDateKey(goal?.startKey)
   const end = parseGoalDateKey(goal?.endKey)
   const books = groupGoalBooks(goal)
@@ -472,7 +449,7 @@ export function groupDailyPlan({ goal, completedSet, chapterCounts, weeklyDays =
   const counts = []
   if (todayIsReadingDay) {
     const todayShare = n === 1 ? remaining + readToday : share(remaining + readToday, n, 0)
-    const todayCount = Math.min(remaining, Math.max(0, todayShare - readToday))
+    const todayCount = todayClosed && n > 1 ? 0 : Math.min(remaining, Math.max(0, todayShare - readToday))
     counts.push(todayCount)
     const rest = remaining - todayCount
     for (let i = 0; i < n - 1; i++) counts.push(share(rest, n - 1, i))

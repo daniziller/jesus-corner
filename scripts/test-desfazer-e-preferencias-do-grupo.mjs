@@ -2,7 +2,7 @@
 // conta (migration 0122) e a parte de hoje, em capítulos, no Hoje.
 import { readFileSync } from 'node:fs'
 import { cleanGroupReadingPrefs, prefsFromDevice, mergeGroupReadingPrefs, samePrefs } from '../src/groups/groupReadingPrefsMath.js'
-import { groupDailyPlan, groupTodayLine } from '../src/groups/groupGoalMath.js'
+import { groupDailyPlan, groupTogetherLine } from '../src/groups/groupGoalMath.js'
 import { STRINGS } from '../src/i18n/translations.js'
 
 let failed = 0
@@ -54,15 +54,13 @@ const goal = { scope: 'books', books: ['Rute', 'Jonas'], startKey: '2027-03-01',
 const counts = { Rute: 4, Jonas: 4 }
 const dia = n => new Date(2027, 2, n, 15)
 const plano = (lidos, n, extra = {}) => groupDailyPlan({ goal, completedSet: new Set(lidos), chapterCounts: counts, today: dia(n), doneAtDayStart: 0, ...extra })
-check('Hoje: a parte do dia em capítulos', groupTodayLine(plano([], 1), 'pt'), 'Hoje no grupo: Rute 1–2 (2 capítulos).')
-check('Hoje: em inglês', groupTodayLine(plano([], 1), 'en'), 'Today with the group: Ruth 1–2 (2 chapters).')
-check('Hoje: parte feita', groupTodayLine(plano(['Rute:1', 'Rute:2'], 1), 'pt'), 'Sua parte de hoje no grupo está feita.')
-check('Hoje: dia sem leitura não mostra nada', groupTodayLine(plano([], 2, { weeklyDays: [true, false, false, true, false, false, false] }), 'pt'), '')
-check('Hoje: antes de começar e depois do fim, nada', [groupTodayLine(plano([], -3), 'pt'), groupTodayLine(plano([], 20), 'pt'), groupTodayLine(null, 'pt')], ['', '', ''])
+check('Hoje: diz que todos terminam na mesma data', groupTogetherLine(plano([], 1), 'pt'), 'Você lê com o grupo. Todos terminam em 4 de março de 2027.')
+check('Hoje: em inglês', groupTogetherLine(plano([], 1), 'en'), "You're reading with the group. Everyone finishes on March 4, 2027.")
+check('Hoje: antes de começar e depois do fim, nada', [groupTogetherLine(plano([], -3), 'pt'), groupTogetherLine(plano([], 20), 'pt'), groupTogetherLine(null, 'pt')], ['', '', ''])
 const home = ler('src/screens/HomeScreen.jsx')
-check('Hoje mostra a parte do grupo e leva ao grupo', home.includes('data-aviso-grupo="hoje"') && home.includes('groupTodayLine(session.groupToday, lang, { behind: !!groupBehind })') && home.includes('onOpenGroupReading'), true)
-check('App monta a parte de hoje com a mesma conta do card', /session\.groupToday = session\.groupSchedule/.test(app) && app.includes('groupDayStartDone(goal.groupId, day, done)'), true)
-for (const lang of ['pt', 'en']) check(`textos novos em ${lang}`, ['dailyMarkedOne', 'dailyMarkedMany', 'dailyUndo', 'homeTodayPart', 'homeTodayDone', 'homeTodayAction'].every(k => typeof STRINGS[lang].groupGoal[k] === 'string'), true)
+check('Hoje leva ao grupo, e com atraso fica só o aviso do atraso', home.includes('data-aviso-grupo="junto"') && home.includes("groupBehind ? '' : groupTogetherLine(session.groupToday, lang)") && home.includes('onOpenGroupReading'), true)
+check('App: a parte de hoje do grupo é a do plano', app.includes('session.groupToday = groupPlan?.daily ?? null'), true)
+for (const lang of ['pt', 'en']) check(`textos novos em ${lang}`, ['dailyMarkedOne', 'dailyMarkedMany', 'dailyUndo', 'homeTogether', 'homeTodayAction'].every(k => typeof STRINGS[lang].groupGoal[k] === 'string'), true)
 
 if (failed) { console.log(`\n${failed} falha(s)`); process.exit(1) }
 console.log('\nTudo certo.')

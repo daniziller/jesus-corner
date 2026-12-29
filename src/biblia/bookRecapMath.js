@@ -163,6 +163,18 @@ export function mergedBookReflection({ current, planKind, hasNoPlan = false, tod
   return { book: s.book, blockId: current.block.id, passage: s }
 }
 
+// Lendo com o grupo, um dia pode passar por mais de um livro, e a reflexão de
+// livro que ficou para trás não volta depois: a que se junta com a de hoje é
+// a do último livro que a leitura de HOJE terminou (`planRead`: os capítulos
+// lidos hoje no plano). `ordered`: a fila (orderedPlanSessions). Devolve
+// { session, block, finished } para mergedBookReflection, ou null.
+export function bookFinishedToday(ordered, planRead) {
+  const books = new Set((planRead ?? []).map(k => k.slice(0, k.lastIndexOf(':'))))
+  const unread = new Set(ordered.filter(e => e.session.type !== 'reflection' && e.session.status !== 'done').map(e => e.session.book))
+  const entry = ordered.filter(e => e.session.type === 'reflection' && e.session.status !== 'done' && books.has(e.session.book) && !unread.has(e.session.book)).pop()
+  return entry ? { ...entry, finished: false } : null
+}
+
 // O próximo passo de hoje depois de fechar `done` (que o estado do dia
 // ainda pode não mostrar); null = o dia acabou.
 export function nextStepAfter(todaysSteps, todayRoutine, done) {

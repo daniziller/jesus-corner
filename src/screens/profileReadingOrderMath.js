@@ -17,7 +17,7 @@ const MODE_LABEL = {
 export function profileReadingOrder({ hasPremium = false, groupReading = null, orderMode = 'canonical', readingOrder = 'ot_first' } = {}) {
   // "Organizar a leitura" é do Premium; sem ele, o plano é sempre a ordem da
   // Bíblia, mesmo com outra escolha guardada de antes.
-  if (hasPremium && groupReading) return { labelKey: 'profile.readingOrderSubGroup', picker: false }
+  if (hasPremium && groupReading && !groupReading.waiting) return { labelKey: 'profile.readingOrderSubGroup', picker: false }
   if (hasPremium && MODE_LABEL[orderMode]) return { labelKey: MODE_LABEL[orderMode], picker: false }
   return { labelKey: readingOrder === 'nt_first' ? 'profile.readingOrderSubNt' : 'profile.readingOrderSubOt', picker: true }
 }

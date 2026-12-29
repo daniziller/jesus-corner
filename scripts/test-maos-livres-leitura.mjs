@@ -39,7 +39,7 @@ check('mãos-livres lê o trecho de hoje (não o todaySession inteiro)', /readin
 // plano por tema com vários textos hoje, lê todos, na ordem.
 check('App avisa se a leitura de hoje já foi feita e se hoje é dia de leitura', [/session\.readingDoneToday = !!entry\?\.reading/.test(app), /session\.readingDayToday = /.test(app)], [true, true])
 check('mãos-livres tira a leitura quando já foi feita ou não é dia', /readingOff = session\.readingDoneToday \? 'done' : session\.readingDayToday === false \? 'rest' : null/.test(tela) && /if \(readingOff\) return null/.test(tela), true)
-check('plano por tema com vários textos: App monta a fila e o mãos-livres lê um depois do outro', [/session\.todayPassages = list\.length \? list : null/.test(app), /runReadingStep\(qIdx \+ 1\)/.test(tela), /onFinishReading\?\.\(rs, \{ openedOn: /.test(tela)], [true, true, true])
+check('plano por tema com vários textos: App monta a fila e o mãos-livres lê um depois do outro', [/session\.todayPassages = list\.length \? list\.map\(\(p, i\) => \(\{ \.\.\.p, minutes: i \? 0 : session\.todayReadingMinutes \}\)\) : null/.test(app), /runReadingStep\(qIdx \+ 1\)/.test(tela), /onFinishReading\?\.\(rs, \{ openedOn: /.test(tela)], [true, true, true])
 check('cada texto ouvido é o que se marca como lido', /const ts = passage \?\? sessionRef\.current\?\.todaySession/.test(app), true)
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1) }

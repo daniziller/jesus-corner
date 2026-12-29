@@ -91,8 +91,10 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
   const [readingGoal, setReadingGoal] = useState(null)
   useEffect(() => { getReadingGoal().then(g => setReadingGoal(g ?? null)).catch(() => {}) }, [])
   const proj = readingDays
-    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet, readingMinutesPerDay: readingMinutes, weeklyDays: readingDays, lang, books: planBooks, readingDoneToday: session.readingDoneToday })
+    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet, readingMinutesPerDay: readingMinutes, weeklyDays: readingDays, lang, books: planBooks, readingDoneToday: session.readingDoneToday, groupGoal: session.groupPlanGoal ?? null })
     : null
+  // Lendo com o grupo (quem espera o início segue no próprio plano).
+  const inGroup = !!session.groupReading && !session.groupReading.waiting
 
   const pace = estimateReadingPace(paceSessions)
   const early = earlyReadingPace(paceSessions)
@@ -102,7 +104,7 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
   const chaptersFor15 = chaptersPerSession(pace.wordsPerMinute, 15, AVG_WORDS_PER_CHAPTER)
   // O que o interruptor faz agora: a leitura de hoje já montada nesse ritmo,
   // ou por que ele ainda não mudou nada.
-  const paceSub = session.groupReading ? L('paceToggleGroupSub')
+  const paceSub = inGroup ? L('paceToggleGroupSub')
     : !useLearnedPace ? L('paceToggleOffSub')
     : estimateReadingPace(samplesBefore(paceSessions, dateKey())).isColdStart ? L('paceToggleWaitSub')
     : !session.readingDoneToday && session.todayReadingTitle && session.todayReadingMinutes ? L('paceToggleOnSub', { block: session.todayReadingTitle, min: session.todayReadingMinutes })
@@ -134,9 +136,9 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
               <p style={styles.rowTitle} data-plano="posicao">{position ? `${bookNameFor(position.book, lang)} ${position.chapter}` : L(planBooks ? 'planComplete' : 'bibleComplete')}</p>
               <p style={styles.rowSub}>{L(orderMode === 'free' ? 'positionSubFree' : queue.start ? 'positionSubStart' : 'fromWhereYouStopped')}</p>
             </div>
-            <button style={styles.linkBtn} onClick={() => setPickerOpen(true)}>{L('choose')}</button>
+            {!inGroup && <button style={styles.linkBtn} onClick={() => setPickerOpen(true)}>{L('choose')}</button>}
           </div>
-          <p style={styles.hint}>{L('startHint')}</p>
+          {!inGroup && <p style={styles.hint}>{L('startHint')}</p>}
           <div style={styles.divider} />
           <div style={styles.row}>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -162,7 +164,7 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
         {onChooseGroupReading && (
           <LeituraEmGrupo
             lang={lang} label={L('groupReadingLabel')} groupReading={session.groupReading} schedule={session.groupSchedule} groupProgress={session.groupGoalProgress}
-            completedSet={completedSet} weeklyDays={readingDays} readingMinutes={readingMinutes}
+            completedSet={completedSet} weeklyDays={readingDays} readingDoneToday={session.readingDoneToday}
             onChoose={onChooseGroupReading}
           />
         )}
@@ -172,8 +174,8 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
           <p style={styles.sectionLabel}>{L('orderLabel')}</p>
           {/* Lendo com o grupo, a fila é a da meta: trocar a ordem aqui
               tiraria a pessoa da leitura do grupo sem ela perceber. */}
-          {session.groupReading && <p style={styles.hint} data-ordem="do-grupo">{L('orderFromGroup')}</p>}
-          {!session.groupReading && ORDER_OPTIONS.map(opt => {
+          {inGroup && <p style={styles.hint} data-ordem="do-grupo">{L('orderFromGroup')}</p>}
+          {!inGroup && ORDER_OPTIONS.map(opt => {
             const on = orderMode === opt.key
             return (
               <button key={opt.key} data-ordem={opt.key} aria-pressed={on} style={{ ...styles.orderOption, ...(on ? styles.orderOptionOn : {}) }} onClick={() => onSaveBibleOrderMode?.(opt.key)}>
@@ -185,9 +187,9 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
               </button>
             )
           })}
-          {!session.groupReading && <p style={styles.hint}>{L('orderHint')}</p>}
+          {!inGroup && <p style={styles.hint}>{L('orderHint')}</p>}
 
-          {!session.groupReading && orderMode === 'custom' && (
+          {!inGroup && orderMode === 'custom' && (
             <div style={styles.customOrderBox}>
               <p style={styles.hint}>{L('customOrderHint')}</p>
               <p style={styles.quickLabel}>{L('customQuickLabel')}</p>
@@ -199,7 +201,7 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
               <FilaDeLivros lang={lang} included={customLists.included} excluded={customLists.excluded} onChange={onSaveCustomBookOrder} />
             </div>
           )}
-          {!session.groupReading && orderMode === 'free' && <p style={styles.hint}>{L('freeOrderHint')}</p>}
+          {!inGroup && orderMode === 'free' && <p style={styles.hint}>{L('freeOrderHint')}</p>}
         </div>
 
         {/* Seu ritmo de leitura */}
@@ -279,7 +281,7 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
         <div style={{ ...styles.card, background: 'var(--bento-sand)' }}>
           {proj?.finishDateLabel ? (
             <p style={styles.projText}>
-              {renderBold(`${L(proj.byGoal ? 'projectionPrefixGoal' : planBooks ? 'projectionPrefixPlan' : 'projectionPrefix', { n: daysCount })} ${proj.finishDateLabel}.`, proj.finishDateLabel)} {L(proj.byGoal ? 'projectionSuffixGoal' : 'projectionSuffix')}
+              {proj.byGroup ? <>{renderBold(`${t('groupGoal.projection', { n: daysCount }, lang)} ${proj.finishDayLabel}.`, proj.finishDayLabel)} {t('groupGoal.finishSub', undefined, lang)}</> : <>{renderBold(`${L(proj.byGoal ? 'projectionPrefixGoal' : planBooks ? 'projectionPrefixPlan' : 'projectionPrefix', { n: daysCount })} ${proj.finishDateLabel}.`, proj.finishDateLabel)} {L(proj.byGoal ? 'projectionSuffixGoal' : 'projectionSuffix')}</>}
             </p>
           ) : (
             <p style={styles.projText}>{L('projectionNoPlan')}</p>

@@ -103,22 +103,27 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
   const draft = draftState?.draft ?? null
   const hasActiveStudy = !!activeStudy
   const changes = useMemo(() => (saved && draft ? diffPlans(saved, draft, lang) : []), [saved, draft, lang])
+  // Lendo com o grupo, a data é a do grupo: mudar os dias da semana refaz na
+  // hora o tempo de cada leitura (groupPlanMath.js), que aqui não se escolhe.
+  const groupGoal = session.groupPlanGoal ?? null
   // A leitura entra na semana pela MÉDIA de um dia comum, o mesmo número de
   // Meu plano e Seu plano; o tempo escolhido no cartão é o máximo, e o texto
   // do passo aberto explica os dois.
   const readingPace = useMemo(
-    () => (draft?.enabled.reading && !hasNoPlan ? planPace({ cap: draft.minutes.reading, goal, completedSet, books: session.planBooks ?? null }) : null),
-    [draft?.enabled.reading, draft?.minutes.reading, hasNoPlan, goal, completedSet, session.planBooks, session.readingWpm],
+    () => (draft?.enabled.reading && !hasNoPlan ? planPace({ cap: draft.minutes.reading, goal, completedSet, books: session.planBooks ?? null, groupGoal, weeklyDays: draft.stepDays.reading, readingDoneToday: session.readingDoneToday }) : null),
+    [draft?.enabled.reading, draft?.minutes.reading, draft?.stepDays.reading, groupGoal, session.readingDoneToday, hasNoPlan, goal, completedSet, session.planBooks, session.readingWpm],
   )
   const mins = useMemo(
     () => (draft ? weekMinutes(draft, hasActiveStudy, readingPace?.average ?? null) : null),
     [draft, hasActiveStudy, readingPace],
   )
   const proj = draft && draft.enabled.reading && !hasNoPlan
-    ? computeProjection({ completedSet, readingMinutesPerDay: draft.minutes.reading, weeklyDays: draft.stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday })
+    ? computeProjection({ completedSet, readingMinutesPerDay: draft.minutes.reading, weeklyDays: draft.stepDays.reading, lang, books: session.planBooks, readingDoneToday: session.readingDoneToday, groupGoal })
     : null
+  // Os minutos que o cartão de cada passo mostra.
+  const shownMinutes = key => (key === 'reading' && groupGoal && readingPace ? readingPace.average : draft.minutes[key])
   // Com meta de leitura, a data do rodapé é a da meta.
-  const finishLabel = (goal && draft?.enabled.reading ? goalMonthLabel(goal, lang) : null) ?? proj?.finishDateLabel ?? null
+  const finishLabel = (goal && !groupGoal && draft?.enabled.reading ? goalMonthLabel(goal, lang) : null) ?? proj?.finishDateLabel ?? null
   const readingPassage = !hasNoPlan && currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''
   const summaryCtx = { readingPassage, study: activeStudy ? { title: activeStudy.title, dayN: activeStudy.dayN, dayTotal: activeStudy.dayTotal } : null }
 
@@ -260,10 +265,8 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
             {!hasNoPlan && (
               <LeituraEmGrupo
                 lang={lang} groupReading={session.groupReading} schedule={session.groupSchedule} groupProgress={session.groupGoalProgress}
-                completedSet={completedSet} weeklyDays={draft.stepDays.reading} readingMinutes={draft.minutes.reading}
-                minMinutes={MIN_MINUTES} maxMinutes={MAX_MINUTES}
-                onChoose={onChooseGroupReading}
-                onUseMinutes={n => { update(withMinutes(draft.enabled.reading ? draft : withEnabled(draft, 'reading', true), 'reading', n)); setOpenKey('reading') }}
+                completedSet={completedSet} weeklyDays={draft.stepDays.reading} readingDoneToday={session.readingDoneToday}
+                maxMinutes={MAX_MINUTES} onChoose={onChooseGroupReading}
               />
             )}
 
@@ -278,12 +281,12 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                 <div key={key} ref={el => { rowRefs.current[key] = el }} style={{ ...s.row, ...(open ? s.rowOpen : {}) }}>
                   <div
                     style={s.rowHead} role="button" tabIndex={on ? 0 : -1} aria-expanded={on ? open : undefined}
-                    aria-label={on ? P('ajRowAriaOn', { name, n: draft.minutes[key], state: P(open ? 'ajRowOpen' : 'ajRowClosed') }) : P('ajRowAriaOff', { name })}
+                    aria-label={on ? P('ajRowAriaOn', { name, n: shownMinutes(key), state: P(open ? 'ajRowOpen' : 'ajRowClosed') }) : P('ajRowAriaOff', { name })}
                     onClick={() => toggleOpen(key)}
                     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleOpen(key) } }}
                   >
                     <span style={s.minBox}>
-                      {on ? <><span style={s.minNum}>{draft.minutes[key]}</span><span style={s.minUnit}>min</span></> : <span style={s.minDash}>—</span>}
+                      {on ? <><span style={s.minNum}>{shownMinutes(key)}</span><span style={s.minUnit}>min</span></> : <span style={s.minDash}>—</span>}
                     </span>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ ...s.rowName, fontWeight: open ? 800 : 700, color: 'var(--bento-ink)' }}>{name}</span>
@@ -323,10 +326,10 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                   {open && !(key === 'study' && !activeStudy) && (
                     <div style={s.section}>
                       <p style={s.sectionTitle}>{P('ajHowLong')}</p>
-                      {key === 'reading' && goal ? (
+                      {key === 'reading' && (goal || groupGoal) ? (
                         <div style={s.timeRow}>
                           <span style={s.timeHint}>
-                            {P('ajGoalHint')}
+                            {groupGoal ? t('groupGoal.timeHint', undefined, lang) : P('ajGoalHint')}
                             {readingPace && readingPace.longest > readingPace.average ? ` ${P('ajGoalLongest', { max: readingPace.longest })}` : ''}
                           </span>
                           <span style={s.stepValue}><span style={s.stepNum}>{readingPace?.average ?? draft.minutes.reading}</span><span style={s.stepUnit}> {P('ajMinAvg')}</span></span>
@@ -347,7 +350,14 @@ export default function AjustarPlanoScreen({ onOpenProfile, session, completedSe
                       )}
                       {/* A previsão de término, refeita a cada toque no tempo
                           ou nos dias (pedido dela, 2026-12-20). */}
-                      {key === 'reading' && proj?.finishDateLabel && proj.chaptersRemaining > 0 && (
+                      {key === 'reading' && proj?.byGroup && (
+                        <div style={s.forecast} data-previsao="do-grupo">
+                          <span style={s.forecastLabel}>{t('groupGoal.finishLabel', undefined, lang)}</span>
+                          <span style={s.forecastValue}>{proj.finishDayLabel}</span>
+                          <span style={s.forecastSub}>{t('groupGoal.finishSub', undefined, lang)}</span>
+                        </div>
+                      )}
+                      {key === 'reading' && !proj?.byGroup && proj?.finishDateLabel && proj.chaptersRemaining > 0 && (
                         <div style={s.forecast} aria-live="polite">
                           <span style={s.forecastLabel}>{P(session.planBooks ? 'ajForecastLabelBooks' : 'ajForecastLabel')}</span>
                           <span style={s.forecastValue}>{formatYearsMonths(proj.monthsRemaining, lang)}</span>

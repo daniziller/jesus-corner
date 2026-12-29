@@ -58,7 +58,7 @@ const realApi = {
 export default function GrupoInicio({
   lang, groupId, groupName, goalLabel = null, members, pinnedNotice, myUserId, chapterCounts, joinRequests = 0,
   // A meta de leitura do grupo: undefined enquanto carrega, null sem meta.
-  goal, isModerator = false, readingWithThisGroup = false, groupSchedule = null, groupProgress = null, planDays = null, onReadTogether, onOpenBible,
+  goal, isModerator = false, readingWithThisGroup = false, groupSchedule = null, groupProgress = null, planDays = null, planReadingDone = false, onReadTogether, onOpenBible,
   onBack, onInvite, onOpen, onWrite, onOpenRoom, onLeave, api = realApi,
 }) {
   const L = (k, vars) => t(`community.${k}`, vars, lang)
@@ -125,7 +125,7 @@ export default function GrupoInicio({
   // diferentes.
   const myDays = (!readingWithThisGroup && api.days?.(groupId)) || planDays
   const myPlan = goal && groupProgress
-    ? groupDailyPlan({ goal, completedSet: groupProgress, chapterCounts, weeklyDays: myDays, doneAtDayStart: api.dayStart ? api.dayStart(groupId, dateKey(), chaptersReadIn(groupGoalBooks(goal), groupProgress, chapterCounts)) : null })
+    ? groupDailyPlan({ goal, completedSet: groupProgress, chapterCounts, weeklyDays: myDays, todayClosed: readingWithThisGroup && planReadingDone, doneAtDayStart: api.dayStart ? api.dayStart(groupId, dateKey(), chaptersReadIn(groupGoalBooks(goal), groupProgress, chapterCounts)) : null })
     : null
   const myNext = myPlan?.days.find(d => d.count > 0) ?? null
   const myLine = !myPlan || myPlan.status === 'ended' ? null

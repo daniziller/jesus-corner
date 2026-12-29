@@ -18,7 +18,10 @@ const MARKED_KEY = 'jc:groupReadingMarkedToday'
 const PENDING_KEY = 'jc:groupReadingPrefsPending'
 // O que a marcação do Desafio mudou no plano da pessoa (groupDeskMath.js).
 const DESK_KEY = 'jc:groupReadingDeskMarks'
-const ALL_KEYS = [KEY, DAYS_KEY, DAY_START_KEY, MARKED_KEY, DESK_KEY, PENDING_KEY]
+// A última meta vista do grupo com quem a pessoa lê: o plano dela sai da data
+// do grupo, e sem isto o Hoje abria com outra leitura até a meta chegar.
+const GOAL_KEY = 'jc:groupReadingGoalSeen'
+const ALL_KEYS = [KEY, DAYS_KEY, DAY_START_KEY, MARKED_KEY, DESK_KEY, PENDING_KEY, GOAL_KEY]
 
 // ── De qual conta ───────────────────────────────────────────────────────
 // Cada conta tem as próprias chaves no aparelho: num celular usado por duas
@@ -152,6 +155,17 @@ export async function syncGroupReadingPrefs() {
     } catch { /* sem localStorage: vale o padrão */ }
     return true
   })
+}
+
+// ── A meta do grupo, como foi vista da última vez ───────────────────────
+export function seenGroupGoal(groupId) {
+  const goal = readMap(GOAL_KEY)[groupId]
+  return goal?.startKey && goal?.endKey ? { ...goal, groupId, seen: true } : null
+}
+export function rememberGroupGoal(goal) {
+  if (!goal?.groupId) return
+  const { groupId, scope, books, startKey, endKey } = goal
+  writeMap(GOAL_KEY, { [groupId]: { scope, books, startKey, endKey } })
 }
 
 // ── O que foi marcado hoje com "Marcar como lido" ───────────────────────

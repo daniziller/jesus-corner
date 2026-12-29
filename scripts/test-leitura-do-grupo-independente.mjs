@@ -48,7 +48,7 @@ const app = ler('src/App.jsx')
 check('App entrega a escolha à Comunidade e à Leitura da Bíblia', (app.match(/onChooseGroupReading=\{chooseGroupReading\}/g) ?? []).length >= 2, true)
 const organizar = ler('src/screens/ReadingOrganizeScreen.jsx')
 check('"Leitura da Bíblia" tem a parte Leitura do grupo', organizar.includes('<LeituraEmGrupo') && organizar.includes("L('groupReadingLabel')"), true)
-check('…e lendo com o grupo não oferece trocar a ordem', organizar.includes('!session.groupReading && ORDER_OPTIONS.map'), true)
+check('…e lendo com o grupo não oferece trocar a ordem', organizar.includes('!inGroup && ORDER_OPTIONS.map') && organizar.includes('inGroup = !!session.groupReading && !session.groupReading.waiting'), true)
 const guarda = ler('src/groups/groupReadingAskStore.js')
 check('"manter separado" fica no aparelho, não na conta', guarda.includes('localStorage') && !guarda.includes('supabase'), true)
 
