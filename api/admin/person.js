@@ -15,6 +15,7 @@ import { readDeletedEmailInfo, sendAccountDeletedEmail } from '../_lib/accountDe
 import { stopBillingOnBlock } from '../_lib/blockBilling.js'
 import { deriveProgress, computeOverallStats } from '../../src/utils/progress.js'
 import { computeRoutineStreak } from '../../src/routine/routineStreak.js'
+import { accountStatus } from '../_lib/recentActivity.js'
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2026-06-24.dahlia' })
@@ -24,9 +25,9 @@ function brazilReferenceDate() { return new Date(Date.now() + BRAZIL_UTC_OFFSET_
 const NINETY_DAYS_MS = 90 * 86400000
 
 async function personDetail(res, userId) {
-  const [authUserRes, subRes, userDataRes, groupsRes, blockedRes, modRes, readsRes] = await Promise.all([
+  const [authUserRes, subRes, userDataRes, groupsRes, blockedRes, modRes, readsRes, trialRes, originRes, billingRes] = await Promise.all([
     supabaseAdmin.auth.admin.getUserById(userId),
-    supabaseAdmin.from('subscriptions').select('status, plan, tier, currency, amount_cents, access_type, current_period_end, created_at').eq('user_id', userId).maybeSingle(),
+    supabaseAdmin.from('subscriptions').select('status, plan, tier, currency, amount_cents, access_type, billing_provider, cancel_at_period_end, current_period_end, created_at').eq('user_id', userId).maybeSingle(),
     supabaseAdmin.from('user_data').select('completed_keys, plan_id, daily_routine').eq('user_id', userId).maybeSingle(),
     supabaseAdmin.from('reading_group_members').select('role, group:reading_groups!reading_group_members_group_id_fkey(id, name)').eq('user_id', userId).eq('status', 'joined'),
     supabaseAdmin.from('blocked_accounts').select('reason, blocked_at').eq('user_id', userId).maybeSingle(),
@@ -34,6 +35,11 @@ async function personDetail(res, userId) {
     // "Constância" (42d) — % de dias com leitura nos últimos 90 dias, mesma
     // ideia de computeUsagePct (api/admin/access.js) mas na janela de 42d.
     supabaseAdmin.from('chapters_read').select('created_at').eq('user_id', userId).gte('created_at', new Date(Date.now() - NINETY_DAYS_MS).toISOString()),
+    // Teste grátis, origem da conta e pagamentos: a história da pessoa. Se
+    // um deles falhar, a ficha abre mesmo assim, sem aquela parte.
+    supabaseAdmin.from('premium_trials').select('started_at, ends_at').eq('user_id', userId).maybeSingle(),
+    supabaseAdmin.from('account_origin').select('signup_platform, last_platform, last_seen_at').eq('user_id', userId).maybeSingle(),
+    supabaseAdmin.from('billing_events').select('kind, plan, provider, amount_cents, currency, occurred_at').eq('user_id', userId).order('occurred_at', { ascending: false }).limit(12),
   ])
   if (authUserRes.error || !authUserRes.data?.user) return res.status(404).json({ error: 'user_not_found' })
   const activeDays = new Set((readsRes.data ?? []).map(r => r.created_at.slice(0, 10))).size
@@ -48,18 +54,28 @@ async function personDetail(res, userId) {
     biblePercent = computeOverallStats(blocks).biblePercent
   }
   const sub = subRes.data
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString()
+  const chapters30d = (readsRes.data ?? []).filter(r => r.created_at >= thirtyDaysAgo).length
 
   return res.status(200).json({
     id: authUser.id, email: authUser.email, name: authUser.user_metadata?.name ?? null,
     createdAt: authUser.created_at, lastSignInAt: authUser.last_sign_in_at,
+    language: authUser.user_metadata?.language === 'en' ? 'en' : 'pt',
+    // A mesma situação das listas do painel (paid | trial | gift | lifetime | free).
+    accountStatus: accountStatus(sub, trialRes.data, Date.now()),
+    lastSeenAt: originRes.data?.last_seen_at ?? authUser.last_sign_in_at ?? null,
+    signupPlatform: originRes.data?.signup_platform ?? null,
+    trial: trialRes.data ? { startedAt: trialRes.data.started_at, endsAt: trialRes.data.ends_at } : null,
+    billingHistory: (billingRes.data ?? []).map(b => ({ kind: b.kind, plan: b.plan, store: b.provider, amountCents: b.amount_cents, currency: b.currency, at: b.occurred_at })),
     subscription: sub ? {
       status: sub.status, plan: sub.plan, tier: sub.tier, accessType: sub.access_type,
       currentPeriodEnd: sub.current_period_end, createdAt: sub.created_at,
       currency: sub.currency, amountCents: sub.amount_cents,
+      store: sub.billing_provider ?? null, cancelAtPeriodEnd: !!sub.cancel_at_period_end,
     } : null,
     progress: {
       streak: userData ? computeRoutineStreak(userData.daily_routine ?? {}, brazilReferenceDate()) : 0,
-      biblePercent, planId: userData?.plan_id ?? 'standard', constancyPct,
+      biblePercent, planId: userData?.plan_id ?? 'standard', constancyPct, chapters30d,
     },
     groups: (groupsRes.data ?? []).map(g => ({ id: g.group?.id, name: g.group?.name ?? '', role: g.role })),
     blocked: blockedRes.data ? { reason: blockedRes.data.reason, blockedAt: blockedRes.data.blocked_at } : null,

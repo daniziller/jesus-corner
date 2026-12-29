@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { getAdminRecent } from './adminStore'
+import PessoaNome from './PessoaNome'
 import { formatAmount } from '../billing/formatAmount'
 
 const R = (key, vars, lang) => t(`admin.recent.${key}`, vars, lang)
@@ -126,7 +127,7 @@ function List({ lang, rows, right, chips, hideEmpty = false }) {
         return (
           <li key={`${row.userId ?? 'x'}-${row.at}-${i}`} style={{ ...s.row, ...(i === rows.length - 1 ? { borderBottom: 'none' } : null) }}>
             <div style={s.rowMain}>
-              <p style={s.name}>{row.name || row.email || R('deletedAccount', undefined, lang)}</p>
+              <PessoaNome userId={row.userId} style={s.name}>{row.name || row.email || R('deletedAccount', undefined, lang)}</PessoaNome>
               {row.email && row.name && <a href={`mailto:${row.email}`} style={s.email}>{row.email}</a>}
               <div style={s.chips}>
                 {chips(row).filter(Boolean).map(([label, tone]) => (

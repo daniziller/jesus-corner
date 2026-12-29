@@ -5,6 +5,7 @@
 // de /api/admin/live (api/_lib/liveView.js).
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
+import PessoaNome from './PessoaNome'
 import { getAdminLive } from './adminStore'
 import { useAtualizarSozinho } from '../comunidade/useAtualizarSozinho'
 
@@ -61,9 +62,7 @@ export default function LiveCard({ lang, compact = false, show = 'all', fetchLiv
                 {data.signups.map((row, i) => (
                   <li key={row.userId ?? i} style={{ ...s.row, ...(i === data.signups.length - 1 ? { borderBottom: 'none' } : null) }}>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      {row.email
-                        ? <a href={`mailto:${row.email}`} style={s.email}>{row.email}</a>
-                        : <p style={s.email}>{t('admin.recent.deletedAccount', undefined, lang)}</p>}
+                      <PessoaNome userId={row.userId} style={s.email}>{row.email || row.name || t('admin.recent.deletedAccount', undefined, lang)}</PessoaNome>
                       <p style={s.meta}>
                         {[row.name, row.platform ? t(`admin.recent.platform_${row.platform}`, undefined, lang) : null, !row.confirmed ? t('admin.recent.unconfirmed', undefined, lang) : null].filter(Boolean).join(' · ')}
                       </p>

@@ -24,15 +24,16 @@ import LiveCard from '../admin/LiveCard'
 import ActivitySection from '../admin/ActivitySection'
 import OnboardingSection from '../admin/OnboardingSection'
 import AiCostSection from '../admin/AiCostSection'
+import HojeSection from '../admin/HojeSection'
+import { PainelProvider, usePainel } from '../admin/Painel'
 import { getAdminMetrics, searchAdminUsers, listAnswerReports, sendBroadcast } from '../admin/adminStore'
 import {
   getModerationCase, decideModerationCase, exportModerationLog,
   getAdminGroupsList, getAdminGroupDetail, adminGroupAction, getGroupWall,
   getAccessGrants, grantAccess, GRANT_ERRORS, casePerson,
   getMasterAlerts, decideMasterAlert, markAllAlertsSeen,
-  getPersonDetail, enterAsPerson, blockPersonAccount, deletePersonAccount,
 } from '../admin/masterModerationStore'
-import { blockBillingNote, blockBillingIsWarning } from '../admin/blockBillingNote'
+import { blockBillingNote } from '../admin/blockBillingNote'
 
 function M(key, vars, lang) { return t(`admin.mobile.${key}`, vars, lang) }
 // Português pluraliza substantivo — "1 grupo" vs "3 grupos" — então onde a
@@ -65,39 +66,6 @@ function relativeTime(iso, lang) {
   if (hours < 24) return M('agoHours', { n: hours }, lang)
   return M('agoDays', { n: Math.floor(hours / 24) }, lang)
 }
-// "REGISTRO DE MODERAÇÃO" (42d) — `action` vem de vários lugares
-// diferentes (RPCs dos Blocos 1-3, decideCase do Master, este Bloco 5) e
-// inclui formas dinâmicas (`muted_user_7d`, `muted_user_30d`...), então
-// isto monta a frase em JS por padrão de prefixo em vez de uma chave de
-// tradução por valor literal (impraticável, e quebraria pra qualquer
-// action nova sem exigir tocar aqui). Sempre cai num fallback legível
-// (o motivo cru) se não reconhecer a forma.
-function describeModerationAction(h, lang) {
-  const { action, actorName, groupName, reason } = h
-  if (action === 'deleted_message') return M('modAction.deletedMessage', { actor: actorName, group: groupName }, lang)
-  if (action === 'removed_member') return M('modAction.removedMember', { actor: actorName, group: groupName }, lang)
-  if (action === 'blocked_account') return M('modAction.blockedAccount', { actor: actorName }, lang)
-  if (action === 'archived' || action === 'kept_message') return M('modAction.archived', { group: groupName }, lang)
-  if (action === 'ended_group') return M('modAction.endedGroup', undefined, lang)
-  if (action === 'promoted_moderator') return M('modAction.promotedModerator', { actor: actorName, group: groupName }, lang)
-  if (action === 'demoted_moderator') return M('modAction.demotedModerator', { actor: actorName, group: groupName }, lang)
-  if (action === 'viewed_as_user') return M('modAction.viewedAsUser', { actor: actorName }, lang)
-  if (action === 'deleted_account_on_request') return M('modAction.deletedAccountOnRequest', { actor: actorName }, lang)
-  if (action.startsWith('muted_user')) {
-    const days = action.match(/(\d+)d$/)?.[1] ?? '7'
-    return M('modAction.mutedUser', { n: days, group: groupName }, lang)
-  }
-  return reason || action
-}
-function todayOrDate(iso, lang) {
-  if (!iso) return M('never', undefined, lang)
-  const d = new Date(iso)
-  const isToday = d.toDateString() === new Date().toDateString()
-  if (isToday) return M('today', undefined, lang)
-  const yest = new Date(Date.now() - 86400000)
-  if (d.toDateString() === yest.toDateString()) return M('yesterday', undefined, lang)
-  return d.toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: 'short' })
-}
 function timeOfDay(iso, lang) {
   if (!iso) return ''
   return new Date(iso).toLocaleTimeString(lang === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit' })
@@ -105,7 +73,7 @@ function timeOfDay(iso, lang) {
 
 // ══════════════════════════ casca ══════════════════════════
 const TABS = [
-  { id: 'overview', icon: 'BarChart3' },
+  { id: 'overview', icon: 'Calendar' },
   { id: 'people', icon: 'User' },
   { id: 'groups', icon: 'Users' },
   { id: 'alerts', icon: 'TriangleAlert' },
@@ -128,9 +96,10 @@ export default function AdminMobileShell({ session, onExitAdmin }) {
   function openAlertCase(kindAndId) { setAlertCase(kindAndId); setTab('alerts') }
 
   return (
+    <PainelProvider lang={lang} onOpenGroup={openGroup} onOpenCase={openAlertCase}>
     <div className="hide-on-desktop" style={styles.shell}>
       <div style={styles.screenArea}>
-        {tab === 'overview' && <OverviewMobile lang={lang} session={session} onOpenAlerts={() => setTab('alerts')} />}
+        {tab === 'overview' && <div style={styles.scrollBody}><HojeSection lang={lang} compact /></div>}
         {tab === 'people' && <PeopleMobile lang={lang} />}
         {tab === 'groups' && <GroupsMobile lang={lang} focusGroupId={groupFocusId} onConsumedFocus={() => setGroupFocusId(null)} />}
         {tab === 'alerts' && (
@@ -139,7 +108,7 @@ export default function AdminMobileShell({ session, onExitAdmin }) {
             onOpenGroup={openGroup} onChanged={reloadAlertCount}
           />
         )}
-        {tab === 'more' && <MoreMobile lang={lang} onOpenAlertCase={openAlertCase} onExitAdmin={onExitAdmin} />}
+        {tab === 'more' && <MoreMobile lang={lang} onOpenAlertCase={openAlertCase} onExitAdmin={onExitAdmin} session={session} onOpenAlerts={() => setTab('alerts')} />}
       </div>
 
       <nav style={styles.bottomNav}>
@@ -165,6 +134,7 @@ export default function AdminMobileShell({ session, onExitAdmin }) {
         })}
       </nav>
     </div>
+    </PainelProvider>
   )
 }
 
@@ -205,15 +175,23 @@ function StatChip({ label, value, sub, tone }) {
 }
 
 // ══════════════════════════ 42a — Visão geral ══════════════════════════
-function OverviewMobile({ lang, session, onOpenAlerts }) {
+function OverviewMobile({ lang, session, onOpenAlerts, onBack }) {
   const [metrics, setMetrics] = useState(null)
+  const [failed, setFailed] = useState(false)
   const [alerts, setAlerts] = useState(null)
   useEffect(() => {
-    getAdminMetrics({ days: 30 }).then(setMetrics).catch(() => {})
+    getAdminMetrics({ days: 30 }).then(setMetrics).catch(() => setFailed(true))
     getMasterAlerts().then(setAlerts).catch(() => {})
   }, [])
 
-  if (!metrics) return <div style={styles.loadingBody}><p style={styles.hint}>{t('admin.loading', undefined, lang)}</p></div>
+  if (!metrics) {
+    return (
+      <div style={styles.scrollBody}>
+        <BackHeader title={M('overviewTitle', undefined, lang)} onBack={onBack} />
+        <div style={styles.body}><p style={styles.hint}>{t(failed ? 'admin.today.loadFailed' : 'admin.loading', undefined, lang)}</p></div>
+      </div>
+    )
+  }
   const { subscriptions, dau, ai, groups, weeklySignups } = metrics
   const maxWeek = Math.max(1, ...weeklySignups.map(w => w.count))
   const dauPct = metrics.users.total > 0 ? Math.round((dau / metrics.users.total) * 100) : 0
@@ -238,6 +216,7 @@ function OverviewMobile({ lang, session, onOpenAlerts }) {
     <div style={styles.scrollBody}>
       <DarkHeader>
         <div style={styles.overviewHeadRow}>
+          <button type="button" style={styles.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar=""><AppIcon name="ChevronLeft" size={20} color="#fff" /></button>
           <span style={styles.adminBadge}>{M('adminBadge', undefined, lang)}</span>
           <div style={{ flex: 1 }} />
           <button type="button" style={styles.bellBtn} onClick={onOpenAlerts}>
@@ -540,7 +519,7 @@ function ModerationCaseMobile({ lang, kind, id, onBack, onDecided }) {
 function PeopleMobile({ lang }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
-  const [selected, setSelected] = useState(null)
+  const { openPerson } = usePainel()
 
   useEffect(() => {
     if (!query.trim()) { setResults([]); return }
@@ -548,8 +527,6 @@ function PeopleMobile({ lang }) {
     const id = setTimeout(() => { searchAdminUsers(query).then(r => { if (!cancelled) setResults(r) }).catch(() => {}) }, 300)
     return () => { cancelled = true; clearTimeout(id) }
   }, [query])
-
-  if (selected) return <PersonDetailMobile lang={lang} userId={selected} onBack={() => setSelected(null)} />
 
   return (
     <div style={styles.scrollBody}>
@@ -566,7 +543,7 @@ function PeopleMobile({ lang }) {
         {results.length > 0 && (
           <div style={styles.whiteCard}>
             {results.map((u, i) => (
-              <button key={u.id} type="button" style={{ ...styles.listRow, borderTop: i > 0 ? '1px solid var(--bento-line)' : 'none' }} onClick={() => setSelected(u.id)}>
+              <button key={u.id} type="button" style={{ ...styles.listRow, borderTop: i > 0 ? '1px solid var(--bento-line)' : 'none' }} onClick={() => openPerson(u.id)}>
                 <span style={styles.avatarSm}>{initials(u.name ?? u.email)}</span>
                 <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                   <p style={styles.personName}>{u.name || u.email}</p>
@@ -579,224 +556,6 @@ function PeopleMobile({ lang }) {
         )}
         {!query.trim() && <p style={styles.hint}>{M('peopleSearchHint', undefined, lang)}</p>}
         {!query.trim() && <LiveCard lang={lang} compact show="signups" />}
-      </div>
-    </div>
-  )
-}
-
-function PersonDetailMobile({ lang, userId, onBack }) {
-  const [person, setPerson] = useState(null)
-  const [grantOpen, setGrantOpen] = useState(false)
-  const [enterAsMsg, setEnterAsMsg] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [blockSheetOpen, setBlockSheetOpen] = useState(false)
-  const [blockReason, setBlockReason] = useState('')
-  const [deleteSheetOpen, setDeleteSheetOpen] = useState(false)
-  const [deleteEmail, setDeleteEmail] = useState('')
-  const [deleteMsg, setDeleteMsg] = useState('')
-  // Erro visível das ações do Master — antes falhavam em silêncio (promise
-  // rejeitada sem catch) e parecia que nada tinha acontecido.
-  const [actionError, setActionError] = useState('')
-  const [blockMsg, setBlockMsg] = useState('')
-  // O que aconteceu com a assinatura depois do bloqueio ({ text, warning }).
-  const [billingNote, setBillingNote] = useState(null)
-
-  const reload = useCallback(() => { getPersonDetail(userId).then(setPerson).catch(() => {}) }, [userId])
-  useEffect(() => { reload() }, [reload])
-
-  if (!person) return <div style={styles.loadingBody}><p style={styles.hint}>{t('admin.loading', undefined, lang)}</p></div>
-
-  const sub = person.subscription
-  const isTrialing = sub?.status === 'trialing'
-  const planLabel = !sub || sub.status === 'none' ? M('planFree', undefined, lang)
-    : sub.accessType === 'lifetime' ? M('planLifetime', undefined, lang)
-    : isTrialing ? M('planTrial', undefined, lang)
-    : sub.accessType === 'free' ? M('planCourtesy', undefined, lang)
-    : sub.status !== 'active' ? (l => (l.startsWith('admin.users.status.') ? sub.status : l))(t('admin.users.status.' + sub.status, undefined, lang))
-    : sub.plan === 'annual' ? M('planAnnual', undefined, lang) : M('planMonthly', undefined, lang)
-  const adminCount = person.groups.filter(g => g.role === 'moderator').length
-
-  async function confirmBlock() {
-    if (!blockReason.trim()) return
-    setBusy(true)
-    setBlockMsg('')
-    try {
-      const result = await blockPersonAccount({ userId, reason: blockReason })
-      const note = blockBillingNote(result)
-      setBillingNote(note ? { text: t(note.key, note.vars, lang), warning: blockBillingIsWarning(result) } : null)
-      setBlockSheetOpen(false); setBlockReason(''); reload()
-    }
-    catch (err) { setBlockMsg(M(String(err?.message).includes('cannot_block_self') ? 'blockSelfError' : 'actionFailed', undefined, lang)) }
-    finally { setBusy(false) }
-  }
-  // Exclusão a pedido (a pessoa escreveu para info@ pedindo). Digitar o
-  // e-mail da conta confirma — o servidor confere de novo.
-  async function confirmDelete() {
-    setBusy(true)
-    setDeleteMsg('')
-    try {
-      const r = await deletePersonAccount({ userId, confirmEmail: deleteEmail })
-      window.alert(M(r?.storeSubscription ? 'deleteDoneStore' : 'deleteDone', undefined, lang))
-      onBack()
-    } catch (err) {
-      setDeleteMsg(M(String(err?.message).includes('confirmation_mismatch') ? 'deleteEmailMismatch' : 'deleteFailed', undefined, lang))
-    } finally { setBusy(false) }
-  }
-  async function handleEnterAs() {
-    setBusy(true)
-    setActionError('')
-    try { await enterAsPerson(userId); setEnterAsMsg(M('enterAsDone', undefined, lang)); reload() }
-    catch { setActionError(M('actionFailed', undefined, lang)) }
-    finally { setBusy(false) }
-  }
-
-  if (grantOpen) {
-    return <GrantAccessMobile lang={lang} prefillEmail={person.email} onBack={() => setGrantOpen(false)} onDone={() => { setGrantOpen(false); reload() }} />
-  }
-
-  return (
-    <div style={styles.scrollBody}>
-      <DarkHeader>
-        <button type="button" style={styles.backBtn} onClick={onBack} data-voltar=""><AppIcon name="ChevronLeft" size={20} color="#fff" /></button>
-        <p style={styles.eyebrowWhite}>{M('personEyebrow', undefined, lang)}</p>
-        <div style={styles.personHeadRow}>
-          <span style={styles.avatarLg}>{initials(person.name ?? person.email)}</span>
-          <div style={{ minWidth: 0 }}>
-            <p style={styles.h1White}>{person.name || person.email}</p>
-            <p style={styles.subWhite}>{person.email}</p>
-          </div>
-        </div>
-        <div style={styles.pillRowLoose}>
-          <span style={styles.pillAccentSolid}>{planLabel.toUpperCase()}</span>
-          <span style={styles.pillDark}>{M('sinceLabel', { date: monthYear(person.createdAt, lang) }, lang)}</span>
-          {person.blocked && <span style={styles.pillDestructive}>{M('blockedLabel', undefined, lang)}</span>}
-        </div>
-      </DarkHeader>
-
-      <div style={styles.body}>
-        <div style={styles.threeCol}>
-          <StatChip label={M('constancyLabel', undefined, lang)} value={`${person.progress.constancyPct}%`} sub={M('days90', undefined, lang)} />
-          <StatChip label={M('lastAccessLabel', undefined, lang)} value={todayOrDate(person.lastSignInAt, lang)} sub={timeOfDay(person.lastSignInAt, lang)} />
-          <StatChip label={M('groupsLabel', undefined, lang)} value={person.groups.length} sub={M('adminInN', { n: adminCount }, lang)} />
-        </div>
-        {actionError && <p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{actionError}</p>}
-        {billingNote && <p role={billingNote.warning ? 'alert' : 'status'} style={{ ...styles.mutedLine, ...(billingNote.warning ? { color: 'var(--bento-destructive)' } : null) }}>{billingNote.text}</p>}
-
-        <div style={styles.whiteCard}>
-          <button type="button" style={styles.listRow} onClick={() => setGrantOpen(true)}>
-            <div style={{ flex: 1, textAlign: 'left' }}>
-              <p style={styles.rowTitle}>{M('grantAccessBtn', undefined, lang)}</p>
-              <p style={styles.rowSub}>{M('grantAccessSub', undefined, lang)}</p>
-            </div>
-            <AppIcon name="ChevronRight" size={16} color="var(--bento-t4)" />
-          </button>
-          <div style={styles.hairline} />
-          <div style={styles.listRow}>
-            <div style={{ flex: 1, textAlign: 'left' }}>
-              <p style={styles.rowTitle}>{M('billingBtn', undefined, lang)}</p>
-              <p style={styles.rowSub}>
-                {sub && sub.amountCents ? M('billingSub', { amount: formatAmount(sub.amountCents, sub.currency ?? 'brl'), period: sub.plan === 'annual' ? M('perYear', undefined, lang) : M('perMonth', undefined, lang), date: sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: 'short' }) : '—' }, lang) : M('billingSubNone', undefined, lang)}
-              </p>
-            </div>
-          </div>
-          <div style={styles.hairline} />
-          <button type="button" style={styles.listRow} onClick={handleEnterAs} disabled={busy}>
-            <div style={{ flex: 1, textAlign: 'left' }}>
-              <p style={styles.rowTitle}>{M('enterAsBtn', undefined, lang)}</p>
-              <p style={styles.rowSub}>{enterAsMsg || M('enterAsSub', undefined, lang)}</p>
-            </div>
-            <AppIcon name="ChevronRight" size={16} color="var(--bento-t4)" />
-          </button>
-          <div style={styles.hairline} />
-          <button type="button" style={styles.listRow} onClick={() => { setDeleteEmail(''); setDeleteMsg(''); setDeleteSheetOpen(true) }} disabled={busy}>
-            <div style={{ flex: 1, textAlign: 'left' }}>
-              <p style={{ ...styles.rowTitle, color: 'var(--bento-destructive)' }}>{M('deleteAccountBtn', undefined, lang)}</p>
-              <p style={styles.rowSub}>{M('deleteAccountSub', undefined, lang)}</p>
-            </div>
-            <AppIcon name="ChevronRight" size={16} color="var(--bento-t4)" />
-          </button>
-        </div>
-
-        {person.moderationHistory.length > 0 && (
-          <div style={styles.sandCard}>
-            <p style={styles.cardKicker}>{M('moderationHistoryTitle', undefined, lang)}</p>
-            {person.moderationHistory.map((h, i) => (
-              <div key={i} style={styles.historyRow}>
-                <span style={styles.historyDate}>{monthYear(h.createdAt, lang)}</span>
-                <span style={styles.historyText}>{describeModerationAction(h, lang)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div style={styles.footerFixed}>
-        <div style={styles.twoBtnRow}>
-          <button type="button" style={{ ...styles.footerBtnDestructive, opacity: person.blocked ? 0.5 : 1 }} disabled={busy || !!person.blocked} onClick={() => { setBlockMsg(''); setBlockSheetOpen(true) }}>{t('admin.moderation.blockAccountBtn', undefined, lang)}</button>
-          <button type="button" className="btn-primary" style={styles.footerBtnPrimary} onClick={() => setGrantOpen(true)}>{M('grantAccessBtn', undefined, lang)}</button>
-        </div>
-      </div>
-
-      {blockSheetOpen && (
-        <Sheet title={t('admin.moderation.blockAccountBtn', undefined, lang)} onClose={() => setBlockSheetOpen(false)}>
-          <p style={styles.mutedLine}>{M('blockSheetIntro', { name: person.name || person.email }, lang)}</p>
-          <textarea style={styles.textArea} placeholder={M('reasonPlaceholder', undefined, lang)} value={blockReason} onChange={e => setBlockReason(e.target.value)} />
-          {blockMsg && <p role="alert" style={styles.mutedLine}>{blockMsg}</p>}
-          <button type="button" style={{ ...styles.footerBtnDestructiveOnDark, background: 'var(--bento-destructive)' }} disabled={busy || !blockReason.trim()} onClick={confirmBlock}>{M('blockAccountConfirmBtn', undefined, lang)}</button>
-        </Sheet>
-      )}
-
-      {deleteSheetOpen && (
-        <Sheet title={M('deleteAccountBtn', undefined, lang)} onClose={() => setDeleteSheetOpen(false)}>
-          <p style={styles.mutedLine}>{M('deleteSheetIntro', { name: person.name || person.email }, lang)}</p>
-          <input type="email" autoComplete="off" style={styles.textArea} placeholder={person.email} value={deleteEmail} onChange={e => setDeleteEmail(e.target.value)} />
-          {deleteMsg && <p style={styles.mutedLine}>{deleteMsg}</p>}
-          <button type="button" style={{ ...styles.footerBtnDestructiveOnDark, background: 'var(--bento-destructive)' }} disabled={busy || deleteEmail.trim().toLowerCase() !== (person.email ?? '').toLowerCase()} onClick={confirmDelete}>{M('deleteConfirmBtn', undefined, lang)}</button>
-        </Sheet>
-      )}
-    </div>
-  )
-}
-
-function GrantAccessMobile({ lang, prefillEmail, onBack, onDone }) {
-  const [kind, setKind] = useState('3_months')
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const KINDS = ['3_months', '6_months', '12_months', 'lifetime']
-
-  async function submit() {
-    if (!reason.trim()) return
-    setBusy(true)
-    setError('')
-    try {
-      await grantAccess({ emailOrName: prefillEmail, kind, reason })
-      onDone()
-    } catch (err) {
-      setError(t('admin.access.' + (GRANT_ERRORS[err.message] ?? 'grantFailedError'), undefined, lang))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div style={styles.scrollBody}>
-      <BackHeader title={M('grantAccessBtn', undefined, lang)} subtitle={prefillEmail} onBack={onBack} />
-      <div style={styles.body}>
-        <div style={styles.whiteCard}>
-          <p style={styles.cardKicker}>{M('grantKindLabel', undefined, lang)}</p>
-          <div style={styles.pillRowLoose}>
-            {KINDS.map(k => (
-              <button key={k} type="button" style={{ ...styles.pillOutline, ...(kind === k ? styles.pillActive : null) }} onClick={() => setKind(k)}>{t('admin.access.kind.' + k, undefined, lang)}</button>
-            ))}
-          </div>
-          <p style={styles.cardKicker}>{M('grantReasonLabel', undefined, lang)}</p>
-          <textarea style={styles.textArea} value={reason} onChange={e => setReason(e.target.value)} placeholder={t('admin.access.reasonPlaceholder', undefined, lang)} />
-          {error && <p role="alert" style={{ ...styles.mutedLine, color: 'var(--bento-destructive)' }}>{error}</p>}
-        </div>
-      </div>
-      <div style={styles.footerFixed}>
-        <button type="button" className="btn-primary" style={{ ...styles.footerBtnPrimary, width: '100%' }} disabled={busy || !reason.trim()} onClick={submit}>{M('grantConfirmBtn', undefined, lang)}</button>
       </div>
     </div>
   )
@@ -1011,21 +770,23 @@ function GroupDetailMobile({ lang, groupId, onBack }) {
 
 // ══════════════════════════ Mais ══════════════════════════
 const MORE_ITEMS = [
-  { id: 'activity', icon: 'Calendar', built: true },
-  { id: 'subscriptions', icon: 'Crown', built: true },
-  { id: 'onboarding', icon: 'Compass', built: true },
-  { id: 'ai', icon: 'Sparkles', built: true },
-  { id: 'aiCost', icon: 'Gem', built: true },
-  { id: 'access', icon: 'Ticket', built: true },
-  { id: 'messages', icon: 'Megaphone', built: true },
-  { id: 'campaigns', icon: 'TrendingUp', built: true },
-  { id: 'marketing', icon: 'Rocket', built: true },
-  { id: 'export', icon: 'Download', built: true },
-  { id: 'health', icon: 'Wrench', built: false },
+  { id: 'activity', icon: 'Calendar' },
+  { id: 'subscriptions', icon: 'Crown' },
+  { id: 'onboarding', icon: 'Compass' },
+  { id: 'ai', icon: 'Sparkles' },
+  { id: 'aiCost', icon: 'Gem' },
+  { id: 'access', icon: 'Ticket' },
+  { id: 'messages', icon: 'Megaphone' },
+  { id: 'campaigns', icon: 'TrendingUp' },
+  { id: 'marketing', icon: 'Rocket' },
+  { id: 'numbers', icon: 'BarChart3' },
+  { id: 'export', icon: 'Download' },
 ]
 
-function MoreMobile({ lang, onOpenAlertCase, onExitAdmin }) {
+function MoreMobile({ lang, session, onOpenAlertCase, onOpenAlerts, onExitAdmin }) {
   const [section, setSection] = useState(null)
+  // A antiga Visão geral, inteira.
+  if (section === 'numbers') return <OverviewMobile lang={lang} session={session} onOpenAlerts={onOpenAlerts} onBack={() => setSection(null)} />
   if (section === 'ai') return <MoreAiMobile lang={lang} onBack={() => setSection(null)} onOpenCase={onOpenAlertCase} />
   if (section === 'access') return <MoreAccessMobile lang={lang} onBack={() => setSection(null)} />
   if (section === 'messages') return <MoreMessagesMobile lang={lang} onBack={() => setSection(null)} />
@@ -1078,21 +839,6 @@ function MoreMobile({ lang, onOpenAlertCase, onExitAdmin }) {
       </div>
     )
   }
-  if (section) {
-    return (
-      <div style={styles.scrollBody}>
-        <BackHeader title={M(`nav2.${section}`, undefined, lang)} onBack={() => setSection(null)} />
-        <div style={styles.body}>
-          <div style={styles.notBuiltCard}>
-            <AppIcon name={MORE_ITEMS.find(m => m.id === section)?.icon ?? 'Wrench'} size={24} color="var(--bento-t4)" />
-            <p style={styles.cardTitle}>{t('admin.notBuilt.title', undefined, lang)}</p>
-            <p style={styles.mutedLine}>{t('admin.notBuilt.body', undefined, lang)}</p>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div style={styles.scrollBody}>
       <DarkHeader><p style={styles.h1White}>{M('nav.more', undefined, lang)}</p></DarkHeader>
@@ -1316,7 +1062,6 @@ const styles = {
 
   h1White: { font: '800 26px/1.1 var(--font-bento)', margin: '10px 0 0' },
   subWhite: { font: '500 13px/1.4 var(--font-bento)', color: 'var(--bento-t5)', margin: '4px 0 0' },
-  eyebrowWhite: { font: '700 11px/1 var(--font-bento)', letterSpacing: '.08em', color: 'var(--bento-t5)', margin: '10px 0 0' },
 
   twoCol: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 },
   darkCardChip: { background: 'rgba(255,255,255,.06)', borderRadius: 18, padding: '14px 16px' },
@@ -1329,9 +1074,6 @@ const styles = {
   pill: { flexShrink: 0, padding: '9px 16px', borderRadius: 999, border: 'none', background: 'rgba(255,255,255,.08)', color: 'var(--bento-t5)', font: '700 13px/1 var(--font-bento)' },
   pillOutline: { padding: '8px 14px', borderRadius: 999, border: '1px solid var(--bento-divider)', background: 'var(--bento-bg)', color: 'var(--bento-t2)', font: '700 12px/1 var(--font-bento)' },
   pillActive: { background: 'var(--bento-accent)', color: '#fff', border: 'none' },
-  pillAccentSolid: { padding: '7px 12px', borderRadius: 999, background: 'rgba(240,102,43,.18)', color: 'var(--bento-accent)', font: '800 11px/1 var(--font-bento)', letterSpacing: '.04em' },
-  pillDark: { padding: '7px 12px', borderRadius: 999, background: 'rgba(255,255,255,.08)', color: 'var(--bento-t5)', font: '700 12px/1 var(--font-bento)' },
-  pillDestructive: { padding: '7px 12px', borderRadius: 999, background: 'rgba(194,78,25,.2)', color: '#FF8A5C', font: '800 11px/1 var(--font-bento)' },
   pillFlagged: { padding: '7px 12px', borderRadius: 999, background: 'var(--bento-mark)', color: 'var(--bento-destructive)', font: '800 11px/1 var(--font-bento)', flexShrink: 0 },
 
   searchRow: { display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(255,255,255,.08)', borderRadius: 14, padding: '12px 14px', marginTop: 14 },
@@ -1386,10 +1128,8 @@ const styles = {
 
   personRow: { display: 'flex', alignItems: 'center', gap: 10 },
   avatarSm: { width: 38, height: 38, borderRadius: 12, background: 'var(--bento-sand)', color: 'var(--bento-sand-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '800 13px/1 var(--font-bento)', flexShrink: 0 },
-  avatarLg: { width: 56, height: 56, borderRadius: 16, background: 'var(--bento-accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '800 18px/1 var(--font-bento)', flexShrink: 0 },
   personName: { font: '700 14px/1.3 var(--font-bento)', color: 'var(--bento-ink)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   personSub: { font: '500 12px/1.4 var(--font-bento)', color: 'var(--bento-t3)', margin: '2px 0 0' },
-  personHeadRow: { display: 'flex', alignItems: 'center', gap: 14, marginTop: 12 },
 
   quoteBubble: { background: 'var(--bento-bg)', borderRadius: 16, padding: '14px 16px', font: '500 14px/1.55 var(--font-bento)', color: 'var(--bento-quote-ink)', margin: 0 },
   breakdownRow: { display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' },
@@ -1403,8 +1143,6 @@ const styles = {
   rowTitle: { font: '700 14px/1.3 var(--font-bento)', color: 'var(--bento-ink)', margin: 0 },
   rowSub: { font: '500 12px/1.4 var(--font-bento)', color: 'var(--bento-t3)', margin: '2px 0 0' },
 
-  historyRow: { display: 'flex', gap: 12, alignItems: 'baseline' },
-  historyDate: { font: '700 12px/1 var(--font-bento)', color: 'var(--bento-sand-ink-mid)', flexShrink: 0, width: 40 },
   historyText: { font: '500 13px/1.4 var(--font-bento)', color: 'var(--bento-sand-ink)', margin: 0 },
 
   groupHeadRow: { display: 'flex', alignItems: 'center', gap: 10 },
@@ -1415,7 +1153,6 @@ const styles = {
   endGroupCard: { background: 'var(--bento-ink)', borderRadius: 22, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 8 },
   endGroupBody: { font: '500 13px/1.5 var(--font-bento)', color: 'var(--bento-t5)', margin: 0 },
 
-  notBuiltCard: { borderRadius: 22, background: 'var(--bento-card)', padding: '40px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 8 },
   exitAdminRow: { display: 'flex', alignItems: 'center', gap: 10, borderRadius: 16, background: 'var(--bento-card-soft)', border: '1px solid var(--bento-divider)', padding: '14px 16px' },
   hint: { font: '500 13px/1.5 var(--font-bento)', color: 'var(--bento-t3)', textAlign: 'center', padding: '20px 0' },
 
