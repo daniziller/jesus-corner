@@ -1,5 +1,6 @@
-// Gera as 8 capturas da App Store e do Google Play (pt-BR e en-US) a partir
-// das telas reais do app (2026-12-26). A ordem conta uma história para quem
+// Gera as capturas da App Store (9) e do Google Play (8, o máximo de lá), em
+// pt-BR e en-US, a partir das telas reais do app (2026-12-26; refeitas em
+// 2026-12-29 com a página da igreja, o estudo do capítulo e o mãos-livres). A ordem conta uma história para quem
 // ainda não conhece o app: o que é (a Bíblia no seu ritmo), como começa (você
 // escolhe o tempo), o medo de falhar (nada zera), a leitura, e só então os
 // recursos do Premium, cada um com o selo PREMIUM, e por fim o que é grátis.
@@ -10,9 +11,8 @@
 // De onde vem cada tela:
 //  - a pré-visualização de desenvolvimento (dev/gamificacao.html), que
 //    renderiza as telas de verdade com a persona Diego;
-//  - o onboarding de verdade (a tela "Quanto tempo você quer ler?");
-//  - o mãos-livres, que não tem pré-visualização: a tela recortada das
-//    capturas de 2026-12-09, guardada em dev/loja/maos-livres-{pt,en}.png.
+//  - dev/estudo.html, a folha "Estudo do capítulo" de verdade;
+//  - o onboarding de verdade (a tela "Quanto tempo você quer ler?").
 //
 // Sai em fastlane/screenshots/{pt-BR,en-US}/ (1290×2796 e, com _6.3,
 // 1206×2622) e fastlane/metadata/android/{pt-BR,en-US}/images/
@@ -27,57 +27,71 @@ const ROOT = new URL('..', import.meta.url).pathname
 const TMP = mkdtempSync(join(tmpdir(), 'capturas-loja-'))
 const DEV = '/dev/gamificacao.html'
 
-// Telas capturadas a 390 pt de largura, em 3× (1170 px).
+// Telas capturadas a 390 pt de largura, em 3× (1170 px), e 844 de altura.
+// Duas são mais altas: a folha do estudo, que perde o topo escurecido
+// (`from`), e a do tempo, para o cartão da previsão caber inteiro.
+const ALTURA = { estudo: 960, tempo: 900 }
+const tela390 = nome => ({ viewport: { width: 390, height: ALTURA[nome] ?? 844 }, deviceScaleFactor: 3 })
 const TELAS = {
   hoje: `${DEV}?tela=hoje&plano=p2&premium=nao&aplicacao=nenhuma`,
   biblia: `${DEV}?tela=biblia&livro=Salmos&cap=23&parabens=nao`,
   pedidos: `${DEV}?tela=pedidos&pedidos=7&respondidos=12`,
-  comunidade: `${DEV}?tela=comunidade&grupos=3&amigos=5&novas=1`,
+  igreja: `${DEV}?tela=grupo&igreja=sim&relacao=minha`,
+  maoslivres: `${DEV}?tela=maoslivres`,
+  estudo: '/dev/estudo.html?livro=Salmos&cap=23',
   planos: `${DEV}?tela=planos`,
 }
 
-// Cada captura: fundo, selo Premium, título em duas linhas (a segunda em
+// Cada captura (o fundo alterna claro e escuro pela posição): selo Premium, título em duas linhas (a segunda em
 // laranja), apoio e a tela — inteira num celular que sai pela borda de
-// baixo, ou um recorte ampliado (crop em pt da tela de 390).
+// baixo, ou um recorte ampliado (crop em pt da tela de 390). `from`: a tela
+// começa neste ponto (pt), para tirar o fundo escurecido acima de uma folha.
+// `only`: a captura só existe nessa loja. O número do arquivo é a posição
+// em cada loja: é ele que dá a ordem.
 const SLIDES = [
   {
-    file: { pt: '01-leitura-de-hoje', en: '01-todays-reading' }, bg: 'light', tela: 'hoje',
+    file: { pt: 'leitura-de-hoje', en: 'todays-reading' }, tela: 'hoje',
     pt: ['A Bíblia inteira,', 'no seu ritmo', 'Leituras do tamanho do seu dia. O app mostra o que ler hoje e quando você termina.'],
     en: ['The whole Bible,', 'at your pace', 'Readings sized to your day. The app shows what to read today and when you’ll finish.'],
   },
   {
-    file: { pt: '02-seu-tempo', en: '02-your-time' }, bg: 'dark', tela: 'tempo',
+    file: { pt: 'seu-tempo', en: 'your-time' }, tela: 'tempo',
     pt: ['Você diz o tempo.', 'O app faz o resto.', 'Escolha os minutos e os dias da semana. Dá para mudar quando quiser.'],
     en: ['You pick the time.', 'We build the plan.', 'Choose the minutes and the days of the week. Change them anytime.'],
   },
   {
     // No iPhone, mais alto, o recorte desce até a leitura de hoje.
-    file: { pt: '03-nada-zera', en: '03-nothing-resets' }, bg: 'light', tela: 'hoje', crop: { ios: [10, 70, 380, 592], android: [10, 70, 380, 380] },
+    file: { pt: 'nada-zera', en: 'nothing-resets' }, tela: 'hoje', crop: { ios: [10, 70, 380, 592], android: [10, 70, 380, 380] },
     pt: ['Perdeu um dia?', 'Nada zera.', 'A meta é da semana, não do dia. Seus números só sobem.'],
     en: ['Missed a day?', 'Nothing resets.', 'Your goal is weekly, not daily. Your numbers only go up.'],
   },
   {
-    file: { pt: '04-biblia', en: '04-bible' }, bg: 'dark', tela: 'biblia',
+    file: { pt: 'biblia', en: 'bible' }, tela: 'biblia',
     pt: ['O texto completo,', 'capítulo a capítulo', 'Leia dentro do plano ou por conta própria e marque o que já leu.'],
     en: ['Every chapter,', 'in full', 'Read in your plan or on your own, and mark what you’ve read.'],
   },
   {
-    file: { pt: '05-maos-livres', en: '05-hands-free' }, bg: 'light', tela: 'maoslivres', premium: true,
+    file: { pt: 'entenda', en: 'understand' }, tela: 'estudo', premium: true, from: 98, only: 'ios',
+    pt: ['Entenda o que', 'você está lendo', 'O estudo de cada capítulo e o hebraico e o grego explicados de um jeito simples.'],
+    en: ['Understand what', 'you’re reading', 'A study of every chapter, plus the Hebrew and Greek explained in plain language.'],
+  },
+  {
+    file: { pt: 'maos-livres', en: 'hands-free' }, tela: 'maoslivres', premium: true,
     pt: ['Ouça no carro', 'ou na caminhada', 'O modo mãos-livres conduz a oração, a leitura e a reflexão só por áudio.'],
     en: ['Listen in the car', 'or on a walk', 'Hands-free mode guides prayer, reading and reflection by audio alone.'],
   },
   {
-    file: { pt: '06-pedidos', en: '06-prayer' }, bg: 'dark', tela: 'pedidos', premium: true,
+    file: { pt: 'pedidos', en: 'prayer' }, tela: 'pedidos', premium: true,
     pt: ['Ore por quem', 'você ama', 'Seus pedidos, os do grupo e dos amigos — e como Deus respondeu.'],
     en: ['Pray for the people', 'you love', 'Your requests, your group’s and your friends’ — and how God answered.'],
   },
   {
-    file: { pt: '07-comunidade', en: '07-community' }, bg: 'light', tela: 'comunidade', premium: true,
-    pt: ['Leia junto', 'com seu grupo', 'Grupos, amigos e uma sala por capítulo para conversar.'],
-    en: ['Read together', 'with your group', 'Groups, friends and a room for every chapter to talk about it.'],
+    file: { pt: 'igreja', en: 'church' }, tela: 'igreja', premium: true,
+    pt: ['A sua igreja,', 'lendo junta', 'Leitura em grupo, estudos, desafios e pedidos de oração num lugar só.'],
+    en: ['Your church,', 'reading together', 'Group reading, studies, challenges and prayer requests, all in one place.'],
   },
   {
-    file: { pt: '08-gratis', en: '08-free' }, bg: 'dark', tela: 'planos', crop: { pt: [22, 250, 368, 522], en: [22, 272, 368, 544] }, card: true,
+    file: { pt: 'gratis', en: 'free' }, tela: 'planos', crop: { pt: [22, 250, 368, 522], en: [22, 272, 368, 544] }, card: true,
     pt: ['Grátis para ler.', 'Sem anúncios.'],
     en: ['Free to read.', 'No ads.'],
     // O teste grátis só existe fora do iPhone (src/billing/trialStore.js).
@@ -97,9 +111,9 @@ const LOCALE = { pt: 'pt-BR', en: 'en-US' }
 
 async function capturar(browser) {
   const telas = {}
-  for (const lang of ['pt', 'en']) {
+  await Promise.all(['pt', 'en'].map(async lang => {
     for (const [nome, url] of Object.entries(TELAS)) {
-      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 })
+      const ctx = await browser.newContext(tela390(nome))
       const page = await ctx.newPage()
       await page.goto(APP + url + (lang === 'en' ? '&lang=en' : ''), { waitUntil: 'networkidle' }).catch(() => {})
       await page.waitForTimeout(2500)
@@ -109,7 +123,7 @@ async function capturar(browser) {
       await ctx.close()
     }
     // O onboarding de verdade, com 20 min por dia (um toque no +).
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 })
+    const ctx = await browser.newContext(tela390('tempo'))
     await ctx.addInitScript(l => { localStorage.setItem('jc_app_language', l) }, lang)
     const page = await ctx.newPage()
     await page.goto(APP + '/', { waitUntil: 'networkidle' }).catch(() => {})
@@ -121,8 +135,7 @@ async function capturar(browser) {
     telas[`tempo-${lang}`] = join(TMP, `tempo-${lang}.png`)
     await page.screenshot({ path: telas[`tempo-${lang}`] })
     await ctx.close()
-    telas[`maoslivres-${lang}`] = join(ROOT, `dev/loja/maos-livres-${lang}.png`)
-  }
+  }))
   return telas
 }
 
@@ -133,10 +146,9 @@ const FONTES = readFileSync(join(ROOT, 'public/fonts/fonts.css'), 'utf8').replac
 
 const dataUrl = path => `data:image/png;base64,${readFileSync(path).toString('base64')}`
 
-function html(slide, lang, store, img, { w, h }) {
+function html(slide, lang, store, img, { w, h }, dark) {
   const [t1, t2, sub0] = slide[lang]
   const sub = slide.sub ? slide.sub[store][lang] : sub0
-  const dark = slide.bg === 'dark'
   const u = w / 100 // 1vw
   const tall = h / w > 1.9 // iPhone; o Android é 16:9
   const top = (tall ? 13 : 8) * u
@@ -153,7 +165,7 @@ function html(slide, lang, store, img, { w, h }) {
     shot = `<div class="crop ${slide.card ? 'card' : ''}" style="width:${boxW}px;height:${(y1 - y0) * k}px">
       <img src="${img}" style="width:${390 * k}px;margin-left:${-x0 * k}px;margin-top:${-y0 * k}px"></div>`
   } else {
-    shot = `<div class="phone"><img src="${img}"></div>`
+    shot = `<div class="phone"><img src="${img}" style="margin-top:${-(slide.from ?? 0) * 76.6 * u / 390}px"></div>`
   }
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <style>${FONTES}</style>
@@ -174,7 +186,7 @@ function html(slide, lang, store, img, { w, h }) {
   .phone img { display: block; width: 100%; }
   .crop { overflow: hidden; }
   .crop img { display: block; }
-  .crop.card { border-radius: ${6 * u}px; box-shadow: 0 ${4 * u}px ${12 * u}px rgba(0,0,0,.45); }
+  .crop.card { border-radius: ${6 * u}px; box-shadow: 0 ${4 * u}px ${12 * u}px rgba(0,0,0,${dark ? '.45' : '.12'}); }
 </style></head><body>
   <div class="text" id="text">${textBlock}</div>
   <div class="shot" id="shot">${shot}</div>
@@ -182,7 +194,7 @@ function html(slide, lang, store, img, { w, h }) {
 }
 
 async function compor(browser, telas) {
-  for (const lang of ['pt', 'en']) {
+  await Promise.all(['pt', 'en'].map(async lang => {
     for (const saida of SAIDAS) {
       const dir = join(ROOT, saida.dir(LOCALE[lang]))
       // Tira as capturas antigas (só as deste tamanho, para o 6,3" e o 6,9"
@@ -193,9 +205,10 @@ async function compor(browser, telas) {
       }
       const ctx = await browser.newContext({ viewport: { width: saida.w, height: saida.h }, deviceScaleFactor: 1 })
       const page = await ctx.newPage()
-      for (const slide of SLIDES) {
+      const slides = SLIDES.filter(x => !x.only || x.only === saida.store)
+      for (const [i, slide] of slides.entries()) {
         const img = dataUrl(telas[`${slide.tela}-${lang}`])
-        await page.setContent(html(slide, lang, saida.store, img, saida), { waitUntil: 'networkidle' })
+        await page.setContent(html(slide, lang, saida.store, img, saida, i % 2 === 1), { waitUntil: 'networkidle' })
         await page.evaluate(() => document.fonts.ready)
         // O celular começa logo abaixo do texto e sai pela borda de baixo.
         const gap = (saida.h / saida.w > 1.9 ? 8 : 6) * saida.w / 100
@@ -204,13 +217,13 @@ async function compor(browser, telas) {
           document.getElementById('shot').style.top = `${t.bottom + g}px`
         }, gap)
         await page.waitForTimeout(150)
-        const out = join(dir, `${slide.file[lang]}${saida.suffix}.png`)
+        const out = join(dir, `${String(i + 1).padStart(2, '0')}-${slide.file[lang]}${saida.suffix}.png`)
         writeFileSync(out, await page.screenshot({ type: 'png' }))
         console.log('ok', out.replace(ROOT, ''))
       }
       await ctx.close()
     }
-  }
+  }))
 }
 
 const browser = await chromium.launch()

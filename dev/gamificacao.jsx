@@ -19,6 +19,8 @@
 //      Comunidade (redesenho 2026-11): tela=comunidade — a raiz. &grupos=0|1|3|6 · &amigos=0|2|5 · &novas=0|1|4 · &trecho=nao · &espera=0|3
 //      · &carregando=sim · &foto=sim · &envio=falha · &responder=falha. Código que entra: BC-4271 (JA = já pediu; outro = inválido)
 //      tela=grupo — a tela de um grupo. &leitura=nao · &pedido=nenhum|meu|orei · &recado=nenhum · &desafio=nao · &aviso=nao · &orar=falha · &sair=falha
+//      · &igreja=sim (a página da igreja completa) · &relacao=minha
+//      tela=maoslivres — o modo mãos-livres antes de Iniciar
 //      tela=grupo&ver=desafio|oracao|conversa|pessoas — as telas de dentro do grupo, com dados na memória. &moderador=nao · &vazio=sim · &rede=fora · &convidar=sim
 //      tela=amigos — a tela de Amigos. &amigos=0 · &pedidos=0 · &grupos=nao · &rede=fora
 //      Bíblia (handoff-biblia-52): tela=biblia — a aba de verdade (JourneyScreen), com os capítulos marcáveis na memória.
@@ -118,6 +120,8 @@ import { pickLibraryData, libraryItems, withReadings, chaptersByDay, studiesSumm
 import { bibliotecaApi } from '../src/biblioteca/bibliotecaApi'
 import ReadingOrganizeScreen from '../src/screens/ReadingOrganizeScreen'
 import ComunidadeRaiz from '../src/components/comunidade/ComunidadeRaiz'
+import HandsFreeScreen from '../src/screens/HandsFreeScreen'
+import { BibleListenProvider } from '../src/audio/BibleListenProvider'
 import GrupoInicio from '../src/components/comunidade/GrupoInicio'
 import FolhaDeConfirmacao from '../src/components/FolhaDeConfirmacao'
 import GrupoDesafio from '../src/components/comunidade/GrupoDesafio'
@@ -330,6 +334,12 @@ const conteudoEn = {
   'Jovens da Central': 'Central Youth',
   'Casais': 'Couples',
   'Discipulado': 'Discipleship',
+  'Igreja Semente': 'Seed Church',
+  'Uma igreja que lê a Bíblia junto, de segunda a domingo.': 'A church that reads the Bible together, all week long.',
+  'Encontro presencial no sábado, 16h.': 'We meet in person on Saturday, 4 pm.',
+  'Ansiedade: o que a Bíblia diz': 'Anxiety: what the Bible says',
+  'Para começarmos o ano com o coração em paz.': 'So we can start the year with a heart at peace.',
+  'Orar pela família de alguém da igreja': "Pray for a church member's family",
 }
 const tc = texto => (previewLang === 'en' ? conteudoEn[texto] ?? texto : texto)
 
@@ -1082,6 +1092,9 @@ function AmigosPreview() {
 // confirmação de verdade.
 function GrupoPreview() {
   const [saindo, setSaindo] = useState(false)
+  // &igreja=sim: a página da igreja completa (apresentação, um estudo novo
+  // e um desafio de oração), como nas capturas das lojas; aceita &lang=en.
+  const igreja = params.get('igreja') === 'sim'
   const haPouco = h => new Date(Date.now() - h * 3600000).toISOString()
   const pedido = params.get('pedido') ?? 'outro'
   const pedidos = pedido === 'nenhum' ? [{ id: 'pf', status: 'closed', body: 'Antigo', authorName: 'Ana', createdAt: haPouco(400), prayCount: 2 }] : [
@@ -1095,8 +1108,9 @@ function GrupoPreview() {
   return (
     <>
       <GrupoInicio
-        lang="pt" groupId="g1" groupName="Grupo Semente" members={membros}
-        pinnedNotice={params.get('aviso') === 'nao' ? null : 'Encontro presencial no sábado, 16h.'}
+        lang={previewLang} groupId="g1" groupName={tc(igreja ? 'Igreja Semente' : 'Grupo Semente')} members={membros}
+        description={igreja ? tc('Uma igreja que lê a Bíblia junto, de segunda a domingo.') : null}
+        pinnedNotice={params.get('aviso') === 'nao' ? null : tc('Encontro presencial no sábado, 16h.')}
         // A leitura é a DO GRUPO (a meta): &leitura=nao (sem meta), &relacao=minha|separada (padrão: pergunta), &moderador=sim
         goal={params.get('leitura') === 'nao' ? null : { groupId: 'g1', groupName: 'Grupo Semente', scope: 'books', books: ['João', 'Marcos'], startKey: dateKey(new Date(Date.now() - 2 * 86400000)), endKey: dateKey(new Date(Date.now() + 34 * 86400000)) }}
         isModerator={params.get('moderador') === 'sim'} readingWithThisGroup={params.get('relacao') === 'minha'}
@@ -1110,6 +1124,8 @@ function GrupoPreview() {
           prayers: async () => pedidos, comments: async () => recados,
           challenges: async () => (params.get('desafio') === 'nao' ? [{ id: 'd0', active: false, name: 'Antigo', books: ['Marcos'] }] : [{ id: 'd1', active: true, name: 'Maratona de Marcos', books: ['Marcos'] }]),
           leaderboard: async () => [{ userId: 'u5', name: 'Diego', completedKeys: Array.from({ length: 10 }, (_, i) => `Marcos:${i + 1}`) }, { userId: 'u0', name: 'Marina', completedKeys: Array.from({ length: 16 }, (_, i) => `Marcos:${i + 1}`) }],
+          studies: async () => (igreja ? [{ id: 'e1', status: 'published', title: tc('Ansiedade: o que a Bíblia diz'), note: tc('Para começarmos o ano com o coração em paz.'), passages: Array.from({ length: 7 }, () => ({})), people: 5, startedByMe: false, isMine: false, createdAt: haPouco(20) }] : null),
+          activities: { list: async () => (igreja ? [{ id: 'a1', status: 'published', kind: 'prayer', mode: 'daily', title: tc('Orar pela família de alguém da igreja'), details: '', startsOn: dateKey(new Date(Date.now() - 2 * 86400000)), days: 7, joined: true, myDays: [], people: 8, peopleDone: 3, isMine: false }] : null), mark: async () => {}, join: async () => {} },
           pray: async () => { await new Promise(r => setTimeout(r, 300)); if (params.get('orar') === 'falha') throw new Error('sem rede'); window.__orei = (window.__orei ?? 0) + 1 },
         }}
         onBack={() => alert('voltar para a Comunidade')} onInvite={() => alert('convidar')} onOpen={parte => alert(`abrir: ${parte}`)} onWrite={parte => alert(`escrever: ${parte}`)}
@@ -1226,6 +1242,8 @@ function Preview() {
   const livro = params.get('livro') ?? 'Jonas'
   const [draftState, setDraftState] = useState(null)
   if (screen === 'ordem') return <OrdemPreview />
+  // O modo mãos-livres antes de "Iniciar" (a captura das lojas).
+  if (screen === 'maoslivres') return <BibleListenProvider lang={previewLang} hasPremium><HandsFreeScreen session={{ ...session, routineModules: ['prayer', 'reading', 'reflection'], todaysSteps: ['prayer', 'reading', 'reflection'], stepDaysReady: true, todayRoutine: {}, todaySession: { ...todaySession, bookEn: 'Genesis', titleEn: 'Genesis 42' } }} stepMinutes={{ prayer: 10, reading: 15, reflection: 8 }} onExit={() => alert('sair')} onNavigate={() => {}} onMarkRoutineStep={() => {}} onFinishReading={() => {}} onChapterRead={() => {}} onDayComplete={() => {}} /></BibleListenProvider>
   // Perfil → Pessoas bloqueadas; `&bloqueadas=0`: a lista vazia.
   if (screen === 'bloqueadas') return (
     <PessoasBloqueadasScreen
