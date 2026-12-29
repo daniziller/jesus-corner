@@ -57,8 +57,8 @@ check('sem meta válida: nada', [groupDailyPlan({ goal: null, completedSet: new 
 check('rótulos dos dias (pt)', [groupDayLabel('2026-12-21', 'pt', dia(21)), groupDayLabel('2026-12-22', 'pt', dia(21))], ['Hoje', 'Amanhã'])
 check('rótulos dos dias (en)', [groupDayLabel('2026-12-21', 'en', dia(21)), groupDayLabel('2026-12-22', 'en', dia(21)), groupDayLabel('2026-12-25', 'en', dia(21))], ['Today', 'Tomorrow', 'Fri, Dec 25'])
 check('trechos em inglês', groupDayRangesText([{ book: 'Rute', from: 4, to: 4 }, { book: 'Jonas', from: 1, to: 2 }], 'en'), 'Ruth 4, Jonah 1–2')
-check('resumo (pt)', groupDailySummary(plano({ weeklyDays: SEG_QUA_SEX }), 'pt'), 'Faltam 8 capítulos em 3 dias de leitura, até 27 de dezembro de 2026: cerca de 2,7 por dia de leitura.')
-check('resumo (en)', groupDailySummary(plano({ weeklyDays: SEG_QUA_SEX }), 'en'), '8 chapters left over 3 reading days, by December 27, 2026: about 2.7 per reading day.')
+check('resumo (pt)', groupDailySummary(plano({ weeklyDays: SEG_QUA_SEX }), 'pt'), 'Faltam 8 capítulos em 3 dias de leitura, até 27 de dezembro de 2026: 2 a 3 capítulos por dia de leitura.')
+check('resumo (en)', groupDailySummary(plano({ weeklyDays: SEG_QUA_SEX }), 'en'), '8 chapters left over 3 reading days, by December 27, 2026: 2 to 3 chapters per reading day.')
 check('resumo da meta encerrada', groupDailySummary(plano({ today: dia(28) }), 'pt'), 'O desafio terminou em 27 de dezembro de 2026. Ainda faltam 8 capítulos para você.')
 
 // Estrutura.

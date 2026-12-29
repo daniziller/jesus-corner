@@ -92,9 +92,9 @@ import { isAtLeast } from './utils/age'
 import { getPrayerStats } from './prayer/prayerStatsStore'
 import { readWhenSaved } from './backend/userDataStore'
 import { canRefreshAccount, awayLongEnough } from './backend/refreshMath'
-import { getDailyRoutine, setStepDone, setThemePicks, setStepProgress, setPlanRead, addStudySeconds } from './routine/dailyRoutineStore'
+import { getDailyRoutine, setStepDone, setThemePicks, setStepProgress, setPlanRead, setBookReflectionDay, addStudySeconds } from './routine/dailyRoutineStore'
 import { dayStepsFor, afterReadingPath, historyBackToReading } from './passos/passosDoDiaMath'
-import { planBaseSet, planReadOf, withPlanReadEntry, dayReading, passageUpTo, closesToday, closesReadingDay, keysReadNow, keysMinutes } from './plan/dayReadingMath'
+import { planBaseSet, planReadOf, withPlanReadEntry, dayReading, doneReadingLabel, bookReflectionLabel, bookReflectionDayComplete, withBookReflection, passageUpTo, closesToday, closesReadingDay, keysReadNow, keysMinutes } from './plan/dayReadingMath'
 import { DEFAULT_ROUTINE_MODULES, computeWeekGoalProgress, computeWeeksInGoal, DEFAULT_WEEKLY_GOAL_DAYS } from './routine/routineStreak'
 import { getWeeklyGoalDays } from './routine/weeklyGoalStore'
 import { getRoutineModules, setRoutineModules as persistRoutineModules } from './routine/routineModulesStore'
@@ -116,6 +116,10 @@ import { getStepMinutes, setStepMinutes as persistStepMinutes } from './plan/ste
 import { getWeeklyDays, setWeeklyDays as persistWeeklyDays } from './routine/weeklyDaysStore'
 import { getThemePlans, saveThemePlan, generateThemePlan, regenerateThemePassage } from './themePlans/themePlansStore'
 import { publishStudy, recordStudyUse } from './studies/publicStudiesStore'
+import { formatGoalDate, parseGoalDateKey } from './plan/readingGoalMath'
+import { startGroupStudy } from './groups/groupStudiesStore'
+import { groupStudyPreview } from './groups/groupStudiesMath'
+import { challengeInvite } from './groups/groupChallengeMath'
 import { saveAiStudy, getAiStudies } from './studies/aiStudiesStore'
 import { getInductiveStudies } from './studies/inductiveStudiesStore'
 import { libraryStudyDestination, savedStudyPreview, startingSessions, studyFinished } from './studies/meusEstudosMath'
@@ -194,7 +198,7 @@ import { getPendingGroupInvitesCount, getModerationPending, getMyGroups } from '
 import { markNotificationsReadOfType } from './notifications/notificationsStore'
 import { noticeTarget, targetFromUrl, withoutTarget, moderationCount } from './notifications/noticesMath'
 import { getMyGroupReading, setMyGroupReading, checkGroupReadingGoal, saveGroupReadingChoice, getMyGroupsReadingGoals, getMyGroupGoalProgress, addGroupGoalProgress, removeGroupGoalProgress } from './groups/groupGoalStore'
-import { syncGroupReadingPrefs, groupDayStartDone, seenGroupGoal, rememberGroupGoal, setGroupReadingOwner, keptGroupReadingSeparate, groupDeskMarks, setGroupDeskMarks } from './groups/groupReadingAskStore'
+import { syncGroupReadingPrefs, groupDayStartDone, seenGroupGoal, rememberGroupGoal, setGroupReadingOwner, dismissedChallengeInvites, dismissChallengeInvite, keptGroupReadingSeparate, groupDeskMarks, setGroupDeskMarks } from './groups/groupReadingAskStore'
 import { deskMark, deskUndo } from './groups/groupDeskMath'
 import { useAtualizarSozinho } from './comunidade/useAtualizarSozinho'
 import { mergedBookReflection, bookFinishedToday, nextStepAfter } from './biblia/bookRecapMath'
@@ -202,7 +206,7 @@ import { OUTSIDE } from './biblia/origemMath'
 import { planSetOf, alreadyReadInBooks, alreadyReadOptions, applyAlreadyReadChoice, rereadWithout } from './plan/planRereadMath'
 import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
 import FolhaDeAviso from './components/FolhaDeAviso'
-import { joinGroupReading, leaveGroupReading, groupRereadOnLeave, groupGoalStamp, groupRereadForGoal, keysToRanges, groupSchedule, groupQueueOutdated, groupGoalBooks, keysForGroupGoal, joinedDateKey, chaptersReadIn } from './groups/groupGoalMath'
+import { joinGroupReading, leaveGroupReading, groupRereadOnLeave, groupGoalStamp, groupRereadForGoal, keysToRanges, groupSchedule, groupQueueOutdated, groupGoalScopeText, groupGoalBooks, keysForGroupGoal, joinedDateKey, chaptersReadIn } from './groups/groupGoalMath'
 import { groupPlanFor, groupGoalWaits, rangesChapters } from './groups/groupPlanMath'
 import {
   getMyPendingGroupPlanInvites, getMyAcceptedGroupPlans,
@@ -834,7 +838,9 @@ export default function App() {
       navigateTo('groups')
     }
   }
-  function openGroupAdmin(groupId) {
+  // `back`: aberto de dentro do grupo — voltar cai no grupo, não na lista.
+  function openGroupAdmin(groupId, { back = false } = {}) {
+    if (back) setGroupsEntryTarget({ type: 'group', groupId, view: 'home' })
     setAdminGroupId(groupId)
     goToTab('groupAdmin')
   }
@@ -1428,6 +1434,8 @@ export default function App() {
   // antes dele não sobrescreve o que a pessoa acabou de fazer.
   const groupProgressWritesRef = useRef(0)
   const [groupGoalRetry, setGroupGoalRetry] = useState(0)
+  // Só para o Hoje se redesenhar depois de "Agora não" no convite do desafio.
+  const [, setInviteDismissals] = useState(0)
   // Só muda quando a lista de grupos muda de verdade (a busca dos grupos
   // cria uma lista nova a cada abertura de grupo).
   const myGroupIdsKey = myGroups.map(g => g.groupId).sort().join(',')
@@ -2323,7 +2331,8 @@ export default function App() {
   // Todos os capítulos da leitura de hoje já concluídos? (usado pra saber
   // se o passo "Leitura" da rotina guiada pode avançar — marcar 1 de 3
   // capítulos não conta.)
-  function guidedReadingComplete(set) {
+  // `plan`: o que se marcou agora é leitura do plano.
+  function guidedReadingComplete(set, { plan = false } = {}) {
     // Plano por tema com os textos de hoje definidos, ou a parte de hoje do
     // grupo: todos eles lidos.
     const todayKeys = sessionRef.current?.activePlan?.todayKeys
@@ -2336,7 +2345,8 @@ export default function App() {
       })
     }
     const ts = sessionRef.current?.todaySession
-    if (!ts || ts.needsThemePick || ts.chStart == null || ts.type === 'reflection') return true
+    if (!ts || ts.needsThemePick || ts.type !== 'reflection' && ts.chStart == null) return true
+    if (ts.type === 'reflection') return bookReflectionDayComplete(ts, set, plan)
     for (let ch = ts.chStart; ch <= ts.chEnd; ch++) {
       if (!set.has(`${ts.book}:${ch}`)) return false
     }
@@ -3301,6 +3311,13 @@ export default function App() {
     goToTab('studyProposalNew')
   }
 
+  // Um estudo sugerido no grupo da igreja: a mesma prévia. Voltar cai no
+  // grupo, na parte de onde a pessoa veio.
+  function openGroupStudy(groupId, study, view = 'studies') {
+    setGroupsEntryTarget({ type: 'group', groupId, view })
+    handleOpenStudyPreview(groupStudyPreview(study, groupId))
+  }
+
   // Um estudo tocado na Biblioteca (cartão Estudos ou busca) abre ele
   // mesmo, não a lista (item N15) — destino em libraryStudyDestination,
   // os mesmos caminhos da tela Estudos. Relê as listas na hora (a busca
@@ -3331,6 +3348,12 @@ export default function App() {
   // mesmo caminho da prévia, com a cópia da própria pessoa.
   async function startStudyFrom(draft) {
     if (!authUser) return
+    // Estudo do grupo da igreja: conta que a pessoa começou (só o número
+    // aparece no grupo). Falhar aqui não impede de começar.
+    if (draft.groupStudyId) {
+      setGroupsEntryTarget(null)
+      startGroupStudy(draft.groupStudyId).catch(err => console.error('Failed to record group study start', err))
+    }
     // Já existe uma cópia em andamento deste estudo (adotado antes, aberto
     // de novo pelo cartão de origem): só ativa e abre. Regravar substituía
     // as sessões pelas do cartão — sem os dias concluídos, sem as notas —
@@ -4496,6 +4519,13 @@ export default function App() {
     if (done) recordChallengeProgressForKeys(plan ? keys.filter(k => !readToday.includes(k)) : keys)
     const inToday = isTodaysPassage(session)
     if (session.type !== 'reflection' && (!done || plan || inToday)) trackPlanRead(readNow, done)
+    // A leitura do plano hoje era a reflexão do livro: o dia guarda qual.
+    const ts0 = sessionRef.current?.todaySession
+    if (session.type === 'reflection' && (!done || (ts0?.type === 'reflection' && ts0.book === session.book))) {
+      const day = dateKey()
+      setDailyRoutine(prev => ({ ...prev, [day]: withBookReflection(prev[day], session.book, done) }))
+      setBookReflectionDay(session.book, done).catch(err => console.error('Failed to persist the book reflection', err))
+    }
     // Traço de auditoria com data (chapters_read, origem 'sessao') — sem
     // isso "capítulos lidos" em 30 dias/este ano (métricas, 30b) não tem
     // como filtrar por período (completed_keys não guarda quando cada
@@ -4509,7 +4539,7 @@ export default function App() {
       // O tempo gravado é o do trecho de hoje inteiro — o mesmo de fechar
       // capítulo a capítulo (toggleChapter) —, não só o que faltava ler.
       // Terminou por aqui: o tempo é o do que foi lido.
-      const complete = guidedReadingComplete(planNext)
+      const complete = guidedReadingComplete(planNext, { plan })
       const closesDay = closesReadingDay({ complete, stop, inToday, openedOn, today: dateKey() })
       if (closesDay) {
         const ts = sessionRef.current?.todaySession
@@ -4574,14 +4604,15 @@ export default function App() {
       // Um capítulo avulso não fecha a leitura do dia: só o trecho de hoje
       // inteiro lido (decisão dela, 2026-12-19). Fechando capítulo a
       // capítulo, o tempo gravado é o do trecho todo, não o do último.
-      if (guidedReadingComplete(planNext)) {
+      const complete = guidedReadingComplete(planNext, { plan })
+      if (complete) {
         const ts = sessionRef.current?.todaySession
         const parts = sessionRef.current?.todayParts
         markRoutineStep('reading', true, { readingMinutes: parts ? keysMinutes(parts.flatMap(p => p.keys)) : ts && key.startsWith(`${ts.book}:`) ? passageMinutes(ts) : null })
       }
       setLastReadPosition(session.book, chapter)
       setLastReadPositionState({ book: session.book, chapter })
-      if (guidedReadingComplete(planNext) && !keepReading) advanceGuided('reading')
+      if (complete && !keepReading) advanceGuided('reading')
     }
   }
 
@@ -4809,6 +4840,19 @@ export default function App() {
   // A meta do grupo, quando é ela que marca a data do plano: as telas mostram
   // a data do grupo e o tempo por dia calculado.
   session.groupPlanGoal = groupPlan ? groupPlanGoal : null
+  session.groupChallengeName = groupPlan ? (myGroups.find(g => g.groupId === groupPlanGoal.groupId)?.name ?? '') : ''
+  // O convite do Hoje para o desafio de um grupo da pessoa que ela ainda não
+  // respondeu (groupChallengeMath.js). Espera saber os grupos e a escolha.
+  const inviteGoal = hasPremium && groupGoalProgress && !lockedTabs.includes('groups') && !disabledTabs.includes('groups')
+    ? challengeInvite({ goals: myGroupGoals, readingGroupId: groupReading?.groupId ?? null, isSeparate: keptGroupReadingSeparate, dismissed: dismissedChallengeInvites(), todayKey })
+    : null
+  const homeChallengeInvite = inviteGoal ? {
+    label: t('groupGoal.homeInviteLabel', { group: inviteGoal.groupName }),
+    title: groupGoalScopeText(inviteGoal, session.lang),
+    text: t('groupGoal.homeInviteText', { date: formatGoalDate(parseGoalDateKey(inviteGoal.endKey), session.lang) }),
+    onOpen: () => { setGroupsEntryTarget({ type: 'group', groupId: inviteGoal.groupId }); goToTab('groups') },
+    onLater: () => { dismissChallengeInvite(inviteGoal.groupId, groupGoalStamp(inviteGoal)); setInviteDismissals(n => n + 1) },
+  } : null
   // "Mudar só hoje" (trechos da Bíblia) não se aplica a plano por tema ou
   // de grupo; no cronológico vale.
   session.readingAltPlanActive = session.activePlan?.kind === 'theme' || session.activePlan?.kind === 'group'
@@ -4842,7 +4886,8 @@ export default function App() {
     if (partsLeft?.length) session.todayReadingMinutes = keysMinutes(partsLeft.flatMap(p => p.keys).filter(k => !planCompletedSet.has(k)))
     // O título do trecho de hoje, só com o que falta ler.
     session.todayReadingTitle = session.todaySession && !session.todaySession.needsThemePick && session.todaySession.type !== 'reflection'
-      ? unreadPassageTitle(session.todaySession, planCompletedSet, session.lang) : ''
+      ? unreadPassageTitle(session.todaySession, planCompletedSet, session.lang)
+      : session.todaySession?.type === 'reflection' && !entry?.reading ? bookReflectionLabel(session.todaySession.book, session.lang) : ''
     if (session.todayParts && session.todayReadingTitle) {
       session.todayReadingTitle = (partsLeft?.length ? partsLeft : session.todayParts).map(p => unreadPassageTitle(p.passage, planCompletedSet, session.lang)).join(' · ')
     }
@@ -4853,7 +4898,7 @@ export default function App() {
     // a etapa fica de fora (antes lia e marcava o trecho de amanhã).
     session.readingDoneToday = !!entry?.reading
     // O que foi lido hoje no plano ("Êxodo 37–39"), para o passo já feito.
-    session.readingDonePassage = dayReading(entry, session.lang)?.label ?? ''
+    session.readingDonePassage = doneReadingLabel(entry, session.lang)
     session.readingDayToday = stepDays?.reading?.[(new Date().getDay() + 6) % 7] !== false
     // Plano por tema com vários textos hoje: o mãos-livres lê todos, na
     // ordem, só os capítulos que faltam (antes lia um só e o dia ficava
@@ -5016,7 +5061,7 @@ export default function App() {
     if (monthRecap.weeksMet > 0) tiles.push({ num: String(monthRecap.weeksMet), unit: `/${monthRecap.weeksTotal}`, label: L('weeks'), accent: true })
     if (monthRecap.highlights > 0) tiles.push({ num: String(monthRecap.highlights), label: L('highlights') })
     // Mesma ordem da tela (MonthRecapScreen): faltava na imagem compartilhada.
-    if (monthRecap.applicationsFulfilled > 0) tiles.push({ num: String(monthRecap.applicationsFulfilled), label: L('applications') })
+    if (monthRecap.applicationsWritten > 0) tiles.push({ num: String(monthRecap.applicationsWritten), label: L(monthRecap.applicationsWritten === 1 ? 'applicationsOne' : 'applications') })
     const tv = monthRecap.topVerse
     const verse = tv && verseText ? { label: L('topVerse'), text: verseText, ref: `${lang === 'en' ? (tv.bookEn || tv.book) : tv.book} ${tv.chapter}:${tv.verse}` } : null
     const month = monthLabel(monthRecap.month, lang)
@@ -5071,6 +5116,7 @@ export default function App() {
     // era mais simples que este quadro, não o contrário, então não houve
     // conflito entre as duas decisões, só uma sequência.
     home: <HomeScreen
+      challengeInvite={homeChallengeInvite}
       onOpenGroupReading={groupReadingOn ? () => { setGroupsEntryTarget({ type: 'group', groupId: groupReadingOn.groupId }); goToTab('groups') } : undefined}
       session={session} authUser={authUser} completedSet={completedSet} stepMinutes={stepMinutes} onReadToday={continueToday} todayKey={todayKey}
       weeklySummaries={weeklySummaries} onNavigate={navigateTo}
@@ -5325,7 +5371,7 @@ export default function App() {
     verseNote: <NotaDeVersiculoScreen lang={session.lang} groups={myGroups} highlightId={verseNoteTarget.highlightId ?? null} onClose={goBack} />,
     groups:  !meetsMinAge ? <MinAgeRestricted lang={session.lang} />
       : !hasPremium ? <PremiumRequired feature="groups" lang={session.lang} onNavigate={navigateTo} />
-      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} onOpenGroupAdmin={openGroupAdmin} onOpenAdjustPlan={() => navigateTo('adjustPlan')} onGroupGoalChanged={() => setGroupGoalVersion(n => n + 1)} onChooseGroupReading={chooseGroupReading} groupGoalProgress={groupGoalProgress} onMarkGroupReading={markGroupDayRead} onUnmarkGroupReading={unmarkGroupDayRead} readingDays={stepDays?.reading ?? weeklyDays} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
+      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} onOpenGroupAdmin={openGroupAdmin} onOpenGroupStudy={openGroupStudy} onReadPlan={continueToday} onOpenAdjustPlan={() => navigateTo('adjustPlan')} onGroupGoalChanged={() => setGroupGoalVersion(n => n + 1)} onChooseGroupReading={chooseGroupReading} groupGoalProgress={groupGoalProgress} onMarkGroupReading={markGroupDayRead} onUnmarkGroupReading={unmarkGroupDayRead} readingDays={stepDays?.reading ?? weeklyDays} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
     // Caixa de mensagens (33b) — página própria, aberta pelo sino de 33a;
     // "Ver" num grupo/pedido de amizade volta pra Comunidade (groups) já
     // no lugar certo, via groupsEntryTarget acima.
@@ -5391,6 +5437,7 @@ export default function App() {
           completedSet={completedSet}
           steps={routineCompleteInfo.steps}
           readingSession={dayReading(dailyRoutine[routineCompleteInfo.day], session.lang)}
+          readingDone={doneReadingLabel(dailyRoutine[routineCompleteInfo.day], session.lang)}
           onBack={() => { setRoutineCompleteInfo(null); goToTab('home') }}
         />
       : null,

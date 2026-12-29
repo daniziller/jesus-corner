@@ -288,7 +288,7 @@ export default async function handler(req, res) {
       const { days: daysMet, met: daysMetCount } = daysMetForWeek(dailyRoutine, monday, now)
       const weeksMetStreak = recentWeeksMet(dailyRoutine, goalHistory, currentGoal, now)
 
-      const applicationLine = application ? `"${application.text}"${application.fulfilled ? ' (cumprida)' : ' (não marcada como cumprida)'}` : null
+      const applicationLine = application ? `"${application.text}"` : null
 
       // O texto escrito do resumo é gerado por IA: só pra quem assina e
       // ainda tem saldo no limite mensal (api/_lib/aiBudget.js). Os outros
@@ -320,6 +320,8 @@ export default async function handler(req, res) {
         weeksMetStreak,
         chapters: myChapters,
         notesCount: notesTotal,
+        // Só para o app antigo do iPhone, que ainda mostra "{feitas}/{total}"
+        // (o "Cumpri" saiu em 2026-12-29).
         applicationsFulfilled: applicationsFulfilledCount,
         applicationsTotal: applicationsTotalCount,
         applicationText: application?.text ?? null,

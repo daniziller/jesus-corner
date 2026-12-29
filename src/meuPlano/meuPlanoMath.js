@@ -151,6 +151,8 @@ export function doneLine(step, passage, lang = 'pt') {
 export function stepDescription(key, status, ctx, lang = 'pt') {
   const now = status === 'now'
   if (key === 'prayer') return tx(lang, ctx.prayerMethod === 'free' ? 'free' : 'actsLong')
+  // `readingIsReflection`: hoje o plano está na reflexão do fim de um livro.
+  if (key === 'reading' && ctx.readingIsReflection) return ctx.readingPassage
   if (key === 'reading') return ctx.readingPassage ? tx(lang, 'readingWhere', { passage: ctx.readingPassage }) : ''
   if (key === 'study') {
     const s = ctx.study

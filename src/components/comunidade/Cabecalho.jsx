@@ -24,6 +24,6 @@ export default function Cabecalho({ lang, title, sub, onBack, children }) {
 const s = {
   header: { flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 0' },
   back: { width: 44, height: 44, flexShrink: 0, border: 'none', padding: 0, borderRadius: 14, background: 'var(--bento-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
-  title: { fontFamily: FONT, fontSize: 19, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-.5px', color: 'var(--bento-ink)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  title: { fontFamily: FONT, fontSize: 19, fontWeight: 800, lineHeight: 1.25, letterSpacing: '-.5px', color: 'var(--bento-ink)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   sub: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, color: 'var(--bento-t2)', margin: '3px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
 }

@@ -2,7 +2,8 @@
 // conta (migration 0122) e a parte de hoje, em capítulos, no Hoje.
 import { readFileSync } from 'node:fs'
 import { cleanGroupReadingPrefs, prefsFromDevice, mergeGroupReadingPrefs, samePrefs } from '../src/groups/groupReadingPrefsMath.js'
-import { groupDailyPlan, groupTogetherLine } from '../src/groups/groupGoalMath.js'
+import { groupDailyPlan } from '../src/groups/groupGoalMath.js'
+import { challengeOnToday } from '../src/groups/groupChallengeMath.js'
 import { STRINGS } from '../src/i18n/translations.js'
 
 let failed = 0
@@ -54,11 +55,12 @@ const goal = { scope: 'books', books: ['Rute', 'Jonas'], startKey: '2027-03-01',
 const counts = { Rute: 4, Jonas: 4 }
 const dia = n => new Date(2027, 2, n, 15)
 const plano = (lidos, n, extra = {}) => groupDailyPlan({ goal, completedSet: new Set(lidos), chapterCounts: counts, today: dia(n), doneAtDayStart: 0, ...extra })
-check('Hoje: diz que todos terminam na mesma data', groupTogetherLine(plano([], 1), 'pt'), 'Você lê com o grupo. Todos terminam em 4 de março de 2027.')
-check('Hoje: em inglês', groupTogetherLine(plano([], 1), 'en'), "You're reading with the group. Everyone finishes on March 4, 2027.")
-check('Hoje: antes de começar e depois do fim, nada', [groupTogetherLine(plano([], -3), 'pt'), groupTogetherLine(plano([], 20), 'pt'), groupTogetherLine(null, 'pt')], ['', '', ''])
+const marca = (plan, lang = 'pt') => challengeOnToday({ plan, groupName: 'Igreja', lang })
+check('Hoje: diz que todos terminam na mesma data', marca(plano([], 1)), { title: 'Desafio de leitura · Igreja', line: 'Todos terminam juntos em 4 de março de 2027.', behind: false })
+check('Hoje: em inglês', marca(plano([], 1), 'en').line, 'Everyone finishes together on March 4, 2027.')
+check('Hoje: antes de começar e depois do fim, nada', [marca(plano([], -3)), marca(plano([], 20)), marca(null)], [null, null, null])
 const home = ler('src/screens/HomeScreen.jsx')
-check('Hoje leva ao grupo, e com atraso fica só o aviso do atraso', home.includes('data-aviso-grupo="junto"') && home.includes("groupBehind ? '' : groupTogetherLine(session.groupToday, lang)") && home.includes('onOpenGroupReading'), true)
+check('Hoje: a marca do desafio fica no cartão do plano e leva ao grupo', home.includes('challengeOnToday({ plan: session.groupToday') && home.includes('onOpenGroupReading') && ler('src/components/hoje/CartaoPlano.jsx').includes('data-desafio-no-plano'), true)
 check('App: a parte de hoje do grupo é a do plano', app.includes('session.groupToday = groupPlan?.daily ?? null'), true)
 for (const lang of ['pt', 'en']) check(`textos novos em ${lang}`, ['dailyMarkedOne', 'dailyMarkedMany', 'dailyUndo', 'homeTogether', 'homeTodayAction'].every(k => typeof STRINGS[lang].groupGoal[k] === 'string'), true)
 

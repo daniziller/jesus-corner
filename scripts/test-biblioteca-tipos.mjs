@@ -8,7 +8,7 @@ import {
   sermonTypeLabel, sermonsSummary, sermonTypeFilters, effectiveSermonType, sermonOrders, sermonOrderLabel, sermonList, sermonGroups, sermonCard, emptySermons,
   marksSummary, marksTabs, marksByBook, bookMarksShown, marksList, markRow, withNote, shareText,
   notesSummary, notesTabs, notesByBook, noteRow, reflectionsSummary, phrasesByDate, reflectionCard,
-  applicationsSummary, applicationFilters, applicationList, applicationCard, questionsSummary, questionCard,
+  applicationsSummary, applicationList, applicationCard, questionsSummary, questionCard,
   reflectionBlocks, readingPage, emptyNotes, emptyMarks, emptyApplications, emptyReflections, emptyQuestions,
 } from '../src/biblioteca/tiposMath.js'
 
@@ -149,13 +149,11 @@ const lidos = { [dia(0)]: [{ book: 'Gênesis', chapter: 41 }] }
 check('cartão de reflexão: título, quando, primeira resposta e a frase do dia', reflectionCard(reflexoes.find(r => r.date === dia(0)), { now: agora, readByDay: lidos, phrases: porData }), { key: `reflexao:reflection:${dia(0)}`, title: 'Gênesis 41', when: 'hoje', excerpt: 'Deus não desperdiça a espera.', phrase: '"Hoje eu espero sem cobrar resposta."' })
 check('cartão de reflexão sem frase no dia', reflectionCard(reflexoes.find(r => r.date === dia(45)), { now: agora, phrases: porData }).phrase, null)
 check('cartão de reflexão de fim de livro: sem frase, texto corrido', [reflectionCard(reflexoes.find(r => r.kind === 'livro'), { now: agora, phrases: porData }).title, reflectionCard(reflexoes.find(r => r.kind === 'livro'), { now: agora, phrases: porData }).phrase], ['Rute · Reflexão de fechamento', null])
-check('Aplicações: resumo', [applicationsSummary(frases), applicationsSummary(frases.slice(0, 1)), applicationsSummary([])], ['3 frases · 1 cumprida', '1 frase · 1 cumprida', '0 frases · 0 cumpridas'])
+check('Aplicações: resumo', [applicationsSummary(frases), applicationsSummary(frases.slice(0, 1)), applicationsSummary([])], ['3 frases', '1 frase', '0 frases'])
 check('Aplicações: a contagem é a mesma do quadrado da raiz', applicationsSummary(frases).startsWith(`${libraryCounts(frases).aplicacao} `), true)
-check('Aplicações: filtros com contagem', applicationFilters(frases).map(f => `${f.label} ${f.count}`), ['Todas 3', 'Cumpridas 1', 'Em aberto 2'])
-check('Aplicações: as contagens dos filtros somam o total', applicationList(frases, 'done').length + applicationList(frases, 'open').length, applicationList(frases).length)
 check('Aplicações: mais recentes primeiro', applicationList(frases).map(f => f.date), [dia(0), dia(70), dia(400)])
-check('cartão de frase: aspas e a linha de baixo', applicationCard(frases.find(f => f.date === dia(0)), { now: agora }), { key: `aplicacao:application:${dia(0)}`, quote: '"Hoje eu espero sem cobrar resposta."', meta: 'Frase do dia · 10 nov · cumprida' })
-check('cartão de frase em aberto, de outro ano', applicationCard(frases.find(f => f.date === dia(400)), { now: agora }).meta, 'Frase do dia · 6 out 2025 · em aberto')
+check('cartão de frase: aspas e a linha de baixo', applicationCard(frases.find(f => f.date === dia(0)), { now: agora }), { key: `aplicacao:application:${dia(0)}`, quote: '"Hoje eu espero sem cobrar resposta."', meta: 'Frase do dia · 10 nov' })
+check('cartão de frase de outro ano', applicationCard(frases.find(f => f.date === dia(400)), { now: agora }).meta, 'Frase do dia · 6 out 2025')
 
 // ── Perguntas ─────────────────────────────────────────────────────────
 const perguntas = libraryItems({ questions: [
@@ -178,7 +176,7 @@ check('blocos: texto vazio', reflectionBlocks('   '), [])
 const hoje = readingPage(reflexoes.find(r => r.date === dia(0)), { items: doDia, readByDay: lidos, now: agora })
 check('leitura de uma reflexão: título, o dia, os blocos e a frase daquele dia', [hoje.kind, hoje.title, hoje.sub, hoje.blocks.length, hoje.phrase?.quote], ['reflexao', 'Gênesis 41', 'terça, 10 de novembro', 2, '"Hoje eu espero sem cobrar resposta."'])
 const pelaFrase = readingPage(frases.find(f => f.date === dia(0)), { items: doDia, readByDay: lidos, now: agora })
-check('leitura a partir da frase do dia: a reflexão daquele dia', [pelaFrase.title, pelaFrase.blocks.length, pelaFrase.phrase?.meta], ['Gênesis 41', 2, 'Frase do dia · 10 nov · cumprida'])
+check('leitura a partir da frase do dia: a reflexão daquele dia', [pelaFrase.title, pelaFrase.blocks.length, pelaFrase.phrase?.meta], ['Gênesis 41', 2, 'Frase do dia · 10 nov'])
 const soFrase = readingPage(frases.find(f => f.date === dia(70)), { items: doDia, now: agora })
 check('frase de um dia sem reflexão: só a frase, com a data no título', [soFrase.title, soFrase.blocks, soFrase.phrase?.quote], ['Reflexão de 1 de setembro', [], '"Confiar antes de entender."'])
 check('leitura de reflexão de fim de livro: sem frase', readingPage(reflexoes.find(r => r.kind === 'livro'), { items: doDia, now: agora }).phrase, null)
@@ -200,9 +198,9 @@ check('en: data de cartão na semana e fora', [dateLabel(ha(2), agora, 'en'), da
 check('en: Marcações', [marksSummary(marcas, 'en').split(' · ')[1].endsWith('books'), marksTabs(marcas, 'en').map(t => t.label.split(' · ')[0])], [true, ['By book', 'By date', 'With a note']])
 check('en: "Ver os N" de um livro', marksByBook(marcas, 'en').find(g => g.more)?.more.startsWith('See all'), true)
 check('en: Notas', [notesTabs('en').map(t => t.label), emptyNotes('en')], [['By book', 'By date'], 'No notes yet.'])
-check('en: Aplicações', [applicationFilters(frases, 'en').map(f => f.label), applicationCard(frases[0], { now: agora, lang: 'en' }).meta.startsWith('Phrase of the day · ')], [['All', 'Done', 'Open'], true])
+check('en: Aplicações', [applicationCard(frases[0], { now: agora, lang: 'en' }).meta.startsWith('Phrase of the day · ')], [true])
 check('en: Perguntas', [questionsSummary(perguntas, 'en'), questionsSummary(perguntas.slice(0, 1), 'en')], ['2 saved questions', '1 saved question'])
-check('en: vazios', [emptySermons('en'), emptyMarks('nota', 'en'), emptyApplications('open', 'en'), emptyReflections('en'), emptyQuestions('en')], ['No sermon notes yet.', 'No highlights with a note yet.', 'No open phrases.', 'No reflections yet.', 'No saved questions yet.'])
+check('en: vazios', [emptySermons('en'), emptyMarks('nota', 'en'), emptyApplications('en'), emptyReflections('en'), emptyQuestions('en')], ['No sermon notes yet.', 'No highlights with a note yet.', 'No phrases of the day yet.', 'No reflections yet.', 'No saved questions yet.'])
 check('en: página de uma pergunta', readingPage(perguntas[0], { now: agora, lang: 'en' }).title, 'Question')
 
 console.log(failures === 0 ? '\nTudo certo.' : `\n${failures} falha(s).`)

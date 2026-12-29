@@ -1,13 +1,14 @@
 // Testa a parte pura do Hoje (handoff-hoje-50): src/hoje/hojeMath.js e as
 // extensões que o Hoje pediu às funções da gamificação (recentSeals,
 // footerBook). Roda com: node scripts/test-hoje.mjs (ou `npm test`).
+import { readFileSync } from 'node:fs'
 import { GAMIFICATION_BOOKS } from '../src/data/gamificationBlocks.js'
 import { computeBibleProgress, footerBook } from '../src/gamification/bibleProgressMath.js'
 import { recentSeals } from '../src/gamification/sealDetails.js'
 import { computeMeuPlano, stepShortDetail, tomorrowCard } from '../src/meuPlano/meuPlanoMath.js'
 import {
   chaptersLine, bibleBookLine, bibleFinishedIso, bibleCardAria, weeksAria, daysAria, sealsAria, dayDotKind,
-  buildPlanCard, planButton, planCardKind, nextAchievement, paraHojeRows, verseShortRef, requestsSummary, requestsLine,
+  buildPlanCard, planButton, planCardKind, nextAchievement, paraHojeRows, homePhrase, verseShortRef, requestsSummary, requestsLine,
 } from '../src/hoje/hojeMath.js'
 import { messagesBadgeText, communityTabLabel, totalUnreadMessages } from '../src/groups/messagesBadge.js'
 import { FAMILIES } from '../src/data/achievements.js'
@@ -175,23 +176,28 @@ const novaConta = nextAchievement(pickClosest(estados({})))
 check('conta nova: a primeira família, no menor limiar, barra vazia', [novaConta.familyId, novaConta.degrau, novaConta.remaining, novaConta.progress], ['constancia', 1, 'falta 1 semana', 0])
 check('tudo conquistado (38 de 38): sem cartão', nextAchievement(pickClosest(estados({ constancia: 104, leitura: 1189, tempo: 250, oracao: 1000, livros: 66 }))), null)
 
+// ── A frase da pessoa, no alto (pedido dela, 2026-12-29) ─────────────────
+const frase = extra => homePhrase({ text: 'Hoje eu espero sem cobrar resposta.', date: '2026-12-28', todayKey: '2026-12-29', ...extra })
+check('frase: entre aspas, com quando foi escrita e letra grande', frase(), { label: 'Sua frase', quote: '"Hoje eu espero sem cobrar resposta."', meta: 'de ontem', size: 21 })
+check('frase: de hoje, de outro dia, sem dia conhecido', [frase({ date: '2026-12-29' }).meta, frase({ date: '2026-12-20' }).meta, frase({ date: null }).meta], ['de hoje', '20 de dezembro', 'Ver todas'])
+check('frase: em inglês', [frase({ lang: 'en' }).label, frase({ lang: 'en', date: '2026-12-20' }).meta], ['Your phrase', 'December 20'])
+check('frase que já vem com aspas não ganha outras', frase({ text: '“Ligo para o meu irmão.”' }).quote, '“Ligo para o meu irmão.”')
+check('frase comprida: letra menor', [frase({ text: 'a'.repeat(120) }).size, frase({ text: 'a'.repeat(300) }).size], [18, 16])
+check('sem frase, ou desligada no Perfil: sem cartão', [frase({ text: '  ' }), frase({ visible: false }), homePhrase()], [null, null, null])
+const homeSrc = readFileSync(new URL('../src/screens/HomeScreen.jsx', import.meta.url), 'utf8')
+check('a frase é o primeiro cartão, no celular e no computador', [homeSrc.split(/\{faixaTeste\}\s+\{blocoFrase\}/).length - 1], [2])
+check('não há mais "Cumpri" no app', [/Cumpri'|markPinnedApplicationFulfilled|stateOpen/.test(homeSrc + readFileSync(new URL('../src/i18n/translations.js', import.meta.url), 'utf8'))], [false])
+
 // ── Para hoje (HANDOFF §6) ──────────────────────────────────────────────
 const versiculo = { text: 'O Senhor estava com José e lhe mostrou sua fiel bondade.', ref: 'Gênesis 39:21', version: 'NVT', bookPt: 'Gênesis', chapter: 39, verseNum: 21 }
-const aplicacao = { text: 'Hoje eu espero sem cobrar resposta.', fulfilled: false, writtenToday: false, visible: true }
 const keys = input => paraHojeRows(input).map(r => r.key)
-const h1rows = paraHojeRows({ challenge: null, summary: null, verse: versiculo, application: aplicacao })
-check('H1: versículo, aplicação e pregação, nesta ordem', h1rows.map(r => r.key), ['verse', 'application', 'sermon'])
-check('grátis: sem a pregação (é do Premium)', paraHojeRows({ challenge: null, summary: null, verse: versiculo, application: aplicacao, free: true }).map(r => r.key), ['verse', 'application'])
+const h1rows = paraHojeRows({ challenge: null, summary: null, verse: versiculo })
+check('H1: versículo e pregação — a frase tem o próprio cartão', h1rows.map(r => r.key), ['verse', 'sermon'])
+check('grátis: sem a pregação (é do Premium)', paraHojeRows({ challenge: null, summary: null, verse: versiculo, free: true }).map(r => r.key), ['verse'])
 check('grátis sem nada para hoje: nenhuma linha', paraHojeRows({ free: true }), [])
 check('versículo: entre aspas + referência abreviada', h1rows[0].subtitle, '"O Senhor estava com José e lhe mostrou sua fiel bondade." Gn 39:21')
-check('aplicação: entre aspas, botão "Cumpri"', [h1rows[1].title, h1rows[1].subtitle, h1rows[1].right], ['Sua aplicação de ontem', '"Hoje eu espero sem cobrar resposta."', { kind: 'button', label: 'Cumpri' }])
-check('pregação: texto fixo e chevron', [h1rows[2].title, h1rows[2].subtitle, h1rows[2].right.kind], ['Anotar uma pregação', 'Abre a Bíblia com a folha de anotação', 'chevron'])
-check('aplicação cumprida: o botão vira o texto "Cumprida"', paraHojeRows({ verse: versiculo, application: { ...aplicacao, fulfilled: true } })[1].right, { kind: 'done', label: 'Cumprida' })
-check('aplicação que já vem com aspas não ganha outras', paraHojeRows({ application: { ...aplicacao, text: '“Ligo para o meu irmão.”' } })[0].subtitle, '“Ligo para o meu irmão.”')
-check('sem aplicação: a linha não aparece', keys({ verse: versiculo, application: null }), ['verse', 'sermon'])
-check('aplicação escrita (ou trocada) hoje aparece hoje mesmo, como "Sua aplicação de hoje"', (r => [r.map(x => x.key), r[1].title, r[1].right])(paraHojeRows({ verse: versiculo, application: { ...aplicacao, writtenToday: true } })), [['verse', 'application', 'sermon'], 'Sua aplicação de hoje', { kind: 'button', label: 'Cumpri' }])
-check('cartão da aplicação desligado no Perfil: a linha não aparece', keys({ verse: versiculo, application: { ...aplicacao, visible: false } }), ['verse', 'sermon'])
-check('resumo não lido: primeira linha, "{dia} a {dia} de {mês} está pronto"', (() => { const r = paraHojeRows({ summary: { seen: false, period: '25 a 31 de agosto' }, verse: versiculo, application: aplicacao }); return [r.map(x => x.key), r[0].title, r[0].subtitle] })(), [['summary', 'verse', 'application', 'sermon'], 'Resumo da sua semana', '25 a 31 de agosto está pronto'])
+check('pregação: texto fixo e chevron', [h1rows[1].title, h1rows[1].subtitle, h1rows[1].right.kind], ['Anotar uma pregação', 'Abre a Bíblia com a folha de anotação', 'chevron'])
+check('resumo não lido: primeira linha, "{dia} a {dia} de {mês} está pronto"', (() => { const r = paraHojeRows({ summary: { seen: false, period: '25 a 31 de agosto' }, verse: versiculo }); return [r.map(x => x.key), r[0].title, r[0].subtitle] })(), [['summary', 'verse', 'sermon'], 'Resumo da sua semana', '25 a 31 de agosto está pronto'])
 check('resumo já lido some', keys({ summary: { seen: true, period: '25 a 31 de agosto' }, verse: versiculo }), ['verse', 'sermon'])
 check('só pregação e versículo: duas linhas, nada pra preencher', keys({ verse: versiculo }), ['verse', 'sermon'])
 check('sem versículo disponível: a linha não aparece', keys({ verse: { text: '' } }), ['sermon'])

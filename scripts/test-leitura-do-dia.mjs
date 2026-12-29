@@ -4,8 +4,10 @@
 import { readFileSync } from 'node:fs'
 import {
   planReadOf, withPlanRead, withPlanReadEntry, passagesOf, readLabel, dayReading, planBaseSet,
-  chapterSession, passageUpTo, passageKey, firstUnreadChapter, chapterPlace, stopOptions, closesToday, keysReadNow, keysMinutes, passageReadNow,
-} from '../src/plan/dayReadingMath.js'
+  chapterSession, passageUpTo, passageKey, firstUnreadChapter, chapterPlace, stopOptions, closesToday, keysReadNow, keysMinutes, passageReadNow, withBookReflection, doneReadingLabel, bookReflectionDayComplete } from '../src/plan/dayReadingMath.js'
+import { todayReadingMinutes, BOOK_REFLECTION_MINUTES } from '../src/plan/readingTimes.js'
+import { stepDescription } from '../src/meuPlano/meuPlanoMath.js'
+import { planTitle, planSteps } from '../src/hoje/hojeMath.js'
 import { buildBookSessions } from '../src/data/dynamicSessions.js'
 import { deriveProgress } from '../src/utils/progress.js'
 import { todayPassage, unreadPassageTitle } from '../src/plan/readingTimes.js'
@@ -91,9 +93,25 @@ check('minutos de uma lista de capítulos', [keysMinutes(['Êxodo:37']) < keysMi
 check('voltou ao 37 depois de ler até o 39: não perde o que leu', stopOptions(p, 37, new Set(caps('Êxodo', 37, 39))), { through: 39, before: null })
 check('encerrar fecha o dia só com (parte d)a leitura de hoje', [closesToday(passageUpTo(p, 37), p), closesToday({ book: 'Salmos', chStart: 1, chEnd: 1 }, p), closesToday({ book: 'Rute', chStart: 1, chEnd: 1 }, null, ['Rute:1-2']), closesToday(p, { type: 'reflection', book: 'Êxodo' })], [true, false, true, false])
 
+// ── O dia da reflexão de um livro (relato dela, 2026-12-29: sem ler nada, o
+// app dizia "Levítico 1–6" lido) ──
+const diaReflexao = withBookReflection({ reading: true, readingMinutes: 30 }, 'Êxodo')
+check('o dia guarda o livro e diz a reflexão, nos dois idiomas', [diaReflexao, doneReadingLabel(diaReflexao), doneReadingLabel(diaReflexao, 'en')], [{ reading: true, readingMinutes: 30, bookReflection: 'Êxodo' }, 'Reflexão do livro de Êxodo', 'Book reflection: Exodus'])
+check('sem registro do que foi feito, não inventa trecho', [doneReadingLabel({ reading: true }), doneReadingLabel(null)], ['', ''])
+check('leu também: valem os capítulos', doneReadingLabel({ ...diaReflexao, planRead: ['Levítico:1', 'Levítico:2'] }), 'Levítico 1–2')
+check('desmarcar apaga só a deste livro', [withBookReflection(diaReflexao, 'Êxodo', false), withBookReflection(diaReflexao, 'Rute', false).bookReflection], [{ reading: true, readingMinutes: 30 }, 'Êxodo'])
+const feito = (ctx, done = true) => { const st = { steps: [{ key: 'reading', status: done ? 'done' : 'now', minutes: 10 }] }; return [planTitle(done ? 'done' : 'before', st, ctx), planSteps(st, ctx)[0].detail] }
+check('o cartão nunca mostra o próximo trecho como lido', feito({ readingPassage: 'Levítico 1–6', readingDonePassage: '' }), ['Leitura', ''])
+check('o cartão diz a reflexão do livro, antes e depois', [feito({ readingPassage: 'Reflexão do livro de Êxodo', readingDonePassage: '' }, false), feito({ readingPassage: 'Levítico 1–6', readingDonePassage: doneReadingLabel(diaReflexao) })], [['Reflexão do livro de Êxodo', 'Reflexão do livro de Êxodo'], ['Reflexão do livro de Êxodo', 'Reflexão do livro de Êxodo']])
+check('Meu Plano: nesse dia não diz "onde você parou"', stepDescription('reading', 'now', { readingPassage: 'Reflexão do livro de Êxodo', readingIsReflection: true }), 'Reflexão do livro de Êxodo')
+const refl = { type: 'reflection', book: 'Êxodo' }
+check('os minutos são os da reflexão, não os 30 do plano', [todayReadingMinutes({ todaySession: refl, fallback: 30 }), BOOK_REFLECTION_MINUTES], [10, 10])
+check('nesse dia, só a reflexão ou a leitura do plano fecham a leitura', [bookReflectionDayComplete(refl, new Set(['João:3'])), bookReflectionDayComplete(refl, new Set(['Êxodo:reflection'])), bookReflectionDayComplete(refl, new Set(['Levítico:1']), true)], [false, true, true])
+
 // ── Ligado no app ──
 const app = ler('src/App.jsx')
 const leitor = ler('src/screens/ReadingBlockView.jsx')
+check('concluir a reflexão do livro grava o dia; Meu Plano não cai no próximo trecho', [app.includes('setBookReflectionDay(session.book, done)'), app.includes('session.readingDonePassage = doneReadingLabel(entry'), ler('src/screens/MeuPlanoScreen.jsx').includes("return session.readingDonePassage ?? ''")], [true, true, true])
 check('o fim do dia sai do registro do dia, não do último texto aberto', /readingSession=\{dayReading\(dailyRoutine\[/.test(app), true)
 check('Hoje e Meu plano também', ['HomeScreen', 'MeuPlanoScreen', 'MeuPlanoGratisScreen'].map(f => /session\.readingDonePassage/.test(ler(`src/screens/${f}.jsx`))), [true, true, true])
 check('quem mostra a data de término conta a leitura de hoje', ['HomeScreen', 'MeuPlanoScreen', 'SeuPlanoScreen', 'MeuPlanoGratisScreen', 'AjustarPlanoScreen', 'ReadingOrganizeScreen', 'MetricsScreen', 'TempoLeituraScreen'].filter(f => !/(computeProjection|planFinish)\([^\n]*readingDoneToday: session\.readingDoneToday/.test(ler(`src/screens/${f}.jsx`))), [])

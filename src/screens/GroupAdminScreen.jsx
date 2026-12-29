@@ -344,7 +344,7 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
           <p style={styles.nothingWaiting}>{L('nothingWaiting')}</p>
         )}
 
-        <div style={styles.statGrid}>
+        <div style={{ ...styles.statGrid, ...(challenge || anyChallenge ? null : { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }) }}>
           <div style={styles.statCard}>
             <p style={styles.statLabel}>{L(pulse?.kind === 'onTrack' ? 'onTrackLabel' : 'readingTodayLabel')}</p>
             <p style={styles.statValue}>{pulse ? L('readingTodayValue', { n: pulse.n, total: pulse.total }) : '—'}</p>
@@ -367,11 +367,15 @@ export default function GroupAdminScreen({ session, authUser, myGroup, moderated
               </>
             )}
           </div>
-          <div style={styles.statCard}>
-            <p style={styles.statLabel}>{L('challengeLabel')}</p>
-            <p style={styles.statValue}>{challenge?.title || anyChallenge?.title || '—'}</p>
-            <p style={styles.statSub}>{challenge || anyChallenge ? L('challengeActiveSub') : L('challengeNone')}</p>
-          </div>
+          {/* Só enquanto durar um desafio dos tipos antigos: ao lado do
+              desafio de leitura, "nenhum ativo" dizia o contrário. */}
+          {(challenge || anyChallenge) && (
+            <div style={styles.statCard}>
+              <p style={styles.statLabel}>{L('challengeLabel')}</p>
+              <p style={styles.statValue}>{challenge?.title || anyChallenge?.title || '—'}</p>
+              <p style={styles.statSub}>{L('challengeActiveSub')}</p>
+            </div>
+          )}
         </div>
 
         {/* Definir, mudar ou tirar a meta de leitura, aqui mesmo no painel

@@ -63,7 +63,7 @@ check('"Marcar como lido" conta a parte de hoje no grupo', porDia.includes("'mar
 check('a exportação dos dados inclui o progresso na leitura do grupo', ler('api/export-my-data.js').includes("'group_reading_goal_progress'"), true)
 
 // ── O desafio é a leitura que a moderação define ────────────────────────
-check('o cartão se apresenta como o desafio do grupo', [STRINGS.pt.groupGoal.title, STRINGS.en.groupGoal.title], ['Desafio de leitura do grupo', "Group's reading challenge"])
+check('o cartão se apresenta como o desafio do grupo', [STRINGS.pt.groupGoal.title, STRINGS.en.groupGoal.title], ['Desafio de leitura', 'Reading challenge'])
 const telaDesafio = ler('src/components/comunidade/GrupoDesafio.jsx')
 check('não dá mais para propor outro desafio no grupo', [/propor-desafio|FolhaProporDesafio|FolhaTipoDeDesafio|onCreateWithAI|api\.create/.test(telaDesafio), /createChallengeBtn/.test(ler('src/screens/GroupAdminScreen.jsx')), /onCreateAiChallenge/.test(app + ler('src/screens/GroupsScreen.jsx'))], [false, false, false])
 check('um desafio antigo em andamento ainda aparece e pode ser concluído', /active\.map\(/.test(telaDesafio) && /api\.complete\(completing\.id\)/.test(telaDesafio), true)

@@ -53,7 +53,7 @@ const guarda = ler('src/groups/groupReadingAskStore.js')
 check('"manter separado" fica no aparelho, não na conta', guarda.includes('localStorage') && !guarda.includes('supabase'), true)
 
 // ── Textos nos dois idiomas ─────────────────────────────────────────────────
-const chaves = ['groupReadingLabel', 'groupReading_running', 'groupReading_upcoming', 'groupReading_ended', 'groupReadingNone', 'groupReadingSet', 'groupReadingAskTitle', 'groupReadingAskText', 'groupReadingYes', 'groupReadingKeep', 'groupReadingIsMine', 'groupReadingSeparate', 'groupReadingMakeMine', 'groupReadingFailed']
+const chaves = ['groupReadingLabel', 'groupReadingNone', 'groupReadingSet', 'challengeJoinText', 'groupReadingYes', 'groupReadingKeep', 'groupReadingIsMine', 'groupReadingSeparate', 'groupReadingMakeMine', 'groupReadingFailed']
 for (const lang of ['pt', 'en']) {
   check(`textos da tela do grupo (${lang})`, chaves.filter(k => !STRINGS[lang].community[k]), [])
   check(`textos da Leitura da Bíblia (${lang})`, ['groupReadingLabel', 'orderFromGroup'].filter(k => !STRINGS[lang].readingOrganize[k]), [])

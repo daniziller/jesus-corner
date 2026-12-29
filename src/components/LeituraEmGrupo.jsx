@@ -84,7 +84,7 @@ export default function LeituraEmGrupo({ lang, groupReading, schedule, completed
         <div style={s.detail}>
           <p style={s.groupName}>{current.groupName}</p>
           <p style={s.line}>{groupGoalScopeText(current, lang)} · {groupGoalDates(current, lang)}</p>
-          {schedule && <p style={{ ...s.status, ...(schedule.status === 'behind' || schedule.status === 'ended' ? s.statusLate : null) }} data-cronograma={schedule.status}>{groupScheduleLine(schedule, lang)}</p>}
+          {schedule && <p style={{ ...s.status, ...(schedule.status === 'ended' ? s.statusLate : null) }} data-cronograma={schedule.status}>{groupScheduleLine(schedule, lang)}</p>}
           <p style={s.privacy} data-moderador-ve>{G('moderatorSees')}</p>
           {waiting && <p style={s.line} data-espera={current.startKey}>{G('waitNote', { date: dateOf(current.startKey) })}</p>}
           {pace && (

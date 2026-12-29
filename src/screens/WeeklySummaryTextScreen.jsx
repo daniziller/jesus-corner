@@ -99,8 +99,8 @@ export default function WeeklySummaryTextScreen({ session, summaries, selectedIn
         {current.applicationsTotal > 0 && (
           <div style={s.sandCard}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={s.sandLabel}>{L('applicationsLabel')}</p>
-              <p style={s.sandNumber}>{L('metOfTotal', { met: current.applicationsFulfilled, total: current.applicationsTotal })}</p>
+              <p style={s.sandLabel}>{L(current.applicationsTotal === 1 ? 'applicationsLabelOne' : 'applicationsLabel')}</p>
+              <p style={s.sandNumber}>{current.applicationsTotal}</p>
             </div>
             {current.applicationText && (
               <p style={s.sandText}>{L('applicationStuckLine', { text: current.applicationText })}</p>

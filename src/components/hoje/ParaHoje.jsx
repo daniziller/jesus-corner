@@ -4,8 +4,7 @@
 // linhas aparecem e com que texto vem de paraHojeRows (hojeMath.js); aqui
 // só se desenha.
 //
-// Tocar na linha chama onOpen(key). Numa linha com botão ("Cumpri", "Já
-// li"), o botão é um alvo à parte (44px de área) e chama onAction(key) sem
+// Tocar na linha chama onOpen(key). Numa linha com botão ("Já li"), o botão é um alvo à parte (44px de área) e chama onAction(key) sem
 // navegar; depois de marcado vira texto.
 import AppIcon from '../../icons/AppIcon'
 import { t } from '../../i18n'

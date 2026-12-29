@@ -890,7 +890,7 @@ ${buildFieldsLangInstruction(lang, 'request')}`,
 // weeklySummaryMath.js) — semana em branco não gera texto nenhum.
 const WeeklySummarySchema = z.object({
   openingParagraph: z.string().describe('2-3 frases (no idioma pedido) abrindo pelo TEMA que mais se repetiu nas anotações da semana — cite o(s) livro(s)/capítulo(s) lidos e, se houver, uma frase entre aspas de uma nota real da pessoa. Nunca invente um versículo ou detalhe que não esteja no material fornecido.'),
-  closingParagraph: z.string().describe('1-2 frases (no idioma pedido) ligando o tema com a aplicação pessoal da semana (se houver uma frase de aplicação fornecida) — mencione se ela foi cumprida ou não, usando as palavras da própria pessoa. Se não houver frase de aplicação nenhuma, feche com uma frase breve e concreta sobre a constância da semana (dias cumpridos), sem virar conselho genérico.'),
+  closingParagraph: z.string().describe('1-2 frases (no idioma pedido) ligando o tema com a aplicação pessoal da semana (se houver uma frase de aplicação fornecida) — use as palavras da própria pessoa, sem dizer nem perguntar se ela a cumpriu. Se não houver frase de aplicação nenhuma, feche com uma frase breve e concreta sobre a constância da semana (dias cumpridos), sem virar conselho genérico.'),
   nextWeekQuestion: z.string().describe('Uma pergunta curta (1 frase, no idioma pedido) pra pensar/conversar na semana que vem, nascida do TEMA desta semana (não de um versículo novo) — pessoal, concreta, sem resposta "certa". Ex: se o tema foi espera, algo como "O que muda quando a resposta chegar?"'),
 })
 
@@ -904,7 +904,7 @@ export async function generateWeeklySummaryText({ lang, notesText, applicationLi
 Anotações que essa pessoa escreveu essa semana (leitura, reflexões, notas):
 ${notesText || '(nenhuma anotação escrita essa semana)'}
 
-Aplicação pessoal da semana (frase escrita pela própria pessoa, e se ela marcou como cumprida):
+Aplicação pessoal da semana (frase escrita pela própria pessoa):
 ${applicationLine || '(nenhuma frase de aplicação essa semana)'}
 
 Com base SÓ no que está acima, escreva o parágrafo de abertura (pelo tema), o parágrafo de fechamento (ligando com a aplicação) e a pergunta pra semana que vem.

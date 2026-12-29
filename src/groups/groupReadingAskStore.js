@@ -21,7 +21,9 @@ const DESK_KEY = 'jc:groupReadingDeskMarks'
 // A última meta vista do grupo com quem a pessoa lê: o plano dela sai da data
 // do grupo, e sem isto o Hoje abria com outra leitura até a meta chegar.
 const GOAL_KEY = 'jc:groupReadingGoalSeen'
-const ALL_KEYS = [KEY, DAYS_KEY, DAY_START_KEY, MARKED_KEY, DESK_KEY, PENDING_KEY, GOAL_KEY]
+// Convites de desafio dispensados no Hoje: { grupo: carimbo do desafio }.
+const INVITE_KEY = 'jc:groupChallengeInviteLater'
+const ALL_KEYS = [KEY, DAYS_KEY, DAY_START_KEY, MARKED_KEY, DESK_KEY, PENDING_KEY, GOAL_KEY, INVITE_KEY]
 
 // ── De qual conta ───────────────────────────────────────────────────────
 // Cada conta tem as próprias chaves no aparelho: num celular usado por duas
@@ -166,6 +168,14 @@ export function rememberGroupGoal(goal) {
   if (!goal?.groupId) return
   const { groupId, scope, books, startKey, endKey } = goal
   writeMap(GOAL_KEY, { [groupId]: { scope, books, startKey, endKey } })
+}
+
+// ── O convite do desafio no Hoje ────────────────────────────────────────
+// "Agora não" vale para ESTE desafio: outro (novo início ou novos livros)
+// convida de novo. A tela do grupo continua oferecendo.
+export const dismissedChallengeInvites = () => readMap(INVITE_KEY)
+export function dismissChallengeInvite(groupId, stamp) {
+  if (groupId && stamp) writeMap(INVITE_KEY, { ...readMap(INVITE_KEY), [groupId]: stamp })
 }
 
 // ── O que foi marcado hoje com "Marcar como lido" ───────────────────────

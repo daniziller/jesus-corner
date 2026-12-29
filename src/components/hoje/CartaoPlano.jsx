@@ -25,7 +25,9 @@ const FONT = 'var(--font-bento)'
 // Passos já mostrados como feitos nesta sessão do app ("dia:passo").
 let shownDone = null
 
-export default function CartaoPlano({ card, onOpenPlan, onAction, wide = false }) {
+// `challenge`: quem participa do desafio de leitura do grupo vê aqui que a
+// leitura de hoje é a dele ({ title, line, action, onOpen }).
+export default function CartaoPlano({ card, onOpenPlan, onAction, wide = false, challenge = null }) {
   const day = dateKey()
   const [settled, setSettled] = useState(false)
   const doneIds = (card.steps ?? []).filter(s => s.done).map(s => `${day}:${s.key}`)
@@ -61,6 +63,16 @@ export default function CartaoPlano({ card, onOpenPlan, onAction, wide = false }
           </span>
         )}
       </Head>
+
+      {challenge && (
+        <div style={s.challenge} data-desafio-no-plano={challenge.behind ? 'alcancar' : 'junto'}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={s.challengeTitle}><AppIcon name="Award" size={13} strokeWidth={2.4} color="var(--bento-accent)" style={{ flexShrink: 0, marginTop: 1 }} /><span>{challenge.title}</span></span>
+            <span style={s.challengeLine}>{challenge.line}</span>
+          </span>
+          {challenge.onOpen && <button type="button" style={s.challengeBtn} onClick={e => { e.stopPropagation(); challenge.onOpen() }}>{challenge.action}</button>}
+        </div>
+      )}
 
       {card.steps.length > 0 && (
         <ul style={s.list}>
@@ -125,6 +137,10 @@ const s = {
   line: { display: 'block', fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.4, color: 'rgba(255,255,255,.6)', marginTop: 6 },
   right: { flexShrink: 0, textAlign: 'right', display: 'block' },
   rightLine: { display: 'block', fontFamily: FONT, fontSize: 11.5, fontWeight: 600, lineHeight: 1.35, color: 'rgba(255,255,255,.6)' },
+  challenge: { display: 'flex', alignItems: 'center', gap: 10, borderRadius: 16, background: 'rgba(255,255,255,.08)', padding: '10px 10px 10px 14px', marginBottom: 13, cursor: 'default' },
+  challengeTitle: { display: 'flex', gap: 6, fontFamily: FONT, fontSize: 12.5, fontWeight: 800, lineHeight: 1.3, color: '#fff' },
+  challengeLine: { display: 'block', fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.4, color: 'rgba(255,255,255,.72)', marginTop: 3 },
+  challengeBtn: { flexShrink: 0, height: 44, padding: '0 13px', borderRadius: 13, border: 'none', background: 'rgba(255,255,255,.14)', fontFamily: FONT, fontSize: 12.5, fontWeight: 800, color: '#fff', cursor: 'pointer' },
   list: { listStyle: 'none', margin: '0 0 13px', padding: 0, borderTop: '1px solid rgba(255,255,255,.1)' },
   row: { display: 'flex', alignItems: 'center', gap: 11, padding: '10px 0' },
   circle: { width: 20, height: 20, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' },

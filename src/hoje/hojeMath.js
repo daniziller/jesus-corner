@@ -3,12 +3,13 @@
 // só dão forma (frase, rótulo, estado visual) ao que computeBibleProgress,
 // weeksMath, computeMeuPlano e pickClosest devolvem. Puro, sem React nem
 // stores — testado em scripts/test-hoje.mjs.
-import { formatInt, formatPct, deOf, monthYearLong } from '../gamification/format.js'
+import { formatInt, formatPct, deOf, monthYearLong, dayMonthLong } from '../gamification/format.js'
 import { footerBook } from '../gamification/bibleProgressMath.js'
 import { bookInfo } from '../data/gamificationBlocks.js'
 import { STEP_ORDER, stepName, doneWord, stepsCountText, stepShortDetail } from '../meuPlano/meuPlanoMath.js'
 import { markedWeekdayUnion } from '../routine/stepDaysMath.js'
 import { WEEKDAY_FULL } from '../routine/weeklyDaysMath.js'
+import { parseLocalDateKey } from '../utils/dateKey.js'
 import { tr, trN } from '../i18n/tr.js'
 import { degrauName } from '../data/achievements.js'
 import { activePedidos } from '../pedidos/pedidosMath.js'
@@ -138,7 +139,7 @@ export function planTitle(kind, state, ctx, lang = 'pt') {
   if (kind === 'noPlan') return tx(lang, 'noPlanTitle')
   if (kind === 'error') return tx(lang, 'errorTitle')
   const reading = state.steps.find(s => s.key === 'reading')
-  if (reading) return (reading.status === 'done' ? ctx.readingDonePassage : null) || ctx.readingPassage || stepName('reading', lang)
+  if (reading) return (reading.status === 'done' ? ctx.readingDonePassage : ctx.readingPassage) || stepName('reading', lang)
   if (state.steps.some(s => s.key === 'study')) return ctx.study?.title || stepName('study', lang)
   return stepName(state.steps[0].key, lang)
 }
@@ -157,7 +158,7 @@ export function planLine(kind, nextWeekdayIdx, lang = 'pt') {
 export function planSteps(state, ctx, lang = 'pt') {
   return state.steps.map(step => {
     const done = step.status === 'done'
-    const detailCtx = step.key === 'reading' && done && ctx.readingDonePassage ? { ...ctx, readingPassage: ctx.readingDonePassage } : ctx
+    const detailCtx = step.key === 'reading' && done ? { ...ctx, readingPassage: ctx.readingDonePassage ?? '' } : ctx
     const name = stepName(step.key, lang)
     return {
       key: step.key, name, done,
@@ -305,10 +306,26 @@ export function requestsLine(summary, lang = 'pt') {
   return tx(lang, summary.active === 1 ? 'requestsAllOne' : 'requestsAllMany', { n: summary.active })
 }
 
+// A frase da pessoa, no alto do Hoje (CartaoFrase.jsx): entre aspas, com de
+// que dia ela é e o tamanho da letra conforme o comprimento. `date`: a chave
+// do dia em que foi escrita (AAAA-MM-DD). null sem frase, ou com o cartão
+// desligado no Perfil.
+export function homePhrase({ text, date = null, visible = true, todayKey, lang = 'pt' } = {}) {
+  const clean = String(text ?? '').trim()
+  if (!clean || !visible) return null
+  const day = date ? parseLocalDateKey(date) : null
+  const ago = day && todayKey ? Math.round((parseLocalDateKey(todayKey) - day) / 86400000) : null
+  return {
+    label: tx(lang, 'phraseLabel'), quote: quoted(clean),
+    meta: !day ? tx(lang, 'phraseSeeAll') : ago === 0 ? tx(lang, 'phraseToday') : ago === 1 ? tx(lang, 'phraseYesterday') : tx(lang, 'phraseOn', { date: dayMonthLong(day, lang) }),
+    size: clean.length <= 80 ? 21 : clean.length <= 160 ? 18 : 16,
+  }
+}
+
 // `free`: a conta está no grátis — a linha do Premium (anotar uma pregação,
 // da Biblioteca) não aparece (pedido dela, 2026-12-15: nada do Premium no
 // Hoje de quem está no grátis).
-export function paraHojeRows({ challenge, summary, verse, verseLoading, application, lang = 'pt', free = false }) {
+export function paraHojeRows({ challenge, summary, verse, verseLoading, lang = 'pt', free = false }) {
   const rows = []
   if (challenge) {
     rows.push({
@@ -324,12 +341,6 @@ export function paraHojeRows({ challenge, summary, verse, verseLoading, applicat
     rows.push({ key: 'verse', title: tx(lang, 'verseTitle'), subtitle: null, right: { kind: 'chevron' } })
   } else if (verse?.text) {
     rows.push({ key: 'verse', title: tx(lang, 'verseTitle'), subtitle: `${quoted(verse.text)} ${verseShortRef(verse)}`.trim(), right: { kind: 'chevron' } })
-  }
-  if (application?.text && application.visible) {
-    rows.push({
-      key: 'application', title: tx(lang, application.writtenToday ? 'applicationTitleToday' : 'applicationTitle'), subtitle: quoted(application.text),
-      right: application.fulfilled ? { kind: 'done', label: tx(lang, 'applicationDone') } : { kind: 'button', label: tx(lang, 'applicationMark') },
-    })
   }
   if (free) return rows
   rows.push({ key: 'sermon', title: tx(lang, 'sermonTitle'), subtitle: tx(lang, 'sermonSub'), right: { kind: 'chevron' } })

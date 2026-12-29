@@ -1,6 +1,6 @@
 // CartaoDeAplicacao.jsx — uma frase do dia: o cartão preto das Aplicações
 // (handoff-biblioteca-55 §5, o mesmo do fim de L5): a frase entre aspas,
-// em itálico, e "Frase do dia · {data} · cumprida" (ou "em aberto").
+// em itálico, e "Frase do dia · {data}".
 // Tocar abre a reflexão daquele dia; sem `onOpen` (a página de leitura), é
 // só o cartão. `card` vem de tiposMath.js/applicationCard.
 const FONT = 'var(--font-bento)'

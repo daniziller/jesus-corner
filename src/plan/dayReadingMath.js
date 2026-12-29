@@ -16,6 +16,7 @@ import { readingWpm } from './readingSpeed.js'
 import { getChapterWords } from '../data/chapterWordCounts.js'
 import { BOOK_EN_BY_PT, makeSession } from '../data/dynamicSessions.js'
 import { bookNameFor } from '../utils/progress.js'
+import { tr } from '../i18n/tr.js'
 
 const chapterOf = key => {
   const i = typeof key === 'string' ? key.lastIndexOf(':') : -1
@@ -103,6 +104,34 @@ export function dayReading(entry, lang = 'pt') {
   const p = passages[passages.length - 1]
   const session = makeSession(0, p.book, p.chStart, p.chEnd, getChapterWords(p.book))
   return { book: p.book, bookEn: session.bookEn, chStart: p.chStart, chEnd: p.chEnd, words: session.words, label: readLabel(keys, lang) }
+}
+
+// O dia em que o plano pede a reflexão do fim de um livro não tem capítulo
+// para ler: o dia guarda o livro (`bookReflection: "Êxodo"`), senão as telas
+// mostravam o trecho SEGUINTE como lido ("Levítico 1–6", 2026-12-29).
+export function withBookReflection(entry, book, done = true) {
+  const { bookReflection, ...rest } = entry ?? {}
+  if (done) return { ...rest, bookReflection: book }
+  return bookReflection && bookReflection !== book ? entry : rest
+}
+
+// "Reflexão do livro de Êxodo".
+export function bookReflectionLabel(book, lang = 'pt') {
+  return book ? tr(lang, 'bookRecap.dayLabel', { book: bookNameFor(book, lang) }) : ''
+}
+
+// O que a pessoa fez hoje no passo da leitura: os capítulos lidos ou a
+// reflexão do livro. '' quando o dia não registrou — a tela então não diz
+// trecho nenhum, nunca o próximo do plano.
+export function doneReadingLabel(entry, lang = 'pt') {
+  return dayReading(entry, lang)?.label || bookReflectionLabel(entry?.bookReflection, lang)
+}
+
+// Marcar algo como lido completa a leitura de hoje quando o plano está na
+// reflexão de um livro (`today`)? Só essa reflexão feita, ou a leitura do
+// plano que a pessoa preferiu seguir; um capítulo avulso não.
+export function bookReflectionDayComplete(today, set, plan = false) {
+  return plan || set.has(`${today.book}:reflection`)
 }
 
 // ── De onde o plano recomeça ────────────────────────────────────────────

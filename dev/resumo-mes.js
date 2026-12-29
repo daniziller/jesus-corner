@@ -6,7 +6,7 @@ const cheio = {
   tiles: [
     { num: '62', label: 'capítulos lidos' }, { num: '9', unit: 'h40', label: 'de leitura' },
     { num: '4', unit: '/5', label: 'semanas na meta', accent: true }, { num: '18', label: 'marcações' },
-    { num: '6', label: 'aplicações cumpridas' },
+    { num: '6', label: 'frases do dia escritas' },
   ],
   verse: { label: 'Versículo que você mais marcou', text: 'Sejam fortes e corajosos. Não tenham medo nem desanimem, pois o Senhor, seu Deus, estará com vocês por onde forem.', ref: 'Josué 1:9' },
   next: 'Em janeiro: Levítico.',

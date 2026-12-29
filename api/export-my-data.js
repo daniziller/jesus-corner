@@ -54,6 +54,8 @@ export const EXPORT_SOURCES = [
   ['comunidade', 'desafios_de_leitura_que_voce_criou', 'reading_challenges', 'id, group_id, name, books, starts_at, ends_at, created_at', 'created_by', ['id']],
   ['comunidade', 'progresso_em_desafios_de_leitura', 'reading_challenge_progress', '*', 'user_id', ['challenge_id']],
   ['comunidade', 'progresso_na_leitura_do_grupo', 'group_reading_goal_progress', '*', 'user_id', ['group_id']],
+  ['comunidade', 'estudos_que_voce_sugeriu_no_grupo', 'group_studies', 'id, group_id, title, overview, note, status, created_at, published_at', 'suggested_by', ['id']],
+  ['comunidade', 'estudos_do_grupo_que_voce_comecou', 'group_study_members', 'group_study_id, started_at', 'user_id', ['group_study_id']],
   ['comunidade', 'planos_de_grupo_que_voce_criou', 'group_reading_plans', 'id, group_id, title, book, starts_at, created_at', 'created_by', ['id']],
   ['comunidade', 'participacao_em_planos_de_grupo', 'group_reading_plan_members', '*', 'user_id', ['plan_id']],
   ['comunidade', 'desafios_de_grupo_que_voce_criou', 'group_challenges', 'id, group_id, title, explanation, leader_text, starts_at, created_at', 'created_by', ['id']],
