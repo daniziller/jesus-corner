@@ -13,6 +13,7 @@ import { e, Esqueleto } from './estilos'
 import { plural } from '../../comunidade/comunidadeMath'
 import { getGroupSuggestedStudies, suggestGroupStudy, publishGroupStudy, removeGroupStudy } from '../../groups/groupStudiesStore'
 import { suggestableStudies, publishedStudies, pendingStudies, STUDY_NOTE_MAX } from '../../groups/groupStudiesMath'
+import { suggestErrorKey } from '../../groups/groupActivitiesMath'
 import { getReadyMadeStudies } from '../../studies/publicStudiesStore'
 import { getAiStudies } from '../../studies/aiStudiesStore'
 
@@ -164,7 +165,7 @@ function FolhaSugerir({ lang, isModerator, api, onClose, onSend }) {
       await onSend(chosen.study, note.trim())
     } catch (err) {
       console.error('[grupo] sugerir estudo', err)
-      setError(S(/too_many_pending/.test(err.message) ? 'errPending' : /group_studies_full/.test(err.message) ? 'errFull' : 'actionFailed'))
+      setError(S(suggestErrorKey(err?.message)))
       setBusy(false)
     }
   }

@@ -11,6 +11,8 @@ import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { getMyGroupsReadingGoals } from '../groups/groupGoalStore'
 import { groupGoalScopeText, groupGoalDates, groupScheduleLine } from '../groups/groupGoalMath'
+import { openGoals } from '../groups/groupReadingChoiceMath'
+import { dateKey } from '../utils/dateKey'
 import { groupDayPace } from '../groups/groupPlanMath'
 import { formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 
@@ -22,6 +24,8 @@ export default function LeituraEmGrupo({ lang, groupReading, schedule, completed
   const [goals, setGoals] = useState(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  // Escolhendo com qual grupo ler (nada gravado ainda).
+  const [picking, setPicking] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -32,13 +36,19 @@ export default function LeituraEmGrupo({ lang, groupReading, schedule, completed
 
   if (goals === null) return null
   const currentId = groupReading?.groupId ?? null
-  if (goals.length === 0 && !currentId) return null
+  // Desafio que já acabou não se escolhe mais.
+  const open = openGoals(goals, dateKey())
+  if (open.length === 0 && !currentId) return null
   const current = goals.find(g => g.groupId === currentId) ?? null
 
-  async function choose(groupId, goal) {
+  // Com mais de um desafio aberto, a pessoa diz qual antes de gravar.
+  const pickable = goals.filter(g => open.includes(g) || g.groupId === currentId)
+  const nextGoal = goals.find(g => g.groupId === groupReading?.next?.groupId) ?? null
+
+  async function choose(groupId, goal, options) {
     if (busy) return
     setBusy(true); setFailed(false)
-    try { await onChoose?.(groupId, goal) } catch (err) { console.error('[ajustar] leitura em grupo', err); setFailed(true) }
+    try { await onChoose?.(groupId, goal, options); setPicking(false) } catch (err) { console.error('[ajustar] leitura em grupo', err); setFailed(true) }
     setBusy(false)
   }
 
@@ -55,11 +65,11 @@ export default function LeituraEmGrupo({ lang, groupReading, schedule, completed
       <p style={s.label}>{label ?? G('howLabel')}</p>
       <div style={s.modeRow} role="radiogroup" aria-label={G('howLabel')}>
         {[
-          ['alone', G('alone'), G('aloneSub'), !currentId, () => choose(null)],
-          ['together', G('together'), G('togetherSub'), !!currentId, () => goals[0] && choose(goals[0].groupId, goals[0])],
+          ['alone', G('alone'), G('aloneSub'), !currentId, () => choose(null, null, { dropNext: true })],
+          ['together', G('together'), G('togetherSub'), !!currentId, () => (open.length > 1 ? setPicking(true) : open[0] && choose(open[0].groupId, open[0]))],
         ].map(([id, title, sub, active, act]) => (
           <button
-            key={id} type="button" role="radio" aria-checked={active} disabled={busy || (id === 'together' && goals.length === 0)}
+            key={id} type="button" role="radio" aria-checked={active} disabled={busy || (id === 'together' && open.length === 0)}
             style={{ ...s.modeBtn, ...(active ? s.modeBtnOn : null) }} onClick={() => { if (!active) act() }} data-modo={id}
           >
             <span style={{ ...s.modeTitle, color: active ? '#fff' : 'var(--bento-ink)' }}>{title}</span>
@@ -68,9 +78,10 @@ export default function LeituraEmGrupo({ lang, groupReading, schedule, completed
         ))}
       </div>
 
-      {currentId && goals.length > 1 && (
+      {picking && !currentId && <p style={{ ...s.line, marginTop: 10 }} role="status">{G('pickGroupFirst')}</p>}
+      {(picking || currentId) && pickable.length > 1 && (
         <div style={s.groups} role="radiogroup" aria-label={G('pickGroup')}>
-          {goals.map(g => (
+          {pickable.map(g => (
             <button key={g.groupId} type="button" role="radio" aria-checked={g.groupId === currentId} disabled={busy}
               style={{ ...s.groupChip, ...(g.groupId === currentId ? s.groupChipOn : null) }} onClick={() => g.groupId !== currentId && choose(g.groupId, g)} data-grupo={g.groupId}>
               {g.groupName}
@@ -93,6 +104,13 @@ export default function LeituraEmGrupo({ lang, groupReading, schedule, completed
             </p>
           )}
           <p style={s.note}>{G('joinNote')}</p>
+        </div>
+      )}
+      {/* O próximo desafio, já aceito: começa quando o grupo dele começar. */}
+      {current && nextGoal && (
+        <div style={s.detail} data-proximo-grupo={nextGoal.groupId}>
+          <p style={s.line}>{G('nextNote', { group: nextGoal.groupName, date: dateOf(nextGoal.startKey) })}</p>
+          <button type="button" style={{ ...s.groupChip, alignSelf: 'flex-start' }} disabled={busy} onClick={() => choose(currentId, current, { dropNext: true })} data-acao="desistir-do-proximo">{G('nextCancel')}</button>
         </div>
       )}
       {failed && <p style={s.error} role="alert">{G('chooseError')}</p>}

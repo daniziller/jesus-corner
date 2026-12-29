@@ -210,6 +210,7 @@ import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
 import FolhaDeAviso from './components/FolhaDeAviso'
 import { joinGroupReading, leaveGroupReading, groupRereadOnLeave, groupGoalStamp, groupRereadForGoal, keysToRanges, groupSchedule, groupQueueOutdated, groupGoalScopeText, groupGoalBooks, keysForGroupGoal, joinedDateKey, chaptersReadIn } from './groups/groupGoalMath'
 import { groupPlanFor, groupGoalWaits, rangesChapters } from './groups/groupPlanMath'
+import { goalOver, goalAllRead, takesPart, withNextGroup, withoutNextGroup, afterLeaving, nextGroupStep } from './groups/groupReadingChoiceMath'
 import {
   getMyPendingGroupPlanInvites, getMyAcceptedGroupPlans,
   respondToGroupReadingPlan,
@@ -1589,13 +1590,29 @@ export default function App() {
     if (groupReadingGoal && !groupReadingGoal.seen && groupReadingGoal.groupId === groupReading.groupId && groupQueueOutdated(groupReadingGoal, customBookOrder)) saveCustomBookOrder(groupGoalBooks(groupReadingGoal))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupReadingGoal, groupReading, bibleOrderMode, customBookOrder])
+  // O próximo desafio, aceito enquanto ela ainda lia com outro grupo: no dia
+  // em que ele começa, vira a leitura do plano; se o de agora acabar antes,
+  // ela volta ao próprio plano e espera (groupReadingChoiceMath.js).
+  const groupStartBusyRef = useRef(false)
+  useEffect(() => {
+    if (!authUser?.id || !hasPremium || !groupReading?.next || groupGoalProgress == null || groupStartBusyRef.current) return
+    const step = nextGroupStep({ groupReading, goals: myGroupGoals, todayKey })
+    if (!step) return
+    groupStartBusyRef.current = true
+    const run = step.kind === 'start' ? chooseGroupReading(step.goal.groupId, step.goal)
+      : step.kind === 'leave' ? chooseGroupReading(null)
+      : chooseGroupReading(groupReading.groupId, null, { dropNext: true })
+    run.catch(err => console.error('Failed to follow the next group', err)).finally(() => { groupStartBusyRef.current = false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser?.id, hasPremium, groupReading, myGroupGoals, groupGoalProgress, todayKey])
   // Todos começam juntos: chegou o dia do grupo, o plano de quem esperava
   // passa a ser o do grupo. E se o moderador adiou o início (rodada nova), a
   // pessoa volta ao próprio plano até lá.
-  const groupStartBusyRef = useRef(false)
   useEffect(() => {
     if (!authUser?.id || !hasPremium || !groupReading || !groupReadingGoal || groupReadingGoal.seen || groupReadingGoal.groupId !== groupReading.groupId) return
     if (groupGoalWaits(groupReadingGoal, todayKey) === !!groupReading.waiting || groupStartBusyRef.current) return
+    // Esperou e não abriu o app até o desafio acabar: não há mais o que esperar.
+    if (groupReading.waiting && goalOver(groupReadingGoal, todayKey)) { endGroupReadingKeepingPlan(); return }
     // Entrando: espera o progresso do grupo, para não reler o que já contou.
     if (groupReading.waiting && groupGoalProgress == null) return
     groupStartBusyRef.current = true
@@ -4021,33 +4038,54 @@ export default function App() {
   // grupo — guardando a ordem de antes; sozinho, volta a
   // ela. O progresso nunca muda: só a fila. Grava tudo de uma vez ANTES de
   // mexer na tela (saveGroupReadingChoice): se a gravação falhar, nada muda.
-  async function chooseGroupReading(groupId, goal = null) {
+  // Quem já aceitou outro desafio (`next`) passa a esperar por ele ao deixar
+  // o de agora. `dropNext`: desiste também desse próximo ("Sozinho") ou, com
+  // o grupo atual, só dele.
+  async function chooseGroupReading(groupId, goal = null, { dropNext = false } = {}) {
     const userId = authUser?.id
     if (!userId) return
     if (!groupId) {
       if (!groupReading) return
       // Ainda esperando o grupo começar: o plano nunca deixou de ser o dela.
-      if (!groupJoined) { endGroupReadingKeepingPlan(); return }
+      if (!groupJoined) { endGroupReadingKeepingPlan({ dropNext }); return }
+      const waitFor = dropNext ? null : afterLeaving(groupReading)
       const back = leaveGroupReading(groupReading)
       // Volta o ponto de partida de antes e tira de "o que reler" o que
       // entrou só por causa do grupo.
       const reread = groupRereadOnLeave(groupReading, planRereadRef.current)
       const position = { start: back.start, free: planPositionRef.current?.free ?? null }
-      await saveGroupReadingChoice({ mode: back.mode, customOrder: back.customOrder, groupReading: null, planPosition: { ...position, reread } })
+      await saveGroupReadingChoice({ mode: back.mode, customOrder: back.customOrder, groupReading: waitFor, planPosition: { ...position, reread } })
       planPositionRef.current = position
       setPlanPositionState(position)
       setPlanRereadLocal(reread)
-      setGroupReadingOf(null)
+      setGroupReadingOf(waitFor ? { userId, value: waitFor } : null)
       setGroupReadingGoal(null)
       setCustomBookOrderState(back.customOrder)
       saveBibleOrderMode(back.mode)
       return
     }
+    if (dropNext) {
+      const value = withoutNextGroup(groupReading)
+      await setMyGroupReading(value)
+      setGroupReadingOf(value ? { userId, value } : null)
+      return
+    }
+    // Desafio que já acabou não vira plano: a fila ficaria presa nos livros dele.
+    if (goalOver(goal, todayKey)) throw new Error('o desafio de leitura já acabou')
+    // Aceitou o desafio futuro de outro grupo com um em andamento: segue no
+    // de agora até o outro começar (ou até este acabar).
+    if (groupGoalWaits(goal, todayKey) && groupJoined && groupJoined.groupId !== groupId && !goalOver(groupReadingGoal, todayKey)) {
+      const value = withNextGroup(groupReading, groupId)
+      await setMyGroupReading(value)
+      setGroupReadingOf({ userId, value })
+      return
+    }
+    const keepNext = groupReading?.groupId === groupId && groupReading.next ? { next: groupReading.next } : null
     // Todos começam juntos: antes do dia combinado, a escolha fica guardada e
     // a pessoa segue no próprio plano (voltando a ele, se lia com um grupo).
     if (groupGoalWaits(goal, todayKey)) {
-      if (groupJoined) await chooseGroupReading(null)
-      const value = { groupId, waiting: true }
+      if (groupJoined) await chooseGroupReading(null, null, { dropNext: true })
+      const value = { groupId, waiting: true, ...keepNext }
       await setMyGroupReading(value)
       setGroupReadingOf({ userId, value })
       setGroupReadingGoal(goal)
@@ -4069,7 +4107,7 @@ export default function App() {
     // pessoal fica guardado para a volta.
     // Fica de fora o que já contou na leitura do grupo (quem lia separado).
     const answer = groupRereadForGoal({ goal, completedSet: completedSetRef.current, groupKeys: [...(groupGoalProgressRef.current?.[groupId] ?? [])], reread: planRereadRef.current, groupReading: groupJoined, chapterCounts: bookChapterCounts })
-    const value = { ...next.groupReading, rereadAdded: answer.added, goalStamp: groupGoalStamp(goal) }
+    const value = { ...next.groupReading, rereadAdded: answer.added, goalStamp: groupGoalStamp(goal), ...keepNext }
     const position = { start: null, free: planPositionRef.current?.free ?? null }
     await saveGroupReadingChoice({ mode: 'custom', customOrder: next.customOrder, groupReading: value, planPosition: { ...position, reread: answer.reread } })
     planPositionRef.current = position
@@ -4082,10 +4120,12 @@ export default function App() {
     saveBibleOrderMode('custom')
   }
   // Deixa de ler com o grupo SEM mexer no plano (a pessoa já escolheu outro).
-  function endGroupReadingKeepingPlan() {
-    setGroupReadingOf(null)
+  // O próximo desafio que ela aceitou continua valendo.
+  function endGroupReadingKeepingPlan({ dropNext = false } = {}) {
+    const waitFor = dropNext ? null : afterLeaving(groupReading)
+    setGroupReadingOf(waitFor ? { userId: authUser?.id, value: waitFor } : null)
     setGroupReadingGoal(null)
-    setMyGroupReading(null).catch(err => console.error('Failed to clear group reading', err))
+    setMyGroupReading(waitFor).catch(err => console.error('Failed to clear group reading', err))
   }
   // Em "Organizar a leitura", mudar a ordem ou os livros à mão é escolher o
   // próprio plano: quem lia com o grupo passa a ler sozinho. Trocando de
@@ -4197,7 +4237,7 @@ export default function App() {
   function feedGroupReadings(doneKeys) {
     const today = dateKey()
     for (const goal of myGroupGoalsRef.current) {
-      const answered = groupReadingRef.current?.groupId === goal.groupId || keptGroupReadingSeparate(goal.groupId)
+      const answered = takesPart(groupReadingRef.current, goal.groupId) || keptGroupReadingSeparate(goal.groupId)
       if (!answered || (goal.startKey && goal.startKey > today)) continue
       const matching = keysForGroupGoal(doneKeys, goal)
       if (matching.length > 0) addToGroupReading(goal.groupId, matching).catch(() => {})
@@ -4894,7 +4934,7 @@ export default function App() {
   // O convite do Hoje para o desafio de um grupo da pessoa que ela ainda não
   // respondeu (groupChallengeMath.js). Espera saber os grupos e a escolha.
   const inviteGoal = hasPremium && groupGoalProgress && !lockedTabs.includes('groups') && !disabledTabs.includes('groups')
-    ? challengeInvite({ goals: myGroupGoals, readingGroupId: groupReading?.groupId ?? null, isSeparate: keptGroupReadingSeparate, dismissed: dismissedChallengeInvites(), todayKey })
+    ? challengeInvite({ goals: myGroupGoals, readingGroupId: groupReading?.groupId ?? null, isSeparate: keptGroupReadingSeparate, isDone: g => goalAllRead(g, groupGoalProgress[g.groupId], bookChapterCounts), dismissed: dismissedChallengeInvites(), todayKey })
     : null
   const homeChallengeInvite = inviteGoal ? {
     label: t('groupGoal.homeInviteLabel', { group: inviteGoal.groupName }),

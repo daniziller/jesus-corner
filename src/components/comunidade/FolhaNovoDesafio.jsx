@@ -8,7 +8,7 @@ import FolhaInferior from '../FolhaInferior'
 import { e } from './estilos'
 import { plural } from '../../comunidade/comunidadeMath'
 import { BIBLE_BLOCKS } from '../../data/bibleBlocks'
-import { ACTIVITY_KINDS, ACTIVITY_DAYS, ACTIVITY_IDEAS, TITLE_MAX, DETAILS_MAX, newActivityForm, activityFormError, activityFromForm, chapterCount, versesIn } from '../../groups/groupActivitiesMath'
+import { ACTIVITY_KINDS, ACTIVITY_DAYS, ACTIVITY_IDEAS, TITLE_MAX, DETAILS_MAX, newActivityForm, activityFormError, activityFromForm, chapterCount, versesIn, suggestErrorKey } from '../../groups/groupActivitiesMath'
 
 const FONT = 'var(--font-bento)'
 const upTo = n => Array.from({ length: n }, (_, i) => i + 1)
@@ -31,7 +31,7 @@ export default function FolhaNovoDesafio({ lang, isModerator, todayKey, onClose,
       await onSend(activityFromForm(form, lang))
     } catch (err) {
       console.error('[grupo] novo desafio', err)
-      setError(A(/too_many_pending/.test(err.message) ? 'errPending' : /group_activities_full/.test(err.message) ? 'errFull' : 'actionFailed'))
+      setError(A(suggestErrorKey(err?.message)))
       setBusy(false)
     }
   }
