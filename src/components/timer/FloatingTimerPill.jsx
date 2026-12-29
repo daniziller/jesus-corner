@@ -10,13 +10,16 @@
 // escondida, em vez de duplicar o motor do relógio ou forçar o App
 // inteiro a re-renderizar a cada tick (só este componente, pequeno,
 // atualiza por segundo).
+//
+// Pausada, fica na tela para retomar de qualquer lugar; no lugar do Parar
+// (que conclui o passo) vem o X, que só a tira da frente.
 import { useState, useEffect } from 'react'
 import { formatClock } from '../../timer/formatClock'
 import { clockDisplay } from '../../passos/passosMath.js'
 import { t } from '../../i18n'
 import AppIcon from '../../icons/AppIcon'
 
-export default function FloatingTimerPill({ lang, running, controlsRef, onOpen }) {
+export default function FloatingTimerPill({ lang, running, controlsRef, onOpen, onDismiss }) {
   const [elapsed, setElapsed] = useState(() => controlsRef.current?.computeElapsed?.() ?? 0)
 
   useEffect(() => {
@@ -43,9 +46,15 @@ export default function FloatingTimerPill({ lang, running, controlsRef, onOpen }
         <span style={{ ...styles.clock, ...(shown.overtime ? { opacity: 0.6 } : null) }}>{display}</span>
         <span style={styles.label}>{label}</span>
       </button>
-      <button type="button" style={styles.stopBtn} onClick={e => { e.stopPropagation(); controlsRef.current?.finish?.() }} aria-label={t('timer.stopBtn', undefined, lang)}>
-        <AppIcon name="Square" size={12} color="rgba(255,255,255,.7)" fill="rgba(255,255,255,.7)" />
-      </button>
+      {running ? (
+        <button type="button" style={styles.stopBtn} onClick={e => { e.stopPropagation(); controlsRef.current?.finish?.() }} aria-label={t('timer.stopBtn', undefined, lang)}>
+          <AppIcon name="Square" size={12} color="rgba(255,255,255,.7)" fill="rgba(255,255,255,.7)" />
+        </button>
+      ) : (
+        <button type="button" style={styles.stopBtn} onClick={e => { e.stopPropagation(); onDismiss?.() }} aria-label={t('timer.dismissFloating', undefined, lang)}>
+          <AppIcon name="X" size={14} strokeWidth={2.4} color="rgba(255,255,255,.7)" />
+        </button>
+      )}
     </div>
   )
 }

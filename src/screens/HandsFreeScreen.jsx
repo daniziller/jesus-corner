@@ -47,7 +47,7 @@ import { useBibleListen } from '../audio/BibleListenProvider'
 import { recordedAudioFor, chapterIdsFor, playRecordedChapters, recordedAvailable } from '../audio/recordedBible'
 import {
   phaseGuidance, readingRef, minutesLabel, lastMinuteWarns, HANDS_FREE_STEPS, HANDS_FREE_LIMITS,
-  clampStepMinutes, readingEstimateMinutes, handsFreeChoices, handsFreePrefs, handsFreeOffToday, handsFreeSteps, handsFreeTotal, totalLabel, createPlayedClock,
+  clampStepMinutes, readingEstimateMinutes, handsFreeChoices, handsFreePrefs, handsFreeOffToday, handsFreeSteps, handsFreeTotal, totalLabel, handsFreeEnding, createPlayedClock,
 } from '../audio/onTheGoMath'
 import { keepAwake } from '../audio/playbackWatch'
 import { logSessionSeconds } from '../metrics/sessionDurationStore'
@@ -82,6 +82,13 @@ const fmt = s => {
   const m = Math.floor(Math.max(0, s) / 60).toString().padStart(2, '0')
   const sec = (Math.max(0, s) % 60).toString().padStart(2, '0')
   return `${m}:${sec}`
+}
+
+// O fim, falado e escrito, conforme o que aconteceu (handsFreeEnding).
+const END_TEXT = {
+  complete: { spoken: 'allDone', title: 'doneTitle', body: 'doneBody' },
+  skipped: { spoken: 'endSkipped', title: 'endSkippedTitle', body: 'endSkippedBody' },
+  noReading: { spoken: 'endNoReading', title: 'endNoReadingTitle', body: 'endNoReadingBody' },
 }
 
 export default function HandsFreeScreen({ session, stepMinutes = null, onExit, onMarkRoutineStep, onFinishReading, onChapterRead, onNavigate, onDayComplete }) {
@@ -192,6 +199,9 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   // perder e deixar a tela "rodando" sem nada acontecer.
   const timeoutsRef = useRef(new Set())
   const pendingRef = useRef(null)
+  // O que foi concluído e o que não tocou, para o fim dizer a verdade.
+  const outcomeRef = useRef({ done: [], failed: [] })
+  const [ending, setEnding] = useState('complete')
 
   // O tempo que tocou em cada etapa, registrado como o da Oração, da leitura
   // e da Reflexão fora daqui: é o que o Dia concluído e as métricas somam.
@@ -332,10 +342,12 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     setStepIdx(prev => {
       const next = prev + 1
       if (next >= steps.length) {
+        const end = handsFreeEnding(steps, outcomeRef.current.done, outcomeRef.current.failed)
+        setEnding(end)
         setScreen('done')
         setRunning(false)
         releaseWakeLock()
-        playChime().then(() => say(L('allDone'), { lang }))
+        playChime().then(() => say(L(END_TEXT[end].spoken), { lang }))
         return prev
       }
       // Som de aviso + o que vem a seguir, e só então o próximo passo.
@@ -412,6 +424,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
       if (now >= total) {
         clearInterval(tickRef.current)
         logPlayed()
+        outcomeRef.current.done.push(kind)
         onMarkRoutineStep?.(kind)
         const ctl = announce(kind === 'prayer' ? L('prayerDone') : L('reflectionDone'))
         speakCtlRef.current = ctl
@@ -435,6 +448,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     // Sem sessão de leitura de hoje (plano por tema sem escolha, ou dia de
     // reflexão de livro) — anuncia e segue.
     if (!rs || rs.needsThemePick || rs.type === 'reflection' || rs.chStart == null) {
+      outcomeRef.current.failed.push('reading')
       const ctl = say(L('readingSkipped'), { lang })
       speakCtlRef.current = ctl
       afterAnnounce(ctl, advance, 600)
@@ -463,6 +477,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
         runReadingStep(qIdx + 1)
         return
       }
+      outcomeRef.current.done.push('reading')
       const ctl = announce(L('readingDone'))
       speakCtlRef.current = ctl
       afterAnnounce(ctl, advance, 400)
@@ -522,6 +537,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
       }
     } catch {
       if (runId !== runIdRef.current) return
+      outcomeRef.current.failed.push('reading')
       const ctl = say(L('readingError'), { lang })
       speakCtlRef.current = ctl
       afterAnnounce(ctl, advance, 600)
@@ -544,6 +560,7 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   function handleStart() {
     listen.stop()
     startedRef.current = { steps, queue: readingQueue, day: dateKey() }
+    outcomeRef.current = { done: [], failed: [] }
     keepAwake(true)
     primeSpeech() // destrava o áudio no iOS (precisa ser dentro do gesto)
     primeChime()
@@ -606,7 +623,17 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
   }
 
   function skipStep() {
-    if (runningRef.current) advance()
+    if (runningRef.current) { advance(); return }
+    // Pausado: pula e retoma. A fala que estava pausada sai (senão voltaria
+    // a tocar), e a pausa entre etapas não segura o toque.
+    stopSpeakNow()
+    resumeSpeech()
+    runningRef.current = true
+    setRunning(true)
+    startedAtRef.current = Date.now()
+    if (stepIdx + 1 < steps.length) { requestWakeLock(); keepAwake(true) }
+    advanceGuardRef.current = false
+    advance()
   }
 
   // ── botões do fone, do carro e da tela de bloqueio (Media Session) ──
@@ -735,9 +762,9 @@ export default function HandsFreeScreen({ session, stepMinutes = null, onExit, o
     return (
       <div style={styles.wrap}>
         <div style={styles.center}>
-          <span style={styles.doneIcon}><AppIcon name="Check" size={34} color="white" /></span>
-          <p style={styles.bigLabel}>{L('doneTitle')}</p>
-          <p style={styles.sub}>{L('doneBody')}</p>
+          <span style={styles.doneIcon}><AppIcon name={ending === 'complete' ? 'Check' : 'AudioLines'} size={34} color="white" /></span>
+          <p style={styles.bigLabel}>{L(END_TEXT[ending].title)}</p>
+          <p style={styles.sub}>{L(END_TEXT[ending].body)}</p>
           {dayDone && onDayComplete
             ? <button style={styles.primaryBtn} onClick={onDayComplete}>{L('seeMyDay')}</button>
             : <button style={styles.primaryBtn} onClick={() => onNavigate?.('metrics')}>{L('seeProgress')}</button>}

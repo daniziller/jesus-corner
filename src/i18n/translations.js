@@ -73,6 +73,16 @@ export const STRINGS = {
       backToMyPlan: 'Voltar ao meu plano', backFailed: 'Não deu para fazer isso agora. Tente de novo.',
       physicalText: 'Você já leu tudo o que o seu plano tinha. Escolha o que ler agora no Meu Plano.', physicalButton: 'Ir para o Meu Plano',
     },
+    // O que a pessoa escreve se grava sozinho (notes/useGravaNota.js).
+    salvarTx: {
+      saving: 'Salvando…',
+      saved: 'Salvo',
+      kept: 'Guardado neste aparelho. Vai para a sua conta quando a conexão voltar.',
+      error: 'Ainda não foi salvo. Deixe o app aberto: vamos tentar de novo.',
+      logoutTitle: 'Há um texto que ainda não foi enviado',
+      logoutText: 'O que você escreveu está guardado só neste aparelho. Se você sair agora, ele se perde. Conecte-se à internet e espere um pouco antes de sair.',
+      logoutConfirm: 'Sair mesmo assim',
+    },
     // A recapitulação do fim de um livro (biblia/bookRecapMath.js,
     // components/biblia/RecapDoLivro.jsx).
     bookRecap: {
@@ -94,7 +104,6 @@ export const STRINGS = {
       questionsLabel: 'Para refletir', questionsSub: 'Escreva com calma. Suas respostas ficam guardadas aqui e na Biblioteca.', questionsSubFree: 'Escreva com calma. Suas respostas ficam guardadas aqui.',
       questionAria: 'Pergunta {n} de {total}: {q}', answerPlaceholder: 'Sua resposta…',
       freeLabel: 'Mais alguma coisa sobre {book}?', freePlaceholder: 'O que este livro deixou em você…',
-      saving: 'Salvando…', saved: 'Salvo', saveError: 'Ainda não deu para salvar. Tentando de novo…',
       loading: 'Carregando suas anotações…', loadError: 'Não deu para carregar suas anotações agora.', retry: 'Tentar de novo',
     },
     conquistasTx: {
@@ -705,6 +714,7 @@ export const STRINGS = {
       whereYouWere: 'ONDE VOCÊ ESTAVA', clear: 'Limpar', recent: 'BUSCAS RECENTES', popular: 'PASSAGENS MAIS PROCURADAS', go: 'IR DIRETO',
       couldBe: 'TAMBÉM PODE SER', wholeChapter: 'O CAPÍTULO INTEIRO', testament: 'Testamento',
       booksLabel: 'LIVROS', passagesLabel: 'PASSAGENS', versesLabel: 'VERSÍCULOS', themesLabel: 'TEMAS', inNotes: 'NAS SUAS NOTAS',
+      versesFailedTitle: 'Não deu para carregar o texto da Bíblia.', versesFailedText: 'Os versículos ficaram de fora desta busca. Confira a conexão e tente de novo.', retry: 'Tentar de novo',
     },
     // Seletor de versões da Bíblia (BibleVersionChip.jsx).
     bibleVersionsTx: {
@@ -1321,7 +1331,8 @@ export const STRINGS = {
       notesLabel: 'Suas anotações',
       notesPlaceholder: 'Escreva o que Deus falou com você nessa leitura...',
       saveNote: 'Salvar anotação',
-      savedNote: 'Salvo',
+      markFailedTitle: 'A marcação não foi salva',
+      markFailedText: 'Não conseguimos falar com a sua conta agora, então o versículo voltou a ficar como estava. Confira a conexão e tente de novo.',
       notesLoadError: 'Não deu para carregar suas anotações agora.',
       notesRetry: 'Tentar de novo',
       // 39e — folha do versículo selecionado (turno 39, Bloco 3). As
@@ -2662,6 +2673,7 @@ export const STRINGS = {
       pauseFloating: 'Pausar',
       resumeFloating: 'Continuar',
       floatingOpenLabel: 'Voltar pra {step}',
+      dismissFloating: 'Esconder o relógio. O tempo feito continua contando',
       // O relógio do plano (18/11): conta para cima o tempo no plano guiado.
       planClockLabel: 'no plano',
       planClockPaused: 'pausado',
@@ -2899,6 +2911,12 @@ export const STRINGS = {
       allDone: 'Rotina completa. Que Deus abençoe o seu dia.',
       doneTitle: 'Rotina completa',
       doneBody: 'Você concluiu as etapas que escolheu para hoje.',
+      endSkipped: 'Chegamos ao fim do áudio. O que você pulou continua em aberto para quando puder.',
+      endSkippedTitle: 'Fim do áudio',
+      endSkippedBody: 'O que você pulou não foi marcado como feito. Faça quando puder.',
+      endNoReading: 'Chegamos ao fim do áudio, mas a leitura não tocou. Ela continua em aberto para quando puder.',
+      endNoReadingTitle: 'A leitura não tocou',
+      endNoReadingBody: 'Ela não foi marcada como feita. Você pode ler no app ou tentar ouvir de novo.',
       seeProgress: 'Ver meu progresso',
       seeMyDay: 'Ver meu dia',
       finish: 'Concluir',
@@ -3619,7 +3637,6 @@ export const STRINGS = {
       pinConfirmYes: 'Trocar',
       pinConfirmNo: 'Manter a atual',
       saveAnswersBtn: 'Salvar',
-      savedAnswersBtn: 'Salvo',
       finishDayBtn: 'Terminar o dia',
       // 37b — livre, mesma casca do relógio livre de Oração (36c).
       freeChapterToday: '{chapter} · hoje',
@@ -5261,6 +5278,15 @@ export const STRINGS = {
       backToMyPlan: 'Back to my plan', backFailed: "We couldn't do that right now. Try again.",
       physicalText: 'You have read everything in your plan. Choose what to read now in My Plan.', physicalButton: 'Go to My Plan',
     },
+    salvarTx: {
+      saving: 'Saving…',
+      saved: 'Saved',
+      kept: 'Kept on this device. It will go to your account when the connection is back.',
+      error: 'Not saved yet. Keep the app open: we will try again.',
+      logoutTitle: 'Some of your writing has not been sent yet',
+      logoutText: 'What you wrote is only on this device. If you log out now, it will be lost. Connect to the internet and wait a moment before logging out.',
+      logoutConfirm: 'Log out anyway',
+    },
     bookRecap: {
       mergedTitle: 'One reflection today',
       mergedText: "You've reached the end of {book}. So your daily reflection and the book reflection become one: this one. When you finish here, both are done.",
@@ -5280,7 +5306,6 @@ export const STRINGS = {
       questionsLabel: 'To reflect on', questionsSub: 'Take your time. Your answers are kept here and in your Library.', questionsSubFree: 'Take your time. Your answers are kept here.',
       questionAria: 'Question {n} of {total}: {q}', answerPlaceholder: 'Your answer…',
       freeLabel: 'Anything else about {book}?', freePlaceholder: 'What this book left in you…',
-      saving: 'Saving…', saved: 'Saved', saveError: 'Not saved yet. Trying again…',
       loading: 'Loading your notes…', loadError: "Couldn't load your notes right now.", retry: 'Try again',
     },
     conquistasTx: {
@@ -5939,6 +5964,7 @@ export const STRINGS = {
       whereYouWere: 'WHERE YOU WERE', clear: 'Clear', recent: 'RECENT SEARCHES', popular: 'MOST SEARCHED PASSAGES', go: 'GO STRAIGHT',
       couldBe: 'IT COULD ALSO BE', wholeChapter: 'THE WHOLE CHAPTER', testament: 'Testament',
       booksLabel: 'BOOKS', passagesLabel: 'PASSAGES', versesLabel: 'VERSES', themesLabel: 'THEMES', inNotes: 'IN YOUR NOTES',
+      versesFailedTitle: "Couldn't load the Bible text.", versesFailedText: 'Verses were left out of this search. Check your connection and try again.', retry: 'Try again',
     },
     bibleVersionsTx: {
       title: 'Bible version', chipAria: 'Bible version: {label}. Change or compare',
@@ -6515,7 +6541,8 @@ export const STRINGS = {
       notesLabel: 'Your notes',
       notesPlaceholder: 'Write what God spoke to you in this reading...',
       saveNote: 'Save note',
-      savedNote: 'Saved',
+      markFailedTitle: 'The highlight was not saved',
+      markFailedText: 'We could not reach your account right now, so the verse is back to how it was. Check your connection and try again.',
       notesLoadError: "Couldn't load your notes right now.",
       notesRetry: 'Try again',
       verseMarkLabel: 'HIGHLIGHT TEXT',
@@ -7750,6 +7777,7 @@ export const STRINGS = {
       pauseFloating: 'Pause',
       resumeFloating: 'Resume',
       floatingOpenLabel: 'Back to {step}',
+      dismissFloating: 'Hide the clock. The time done still counts',
       planClockLabel: 'in your plan',
       planClockPaused: 'paused',
       planPauseOne: 'Pause the plan. {count} minute in your plan',
@@ -7938,6 +7966,12 @@ export const STRINGS = {
       allDone: 'Routine complete. May God bless your day.',
       doneTitle: 'Routine complete',
       doneBody: "You've finished the steps you chose for today.",
+      endSkipped: 'That is the end of the audio. What you skipped is still open for when you can.',
+      endSkippedTitle: 'End of the audio',
+      endSkippedBody: 'What you skipped was not marked as done. Do it when you can.',
+      endNoReading: 'That is the end of the audio, but the reading did not play. It is still open for when you can.',
+      endNoReadingTitle: 'The reading did not play',
+      endNoReadingBody: 'It was not marked as done. You can read it in the app or try listening again.',
       seeProgress: 'See my progress',
       seeMyDay: 'See my day',
       finish: 'Finish',
@@ -8572,7 +8606,6 @@ export const STRINGS = {
       pinConfirmYes: 'Update',
       pinConfirmNo: 'Keep current',
       saveAnswersBtn: 'Save',
-      savedAnswersBtn: 'Saved',
       finishDayBtn: 'Finish the day',
       freeChapterToday: '{chapter} · today',
       todayOnly: 'Today',

@@ -34,6 +34,7 @@ import PhysicalReadingScreen from './screens/PhysicalReadingScreen'
 import ReadingSummaryScreen from './screens/ReadingSummaryScreen'
 import ReflectionScreen from './screens/ReflectionScreen'
 import FloatingTimerPill from './components/timer/FloatingTimerPill'
+import { floatingTimerFor } from './timer/floatingTimerMath'
 import PlanClockBar from './components/timer/PlanClockBar'
 import { usePlanClock } from './timer/usePlanClock'
 import { PlanClockContext } from './timer/PlanClockContext'
@@ -191,6 +192,8 @@ import { getWeeklySummaries, markWeeklySummarySeen } from './recap/weeklySummary
 import { renderRecapImage, shareRecapImage } from './recap/recapImage'
 import { getHighlights } from './highlights/highlightsStore'
 import { saveNote, getNotes } from './notes/notesStore'
+import { setNotesOwner, sendAllNotes, hasPendingNotes, leavePendingNotes, forgetPendingNotes } from './notes/notasPendentesStore'
+import { useConfirmacao } from './components/FolhaDeConfirmacao'
 import { getLastReadPosition, setLastReadPosition } from './reading/lastReadPositionStore'
 import { PLANS } from './data/bibleBlocks'
 import { getAppLanguage, setAppLanguage } from './i18n/appLanguageStore'
@@ -890,9 +893,14 @@ export default function App() {
   // Ver openBiblePassage e original/PassageNavContext.js.
   const openBiblePassageRef = useRef(null)
   const startSermonFromReadingRef = useRef(null)
+  // Como a leitura do plano estava ao abrir a anotação da pregação; só vale
+  // para a volta dela (qualquer outra tela apaga).
+  const readingReturnRef = useRef(null)
+  useEffect(() => { if (activeTab !== 'sermonNote') readingReturnRef.current = null }, [activeTab])
   const passageNav = useMemo(() => ({
     openPassage: (...args) => openBiblePassageRef.current?.(...args),
     startSermonNote: (...args) => startSermonFromReadingRef.current?.(...args),
+    readingReturn: () => readingReturnRef.current,
   }), [])
   // Snapshot pra tela de fechamento do dia (37c, DayCompleteScreen) —
   // { steps, day }, montado no fim da rotina guiada (ver advanceGuided
@@ -993,6 +1001,20 @@ export default function App() {
     recoverLocalDraft().then(data => recoverLocalNote(undefined, data).then(after => { if (data.recovered || after.recoveredNote) setNotesRefreshKey(k => k + 1) }))
       .catch(err => console.error('Failed to recover note draft', err))
   }, [authUser?.email])
+  // O que a pessoa escreveu e a conta ainda não confirmou (Reflexão, fim do
+  // livro, notas da leitura) vai ao abrir o app, quando a internet volta e
+  // quando o app volta para a frente (ver notes/notasPendentesStore.js).
+  setNotesOwner(authUser?.id ?? null)
+  useEffect(() => {
+    const send = () => {
+      if (document.visibilityState === 'hidden' || !hasPendingNotes()) return
+      sendAllNotes().then(sent => { if (sent) { setNotesRefreshKey(k => k + 1); setApplicationRefreshVersion(v => v + 1) } })
+    }
+    send()
+    window.addEventListener('online', send)
+    document.addEventListener('visibilitychange', send)
+    return () => { window.removeEventListener('online', send); document.removeEventListener('visibilitychange', send) }
+  }, [authUser?.id])
   // Oração e Reflexão têm cronômetro rodando de verdade (setInterval, wake
   // lock) — se a tela desmontasse ao trocar de aba, como as outras, o
   // cronômetro perderia todo o progresso (useState/useRef voltam do zero ao
@@ -1014,6 +1036,11 @@ export default function App() {
   const reflectionTimerControlsRef = useRef({})
   const [prayerTimerRunning, setPrayerTimerRunning] = useState(false)
   const [reflectionTimerRunning, setReflectionTimerRunning] = useState(false)
+  // O relógio pausado que a pessoa tirou da frente; volta a aparecer depois
+  // que ele andar de novo.
+  const [dismissedTimers, setDismissedTimers] = useState({ prayer: false, reflection: false })
+  useEffect(() => { if (prayerTimerRunning) setDismissedTimers(prev => ({ ...prev, prayer: false })) }, [prayerTimerRunning])
+  useEffect(() => { if (reflectionTimerRunning) setDismissedTimers(prev => ({ ...prev, reflection: false })) }, [reflectionTimerRunning])
   // A Biblioteca também fica sempre montada (mesma técnica): abrir um
   // item (a Bíblia, uma anotação) e usar "Voltar" devolve a tela como
   // estava — o tipo aberto, a busca, os filtros, a rolagem.
@@ -2208,24 +2235,31 @@ export default function App() {
   // os segundos já corridos em `${step}Progress.elapsedSeconds`, pra o
   // cartão do Meu Plano mostrar o que falta. A leitura não passa por aqui:
   // os segundos dela já vão pra session_seconds em lotes (ReadingBlockView).
-  function persistStepElapsed(step, controlsRef) {
-    if (!authUser) return
+  // `dayRef`: o dia em que a tela começou — uma sessão que virou a noite não
+  // vira tempo já feito no dia seguinte.
+  function persistStepElapsed(step, controlsRef, dayRef) {
+    if (!authUser || dayRef.current !== dateKey()) return
     const elapsed = Math.round(controlsRef.current?.computeElapsed?.() ?? 0)
     if (elapsed <= 0) return
     const key = dateKey()
     if (dailyRoutineRef.current[key]?.[step]) return
-    setDailyRoutine(prev => ({ ...prev, [key]: { ...prev[key], [`${step}Progress`]: { ...(prev[key]?.[`${step}Progress`] ?? {}), elapsedSeconds: elapsed } } }))
-    setStepProgress(step, { elapsedSeconds: elapsed }).catch(err => console.error('Failed to persist step elapsed', err))
+    // Na oração por etapas, também a etapa em que parou (resumeStep). E a
+    // hora de início, para quem abriu o passo por fora do plano: sem ela o
+    // cartão não desconta o tempo que a tela vai continuar.
+    const startedAt = dailyRoutineRef.current[key]?.[`${step}Progress`]?.startedAt ?? new Date().toISOString()
+    const patch = { startedAt, elapsedSeconds: elapsed, ...controlsRef.current?.stage }
+    setDailyRoutine(prev => ({ ...prev, [key]: { ...prev[key], [`${step}Progress`]: { ...(prev[key]?.[`${step}Progress`] ?? {}), ...patch } } }))
+    setStepProgress(step, patch).catch(err => console.error('Failed to persist step elapsed', err))
   }
   const prayerWasRunningRef = useRef(false)
   const reflectionWasRunningRef = useRef(false)
   useEffect(() => {
-    if (prayerWasRunningRef.current && !prayerTimerRunning) persistStepElapsed('prayer', prayerTimerControlsRef)
+    if (prayerWasRunningRef.current && !prayerTimerRunning) persistStepElapsed('prayer', prayerTimerControlsRef, prayerDayRef)
     prayerWasRunningRef.current = prayerTimerRunning
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prayerTimerRunning])
   useEffect(() => {
-    if (reflectionWasRunningRef.current && !reflectionTimerRunning) persistStepElapsed('reflection', reflectionTimerControlsRef)
+    if (reflectionWasRunningRef.current && !reflectionTimerRunning) persistStepElapsed('reflection', reflectionTimerControlsRef, reflectionDayRef)
     reflectionWasRunningRef.current = reflectionTimerRunning
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reflectionTimerRunning])
@@ -2964,8 +2998,10 @@ export default function App() {
   // "Anotar uma pregação" de dentro da leitura (folha Ferramentas): uma
   // anotação nova que já nasce com o capítulo aberto. Na leitura livre,
   // fechar a anotação volta ao mesmo capítulo, no versículo onde a pessoa
-  // estava (a aba Bíblia remonta do zero ao voltar).
-  function startSermonFromReading({ book, bookEn = null, chapter, free = false }) {
+  // estava (a aba Bíblia remonta do zero ao voltar). Na do plano, volta ao
+  // mesmo capítulo, posição e relógio (`reading`).
+  function startSermonFromReading({ book, bookEn = null, chapter, free = false, reading = null }) {
+    readingReturnRef.current = reading
     setNoteTarget({ fresh: true, type: 'sermon', passage: { book, bookEn, chapter }, returnTo: free ? { book, chapter, origin: bibleOriginRef.current } : null })
     goToTab('sermonNote')
   }
@@ -3832,15 +3868,30 @@ export default function App() {
     clearPendingReminder()
     clearTutorial()
     setTutorialState(readTutorial())
+    // O texto que faltava enviar sai do aparelho; vai uma última tentativa.
+    const leavingId = authUser?.id ?? null
+    const leavingNotes = leavePendingNotes(leavingId)
     // logout() fica registrado em authStore até terminar: entrar com outra
     // conta nesses segundos espera por ele (ver waitForPendingLogout).
     logout(() => Promise.race([
-      unsubscribeFromPush(),
+      Promise.all([unsubscribeFromPush(), leavingNotes]),
       new Promise(resolve => setTimeout(resolve, 3000)),
     ]))
       .catch(err => console.error('Failed to logout', err))
-      .finally(() => resetSessionGuard())
+      .finally(() => { resetSessionGuard(); forgetPendingNotes(leavingId) })
     resetSessionState()
+  }
+
+  // O botão "Sair": se há texto que ainda não chegou à conta, tenta enviar
+  // e, sem conseguir, avisa antes — a cópia do aparelho sai junto.
+  const [askBeforeLogout, logoutSheet] = useConfirmacao()
+  async function requestLogout() {
+    const leavingId = authUser?.id ?? null
+    if (leavingId && hasPendingNotes(leavingId)) {
+      await Promise.race([sendAllNotes(leavingId), new Promise(resolve => setTimeout(resolve, 3000))])
+      if (hasPendingNotes(leavingId) && !(await askBeforeLogout({ title: t('salvarTx.logoutTitle'), text: t('salvarTx.logoutText'), confirmLabel: t('salvarTx.logoutConfirm') }))) return
+    }
+    handleLogout()
   }
 
   resetSessionStateRef.current = resetSessionState
@@ -4324,6 +4375,7 @@ export default function App() {
       // de conclusão em `${step}At`, usada só pelo cartão de passo feito).
       if (done) { today[step] = true; today[`${step}At`] = new Date().toISOString() }
       else { delete today[step]; delete today[`${step}At`] }
+      if (done && step !== 'reading') delete today[`${step}Progress`]
       if (step === 'reading') {
         if (!done) delete today.readingMinutes
         else if (readingMinutes && !(today.readingMinutes > 0)) today.readingMinutes = readingMinutes
@@ -5625,7 +5677,7 @@ export default function App() {
     upgrade: <UpgradeScreen session={session} subscription={subscription} onSubscriptionRefreshed={refreshSubscription} onBack={goBack} />,
     // Só alcançada pelo Sidebar (telas ≥768px) — no app (<768px) o avatar
     // abre a folha ProfileSheet (renderizada fora deste mapa, ver abaixo).
-    profile: <ProfileScreen  session={session} authUser={authUser} subscription={subscription} isAdmin={isAdmin} isCampaignViewer={isCampaignViewer} onNavigate={navigateTo} onLogout={handleLogout} onResetProgress={handleResetProgress} onChangeLanguage={changeLanguage} onChangeReadingOrder={selectReadingOrder} onProfileUpdated={handleProfileUpdated} completedSet={completedSet} gamification={gamification} onToggleTrailVisibility={toggleTrailVisibility} />,
+    profile: <ProfileScreen  session={session} authUser={authUser} subscription={subscription} isAdmin={isAdmin} isCampaignViewer={isCampaignViewer} onNavigate={navigateTo} onLogout={requestLogout} onDeleted={handleLogout} onResetProgress={handleResetProgress} onChangeLanguage={changeLanguage} onChangeReadingOrder={selectReadingOrder} onProfileUpdated={handleProfileUpdated} completedSet={completedSet} gamification={gamification} onToggleTrailVisibility={toggleTrailVisibility} />,
     // Bento 19b — Idioma e versão da Bíblia, alcançada pela folha do Perfil.
     language: <LanguageSettingsScreen session={session} authUser={authUser} onBack={goBack} onChangeLanguage={changeLanguage} />,
     // 19a, "Aparência e texto" — só o tamanho do texto é um seletor de
@@ -5671,7 +5723,7 @@ export default function App() {
     // Chave só existe pra quem é admin — evita montar (e disparar as
     // buscas de) AdminScreen pra qualquer conta comum.
     ...(isAdmin ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin}><Suspense fallback={null}><AdminScreen session={session} onExitAdmin={exitAdmin} /></Suspense></AdminMfaGate> } : {}),
-    ...(isCampaignViewer ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin} variant="campaigns"><Suspense fallback={null}><CampaignsPanelScreen session={session} onOpenApp={exitAdmin} onLogout={handleLogout} /></Suspense></AdminMfaGate> } : {}),
+    ...(isCampaignViewer ? { admin: <AdminMfaGate lang={session.lang} onExit={exitAdmin} variant="campaigns"><Suspense fallback={null}><CampaignsPanelScreen session={session} onOpenApp={exitAdmin} onLogout={requestLogout} /></Suspense></AdminMfaGate> } : {}),
     // Notas e Estudos são Premium — pra assinante ficam montadas persistentes
     // (display:contents, mais abaixo); pra grátis caem aqui.
     ...(hasPremium ? {} : {
@@ -5745,11 +5797,13 @@ export default function App() {
   // sair, abrir o outro e também ligar); Oração ganha a prioridade nesse
   // caso só pra sempre mostrar só um.
   // Dentro do plano guiado quem flutua é o relógio do plano (PlanClockBar).
-  const floatingTimer = inPlan ? null : activeTab !== 'prayer' && prayerTimerRunning
-    ? { controlsRef: prayerTimerControlsRef, tab: 'prayer' }
-    : activeTab !== 'reflection' && reflectionTimerRunning
-      ? { controlsRef: reflectionTimerControlsRef, tab: 'reflection' }
-      : null
+  // Pausado também aparece (floatingTimerMath.js).
+  const clockState = (step, controlsRef, isRunning) => ({ running: isRunning, elapsed: controlsRef.current?.computeElapsed?.() ?? 0, done: !!dailyRoutine[dateKey()]?.[step], dismissed: dismissedTimers[step] })
+  const floatingTimer = floatingTimerFor({
+    inPlan, activeTab,
+    prayer: clockState('prayer', prayerTimerControlsRef, prayerTimerRunning),
+    reflection: clockState('reflection', reflectionTimerControlsRef, reflectionTimerRunning),
+  })
 
   // Tocar no relógio do plano, de uma tela do caminho (pedidos, bênção),
   // volta para o passo de agora.
@@ -5797,7 +5851,7 @@ export default function App() {
                 key troca ao concluir o passo e na virada do dia. */}
             {prayerVisitedRef.current && (
               <div style={{ display: activeTab === 'prayer' ? 'contents' : 'none' }}>
-                <PrayerScreen key={`${prayerDayRef.current}-${prayerRunKey}`} session={session} authUser={authUser} stepMinutes={stepMinutes} active={activeTab === 'prayer'} onPrayerCompleted={finishPrayerStep} onNavigate={navigateTo} onExitGuided={exitGuidedRoutine} onBack={goBack} timerControlsRef={prayerTimerControlsRef} onTimerRunningChange={setPrayerTimerRunning} onOpenRequest={request => { setPrayerRequestDetail(request); goToTab('prayerRequestDetail') }} />
+                <PrayerScreen key={`${prayerDayRef.current}-${prayerRunKey}`} session={session} authUser={authUser} stepMinutes={stepMinutes} active={activeTab === 'prayer'} onPrayerCompleted={finishPrayerStep} onNavigate={navigateTo} onExitGuided={exitGuidedRoutine} onBack={goBack} timerControlsRef={prayerTimerControlsRef} onTimerRunningChange={setPrayerTimerRunning} onStageWhilePaused={() => persistStepElapsed('prayer', prayerTimerControlsRef, prayerDayRef)} onOpenRequest={request => { setPrayerRequestDetail(request); goToTab('prayerRequestDetail') }} />
               </div>
             )}
             {reflectionVisitedRef.current && (
@@ -5838,12 +5892,15 @@ export default function App() {
       {floatingTimer && (
         <FloatingTimerPill
           lang={session.lang}
-          running={floatingTimer.tab === 'prayer' ? prayerTimerRunning : reflectionTimerRunning}
-          controlsRef={floatingTimer.controlsRef}
+          key={floatingTimer.tab}
+          running={floatingTimer.running}
+          controlsRef={floatingTimer.tab === 'prayer' ? prayerTimerControlsRef : reflectionTimerControlsRef}
           onOpen={() => goToTab(floatingTimer.tab)}
+          onDismiss={() => setDismissedTimers(prev => ({ ...prev, [floatingTimer.tab]: true }))}
         />
       )}
 
+      {logoutSheet}
       {groupReadingEndedNotice && (
         <FolhaDeAviso
           lang={session.lang}
@@ -5890,7 +5947,8 @@ export default function App() {
         fontSizePt={fontSizePt}
         onNavigate={navigateTo}
         onClose={() => setProfileOpen(false)}
-        onLogout={handleLogout}
+        onLogout={requestLogout}
+        onDeleted={handleLogout}
         onResetProgress={handleResetProgress}
         onChangeReadingOrder={selectReadingOrder}
         onProfileUpdated={handleProfileUpdated}

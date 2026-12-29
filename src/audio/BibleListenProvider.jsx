@@ -23,6 +23,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { sharedAudioElement, primeSpeech } from './premiumSpeech'
 import { recordedAudioFor, recordedChapterLink, reportRecordedUse } from './recordedBible'
+import { withTimeout } from './playbackWatch'
 import {
   chapterAudioId, nextChapterOf, prevChapterOf, seekTarget, nextRate, nextSleep, parseLastListen, LISTEN_RATES,
 } from './escutaMath'
@@ -30,6 +31,9 @@ import {
 const LAST_KEY = 'jc_listen_last'
 const RATE_KEY = 'jc_listen_rate'
 const SAVE_EVERY_MS = 5000
+// Sem resposta nesse tempo, vira erro com "tentar de novo" (era para sempre
+// "Carregando…").
+const LINK_TIMEOUT_MS = 12000
 
 const ListenContext = createContext(null)
 
@@ -74,6 +78,11 @@ export function BibleListenProvider({ lang, hasPremium, children }) {
   const rateRef = useRef(rate)
   const sleepRef = useRef(sleep)
   const lastSaveRef = useRef(0)
+  // O link do capítulo ainda não chegou; e a pessoa pausou nesse meio-tempo.
+  const pendingRef = useRef(false)
+  const heldRef = useRef(false)
+  // O <audio> já tem o capítulo da tela (senão, o tempo dele é de outro).
+  const attachedRef = useRef(false)
   rateRef.current = rate
   sleepRef.current = sleep
 
@@ -82,7 +91,7 @@ export function BibleListenProvider({ lang, hasPremium, children }) {
   const saveLast = useCallback((force = false) => {
     const a = el()
     const cur = currentRef.current
-    if (!a || !cur) return
+    if (!a || !cur || !attachedRef.current) return
     const now = Date.now()
     if (!force && now - lastSaveRef.current < SAVE_EVERY_MS) return
     lastSaveRef.current = now
@@ -104,6 +113,13 @@ export function BibleListenProvider({ lang, hasPremium, children }) {
     if (!a || !id) return
     const myId = ++loadIdRef.current
     const isMine = () => myId === loadIdRef.current
+    // O capítulo anterior para já: enquanto o link não chega, ele seguiria
+    // tocando com o nome do novo na tela.
+    detach()
+    if (!a.paused && !a.ended && !a.src.startsWith('data:')) { try { a.pause() } catch { /* noop */ } }
+    pendingRef.current = true
+    attachedRef.current = false
+    heldRef.current = !autoplay
     currentRef.current = { book, chapter }
     setCurrent({ book, chapter })
     setStatus('loading')
@@ -111,13 +127,13 @@ export function BibleListenProvider({ lang, hasPremium, children }) {
     if (!retry) setDuration(null)
     let link
     try {
-      link = await recordedChapterLink(id, { fresh: retry })
+      link = await withTimeout(recordedChapterLink(id, { fresh: retry }), LINK_TIMEOUT_MS)
     } catch {
-      if (isMine()) setStatus('error')
+      if (isMine()) { pendingRef.current = false; setStatus('error') }
       return
     }
     if (!isMine()) return
-    detach()
+    pendingRef.current = false
     a.onloadedmetadata = () => {
       if (!isMine()) return
       setDuration(Number.isFinite(a.duration) ? a.duration : null)
@@ -150,12 +166,15 @@ export function BibleListenProvider({ lang, hasPremium, children }) {
       if (!isMine()) return
       // O link venceu (pausa longa, por exemplo): pede outro e segue de
       // onde parou, uma vez.
-      if (!retry) load(book, chapter, { startAt: a.currentTime || startAt, retry: true, autoplay: true })
+      if (!retry) load(book, chapter, { startAt: a.currentTime || startAt, retry: true, autoplay: !a.paused })
       else setStatus('error')
     }
     a.src = link.url
+    attachedRef.current = true
     a.playbackRate = rateRef.current
-    if (autoplay) {
+    // Pausou enquanto carregava: fica pronto, e só toca quando ela pedir.
+    if (heldRef.current) setStatus('paused')
+    else {
       a.play().catch(err => {
         if (!isMine() || err?.name === 'AbortError') return
         setStatus('paused')
@@ -188,6 +207,12 @@ export function BibleListenProvider({ lang, hasPremium, children }) {
       play(n?.book ?? cur.book, n?.chapter ?? cur.chapter)
       return
     }
+    // Ainda carregando: pausar (e retomar) vale desde já.
+    if (pendingRef.current) {
+      heldRef.current = !heldRef.current
+      setStatus(heldRef.current ? 'paused' : 'loading')
+      return
+    }
     if (status === 'error') { load(cur.book, cur.chapter, { startAt: time, retry: true }); return }
     if (a.paused) a.play().catch(() => setStatus('paused'))
     else a.pause()
@@ -203,14 +228,14 @@ export function BibleListenProvider({ lang, hasPremium, children }) {
     const cur = currentRef.current
     if (!cur) return
     // Como nos players de música: com mais de 5 s tocados, volta pro começo.
-    if (a && a.currentTime > 5) { a.currentTime = 0; return }
+    if (a && attachedRef.current && a.currentTime > 5) { a.currentTime = 0; return }
     const p = prevChapterOf(cur.book, cur.chapter)
     if (p) load(p.book, p.chapter)
   }, [load])
 
   const seekTo = useCallback(sec => {
     const a = el()
-    if (!a || !currentRef.current) return
+    if (!a || !currentRef.current || !attachedRef.current) return
     try { a.currentTime = seekTarget(sec, 0, a.duration) } catch { /* noop */ }
     setTime(a.currentTime)
   }, [])
@@ -238,7 +263,8 @@ export function BibleListenProvider({ lang, hasPremium, children }) {
   useEffect(() => {
     if (!sleepEndsAt) return undefined
     const id = setTimeout(() => {
-      try { el()?.pause() } catch { /* noop */ }
+      if (pendingRef.current) { heldRef.current = true; setStatus('paused') }
+      else { try { el()?.pause() } catch { /* noop */ } }
       setSleep('off'); setSleepEndsAt(null)
     }, Math.max(0, sleepEndsAt - Date.now()))
     return () => clearTimeout(id)
@@ -252,6 +278,8 @@ export function BibleListenProvider({ lang, hasPremium, children }) {
     const a = el()
     try { if (a) { a.pause(); a.removeAttribute('src'); a.load() } } catch { /* noop */ }
     currentRef.current = null
+    pendingRef.current = false
+    attachedRef.current = false
     setCurrent(null); setStatus('idle'); setTime(0); setDuration(null)
     setSleep('off'); setSleepEndsAt(null); setPlayerOpen(false)
   }, [detach, saveLast])

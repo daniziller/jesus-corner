@@ -31,7 +31,7 @@ import { useStepTimer } from '../timer/useStepTimer'
 import { usePlanTotalToday } from '../timer/usePlanTotalToday'
 import { useStepClockInPlan } from '../timer/useStepClockInPlan'
 import { resolveMinutes } from '../meuPlano/meuPlanoMath'
-import { dayBarSegments, dayBarAria, stepSubtitle, actsTrail, actsTrailAria, stageCardLabel, actsFooter, stageClock, stageClockToggleAria, stageShare } from '../passos/passosMath'
+import { dayBarSegments, dayBarAria, stepSubtitle, actsTrail, actsTrailAria, stageCardLabel, actsFooter, stageClock, stageClockToggleAria, stageShare, resumeStep } from '../passos/passosMath'
 import { useKeyboardInset } from '../passos/useKeyboardInset'
 import { usePedidos } from '../pedidos/usePedidos'
 import { t } from '../i18n'
@@ -53,7 +53,7 @@ import { stepName } from '../meuPlano/meuPlanoMath'
 // primeira visita — ver prayerVisitedRef em App.jsx). `pedidosApi`,
 // `formApi` e `initialStage` só existem para a pré-visualização de
 // desenvolvimento.
-export default function PrayerScreen({ session, authUser, stepMinutes, active = true, onPrayerCompleted, onNavigate, onExitGuided, onBack, timerControlsRef, onTimerRunningChange, onOpenRequest, pedidosApi, formApi, initialStage = 0 }) {
+export default function PrayerScreen({ session, authUser, stepMinutes, active = true, onPrayerCompleted, onNavigate, onExitGuided, onBack, timerControlsRef, onTimerRunningChange, onStageWhilePaused, onOpenRequest, pedidosApi, formApi, initialStage = 0 }) {
   const { lang } = session
   const guided = session.guided?.step === 'prayer'
   const L = (k, vars) => t(`prayer.${k}`, vars, lang)
@@ -69,8 +69,11 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
   // contam a mesma coisa, e a última etapa termina junto com a oração.
   // currentStageIdx só avança por toque (etapa que zera não avança
   // sozinha — o relógio só segue contando).
-  const [currentStageIdx, setCurrentStageIdx] = useState(initialStage)
-  const [stageElapsedBefore, setStageElapsedBefore] = useState(0)
+  // Reaberta no mesmo dia, a oração continua do tempo e da etapa em que
+  // parou (resumeStep), como o cartão do Meu Plano diz.
+  const [resumed] = useState(() => resumeStep(session.todayRoutine, 'prayer', { totalSeconds: TOTAL_SECONDS, stages: PRAYER_STAGES.length }))
+  const [currentStageIdx, setCurrentStageIdx] = useState(resumed.stage || initialStage)
+  const [stageElapsedBefore, setStageElapsedBefore] = useState(resumed.stageStart)
   const stagesLeft = PRAYER_STAGES.length - currentStageIdx
   const currentStageSeconds = stageShare(TOTAL_SECONDS, stageElapsedBefore, stagesLeft)
   const [stageNotes, setStageNotes] = useState({})
@@ -101,7 +104,9 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
   // "Fazer um pedido", "Suas tags") — as mesmas da lista de pedidos.
   const folhas = useFolhasDePedidos()
 
-  const zeroedStagesRef = useRef(new Set())
+  // A etapa retomada que já tinha zerado não toca o aviso de novo.
+  const [zeroedAtStart] = useState(() => (resumed.elapsed > 0 && resumed.elapsed - stageElapsedBefore >= currentStageSeconds ? [currentStageIdx] : []))
+  const zeroedStagesRef = useRef(new Set(zeroedAtStart))
 
   // Detecta quando a etapa ACTS atual zera, pra tocar o chime — a lógica
   // de motor (running/elapsed/pausa por aba oculta/wake lock) é do hook
@@ -118,7 +123,7 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
       setTimeout(() => setJustZeroed(false), 700)
     }
   }
-  const { running, elapsedSeconds: elapsed, start, toggle: toggleRunning, pause, computeElapsed } = useStepTimer({ onTick: handleTick })
+  const { running, elapsedSeconds: elapsed, start, toggle: toggleRunning, pause, computeElapsed } = useStepTimer({ onTick: handleTick, initialSeconds: resumed.elapsed })
   const planPriorSeconds = usePlanTotalToday()
   const planSeconds = planPriorSeconds + elapsed
   // Dentro do plano guiado, o relógio da Oração anda junto com o do plano:
@@ -136,6 +141,20 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
     autoStartedRef.current = true
     start()
   }, [acts, active, start, plan.inPlan])
+
+  // Abrir a lista de pedidos ou os comentários de um pedido pausa a oração;
+  // na volta ela continua, se era isso que a tinha pausado.
+  const pausedToLeaveRef = useRef(false)
+  function pauseToLeave() {
+    pausedToLeaveRef.current = running
+    pause()
+  }
+  useEffect(() => { if (running) pausedToLeaveRef.current = false }, [running])
+  useEffect(() => {
+    if (!active || !pausedToLeaveRef.current) return
+    pausedToLeaveRef.current = false
+    if (!plan.inPlan && !doneRef.current) start()
+  }, [active]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Avança pra próxima etapa ("Pular" ou o botão laranja com o nome dela):
   // marca onde a etapa nova começou; o tempo dela sai de stageShare — o
@@ -179,9 +198,16 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
   // efeito, sem re-render extra). O efeito só avisa o App quando
   // `running` muda de VERDADE (liga/pausa), não a cada tick de 250ms.
   if (timerControlsRef) {
-    timerControlsRef.current = { toggle: toggleClock, finish: finishPrayer, computeElapsed, totalSeconds: TOTAL_SECONDS, label: L('pageTitle') }
+    timerControlsRef.current = { toggle: toggleClock, finish: finishPrayer, computeElapsed, stage: acts ? { stage: currentStageIdx, stageStart: Math.round(stageElapsedBefore) } : null, totalSeconds: TOTAL_SECONDS, label: L('pageTitle') }
   }
   useEffect(() => { onTimerRunningChange?.(running) }, [running]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Trocar de etapa com o relógio pausado: a pausa já guardou a etapa antiga.
+  const savedStageRef = useRef(currentStageIdx)
+  useEffect(() => {
+    if (savedStageRef.current === currentStageIdx) return
+    savedStageRef.current = currentStageIdx
+    if (!running) onStageWhilePaused?.()
+  }, [currentStageIdx]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // O teclado passa por cima da página: o fundo da tela sobe com ele, e o
   // rodapé e o campo ficam à vista.
@@ -245,7 +271,7 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
             clock={stageTimer} initialTab={requestsSheetTab}
             onOrar={pedidos.orar} onDesfazer={pedidos.desfazer} onAdd={folhas.openAdd}
             onOpenPedido={folhas.openPedido} onEditTags={folhas.openTags}
-            onOpenFullList={() => { setRequestsSheetOpen(false); pause(); onNavigate?.('prayerRequests') }}
+            onOpenFullList={() => { setRequestsSheetOpen(false); pauseToLeave(); onNavigate?.('prayerRequests') }}
             onClose={() => setRequestsSheetOpen(false)}
           />
         )}
@@ -253,7 +279,7 @@ export default function PrayerScreen({ session, authUser, stepMinutes, active = 
           <FolhasDePedidos
             ui={folhas} pedidos={pedidos} lang={lang} authUser={authUser} hasAI={session.hasAI} formApi={formApi}
             clock={stageTimer} inPrayer over={requestsSheetOpen}
-            onOpenComments={onOpenRequest ? p => { setRequestsSheetOpen(false); pause(); onOpenRequest(p) } : undefined}
+            onOpenComments={onOpenRequest ? p => { setRequestsSheetOpen(false); pauseToLeave(); onOpenRequest(p) } : undefined}
           />
         )}
       </div>

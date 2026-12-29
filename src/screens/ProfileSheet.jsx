@@ -45,7 +45,7 @@ const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
 
 export default function ProfileSheet({
   open, session, authUser, subscription, isAdmin, isCampaignViewer, fontSizePt,
-  onNavigate, onClose, onLogout, onResetProgress, onChangeReadingOrder, onProfileUpdated,
+  onNavigate, onClose, onLogout, onDeleted, onResetProgress, onChangeReadingOrder, onProfileUpdated,
   completedSet, gamification, onToggleTrailVisibility,
 }) {
   useBackHandler(onClose, !!open)
@@ -458,7 +458,7 @@ export default function ProfileSheet({
         email={authUser.email}
         hasStoreSubscription={subscription?.billing_provider === 'apple' || subscription?.billing_provider === 'google_play'}
         onCancel={() => setDeleteOpen(false)}
-        onDeleted={onLogout}
+        onDeleted={onDeleted}
       />
     )}
     {/* Fora do véu do Perfil: um toque no véu desta folha fecha só ela. */}

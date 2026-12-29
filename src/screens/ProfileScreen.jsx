@@ -42,7 +42,7 @@ const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
 // numa coluna, a página aberta na outra. No tablet, o menu e depois a
 // página, com voltar. Antes eram 16 linhas numa lista só. O "Ritmo de
 // leitura" saiu: a leitura agora é por tempo.
-export default function ProfileScreen({ session, authUser, subscription, isAdmin, isCampaignViewer, onNavigate, onLogout, onResetProgress, onChangeLanguage, onChangeReadingOrder, onProfileUpdated, completedSet, gamification, onToggleTrailVisibility }) {
+export default function ProfileScreen({ session, authUser, subscription, isAdmin, isCampaignViewer, onNavigate, onLogout, onDeleted, onResetProgress, onChangeLanguage, onChangeReadingOrder, onProfileUpdated, completedSet, gamification, onToggleTrailVisibility }) {
   const wide = useIsWide()
   const [notifications, setNotifications] = useState(false)
   const [remindersBusy, setRemindersBusy] = useState(false)
@@ -492,7 +492,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
           email={authUser.email}
           hasStoreSubscription={subscription?.billing_provider === 'apple' || subscription?.billing_provider === 'google_play'}
           onCancel={() => setDeleteOpen(false)}
-          onDeleted={onLogout}
+          onDeleted={onDeleted}
         />
       )}
       {passwordOpen && <TrocarSenhaSheet lang={lang} onClose={() => setPasswordOpen(false)} />}

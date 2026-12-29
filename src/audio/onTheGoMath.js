@@ -195,3 +195,11 @@ export function totalLabel(minutes) {
   const rest = m % 60
   return rest ? `${h} h ${String(rest).padStart(2, '0')} min` : `${h} h`
 }
+
+// Como o "Prefiro só ouvir" terminou: 'complete' só com tudo o que a pessoa
+// escolheu concluído; 'noReading' quando a leitura não tocou; 'skipped'
+// quando ela pulou alguma etapa. `done` e `failed`: listas de etapas.
+export function handsFreeEnding(steps, done, failed) {
+  if ((steps ?? []).every(s => done.includes(s))) return 'complete'
+  return failed.some(s => !done.includes(s)) ? 'noReading' : 'skipped'
+}
