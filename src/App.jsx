@@ -116,8 +116,10 @@ import { getStepMinutes, setStepMinutes as persistStepMinutes } from './plan/ste
 import { getWeeklyDays, setWeeklyDays as persistWeeklyDays } from './routine/weeklyDaysStore'
 import { getThemePlans, saveThemePlan, generateThemePlan, regenerateThemePassage } from './themePlans/themePlansStore'
 import { publishStudy, recordStudyUse } from './studies/publicStudiesStore'
+import { formatGoalDate, parseGoalDateKey } from './plan/readingGoalMath'
 import { startGroupStudy } from './groups/groupStudiesStore'
 import { groupStudyPreview } from './groups/groupStudiesMath'
+import { challengeInvite } from './groups/groupChallengeMath'
 import { saveAiStudy, getAiStudies } from './studies/aiStudiesStore'
 import { getInductiveStudies } from './studies/inductiveStudiesStore'
 import { libraryStudyDestination, savedStudyPreview, startingSessions, studyFinished } from './studies/meusEstudosMath'
@@ -196,7 +198,7 @@ import { getPendingGroupInvitesCount, getModerationPending, getMyGroups } from '
 import { markNotificationsReadOfType } from './notifications/notificationsStore'
 import { noticeTarget, targetFromUrl, withoutTarget, moderationCount } from './notifications/noticesMath'
 import { getMyGroupReading, setMyGroupReading, checkGroupReadingGoal, saveGroupReadingChoice, getMyGroupsReadingGoals, getMyGroupGoalProgress, addGroupGoalProgress, removeGroupGoalProgress } from './groups/groupGoalStore'
-import { syncGroupReadingPrefs, groupDayStartDone, seenGroupGoal, rememberGroupGoal, setGroupReadingOwner, keptGroupReadingSeparate, groupDeskMarks, setGroupDeskMarks } from './groups/groupReadingAskStore'
+import { syncGroupReadingPrefs, groupDayStartDone, seenGroupGoal, rememberGroupGoal, setGroupReadingOwner, dismissedChallengeInvites, dismissChallengeInvite, keptGroupReadingSeparate, groupDeskMarks, setGroupDeskMarks } from './groups/groupReadingAskStore'
 import { deskMark, deskUndo } from './groups/groupDeskMath'
 import { useAtualizarSozinho } from './comunidade/useAtualizarSozinho'
 import { mergedBookReflection, bookFinishedToday, nextStepAfter } from './biblia/bookRecapMath'
@@ -204,7 +206,7 @@ import { OUTSIDE } from './biblia/origemMath'
 import { planSetOf, alreadyReadInBooks, alreadyReadOptions, applyAlreadyReadChoice, rereadWithout } from './plan/planRereadMath'
 import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
 import FolhaDeAviso from './components/FolhaDeAviso'
-import { joinGroupReading, leaveGroupReading, groupRereadOnLeave, groupGoalStamp, groupRereadForGoal, keysToRanges, groupSchedule, groupQueueOutdated, groupGoalBooks, keysForGroupGoal, joinedDateKey, chaptersReadIn } from './groups/groupGoalMath'
+import { joinGroupReading, leaveGroupReading, groupRereadOnLeave, groupGoalStamp, groupRereadForGoal, keysToRanges, groupSchedule, groupQueueOutdated, groupGoalScopeText, groupGoalBooks, keysForGroupGoal, joinedDateKey, chaptersReadIn } from './groups/groupGoalMath'
 import { groupPlanFor, groupGoalWaits, rangesChapters } from './groups/groupPlanMath'
 import {
   getMyPendingGroupPlanInvites, getMyAcceptedGroupPlans,
@@ -1432,6 +1434,8 @@ export default function App() {
   // antes dele não sobrescreve o que a pessoa acabou de fazer.
   const groupProgressWritesRef = useRef(0)
   const [groupGoalRetry, setGroupGoalRetry] = useState(0)
+  // Só para o Hoje se redesenhar depois de "Agora não" no convite do desafio.
+  const [, setInviteDismissals] = useState(0)
   // Só muda quando a lista de grupos muda de verdade (a busca dos grupos
   // cria uma lista nova a cada abertura de grupo).
   const myGroupIdsKey = myGroups.map(g => g.groupId).sort().join(',')
@@ -4826,6 +4830,19 @@ export default function App() {
   // A meta do grupo, quando é ela que marca a data do plano: as telas mostram
   // a data do grupo e o tempo por dia calculado.
   session.groupPlanGoal = groupPlan ? groupPlanGoal : null
+  session.groupChallengeName = groupPlan ? (myGroups.find(g => g.groupId === groupPlanGoal.groupId)?.name ?? '') : ''
+  // O convite do Hoje para o desafio de um grupo da pessoa que ela ainda não
+  // respondeu (groupChallengeMath.js). Espera saber os grupos e a escolha.
+  const inviteGoal = hasPremium && groupGoalProgress && !lockedTabs.includes('groups') && !disabledTabs.includes('groups')
+    ? challengeInvite({ goals: myGroupGoals, readingGroupId: groupReading?.groupId ?? null, isSeparate: keptGroupReadingSeparate, dismissed: dismissedChallengeInvites(), todayKey })
+    : null
+  const homeChallengeInvite = inviteGoal ? {
+    label: t('groupGoal.homeInviteLabel', { group: inviteGoal.groupName }),
+    title: groupGoalScopeText(inviteGoal, session.lang),
+    text: t('groupGoal.homeInviteText', { date: formatGoalDate(parseGoalDateKey(inviteGoal.endKey), session.lang) }),
+    onOpen: () => { setGroupsEntryTarget({ type: 'group', groupId: inviteGoal.groupId }); goToTab('groups') },
+    onLater: () => { dismissChallengeInvite(inviteGoal.groupId, groupGoalStamp(inviteGoal)); setInviteDismissals(n => n + 1) },
+  } : null
   // "Mudar só hoje" (trechos da Bíblia) não se aplica a plano por tema ou
   // de grupo; no cronológico vale.
   session.readingAltPlanActive = session.activePlan?.kind === 'theme' || session.activePlan?.kind === 'group'
@@ -5088,6 +5105,7 @@ export default function App() {
     // era mais simples que este quadro, não o contrário, então não houve
     // conflito entre as duas decisões, só uma sequência.
     home: <HomeScreen
+      challengeInvite={homeChallengeInvite}
       onOpenGroupReading={groupReadingOn ? () => { setGroupsEntryTarget({ type: 'group', groupId: groupReadingOn.groupId }); goToTab('groups') } : undefined}
       session={session} authUser={authUser} completedSet={completedSet} stepMinutes={stepMinutes} onReadToday={continueToday} todayKey={todayKey}
       weeklySummaries={weeklySummaries} onNavigate={navigateTo}
@@ -5342,7 +5360,7 @@ export default function App() {
     verseNote: <NotaDeVersiculoScreen lang={session.lang} groups={myGroups} highlightId={verseNoteTarget.highlightId ?? null} onClose={goBack} />,
     groups:  !meetsMinAge ? <MinAgeRestricted lang={session.lang} />
       : !hasPremium ? <PremiumRequired feature="groups" lang={session.lang} onNavigate={navigateTo} />
-      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} onOpenGroupAdmin={openGroupAdmin} onOpenGroupStudy={openGroupStudy} onOpenAdjustPlan={() => navigateTo('adjustPlan')} onGroupGoalChanged={() => setGroupGoalVersion(n => n + 1)} onChooseGroupReading={chooseGroupReading} groupGoalProgress={groupGoalProgress} onMarkGroupReading={markGroupDayRead} onUnmarkGroupReading={unmarkGroupDayRead} readingDays={stepDays?.reading ?? weeklyDays} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
+      : <GroupsScreen session={session} authUser={authUser} avatarUrl={myAvatarUrl} onAvatarChange={setMyAvatarUrl} pendingGroupPlanInvites={pendingGroupPlanInvites} onRespondGroupPlanInvite={respondToGroupPlanInvite} onSocialChange={refreshSocialState} onOpenGroupRoom={target => { setChapterRoom(target); goToTab('chapterRoom') }} onOpenBiblePassage={openBiblePassage} onOpenMessages={() => goToTab('groupMessages')} onOpenProfile={() => setProfileOpen(true)} onOpenGroupAdmin={openGroupAdmin} onOpenGroupStudy={openGroupStudy} onReadPlan={continueToday} onOpenAdjustPlan={() => navigateTo('adjustPlan')} onGroupGoalChanged={() => setGroupGoalVersion(n => n + 1)} onChooseGroupReading={chooseGroupReading} groupGoalProgress={groupGoalProgress} onMarkGroupReading={markGroupDayRead} onUnmarkGroupReading={unmarkGroupDayRead} readingDays={stepDays?.reading ?? weeklyDays} entryTarget={groupsEntryTarget} onEntryTargetConsumed={() => setGroupsEntryTarget(null)} />,
     // Caixa de mensagens (33b) — página própria, aberta pelo sino de 33a;
     // "Ver" num grupo/pedido de amizade volta pra Comunidade (groups) já
     // no lugar certo, via groupsEntryTarget acima.

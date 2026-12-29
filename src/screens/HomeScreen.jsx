@@ -55,7 +55,7 @@ import { getReadingGoal } from '../plan/readingGoalStore'
 import { goalProgress, goalHomeLine, pauseOn, todayOnlyPause, formatGoalDate, parseGoalDateKey } from '../plan/readingGoalMath'
 import { minutesForToday } from '../plan/readingTimes'
 import TrialBanner from '../components/TrialBanner'
-import { groupBehindLine, groupTogetherLine } from '../groups/groupGoalMath'
+import { challengeOnToday } from '../groups/groupChallengeMath'
 
 
 // "Terça, 2 de setembro" / "Tuesday, September 2" — mesmo formato de
@@ -83,7 +83,7 @@ function weekdayIndexMonday(date) {
 
 export default function HomeScreen({
   session, authUser, completedSet, stepMinutes,
-  onNavigate, onReadToday, onOpenProfile, onOpenGroupReading,
+  onNavigate, onReadToday, onOpenProfile, onOpenGroupReading, challengeInvite = null,
   onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
   applicationRefreshKey, todayKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
   bell = null, primeirosPassos = null,
@@ -501,28 +501,30 @@ export default function HomeScreen({
   )
   // Bloco 2 — SEU PLANO DE HOJE (handoff-hoje-50 §4). Pinta assim que
   // os dias do plano chegam, sem esperar o resto da tela.
-  // Lendo com o grupo e atrasada em relação ao cronograma do grupo (meta de
-  // leitura do grupo, 0117): um aviso acima do plano, que leva a ajustar o
-  // ritmo.
-  const groupBehind = session.groupSchedule?.status === 'behind' ? session.groupSchedule : null
-  // O plano abaixo já é a parte de hoje do grupo; a linha diz que todos
-  // terminam na mesma data (com atraso, fica só o aviso do atraso).
-  const groupTogetherText = groupBehind ? '' : groupTogetherLine(session.groupToday, lang)
+  // Quem participa do desafio de leitura do grupo: o plano abaixo já é a
+  // parte de hoje dele, e o cartão diz isso; quem ficou para trás vê como
+  // terminar junto e pode mudar os dias.
+  const challengeMark = challengeOnToday({ plan: session.groupToday, schedule: session.groupSchedule, groupName: session.groupPlanGoal ? session.groupChallengeName : '', lang })
   const blocoPlano = (
     <>
-      {groupBehind && (
-        <div style={styles.groupBehind} role="status" data-aviso-grupo="atrasado">
-          <p style={styles.groupBehindText}>{groupBehindLine(groupBehind, lang)}</p>
-          <button type="button" style={styles.groupBehindBtn} onClick={() => onNavigate?.('adjustPlan')}>{translate('groupGoal.homeBehindAction', undefined, lang)}</button>
-        </div>
+      {challengeInvite && (
+        <section style={styles.invite} aria-label={challengeInvite.label} data-convite="desafio">
+          <p style={styles.inviteLabel}><AppIcon name="Award" size={13} strokeWidth={2.4} color="var(--bento-sand-ink)" />{challengeInvite.label}</p>
+          <p style={styles.inviteTitle}>{challengeInvite.title}</p>
+          <p style={styles.inviteText}>{challengeInvite.text}</p>
+          <div style={styles.inviteActions}>
+            <button type="button" style={styles.inviteOpen} onClick={challengeInvite.onOpen} data-acao="ver-desafio">{translate('groupGoal.homeInviteOpen', undefined, lang)}</button>
+            <button type="button" style={styles.inviteLater} onClick={challengeInvite.onLater} data-acao="convite-agora-nao">{translate('groupGoal.homeInviteLater', undefined, lang)}</button>
+          </div>
+        </section>
       )}
-      {groupTogetherText && (
-        <div style={styles.groupBehind} role="status" data-aviso-grupo="junto">
-          <p style={styles.groupBehindText}>{groupTogetherText}</p>
-          {onOpenGroupReading && <button type="button" style={styles.groupBehindBtn} onClick={onOpenGroupReading}>{translate('groupGoal.homeTodayAction', undefined, lang)}</button>}
-        </div>
-      )}
-      <CartaoPlano wide={wide} card={planCard} onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} />
+      <CartaoPlano
+        wide={wide} card={planCard}
+        challenge={challengeMark && {
+          ...challengeMark, action: translate(challengeMark.behind ? 'groupGoal.homeBehindAction' : 'groupGoal.homeTodayAction', undefined, lang),
+          onOpen: challengeMark.behind ? () => onNavigate?.('adjustPlan') : onOpenGroupReading,
+        }}
+        onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} />
     </>
   )
   // Bloco 3 — SUA TRILHA, com esqueleto enquanto a carga não vem. A trilha
@@ -648,9 +650,14 @@ function recapPeriodLabel(summary, lang) {
 
 const FONT = 'var(--font-bento)'
 const styles = {
-  groupBehind: { flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, borderRadius: 20, background: 'var(--bento-sand)', padding: '12px 14px' },
-  groupBehindText: { flex: 1, minWidth: 0, fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 700, lineHeight: 1.4, color: 'var(--bento-sand-ink-strong)', margin: 0 },
-  groupBehindBtn: { flexShrink: 0, height: 40, padding: '0 14px', borderRadius: 13, border: 'none', background: 'var(--bento-ink)', fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 800, color: '#fff', cursor: 'pointer' },
+  // O convite para o desafio de leitura do grupo.
+  invite: { flexShrink: 0, borderRadius: 24, background: 'var(--bento-sand)', padding: '16px 18px' },
+  inviteLabel: { display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-bento)', fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--bento-sand-ink)', margin: 0 },
+  inviteTitle: { fontFamily: 'var(--font-bento)', fontSize: 19, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-.5px', color: 'var(--bento-sand-ink-strong)', margin: '8px 0 0' },
+  inviteText: { fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 600, lineHeight: 1.4, color: 'var(--bento-sand-ink)', margin: '4px 0 0' },
+  inviteActions: { display: 'flex', alignItems: 'center', gap: 6, marginTop: 12 },
+  inviteLater: { height: 44, padding: '0 12px', border: 'none', background: 'none', fontFamily: 'var(--font-bento)', fontSize: 13, fontWeight: 700, color: 'var(--bento-sand-ink)', cursor: 'pointer' },
+  inviteOpen: { flexShrink: 0, height: 44, padding: '0 16px', borderRadius: 13, border: 'none', background: 'var(--bento-ink)', fontFamily: 'var(--font-bento)', fontSize: 12.5, fontWeight: 800, color: '#fff', cursor: 'pointer' },
   // Embrulho só para o passeio guiado achar o cartão; não muda o layout.
   tourWrap: { display: 'contents' },
   screen: { background: 'var(--bento-bg)', height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch', display: 'flex', flexDirection: 'column' },

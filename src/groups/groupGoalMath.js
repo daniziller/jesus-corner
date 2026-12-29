@@ -294,30 +294,14 @@ export function groupScheduleLine(schedule, lang = 'pt') {
     case 'done': return tr(lang, 'groupGoal.statusDone')
     case 'upcoming': return trN(lang, 'groupGoal.statusUpcoming', schedule.daysToStart)
     case 'ended': return trN(lang, 'groupGoal.statusEnded', schedule.chaptersBehind)
-    case 'behind': return tr(lang, 'groupGoal.statusBehind', {
-      days: trN(lang, 'groupGoal.days', schedule.daysBehind),
-      chapters: trN(lang, 'groupGoal.chapters', schedule.chaptersBehind),
-    })
+    // O que falta para alcançar, sem contar "dias de atraso".
+    case 'behind': return trN(lang, 'groupGoal.statusBehind', schedule.chaptersBehind)
     default: return schedule.daysAhead > 0
       ? tr(lang, 'groupGoal.statusAheadDays', { days: trN(lang, 'groupGoal.days', schedule.daysAhead) })
       : schedule.chaptersAhead > 0
       ? tr(lang, 'groupGoal.statusAhead', { chapters: trN(lang, 'groupGoal.chapters', schedule.chaptersAhead) })
       : tr(lang, 'groupGoal.statusOnTrack')
   }
-}
-
-// O aviso do Hoje para quem lê com o grupo e ficou para trás.
-export function groupBehindLine(schedule, lang = 'pt') {
-  if (schedule?.status !== 'behind') return ''
-  return tr(lang, 'groupGoal.homeBehind', { days: trN(lang, 'groupGoal.days', schedule.daysBehind) })
-}
-
-// Para o Hoje de quem lê com o grupo: o cartão do plano já mostra a parte de
-// hoje do grupo, e esta linha diz por que ela é essa — todos terminam na mesma
-// data. '' quando a leitura do grupo não está em andamento.
-export function groupTogetherLine(plan, lang = 'pt') {
-  if (plan?.status !== 'running') return ''
-  return tr(lang, 'groupGoal.homeTogether', { date: formatGoalDate(parseGoalDateKey(plan.endKey), lang) })
 }
 
 // ── A leitura do grupo, independente da de cada um ─────────────────────
@@ -493,6 +477,15 @@ export function groupDayLabel(dateKey, lang = 'pt', today = new Date()) {
   return date.toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
+// "2 capítulos", "1 a 2 capítulos" ou "1 capítulo": quanto ler por dia de
+// leitura, sem casas decimais.
+export function chaptersADay(perDay, lang = 'pt') {
+  if (!(perDay > 0)) return ''
+  const low = Math.max(1, Math.floor(perDay + 1e-9)), high = Math.max(1, Math.ceil(perDay - 1e-9))
+  if (low !== high) return tr(lang, 'groupGoal.chaptersRange', { a: low, b: high })
+  return tr(lang, high === 1 ? 'groupGoal.chaptersOne' : 'groupGoal.chaptersMany', { n: high })
+}
+
 // A linha-resumo: quanto falta, em quantos dias de leitura e o ritmo.
 export function groupDailySummary(plan, lang = 'pt') {
   if (!plan) return ''
@@ -500,9 +493,7 @@ export function groupDailySummary(plan, lang = 'pt') {
   const chapters = trN(lang, 'groupGoal.chapters', plan.remaining)
   const date = formatGoalDate(parseGoalDateKey(plan.endKey), lang)
   if (plan.status === 'ended') return tr(lang, 'groupGoal.dailyEnded', { chapters, date })
-  const rounded = Math.round(plan.perDay * 10) / 10
-  const pace = (rounded < 1 ? 1 : rounded).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR')
-  return tr(lang, plan.perDay < 1 ? 'groupGoal.dailySummarySlow' : 'groupGoal.dailySummary', { chapters, days: trN(lang, 'groupGoal.readingDays', plan.readingDays), date, n: pace })
+  return tr(lang, plan.perDay < 1 ? 'groupGoal.dailySummarySlow' : 'groupGoal.dailySummary', { chapters, days: trN(lang, 'groupGoal.readingDays', plan.readingDays), date, n: 1, pace: chaptersADay(plan.perDay, lang) })
 }
 
 // ── O painel do moderador ───────────────────────────────────────────────

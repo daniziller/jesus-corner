@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import {
   groupGoalBooks, goalFromRow, groupSchedule, joinGroupReading, leaveGroupReading,
   groupQueueOutdated, validateGroupGoalForm, defaultGroupGoalForm, groupChaptersPerDay,
-  groupGoalScopeText, groupScheduleLine, groupBehindLine, chaptersIn,
+  groupGoalScopeText, groupScheduleLine, chaptersIn,
 } from '../src/groups/groupGoalMath.js'
 import { groupDayPace } from '../src/groups/groupPlanMath.js'
 import { challengeBoard, visibleMembers } from '../src/comunidade/comunidadeMath.js'
@@ -104,10 +104,9 @@ check('capítulos por dia da Bíblia em um ano', groupChaptersPerDay({ scope: 'b
 check('escopo em português', groupGoalScopeText({ scope: 'nt' }, 'pt'), 'O Novo Testamento')
 check('escopo em inglês', groupGoalScopeText({ scope: 'ot' }, 'en'), 'The Old Testament')
 check('muitos livros resumidos', groupGoalScopeText({ scope: 'books', books: ['Rute', 'Jonas', 'Ester', 'Jó'] }, 'pt'), 'Rute, Ester e mais 2')
-check('linha de atraso', groupScheduleLine({ status: 'behind', daysBehind: 3, chaptersBehind: 9 }, 'pt'), 'Você está 3 dias de leitura atrás do grupo (9 capítulos).')
-check('linha de atraso em inglês, singular', groupScheduleLine({ status: 'behind', daysBehind: 1, chaptersBehind: 1 }, 'en'), "You're 1 day of reading behind the group (1 chapter).")
+check('linha de atraso', groupScheduleLine({ status: 'behind', daysBehind: 3, chaptersBehind: 9 }, 'pt'), 'Para alcançar o grupo, faltam 9 capítulos.')
+check('linha de atraso em inglês, singular', groupScheduleLine({ status: 'behind', daysBehind: 1, chaptersBehind: 1 }, 'en'), 'To catch up with the group, you have 1 chapter left.')
 check('linha em dia', groupScheduleLine({ status: 'onTrack', chaptersAhead: 0 }, 'pt'), 'Você está em dia com o grupo.')
-check('aviso do Hoje só quando atrasada', [groupBehindLine({ status: 'onTrack' }, 'pt'), groupBehindLine({ status: 'behind', daysBehind: 2 }, 'pt')], ['', 'Você está 2 dias de leitura atrás do grupo.'])
 const ptKeys = Object.keys(STRINGS.pt.groupGoal).sort()
 check('textos da meta do grupo existem nos dois idiomas', Object.keys(STRINGS.en.groupGoal).sort(), ptKeys)
 check('textos da busca de pessoas nos dois idiomas', ['peopleSearch', 'peopleSearchNone', 'peopleMore'].map(k => [!!STRINGS.pt.community[k], !!STRINGS.en.community[k]]), [[true, true], [true, true], [true, true]])
@@ -165,7 +164,7 @@ check('App passa a escolha para o Ajustar', app.includes('onChooseGroupReading={
 check('App calcula o cronograma do grupo', app.includes('session.groupSchedule = '), true)
 check('Ajustar mostra "Como você lê"', ajustar.includes('<LeituraEmGrupo'), true)
 check('Desafio do grupo mostra a meta', desafio.includes('<GrupoMeta'), true)
-check('Hoje avisa o atraso', home.includes("session.groupSchedule?.status === 'behind'"), true)
+check('Hoje avisa o atraso', home.includes('schedule: session.groupSchedule'), true)
 check('contagem de membros pelo banco', groupsStore.includes("rpc('group_member_counts'"), true)
 check('placar pelo banco', challengesStore.includes("rpc('get_challenge_board'"), true)
 

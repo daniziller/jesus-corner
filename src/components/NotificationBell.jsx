@@ -137,7 +137,7 @@ export default function NotificationBell({ pendingCount, onNavigate, onOpenNotic
                 <button key={n.id} style={styles.item} onClick={() => handleNotificationClick(n)} aria-label={n.read ? undefined : `${t('notifications.unread', undefined, lang)}: ${n.title}`}>
                   {!n.read && <span style={styles.unreadDot} aria-hidden="true" />}
                   <div style={styles.itemIcon}>
-                    <AppIcon name={n.type === 'admin_broadcast' ? 'Megaphone' : n.type === 'weekly_summary' ? 'Sparkles' : n.type === 'group_joined' ? 'Users' : n.type === 'group_study' ? 'BookOpen' : 'HandHeart'} size={14} color="var(--bento-accent)" />
+                    <AppIcon name={n.type === 'admin_broadcast' ? 'Megaphone' : n.type === 'weekly_summary' ? 'Sparkles' : n.type === 'group_joined' ? 'Users' : n.type === 'group_study' ? 'BookOpen' : n.type === 'group_challenge' ? 'Award' : 'HandHeart'} size={14} color="var(--bento-accent)" />
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={{ ...styles.itemText, ...(n.read ? styles.itemTextRead : null) }}>

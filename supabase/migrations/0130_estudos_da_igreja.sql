@@ -1,4 +1,5 @@
--- 0130 — Estudos sugeridos no grupo (pedido de 2026-12-29).
+-- 0130 — Estudos sugeridos no grupo e aviso de desafio novo (pedido de
+-- 2026-12-29).
 --
 -- A Comunidade passa a ser o espaço da igreja: além da leitura em grupo, a
 -- liderança (quem modera) sugere estudos, e cada pessoa escolhe se quer
@@ -16,12 +17,15 @@
 --      direto nas tabelas.
 --   4) Avisos: estudo publicado avisa o grupo (no máximo 3 por dia em cada
 --      grupo); sugestão de membro avisa quem modera.
+--   5) set_group_reading_goal (0125): desafio de leitura novo, ou rodada
+--      nova (outro início), avisa o grupo pelo sino, no máximo uma vez por
+--      dia em cada grupo. O resto da função é igual.
 --
 -- Para o app: sem a 0130 a parte Estudos do grupo não aparece; o resto
 -- funciona igual. Os estudos do banco (public.studies) não mudam.
 --
 -- Como rodar: cole no SQL Editor do Supabase. Idempotente. Precisa da 0072,
--- 0107, 0113 e 0128.
+-- 0107, 0113, 0125 e 0128.
 
 -- ── 1) Os estudos do grupo ──────────────────────────────────────────────
 create table if not exists public.group_studies (
@@ -287,3 +291,101 @@ end;
 $$;
 revoke all on function public.start_group_study(uuid) from public, anon;
 grant execute on function public.start_group_study(uuid) to authenticated;
+
+-- ── 5) O aviso de desafio de leitura novo ───────────────────────────────
+-- Para o grupo inteiro, menos quem definiu. Sem dizer o que se lê nem as
+-- datas: a liderança pode corrigir logo depois, e o aviso não muda. Quem já
+-- recebeu um do mesmo grupo no último dia não recebe outro.
+create or replace function private.notify_group_challenge(p_group_id uuid, p_actor uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  gname text;
+begin
+  select g.name into gname from public.reading_groups g where g.id = p_group_id;
+  if not found then return; end if;
+  insert into public.notifications (user_id, type, title, body, group_id)
+  select m.user_id, 'group_challenge',
+         case when public.user_lang(m.user_id) = 'en' then 'New reading challenge in ' || gname else 'Novo desafio de leitura em ' || gname end,
+         case when public.user_lang(m.user_id) = 'en' then 'See what the group will read and join in.' else 'Veja o que o grupo vai ler e participe.' end,
+         p_group_id
+  from public.reading_group_members m
+  where m.group_id = p_group_id and m.status = 'joined' and m.user_id <> p_actor
+    and not public.is_blocked_between(p_actor, m.user_id)
+    and not exists (
+      select 1 from public.notifications n
+      where n.user_id = m.user_id and n.type = 'group_challenge' and n.group_id = p_group_id
+        and n.created_at > now() - interval '1 day'
+    );
+end;
+$$;
+revoke all on function private.notify_group_challenge(uuid, uuid) from public, anon, authenticated;
+
+create or replace function public.set_group_reading_goal(
+  p_group_id uuid, p_scope text, p_books text[], p_starts_on date, p_ends_on date
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  clean_books text[];
+  old_start date;
+begin
+  if not public.is_group_moderator(p_group_id) then
+    raise exception 'Só um moderador pode definir a meta do grupo.';
+  end if;
+  if p_scope is null or p_scope not in ('bible', 'ot', 'nt', 'books') then
+    raise exception 'Escolha o que o grupo vai ler.';
+  end if;
+  if p_starts_on is null or p_ends_on is null or p_ends_on <= p_starts_on then
+    raise exception 'A data para terminar tem de ser depois do início.';
+  end if;
+  if p_ends_on > p_starts_on + 3660 then
+    raise exception 'A meta pode durar no máximo dez anos.';
+  end if;
+
+  select g.starts_on into old_start from public.group_reading_goals g where g.group_id = p_group_id for update;
+
+  if (old_start is null or old_start <> p_starts_on) and p_starts_on < current_date - 366 then
+    raise exception 'O início pode ser no máximo um ano atrás.';
+  end if;
+
+  if p_scope = 'books' then
+    select coalesce(array_agg(b order by first_pos), '{}') into clean_books
+    from (
+      select trim(b) as b, min(pos) as first_pos
+      from unnest(coalesce(p_books, '{}')) with ordinality as u(b, pos)
+      where trim(b) <> '' and char_length(trim(b)) <= 40
+      group by trim(b)
+    ) x;
+    if cardinality(clean_books) < 1 or cardinality(clean_books) > 66 then
+      raise exception 'Escolha de 1 a 66 livros.';
+    end if;
+  else
+    clean_books := '{}';
+  end if;
+
+  insert into public.group_reading_goals (group_id, scope, books, starts_on, ends_on, set_by, updated_at)
+  values (p_group_id, p_scope, clean_books, p_starts_on, p_ends_on, auth.uid(), now())
+  on conflict (group_id) do update
+    set scope = excluded.scope, books = excluded.books, starts_on = excluded.starts_on,
+        ends_on = excluded.ends_on, set_by = excluded.set_by, updated_at = now();
+
+  -- Início diferente = rodada nova: todos começam do zero (0124).
+  if old_start is not null and old_start <> p_starts_on then
+    delete from public.group_reading_goal_progress where group_id = p_group_id;
+  end if;
+
+  -- Desafio novo ou rodada nova: o grupo fica sabendo (0130).
+  if old_start is null or old_start <> p_starts_on then
+    perform private.notify_group_challenge(p_group_id, auth.uid());
+  end if;
+end;
+$$;
+revoke all on function public.set_group_reading_goal(uuid, text, text[], date, date) from public, anon;
+grant execute on function public.set_group_reading_goal(uuid, text, text[], date, date) to authenticated;

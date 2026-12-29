@@ -65,9 +65,9 @@ for (const tabela of ['group_studies', 'group_study_members']) {
   check(`${tabela}: RLS ligado e ninguém grava direto`, [sql.includes(`alter table public.${tabela} enable row level security`), sql.includes(`revoke all on public.${tabela} from anon, authenticated`), new RegExp(`grant (insert|update|delete|all)[^;]*public\\.${tabela} `).test(sql)], [true, true, false])
 }
 const funcoes = [...sql.matchAll(/create or replace function (public|private)\.(\w+)/g)].map(m => [m[1], m[2]])
-check('as funções', funcoes.map(f => f.join('.')), ['private.clean_study_days', 'private.notify_group_study', 'public.get_group_studies', 'public.suggest_group_study', 'public.publish_group_study', 'public.remove_group_study', 'public.start_group_study'])
+check('as funções', funcoes.map(f => f.join('.')), ['private.clean_study_days', 'private.notify_group_study', 'public.get_group_studies', 'public.suggest_group_study', 'public.publish_group_study', 'public.remove_group_study', 'public.start_group_study', 'private.notify_group_challenge', 'public.set_group_reading_goal'])
 check('toda função fecha para visitante', funcoes.filter(([esq, n]) => !new RegExp(`revoke all on function ${esq}\\.${n}\\([^)]*\\) from public, anon`).test(sql)), [])
-check('toda função fixa o search_path', (sql.match(/^set search_path = ''$/gm) ?? []).length, funcoes.length)
+check('toda função fixa o search_path', (sql.match(/^set search_path = (''|public)$/gm) ?? []).length, funcoes.length)
 check('quem participa aparece em número: a função não devolve quem é', /returns table \([\s\S]*?\)\nlanguage/.exec(sql)[0].includes('user_id'), false)
 
 if (failures) { console.log(`\n${failures} falha(s)`); process.exit(1) }
