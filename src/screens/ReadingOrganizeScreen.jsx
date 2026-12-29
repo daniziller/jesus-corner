@@ -134,7 +134,7 @@ export default function ReadingOrganizeScreen({ session, learnedPace = null, onL
           <div style={styles.row}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <p style={styles.rowTitle} data-plano="posicao">{position ? `${bookNameFor(position.book, lang)} ${position.chapter}` : L(planBooks ? 'planComplete' : 'bibleComplete')}</p>
-              <p style={styles.rowSub}>{L(orderMode === 'free' ? 'positionSubFree' : queue.start ? 'positionSubStart' : 'fromWhereYouStopped')}</p>
+              {position && <p style={styles.rowSub}>{L(orderMode === 'free' ? 'positionSubFree' : queue.start ? 'positionSubStart' : 'fromWhereYouStopped')}</p>}
             </div>
             {!inGroup && <button style={styles.linkBtn} onClick={() => setPickerOpen(true)}>{L('choose')}</button>}
           </div>
