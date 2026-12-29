@@ -317,7 +317,7 @@ export default function ProfileSheet({
                 <Row icon="Sparkles" label={L('applicationPhrasesLabel')} sub={L('applicationPhrasesSub')} onPress={() => go('applicationPhrases')} />
                 <Row
                   icon="Pin" label={L('applicationCardLabel')} sub={L('applicationCardSub')}
-                  right={<Switch value={showApplicationCard} onChange={() => { const next = !showApplicationCard; setShowApplicationCardState(next); setShowApplicationCard(next) }} />}
+                  right={<Switch label={L('applicationCardLabel')} value={showApplicationCard} onChange={() => { const next = !showApplicationCard; setShowApplicationCardState(next); setShowApplicationCard(next) }} />}
                   last
                 />
               </div>
@@ -333,7 +333,7 @@ export default function ProfileSheet({
               <Row
                 icon="Bell" label={L('remindersLabel')} sub={`${reminderHourLabel()} · ${reminderDaysLabel()}`}
                 onPress={() => setRemindersConfigOpen(v => !v)}
-                right={<Switch value={notifications} onChange={handleToggleReminders} disabled={remindersBusy} />}
+                right={<Switch label={L('remindersLabel')} value={notifications} onChange={handleToggleReminders} disabled={remindersBusy} />}
                 last={remindersConfigOpen}
               />
               {remindersConfigOpen && (
@@ -388,7 +388,7 @@ export default function ProfileSheet({
                         <p style={s.toggleLabel}>{L('publicProfileLabel')}</p>
                         <p style={s.toggleSub}>{L('publicProfileSub')}</p>
                       </div>
-                      <Switch value={editIsPublic} onChange={() => setEditIsPublic(v => !v)} />
+                      <Switch label={L('publicProfileLabel')} value={editIsPublic} onChange={() => setEditIsPublic(v => !v)} />
                     </div>
                     {saveError && <p style={s.errorText}>{saveError}</p>}
                     <div style={{ display: 'flex', gap: 8 }}>
@@ -494,10 +494,10 @@ function Row({ icon, iconColor, label, sub, onPress, right, last }) {
   )
 }
 
-function Switch({ value, onChange, disabled }) {
+function Switch({ value, onChange, disabled, label }) {
   return (
     <button
-      role="switch" aria-checked={value} disabled={disabled}
+      role="switch" aria-checked={value} aria-label={label} disabled={disabled}
       onClick={e => { e.stopPropagation(); onChange() }}
       style={{ ...s.switch, background: value ? 'var(--bento-ink)' : 'var(--bento-toggle-off)', justifyContent: value ? 'flex-end' : 'flex-start', opacity: disabled ? 0.5 : 1 }}
     >

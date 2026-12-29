@@ -270,7 +270,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
                 <p style={s.toggleLabel}>{L('publicProfileLabel')}</p>
                 <p style={s.toggleSub}>{L('publicProfileSub')}</p>
               </div>
-              <Switch value={editIsPublic} onChange={() => setEditIsPublic(v => !v)} />
+              <Switch label={L('publicProfileLabel')} value={editIsPublic} onChange={() => setEditIsPublic(v => !v)} />
             </div>
             {saveError && <p style={s.errorText}>{saveError}</p>}
             <div style={{ display: 'flex', gap: 8 }}>
@@ -373,7 +373,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
           <Row icon="Sparkles" label={L('applicationPhrasesLabel')} sub={L('applicationPhrasesSub')} onPress={() => onNavigate('applicationPhrases')} />
           <Row
             icon="Pin" label={L('applicationCardLabel')} sub={L('applicationCardSub')}
-            right={<Switch value={showApplicationCard} onChange={() => {
+            right={<Switch label={L('applicationCardLabel')} value={showApplicationCard} onChange={() => {
               const next = !showApplicationCard
               setShowApplicationCardState(next)
               setShowApplicationCard(next)
@@ -392,7 +392,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
         <Row
           icon="Bell" label={L('remindersLabel')} sub={`${reminderHourLabel()} · ${reminderDaysLabel()}`}
           onPress={() => setRemindersConfigOpen(v => !v)}
-          right={<Switch value={notifications} onChange={handleToggleReminders} disabled={remindersBusy} />}
+          right={<Switch label={L('remindersLabel')} value={notifications} onChange={handleToggleReminders} disabled={remindersBusy} />}
           last={remindersConfigOpen}
         />
         {remindersPanel}
@@ -526,10 +526,10 @@ function Row({ icon, iconColor, label, sub, onPress, right, last, active }) {
   )
 }
 
-function Switch({ value, onChange, disabled }) {
+function Switch({ value, onChange, disabled, label }) {
   return (
     <button
-      role="switch" aria-checked={value} disabled={disabled}
+      role="switch" aria-checked={value} aria-label={label} disabled={disabled}
       onClick={e => { e.stopPropagation(); onChange() }}
       style={{ ...s.switch, background: value ? 'var(--bento-ink)' : 'var(--bento-toggle-off)', justifyContent: value ? 'flex-end' : 'flex-start', opacity: disabled ? 0.5 : 1 }}
     >
@@ -593,23 +593,23 @@ export function PrivacyChoices({ lang }) {
     <div style={s.expandPanel}>
       {!state && !error && <p style={s.hintText}>{L('privacyLoading')}</p>}
       {state && items.map(([purpose, label, sub]) => (
-        <Row key={purpose} label={L(label)} sub={L(sub)} right={<Switch value={!!state[purpose]} disabled={busy === purpose} onChange={() => toggle(purpose)} />} />
+        <Row key={purpose} label={L(label)} sub={L(sub)} right={<Switch label={L(label)} value={!!state[purpose]} disabled={busy === purpose} onChange={() => toggle(purpose)} />} />
       ))}
       {state && campaign !== undefined && (
         <Row
           label={L('privacyCampaignLabel')} sub={L(campaign ? 'privacyCampaignSub' : 'privacyCampaignOff')}
-          right={<Switch value={!!campaign} disabled={!campaign || busy === PURPOSES.CAMPAIGN_MEASUREMENT} onChange={() => toggle(PURPOSES.CAMPAIGN_MEASUREMENT)} />}
+          right={<Switch label={L('privacyCampaignLabel')} value={!!campaign} disabled={!campaign || busy === PURPOSES.CAMPAIGN_MEASUREMENT} onChange={() => toggle(PURPOSES.CAMPAIGN_MEASUREMENT)} />}
         />
       )}
       {state && (
         <>
           <Row
             label={L('privacyAdEmailLabel')} sub={L('privacyAdEmailSub')}
-            right={<Switch value={!!state[PURPOSES.AD_CONTACT_EMAIL]} disabled={busy === PURPOSES.AD_CONTACT_EMAIL} onChange={() => toggle(PURPOSES.AD_CONTACT_EMAIL)} />}
+            right={<Switch label={L('privacyAdEmailLabel')} value={!!state[PURPOSES.AD_CONTACT_EMAIL]} disabled={busy === PURPOSES.AD_CONTACT_EMAIL} onChange={() => toggle(PURPOSES.AD_CONTACT_EMAIL)} />}
           />
           <Row
             label={L('privacyAdPhoneLabel')} sub={adPhoneOn && adPhone ? L('privacyAdPhoneOn', { phone: adPhone }) : L('privacyAdPhoneSub')}
-            right={<Switch value={adPhoneOn} disabled={busy === PURPOSES.AD_CONTACT_PHONE} onChange={() => (adPhoneOn ? saveAdPhone(false) : setAskPhone(v => !v))} />}
+            right={<Switch label={L('privacyAdPhoneLabel')} value={adPhoneOn} disabled={busy === PURPOSES.AD_CONTACT_PHONE} onChange={() => (adPhoneOn ? saveAdPhone(false) : setAskPhone(v => !v))} />}
           />
           {askPhone && !adPhoneOn && (
             <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }} data-bloco="telefone-contato">
