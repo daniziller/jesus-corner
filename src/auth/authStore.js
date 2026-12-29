@@ -6,30 +6,15 @@ import { supabase } from '../lib/supabaseClient'
 import { getSessionUserId } from '../lib/sessionUser'
 import { getAppLanguage } from '../i18n/appLanguageStore'
 import { isNativeApp } from '../lib/apiUrl'
+import { isValidPassword } from './passwordRules.js'
 export { isConnectionError } from './connectionError.js'
 
 export function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
 }
 
-// Senha forte: pelo menos 8 caracteres, com maiúscula, minúscula, número e
-// caractere especial — no lugar do PIN de 6 dígitos antigo. Cada regra vira
-// uma linha do checklist ao vivo no campo (ver PasswordField em
-// AuthScreen.jsx), então fica exposta aqui como função separada em vez de só
-// um regex opaco.
-export function passwordRequirements(password) {
-  const p = password ?? ''
-  return {
-    length: p.length >= 8,
-    upper: /[A-Z]/.test(p),
-    lower: /[a-z]/.test(p),
-    number: /\d/.test(p),
-    special: /[^A-Za-z0-9]/.test(p),
-  }
-}
-export function isValidPassword(password) {
-  return Object.values(passwordRequirements(password)).every(Boolean)
-}
+// As regras da senha ficam em passwordRules.js (puro, testável em Node).
+export { isValidPassword }
 
 function normalizeEmail(email) {
   return email.trim().toLowerCase()
@@ -460,11 +445,11 @@ async function clearPasswordNeedsUpdate(userId) {
   if (error) console.error('Falha ao limpar password_needs_update', error)
 }
 
-// Troca de senha por quem já está autenticado — usado tanto no fluxo forçado
-// (ForceChangePasswordStep) quanto, no futuro, por uma opção voluntária em
-// Perfil. Sempre exige a senha atual pro Supabase reautenticar antes de
-// trocar (ele já faz isso por baixo dos panos ao chamar updateUser com uma
-// sessão válida — não é preciso reautenticar manualmente aqui).
+// Troca de senha por quem já está autenticado: no fluxo forçado
+// (ForceChangePasswordStep) e em "Trocar senha" do Perfil
+// (TrocarSenhaSheet.jsx). O Supabase aceita a troca só com a sessão, sem
+// pedir a senha de agora; quem confere é a folha do Perfil, com
+// checkAccountPassword, antes de chamar esta função.
 export async function changePassword(newPassword) {
   if (!isValidPassword(newPassword)) {
     throw new Error('weak_password')

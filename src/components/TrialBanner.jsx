@@ -5,12 +5,13 @@
 // para quem está no teste (session.trial); quem paga nunca vê.
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
+import { trialTextKey } from '../billing/trialStore'
 
 const FONT = 'var(--font-bento)'
 
 export default function TrialBanner({ trial, lang, onSubscribe }) {
   if (!trial) return null
-  const T = (k, vars) => t(`trial.${k}`, vars, lang)
+  const T = (k, vars) => t(trialTextKey(k), vars, lang)
   const last = trial.daysLeft <= 1
   const date = new Date(trial.endsAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'long' })
   return (
@@ -21,7 +22,7 @@ export default function TrialBanner({ trial, lang, onSubscribe }) {
         <p style={s.title}>{last ? T('bannerTitleLast') : T('bannerTitle', { n: trial.daysLeft })}</p>
         <p style={s.sub}>{T('bannerSub', { date })}</p>
       </div>
-      <button type="button" style={s.btn} onClick={onSubscribe}>{T('bannerBtn')}</button>
+      <button type="button" style={s.btn} onClick={onSubscribe}>{t('trial.bannerBtn', undefined, lang)}</button>
     </div>
   )
 }

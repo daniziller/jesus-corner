@@ -9,13 +9,17 @@ import { getFriendsCount } from '../friends/friendsStore'
 import { termsUrl, privacyUrl } from '../utils/legalLinks'
 import { getManageSubscriptionUrl } from '../billing/subscriptionStore'
 import { canManageSubscription, subscriptionSub } from './profileSubscription'
-import { exportMyData, deleteMyAccount } from '../privacy/privacyStore'
+import { deleteMyAccount } from '../privacy/privacyStore'
 import { getOptionalConsentState, setConsent, setAdContactPhone, getAdContactPhone, PURPOSES } from '../privacy/consent'
 import { cleanPhone } from '../admin/campaignMath'
 import { isUnderMinAge } from '../privacy/minAge'
 import { calculateAge, ageToApproxBirthdate } from '../utils/age'
 import { getShowApplicationCard, setShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
 import { PROFILE_GROUPS, HELP_GROUP } from './profileMenu'
+import { useDataExport } from '../privacy/useDataExport'
+import { profileReadingOrder } from './profileReadingOrderMath'
+import { bibleVersionName, useAppVersionLabel, useHasPassword, ExportStatus } from './perfilComum'
+import TrocarSenhaSheet from '../components/TrocarSenhaSheet'
 import ReiniciarLeituraSheet from '../components/biblia/ReiniciarLeituraSheet'
 import TrilhaPerfil from '../components/gamificacao/TrilhaPerfil'
 import {
@@ -68,22 +72,15 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
   const [saveError, setSaveError] = useState('')
 
   // Direitos do titular (LGPD art. 18) — ver src/privacy/privacyStore.js
-  const [exportState, setExportState] = useState('idle')
+  const { exportState, handleExport, saveExport } = useDataExport()
+  const hasPassword = useHasPassword()
+  const [passwordOpen, setPasswordOpen] = useState(false)
+  const versionLabel = useAppVersionLabel(session.lang)
+  const readingOrderNow = profileReadingOrder({ hasPremium: session.hasPremium, groupReading: session.groupReading, orderMode: session.bibleOrderMode, readingOrder: session.readingOrder })
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   const lang = session.lang
   const L = (k, vars) => t(`profile.${k}`, vars, lang)
-
-  async function handleExport() {
-    setExportState('loading')
-    try {
-      await exportMyData()
-      setExportState('idle')
-    } catch (err) {
-      console.error('Falha ao exportar dados', err)
-      setExportState('error')
-    }
-  }
 
   useEffect(() => {
     getMyProfile().then(setProfile).catch(err => console.error('Failed to load profile', err))
@@ -359,17 +356,18 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
         <div style={s.card}>
           <Row
             icon="ArrowUp" label={L('readingOrderLabel')}
-            sub={L(session.readingOrder === 'nt_first' ? 'readingOrderSubNt' : 'readingOrderSubOt')}
-            onPress={() => setReadingOrderPickerOpen(v => !v)}
-            last={readingOrderPickerOpen}
+            sub={t(readingOrderNow.labelKey, undefined, lang)}
+            onPress={() => readingOrderNow.picker ? setReadingOrderPickerOpen(v => !v) : onNavigate('readingOrganize')}
+            last={readingOrderNow.picker && readingOrderPickerOpen}
           />
-          {readingOrderPickerOpen && (
+          {readingOrderNow.picker && readingOrderPickerOpen && (
             <div style={s.expandPanel}>
               <button onClick={() => { onChangeReadingOrder?.('ot_first'); setReadingOrderPickerOpen(false) }} style={{ ...s.chip, width: '100%', marginBottom: 6, ...(session.readingOrder !== 'nt_first' ? s.chipActive : {}) }}>{L('readingOrderOtFirstBtn')}</button>
               <button onClick={() => { onChangeReadingOrder?.('nt_first'); setReadingOrderPickerOpen(false) }} style={{ ...s.chip, width: '100%', ...(session.readingOrder === 'nt_first' ? s.chipActive : {}) }}>{L('readingOrderNtFirstBtn')}</button>
+              {session.hasPremium && <button onClick={() => onNavigate('readingOrganize')} style={{ ...s.chip, width: '100%', marginTop: 6 }}>{L('readingOrderMoreBtn')}</button>}
             </div>
           )}
-          <Row icon="BookOpen" label={L('bibleVersionLabel')} sub={L('bibleVersionSub')} onPress={() => onNavigate('language')} />
+          <Row icon="BookOpen" label={L('bibleVersionLabel')} sub={bibleVersionName(lang)} onPress={() => onNavigate('language')} />
           {session.hasPremium && <Row icon="StickyNote" label={t('nav.notes', undefined, lang)} sub={L('notesLinkSub')} onPress={() => onNavigate('notes')} />}
           {session.hasPremium && <Row icon="GraduationCap" label={t('nav.studies', undefined, lang)} sub={L('studiesLinkSub')} onPress={() => onNavigate('addStudy')} />}
           <Row icon="Sparkles" label={L('applicationPhrasesLabel')} sub={L('applicationPhrasesSub')} onPress={() => onNavigate('applicationPhrases')} />
@@ -421,13 +419,13 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
         <div style={s.card}>
           {/* O formulário abre no cartão de quem você é. */}
           <Row icon="User" label={L('myDataLabel')} sub={L('myDataSub')} onPress={() => { if (editMode) { cancelEdit(); return } startEdit(); if (!wide) setPage(null) }} />
+          {hasPassword && <Row icon="Lock" label={t('changePassword.rowLabel', undefined, lang)} sub={t('changePassword.rowSub', undefined, lang)} onPress={() => setPasswordOpen(true)} />}
           <Row icon="Shield" label={L('privacyChoicesLabel')} sub={L('privacyChoicesSub')} onPress={() => setPrivacyOpen(v => !v)} last={false} />
           {privacyOpen && <PrivacyChoices lang={lang} />}
           <Row icon="Ban" label={L('blockedPeopleLabel')} sub={L('blockedPeopleSub')} onPress={() => onNavigate('blockedPeople')} />
           <Row icon="Download" label={L('exportDataLabel')} sub={L('exportDataSub')} onPress={handleExport} last />
         </div>
-        {exportState === 'loading' && <p style={s.hintText}>{L('exportDataLoading')}</p>}
-        {exportState === 'error' && <p style={s.errorText}>{L('exportDataError')}</p>}
+        <ExportStatus state={exportState} onSave={saveExport} lang={lang} />
         <div style={s.card}>
           <Row icon="Trash2" iconColor="var(--bento-accent)" label={L('deleteAccountLabel')} sub={L('deleteAccountSub')} onPress={() => setDeleteOpen(true)} last />
         </div>
@@ -456,7 +454,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
             {L('termsLabel')}
           </span>
         </p>
-        <p style={s.versionText}>{L('versionLabel')}</p>
+        <p style={s.versionText}>{versionLabel}</p>
       </>
     ),
   }
@@ -497,6 +495,7 @@ export default function ProfileScreen({ session, authUser, subscription, isAdmin
           onDeleted={onLogout}
         />
       )}
+      {passwordOpen && <TrocarSenhaSheet lang={lang} onClose={() => setPasswordOpen(false)} />}
       {restartOpen && (
         <ReiniciarLeituraSheet
           lang={lang}

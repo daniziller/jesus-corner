@@ -20,5 +20,7 @@ import Capacitor
 class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(StoreKitPlugin())
+        // Versão do app e links que abrem o app (AppInfoPlugin.swift).
+        bridge?.registerPluginInstance(AppInfoPlugin())
     }
 }

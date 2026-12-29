@@ -1,7 +1,7 @@
 // Linha "Minha assinatura" do Perfil (folha do celular e tela do desktop):
 // quando o toque abre o gerenciamento do provedor (portal do Stripe, página
 // de assinaturas do Play/App Store) e quando leva pra tela de assinar.
-import { isCancelScheduled } from '../billing/subscriptionStore'
+import { isCancelScheduled, isIOSApp } from '../billing/subscriptionStore'
 import { formatAmount } from '../billing/formatAmount'
 import { t } from '../i18n'
 
@@ -32,7 +32,9 @@ export function subscriptionSub(subscription, hasPremium, lang, trial = null) {
   // que o aviso do Hoje.
   if (trial && !subscription) {
     const date = trial.endsAt ? new Date(trial.endsAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'short' }) : ''
-    return date ? t('billing.subscriptionTrialSub', { date }, lang) : t('billing.subscriptionTrialSubNoDate', undefined, lang)
+    // No app de iPhone não se fala em teste grátis (ver trialTextKey).
+    const key = isIOSApp() ? 'trial.ios.profileSub' : 'billing.subscriptionTrialSub'
+    return date ? t(key, { date }, lang) : t(`${key}NoDate`, undefined, lang)
   }
   // Cancelada, valendo até o fim do período.
   if (isCancelScheduled(subscription) && subscription.current_period_end) {

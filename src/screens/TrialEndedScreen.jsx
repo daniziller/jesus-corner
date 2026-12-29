@@ -3,11 +3,18 @@
 // assinou. Diz o que fica (o grátis, a leitura, o progresso), o que o
 // Premium mantém e quanto custa; a pessoa escolhe assinar ou continuar no
 // grátis. Nenhuma das duas escolhas apaga nada.
+//
+// No app de iPhone o preço é o que a App Store informa (useStorePrices), e
+// some enquanto ela não responde: a tabela do app não vale em toda moeda.
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { PREMIUM_FEATURES } from '../billing/planFeatures'
-import { paidPlanCents, annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
+import { annualFreeMonths, currencyForCountry } from '../billing/storeTiers'
+import { planPrice } from '../billing/storePriceMath'
+import { useStorePrices } from '../billing/useStorePrices'
+import { trialTextKey } from '../billing/trialStore'
+import { isIOSApp } from '../billing/subscriptionStore'
 import { formatAmount } from '../billing/formatAmount'
 import { apiUrl } from '../lib/apiUrl'
 
@@ -17,6 +24,8 @@ export default function TrialEndedScreen({ lang, onSubscribe, onStayFree }) {
   const T = (k, vars) => t(`trial.${k}`, vars, lang)
   const B = (k, vars) => t(`billing.${k}`, vars, lang)
   const [currency, setCurrency] = useState(() => currencyForCountry(null, lang))
+  const storeContext = isIOSApp() ? 'apple' : 'stripe'
+  const { storePrices } = useStorePrices(storeContext)
   useEffect(() => {
     let cancelled = false
     fetch(apiUrl('/api/geo')).then(res => res.json()).then(({ country }) => {
@@ -24,8 +33,10 @@ export default function TrialEndedScreen({ lang, onSubscribe, onStayFree }) {
     }).catch(() => {})
     return () => { cancelled = true }
   }, [lang])
-  const price = formatAmount(paidPlanCents(currency, 'month'), currency)
-  const annualPrice = formatAmount(paidPlanCents(currency, 'year'), currency)
+  const [month, year] = ['month', 'year'].map(interval => planPrice({ interval, storeContext, storePrices, currency }))
+  const showPrice = storeContext !== 'apple' || (month.fromStore && year.fromStore)
+  const price = formatAmount(month.cents, month.currency)
+  const annualPrice = formatAmount(year.cents, year.currency)
   const freeMonths = annualFreeMonths(currency)
   const annualLine = t('onb.plansOrAnnual', { amount: annualPrice, free: B(freeMonths === 1 ? 'freeMonthsOne' : 'freeMonthsMany', { n: freeMonths }) }, lang)
 
@@ -33,16 +44,16 @@ export default function TrialEndedScreen({ lang, onSubscribe, onStayFree }) {
     <div style={s.screen}>
       <div style={s.body}>
         <span style={s.badge} aria-hidden="true"><AppIcon name="Hourglass" size={22} strokeWidth={2.2} color="var(--bento-ink)" /></span>
-        <p style={s.kicker}>{T('endKicker')}</p>
-        <p style={s.title}>{T('endTitle')}</p>
+        <p style={s.kicker}>{t(trialTextKey('endKicker'), undefined, lang)}</p>
+        <p style={s.title}>{t(trialTextKey('endTitle'), undefined, lang)}</p>
         <p style={s.sub}>{T('endSub')}</p>
 
         <section style={s.card} aria-labelledby="mantem-premium">
           <div style={s.cardTop}>
             <p style={s.cardLabel} id="mantem-premium">{T('endKeepLabel')}</p>
-            <p style={s.cardPrice}>{price}<span style={s.cardUnit}>{B('perMonth')}</span></p>
+            {showPrice && <p style={s.cardPrice}>{price}<span style={s.cardUnit}>{B('perMonth')}</span></p>}
           </div>
-          <p style={s.cardOr}>{annualLine}</p>
+          {showPrice && <p style={s.cardOr}>{annualLine}</p>}
           {PREMIUM_FEATURES.map(key => (
             <div key={key} style={s.row}>
               <span style={s.dot} aria-hidden="true"><AppIcon name="Check" size={11} strokeWidth={3} color="var(--bento-ink)" /></span>

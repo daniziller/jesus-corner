@@ -15,8 +15,9 @@ conferir o que o build depende e entregar à pessoa os passos exatos.
 - `ios/App/App.xcodeproj/project.pbxproj` tem `CURRENT_PROJECT_VERSION` **duas vezes**
   (Debug e Release): suba as duas para o próximo número. Cada envio à Apple precisa de
   um número maior que o anterior.
-- `MARKETING_VERSION` (hoje `1.0`) é a versão que a loja mostra: só muda numa versão
-  nova da ficha (pergunte se é o caso).
+- `MARKETING_VERSION` (hoje `1.2`) é a versão que a loja mostra: só muda numa versão
+  nova da ficha (pergunte se é o caso). O Perfil do app mostra os dois números, lidos do
+  próprio build: não há número de versão escrito em `src/`.
 - Histórico: `git log --oneline -G"CURRENT_PROJECT_VERSION" -- ios/App/App.xcodeproj/project.pbxproj`.
 
 ## 2. O que entra neste build

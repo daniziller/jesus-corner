@@ -11,6 +11,7 @@ import AppIcon from '../icons/AppIcon'
 import BrandMark from '../components/BrandMark'
 import BrandLogo from '../components/BrandLogo'
 import { useEntrada } from '../components/EntradaMoldura'
+import { PASSWORD_RULES, passwordRequirements } from '../auth/passwordRules'
 
 export const FONT = 'var(--font-bento)'
 
@@ -85,10 +86,11 @@ export function AccountField({ label, value, onChange, type = 'text', height = 5
 // Campo de senha com "mostrar"/"ocultar" em texto (não em ícone), como no
 // quadro. Enquanto oculta, o texto usa 16px/700 com espaçamento 2px — é o
 // tamanho das bolinhas no HTML; quando visível, volta ao 14.5px/600 dos
-// outros campos.
-export function AccountPasswordField({ label, value, onChange, height = 52, marginBottom = 0, autoComplete, hint }) {
+// outros campos. `rules` (senha nova): a lista do que a senha precisa ter,
+// marcada conforme a pessoa digita — antes a tela dizia só "mínimo de 8
+// caracteres", e as outras exigências apareciam depois de tentar enviar.
+export function AccountPasswordField({ label, value, onChange, height = 52, marginBottom = 0, autoComplete, rules = false, lang = getAppLanguage() ?? 'pt' }) {
   const [visible, setVisible] = useState(false)
-  const lang = getAppLanguage() ?? 'pt'
   return (
     <div style={{ margin: `0 0 ${marginBottom}px` }}>
       <label style={{ display: 'block' }}>
@@ -106,7 +108,29 @@ export function AccountPasswordField({ label, value, onChange, height = 52, marg
           </button>
         </div>
       </label>
-      {hint && <p style={ui.hint}>{hint}</p>}
+      {rules && <PasswordRules password={value} lang={lang} />}
+    </div>
+  )
+}
+
+function PasswordRules({ password, lang }) {
+  const met = passwordRequirements(password)
+  return (
+    <div style={{ margin: '10px 0 0' }}>
+      <p style={{ ...ui.hint, color: 'var(--bento-t3)', margin: '0 0 6px' }}>{t('account.passwordNeeds', undefined, lang)}</p>
+      <ul style={ui.ruleList}>
+        {PASSWORD_RULES.map(key => (
+          <li key={key} style={{ ...ui.rule, ...(met[key] ? ui.ruleMet : null) }}>
+            <span style={{ ...ui.ruleDot, ...(met[key] ? ui.ruleDotMet : null) }} aria-hidden="true">
+              {met[key] && <AppIcon name="Check" size={9} strokeWidth={3.4} color="#fff" />}
+            </span>
+            <span>
+              {t(`account.passwordRules.${key}`, undefined, lang)}
+              {met[key] && <span style={ui.srOnly}> ({t('account.passwordRuleDone', undefined, lang)})</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -166,6 +190,12 @@ export const ui = {
   inputMasked: { fontSize: 16, fontWeight: 700, letterSpacing: 2 },
   showBtn: { border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: FONT, fontSize: 12, fontWeight: 700, lineHeight: 1, color: 'var(--bento-t3)', flex: 'none' },
   hint: { fontFamily: FONT, fontSize: 11.5, fontWeight: 500, lineHeight: 1.3, color: 'var(--bento-t5)', margin: '9px 0 0' },
+  ruleList: { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 5 },
+  rule: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: FONT, fontSize: 12.5, fontWeight: 600, lineHeight: 1.3, color: 'var(--bento-t3)' },
+  ruleMet: { color: 'var(--bento-ink)' },
+  ruleDot: { flex: 'none', width: 15, height: 15, boxSizing: 'border-box', borderRadius: 99, border: '1.5px solid var(--bento-t5)', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  ruleDotMet: { border: 'none', background: 'var(--bento-ink)' },
+  srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' },
   primaryBtn: { width: '100%', height: 56, borderRadius: 18, border: 'none', background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 },
   primaryText: { fontFamily: FONT, fontSize: 16, fontWeight: 800, lineHeight: 1, color: 'var(--bento-ink)' },
   error: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, lineHeight: 1.45, color: 'var(--bento-accent)', margin: '12px 0 0' },

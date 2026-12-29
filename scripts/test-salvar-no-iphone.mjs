@@ -5,6 +5,8 @@
 import { readFileSync } from 'node:fs'
 import { isIosLike, chooseSaveMethod } from '../src/utils/saveMethod.js'
 
+import { STRINGS } from '../src/i18n/translations.js'
+
 let failures = 0
 function check(label, actual, expected) {
   const ok = JSON.stringify(actual) === JSON.stringify(expected)
@@ -38,6 +40,22 @@ check('"Salvar imagem" do dia usa o salvar comum', /return saveBlobAsFile\(blob,
 const pdf = ler('src/metrics/exportMetricsPdf.js')
 check('o PDF usa o salvar comum, não doc.save()', [/^\s*doc\.save\(/m.test(pdf), /return saveBlobAsFile\(doc\.output\('blob'\), fileName, \{ title \}\)/.test(pdf)], [false, true])
 check('a tela de Métricas já carrega o gerador de PDF ao abrir', /useEffect\(\(\) => \{ import\('jspdf'\)\.catch\(\(\) => \{\}\) \}, \[\]\)/.test(ler('src/screens/MetricsBlocksScreen.jsx')), true)
+
+// ── O app de iPhone não abre outra janela ───────────────────────────────
+// Lá window.open não mostra arquivo nenhum: a falha tem que aparecer.
+const share = ler('src/utils/shareImage.js')
+check('app de iPhone: falha avisa, antes de tentar abrir janela', [save, share].map(src => {
+  const aviso = src.search(/if \(Capacitor\.getPlatform\(\) === 'ios'\) return .*saveFailed\(\)/)
+  return aviso > -1 && aviso < src.indexOf('window.open(')
+}), [true, true])
+check('o aviso existe nos dois idiomas', ['pt', 'en'].map(l => !!STRINGS[l].saveFile.failed), [true, true])
+
+// ── "Baixar meus dados" ─────────────────────────────────────────────────
+const exportar = ler('src/privacy/useDataExport.js')
+check('meus dados: usa o salvar comum, não um link de download', [/saveBlobAsFile\(blob, fileName, \{ quiet: true \}\)/.test(exportar), /\.download = /.test(ler('src/privacy/privacyStore.js'))], [true, false])
+check('meus dados no iPhone: o arquivo fica pronto e a pessoa toca em salvar', /if \(savesByShareSheet\(\)\) setExportState\('ready'\)/.test(exportar), true)
+check('fechar a folha deixa o botão; falha não vira "salvo"', [/if \(result === 'cancelled'\) return/.test(exportar), /result === 'failed' \? 'saveError' : 'saved'/.test(exportar)], [true, true])
+for (const tela of ['ProfileSheet', 'ProfileScreen']) check(`${tela}: mostra o andamento e o botão de salvar`, /<ExportStatus state=\{exportState\} onSave=\{saveExport\}/.test(ler(`src/screens/${tela}.jsx`)), true)
 
 if (failures) { console.log(`\n${failures} teste(s) falharam.`); process.exit(1) }
 console.log('\nTodos os testes de salvar no iPhone passaram.')

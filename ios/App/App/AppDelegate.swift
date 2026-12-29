@@ -1,4 +1,5 @@
 import UIKit
+import AVFoundation
 import Capacitor
 
 @UIApplicationMain
@@ -7,7 +8,21 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // Som do app: tipo "playback", o de quem toca áudio de verdade (a
+        // Bíblia em áudio, o modo mãos-livres). Com UIBackgroundModes = audio
+        // no Info.plist, ele continua com a tela bloqueada e com a chave de
+        // silencioso ligada.
+        //
+        // Só o tipo é escolhido aqui. NÃO chame setActive(true): ativar a
+        // sessão ao abrir o app pararia a música ou o podcast da pessoa. Quem
+        // ativa é o próprio WebView, na hora em que o áudio começa a tocar.
+        // No ditado, o WebView troca sozinho para o tipo com microfone
+        // enquanto a pessoa fala; por isso o tipo não é reaplicado depois.
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        } catch {
+            print("Som: não deu para escolher o tipo da sessão de áudio: \(error)")
+        }
         return true
     }
 
