@@ -14,6 +14,9 @@
 import { supabase } from '../lib/supabaseClient'
 import { updateAiStudy } from './aiStudiesStore'
 import { apiUrl } from '../lib/apiUrl'
+import { generateStudySynthesisFor } from './estudosStore'
+import { answerPatch, withSynthesis } from './studyDayMath'
+import { umaPorVez } from './umaPorVez'
 
 // Devolve o ARRAY inteiro de estudos (mesmo formato de saveAiStudy) —
 // bug real (2026-09-09, tela branca ao digitar a resposta): antes
@@ -35,9 +38,7 @@ export function updateStudyDay(email, studyId, dayId, updater) {
 }
 
 // Chama api/generate-study-day.js — devolve o conteúdo PRONTO (ensino,
-// versículo-âncora, pergunta); quem chama decide guardar com
-// updateStudyDay (StudyDayScreen.jsx faz isso na hora, uma vez só — ver
-// comentário lá sobre "gerado uma vez e guardado com o dia").
+// versículo-âncora, pergunta). Quem guarda é prepareStudyDay, abaixo.
 export async function generateStudyDayContent({ book, bookEn, chStart, chEnd, scope, lang }) {
   const { data: { session: authSession } } = await supabase.auth.getSession()
   if (!authSession) throw new Error('not_authenticated')
@@ -49,6 +50,40 @@ export async function generateStudyDayContent({ book, bookEn, chStart, chEnd, sc
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body?.error || `request_failed_${res.status}`)
   return body.day
+}
+
+// Gera e guarda o conteúdo do dia, esteja a tela aberta ou não: sair do
+// dia enquanto ele é preparado jogava fora o que chegava, e a volta gerava
+// (e pagava) outra vez. Quem volta com o pedido em andamento espera o
+// mesmo. Se só a gravação falhar, o conteúdo fica em `unsaved`, e a próxima
+// tentativa apenas regrava. Devolve { content, studies } — `studies` é o
+// array gravado, ou null com `error` quando não deu para guardar.
+const unsaved = new Map()
+export function prepareStudyDay(email, studyId, dayId, request) {
+  const key = `dia:${email}:${studyId}:${dayId}`
+  return umaPorVez(key, async () => {
+    const content = unsaved.get(key) ?? await generateStudyDayContent(request)
+    unsaved.set(key, content)
+    try {
+      const studies = await updateStudyDay(email, studyId, dayId, content)
+      unsaved.delete(key)
+      return { content, studies }
+    } catch (error) {
+      return { content, studies: null, error }
+    }
+  })
+}
+
+// O mesmo para a síntese do fim do estudo: guardada no próprio estudo, é ela
+// que aparece quando a pessoa o reabre. Sem conseguir guardar, ainda é
+// mostrada agora.
+export function prepareStudySynthesis(email, studyId, answers, lang) {
+  return umaPorVez(`sintese:${email}:${studyId}`, async () => {
+    const synthesis = await generateStudySynthesisFor(answers, lang)
+    const studies = await updateAiStudy(email, studyId, study => withSynthesis(study, synthesis, lang))
+      .catch(err => { console.error('Failed to save study synthesis', err); return null })
+    return { synthesis, studies }
+  })
 }
 
 // "Salvar e voltar depois" (41d) — rascunho + o tempo já gasto nesta
@@ -76,7 +111,7 @@ export async function completeStudyDay(email, studyId, dayId, { answer, skippedQ
 }
 
 export function markStudyDayEditing(email, studyId, dayId, answer) {
-  return updateStudyDay(email, studyId, dayId, { answer: answer?.trim() || null })
+  return updateStudyDay(email, studyId, dayId, answerPatch(answer))
 }
 
 export function markStudyDayPrayerRequest(email, studyId, dayId, on) {
