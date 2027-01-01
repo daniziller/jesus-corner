@@ -75,11 +75,19 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   texto continua sendo o atalho. Ao terminar ou voltar, a pessoa volta para onde
   estava (a leitura ou a Biblioteca).
 
-- Biblioteca no plano grátis (em aprovação). Hoje o toque na aba leva direto à
-  tela de assinar, e quem deixa o Premium para de ver o que escreveu. Opção A:
-  as reflexões e frases (que já são do grátis) abrem, o resto aparece com
-  cadeado, e quem já teve Premium continua lendo, procurando e apagando tudo.
-  Opção B: tudo no Premium, com uma tela que explica a Biblioteca.
+- **O que é grátis e o que é Premium (regra da pessoa, vale para o app todo):**
+  no grátis a pessoa marca versículos, escreve anotações e procura por palavra.
+  Qualquer uso de IA fica só no Premium, porque gera custo (conferir também no
+  servidor). Biblioteca no grátis: Anotações, Versículos marcados, Reflexões e
+  frases e Pregações abertos; com cadeado, perguntar às anotações, perguntar
+  sobre a Bíblia, resumos (do dia e das pregações) e estudos. Anotar uma pregação
+  é grátis, sem o "Em poucas palavras" (decisão minha pela mesma regra, a
+  confirmar). Quem deixa o Premium continua lendo tudo, inclusive as conversas e
+  os resumos que já tinha guardado.
+  Muda com isso: a Hoje do grátis ganha "Suas anotações"; na Leitura do grátis,
+  marcar e Anotar são livres (Estudo, Texto original e Perguntar com cadeado);
+  a aba Biblioteca sai de `lockedTabs`; `planFeatures.js` (tirar "library" da
+  lista do Premium), textos de assinatura, lojas e site; `test-assinatura`.
 
 ## Para a montagem da Leitura
 
