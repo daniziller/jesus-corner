@@ -55,8 +55,11 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   para Conversas guardadas. Na tela, nunca a palavra "IA".
 
 - Anotar a partir da Biblioteca: a folha abre com as escolhas (Uma anotação,
-  Sobre um versículo, Uma pregação); decidido. As telas seguintes estão sendo
-  vistas uma por vez, em aprovação. Anotação sem versículo vai para Anotações
+  Sobre um versículo, Uma pregação); decidido. "Uma anotação" decidida: abre só
+  com o campo e "Juntar um versículo"; etiquetas e "Quem vê" aparecem depois que
+  a pessoa começa a escrever. "Sobre um versículo" (em aprovação): procurar por
+  referência ou palavra, os marcados há pouco (some sem marcações) ou pelo livro;
+  tocar no versículo já abre para escrever. Falta ver "Uma pregação". Anotação sem versículo vai para Anotações
   (hoje o tipo "Livre" cai em Pregações). "Juntar um versículo" liga a anotação a
   ele. "Criar um estudo" sai desta folha, porque já tem o cartão dele na
   Biblioteca. "Continuar de onde parou" só aparece com uma anotação por
