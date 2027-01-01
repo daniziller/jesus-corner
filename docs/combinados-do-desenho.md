@@ -4,7 +4,7 @@ O que foi decidido enquanto as telas eram desenhadas (página "Telas do app em
 desenho", ver CLAUDE.md) e que só vale quando chegar a vez da tela ou da
 montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 
-## Para a Biblioteca (ainda não mexer)
+## Para a Biblioteca (parte 14, em desenho)
 
 - **Conversas guardadas é uma categoria nova da Biblioteca.** Na tela de Perguntar
   (parte 8, Leitura), as perguntas formam uma conversa e o "Guardar" do alto
@@ -18,6 +18,11 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   (`saveAnswerToNote`, `src/screens/ReadingBlockView.jsx`). Decidir se a
   categoria nova substitui a "Perguntas" e guardar na conta, para não se perder
   ao trocar de celular.
+
+- Proposta em aprovação (opções A, B e C da entrada): menos nomes. "Notas" vira
+  Anotações, "Marcações" vira Versículos marcados, "Aplicações" (as frases do
+  dia) entra em Reflexões e frases, junto com os resumos do dia guardados, e
+  "Perguntas" vira Conversas guardadas. "Nova" vira "Anotar". Sem zeros.
 
 ## Para a montagem da Leitura
 
