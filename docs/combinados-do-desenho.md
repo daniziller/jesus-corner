@@ -56,5 +56,10 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Como a lista do dia se forma (proposta): primeiro os marcados com "Orar todos
   os dias", depois os que têm mais tempo sem oração, meus e do grupo, até 4. Se
   renova a cada dia. "Orar todos os dias" é novo e precisa ser guardado na conta.
-- Durante a oração, "Ver os pedidos" não sai do passo e os relógios continuam.
+- É uma página só. Dentro do plano ela aparece na Súplica, embaixo do cartão da
+  etapa, com "Terminar a oração" fixo no pé. Aberta pela tela Hoje, é a mesma
+  página sem o alto do passo e sem o cartão, com o título "Pedidos de oração".
+- Na Súplica, abrir um pedido, escrever ou ver os respondidos não sai do passo:
+  os dois tempos continuam. Descendo a página, o tempo da etapa vai para o
+  cabeçalho.
 - Do grupo, só quantas pessoas oraram, nunca quem.
