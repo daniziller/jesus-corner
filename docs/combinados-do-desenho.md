@@ -225,6 +225,14 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   há certeza) e revisar traduções que não combinam com o versículo (em Salmos
   23:4, "tribo" por vara e "arrepender-se" por consolar).
 
+- Leitura no plano grátis (em aprovação): livres, ler, marcar com as cores, anotar,
+  copiar, enviar, tamanho da letra, as duas versões, marcar como lido e escrever uma
+  reflexão no fim. Com cadeado, Ouvir, Estudo e, na folha do versículo, uma linha só
+  ("Entender melhor este versículo / Texto original e perguntas, no Premium").
+  "Uma pregação" também é do Premium. Ao anotar não aparece "Quem vê" (grupo é do
+  Premium). No fim do capítulo, em vez de "Entender este capítulo", "Escrever uma
+  reflexão". Hoje o app trava marcar e anotar: soltar na tela e conferir as regras do
+  banco.
 - Ouvindo (decidido): uma tela só de ouvir, porque a voz (Nova Almeida Atualizada) e
   o texto (NVT ou NTLH) não são a mesma versão. Ler e ouvir são dois jeitos
   separados: "Ler o texto" pausa a voz e abre o capítulo. Se um dia houver texto e
