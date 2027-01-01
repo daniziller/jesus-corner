@@ -225,7 +225,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   há certeza) e revisar traduções que não combinam com o versículo (em Salmos
   23:4, "tribo" por vara e "arrepender-se" por consolar).
 
-- Leitura no plano grátis (em aprovação): livres, ler, marcar com as cores, anotar,
+- Leitura no plano grátis (decidido): livres, ler, marcar com as cores, anotar,
   copiar, enviar, tamanho da letra, as duas versões, marcar como lido e escrever uma
   reflexão no fim. Com cadeado, Ouvir, Estudo e, na folha do versículo, uma linha só
   ("Entender melhor este versículo / Texto original e perguntas, no Premium").
