@@ -287,7 +287,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - "Parar aqui" abre "Até onde você leu?": os capítulos do dia, já marcado até o último
   que a pessoa terminou; ela toca no certo e a folha diz "Da próxima vez, Gênesis 43."
   "Concluir a leitura de hoje" deixa o passo feito (como já é hoje, `closesReadingDay`)
-  e segue para o próximo passo. "Continuar mais tarde" não fecha o passo e guarda o
+  e segue para o próximo passo. "Continuar mais tarde" ("Volte ainda hoje e siga de onde parou.") não fecha o passo e guarda o
   lugar. Sem nenhum capítulo terminado, só aparece "Continuar mais tarde".
 - Com um capítulo só: no fim do texto, "Concluir" fecha direto; antes do fim, pergunta
   "Você leu até o fim?". A mesma folha vale para "Concluir a leitura" na tela de ouvir
