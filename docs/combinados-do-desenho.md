@@ -120,6 +120,10 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 
 - Abre pelo cartão "Seus estudos" da Biblioteca. Substitui `AddStudyScreen.jsx`.
   Escolhida a A: cartão preto com o estudo em andamento, depois "Criar um estudo".
+- Reaberta a pedido de quem cuida do app ("o app está muito em lista"): comparar a
+  lista (A) com cartões lado a lado (B) e cartões que deslizam (C). Ao desenhar
+  telas novas, preferir cartões quando os itens são poucos e cada um tem nome e
+  andamento próprios; lista só para muitos itens ou para uma ordem.
 - Sem estudo em andamento, o cartão preto pergunta "Sobre o que você quer
   estudar?", com o campo e os temas; o cartão "Criar um estudo" sai, porque é a
   mesma coisa. "Os seus estudos" só aparece se houver algum.
