@@ -48,3 +48,13 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - No último passo os dois são iguais: aparece só o do plano.
 - Quando o tempo da etapa acaba, ela não muda sozinha: o lugar do número diz
   "Fique o quanto quiser" e o tempo do plano continua.
+
+## Para a montagem dos pedidos de oração (parte 13, em desenho)
+
+- Uma lista só, "Para orar hoje": a mesma na Súplica, na página de pedidos e no
+  aviso da tela Hoje. "Orei" em um lugar vale nos outros.
+- Como a lista do dia se forma (proposta): primeiro os marcados com "Orar todos
+  os dias", depois os que têm mais tempo sem oração, meus e do grupo, até 4. Se
+  renova a cada dia. "Orar todos os dias" é novo e precisa ser guardado na conta.
+- Durante a oração, "Ver os pedidos" não sai do passo e os relógios continuam.
+- Do grupo, só quantas pessoas oraram, nunca quem.
