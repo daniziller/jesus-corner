@@ -4,6 +4,16 @@ O que foi decidido enquanto as telas eram desenhadas (página "Telas do app em
 desenho", ver CLAUDE.md) e que só vale quando chegar a vez da tela ou da
 montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 
+## Para todas as telas do computador
+
+- O menu lateral fica sempre visível, também nos passos do plano, na leitura e no
+  Premium (hoje `sidebarHidden`, no App.jsx, o esconde na leitura).
+- Cada cartão tem a altura do que carrega: nada de esticar até o pé da tela. A
+  medida é a da Hoje e do Meu Plano: conteúdo com cerca de 1120px de largura,
+  título de cartão entre 26 e 30px, texto entre 15 e 16,5px, botão de 52px, espaço
+  de 12px entre cartões. Pode sobrar fundo vazio embaixo.
+- As colunas terminam juntas quando isso não cria espaço vazio dentro de um cartão.
+
 ## Para a Biblioteca (parte 14, decidida)
 
 - **Conversas guardadas é uma categoria nova da Biblioteca.** Na tela de Perguntar
@@ -265,17 +275,17 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Para os 66 livros, em pt e en, falta escrever: o resumo em poucas partes (hoje
   `contextSections` é longo), as perguntas em linguagem mais simples (hoje
   `reflectionQuestions`) e o versículo de cada pergunta.
-- No computador (oração decidida; estudo, reflexão e fim do dia em aprovação): sem o menu lateral, como já acontece na leitura em
-  tela cheia. O cartão preto e o botão laranja ficam parados à esquerda; o que a
-  pessoa faz fica à direita. Na oração, o cartão mostra as quatro etapas embaixo
-  (feita, agora, as outras), e a folha de escrever é grande. Na Súplica, os
+- No computador (tamanho novo em aprovação): com o menu lateral. À esquerda, o
+  cartão preto, as etapas num cartão branco logo abaixo (feita, agora, as outras) e
+  o botão laranja; o que a pessoa faz fica à direita. Na oração, "Se ajudar, comece
+  assim" fica embaixo da folha de escrever. Na Súplica, os
   pedidos viram cartões ao lado, e só esse lado rola. No fim, o dia fica à esquerda
   e a bênção, grande, à direita. A página de pedidos aberta pela Hoje usa o mesmo
   desenho do lado direito, com o menu.
 - Estudo no computador: as três partes (Ler, Entender, Responder) ficam no cartão
-  preto. O trecho aparece em duas colunas quando cabe inteiro; se for maior, uma
-  coluna só, que rola. Reflexão: a pergunta no cartão preto, "O que você marcou"
-  logo abaixo (some sem marcação) e a folha ao lado; a frase de hoje é escrita em
+  branco à esquerda. O trecho aparece em duas colunas quando cabe inteiro; se for maior, uma
+  coluna só, que rola. Reflexão: a pergunta no cartão preto, a folha
+  ao lado e "O que você marcou" embaixo dela (some sem marcação); a frase de hoje é escrita em
   letra grande. Folha livre, reflexão antes da leitura e fim de um livro seguem a
   mesma divisão.
 
