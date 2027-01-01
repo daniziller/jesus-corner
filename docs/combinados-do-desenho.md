@@ -32,6 +32,16 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   primeira anotação, ele convida a fazer a primeira, e a lista diz como cada
   parte se enche.
 
+- Telas de dentro (em aprovação), todas com o mesmo alto (voltar, nome, quantos,
+  procurar): Anotações por data ou por livro, com as etiquetas da pessoa (sem
+  etiqueta, a fileira some); Versículos marcados por livro ou por data, com
+  filtro pelas quatro cores; Reflexões e frases em três abas (Reflexões, Frases,
+  Resumos, que são os resumos do dia guardados), com a frase que está na tela
+  Hoje em destaque; Pregações com "Anotar uma pregação" no alto (o filtro por
+  tipo só aparece com mais de um tipo); Conversas guardadas, que reabrem e
+  continuam de onde pararam. Um versículo marcado abre a Bíblia nele. Enviar e
+  Apagar ficam nos três pontos.
+
 ## Para a montagem da Leitura
 
 - Aviso de perguntas: a partir de 10 restantes no dia, com o número caindo; no
