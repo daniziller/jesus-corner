@@ -39,7 +39,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   há certeza) e revisar traduções que não combinam com o versículo (em Salmos
   23:4, "tribo" por vara e "arrepender-se" por consolar).
 
-## Para os passos do plano (partes 9 a 12; a oração está fechada, falta só a tela do fim dela)
+## Para os passos do plano (partes 9 a 12; a 9, da oração, está fechada)
 
 - Dois tempos sempre à vista, os dois contando para trás e juntos: o do plano no
   alto, com o aro do dia, e o do que a pessoa faz agora no cartão preto (cada
@@ -48,6 +48,14 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - No último passo os dois são iguais: aparece só o do plano.
 - Quando o tempo da etapa acaba, ela não muda sozinha: o lugar do número diz
   "Fique o quanto quiser" e o tempo do plano continua.
+
+- Os passos e a ordem são os da pessoa. Em toda tela, "Passo N de M", o aro, a
+  lista e o botão do próximo passo saem da ordem dela, só com os passos ligados
+  naquele dia.
+- Fim da oração: aro com os minutos do dia até ali, "Você orou por N pedidos"
+  (some sem pedidos), a lista com o próximo marcado "agora" e a bênção. O botão
+  vai para o próximo passo ainda não feito. Se a oração é o último (ou o único),
+  ficam só o aro e a bênção, com "Terminar o dia".
 
 ## Para a montagem dos pedidos de oração (parte 13, fechada)
 
