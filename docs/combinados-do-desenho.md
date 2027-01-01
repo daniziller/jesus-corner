@@ -98,14 +98,18 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 
 - Pedido da pessoa: uma tela só, para onde vai quem toca em "Conhecer o Premium"
   ou em qualquer item com cadeado, comparando o grátis com o Premium e com os
-  valores. Substitui o comparativo de `UpgradeScreen.jsx`. Opções: A (tabela por
-  assunto) e B (grátis e Premium em cada parte).
+  valores. Substitui o comparativo de `UpgradeScreen.jsx`. A pessoa não quer o
+  preço em destaque logo de cara: primeiro os benefícios (seis, com uma linha
+  cada, e "E mais"), depois a comparação curta (cinco linhas) e só então os
+  valores. Opção C em aprovação; A e B saíram.
+- Para não precisar descer: o botão fixo embaixo diz "Quero o Premium" e leva
+  direto aos valores; ali ele vira "Assinar por R$ 29,90 por mês".
 - O botão diz sempre "Conhecer o Premium" (o "Desbloquear" das métricas sai). A
   aba Comunidade, no grátis, também leva até ela. Voltar leva para onde a pessoa
   estava.
 - Valores: R$ 29,90 por mês ou R$ 299,90 por ano (R$ 58,90 a menos); fora do
   Brasil US$ 7,99 e US$ 79,99. Na loja, o preço e a conta da economia vêm dela.
-  O botão de assinar fica fixo embaixo e acompanha a escolha.
+  O botão acompanha a escolha.
 - No iPhone: sem código de convite, sem moeda e sem citar outra loja; com
   "Restaurar compras", o aviso de renovação, termos e privacidade (regras da
   Apple). No Android, o aviso de renovação do Google Play.
