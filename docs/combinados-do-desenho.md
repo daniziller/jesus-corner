@@ -116,7 +116,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Quem já assina continua vendo a assinatura atual e como gerenciar.
 - A lista sai de `planFeatures.js` (a mesma do onboarding e do fim do teste).
 
-## Estudos (parte 16, lista decidida; criar em aprovação)
+## Estudos (parte 16, lista e criar decididos; estudo montado em aprovação)
 
 - Abre pelo cartão "Seus estudos" da Biblioteca. Substitui `AddStudyScreen.jsx`.
   Escolhida a A: cartão preto com o estudo em andamento, depois "Criar um estudo".
@@ -131,6 +131,16 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Saem os filtros por origem e o nome "banco público": os estudos da equipe, dos
   grupos e de outras pessoas ficam juntos em "Prontos para começar", cada um
   dizendo de quem é. Sem contagem quando ninguém fez ainda.
+- Enquanto monta: a pessoa pode sair, e o estudo espera por ela em Estudos e no
+  plano (30 dias, como hoje). As etapas só ganham check se o servidor confirmar
+  que passaram; senão, aparecem sem check.
+- O estudo montado ("Confira o estudo"): cartão preto com o nome e do que trata,
+  o caminho dos dias, e "Começar este estudo" / "Guardar". Tocar num dia abre a
+  folha dele: o trecho, uma palavra para observar, as leituras diferentes quando
+  houver, e "Trocar este dia" (não conta no limite). "Montar de novo" avisa antes
+  que usa mais um do mês. Havendo outro estudo em andamento, um aviso diz que ele
+  fica guardado no dia em que parou. Um estudo pronto abre nesta mesma tela, sem
+  trocar, montar de novo nem descartar.
 - O limite é dito pelo que resta ("Dá para criar mais 3 este mês"), nunca "0 de 4
   usados". Só no Premium.
 - Na montagem, continuam existindo: convites de amigos, os que a pessoa publicou
