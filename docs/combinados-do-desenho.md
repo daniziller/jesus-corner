@@ -57,10 +57,11 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   vai para o próximo passo ainda não feito. Se a oração é o último (ou o único),
   ficam só o aro e a bênção, com "Terminar o dia".
 
-- Dia concluído (ainda em aprovação): embaixo da frase, um cartão branco com o
-  progresso na Bíblia ("4,3% da Bíblia", "51 capítulos, 1 deles hoje", mosaico
-  pequeno, toca e abre Sua Bíblia), a barra do livro e a leitura de amanhã. Num
-  dia sem leitura, "deles hoje" some.
+- Dia concluído (ainda em aprovação): embaixo da frase, um cartão branco com a
+  roda da Bíblia, a mesma da tela Hoje (a porcentagem no meio, "51 capítulos
+  lidos", "1 deles hoje"; toca e abre Sua Bíblia), a barra do livro e a leitura
+  de amanhã. Num dia sem leitura, "deles hoje" some. A roda fica só nestas duas
+  telas. Os botões do rodapé ficam fixos embaixo; o resto rola.
 - Reflexão no fim de um livro: uma só com a do dia, com o aviso logo na
   abertura. Ordem: abertura; o livro em resumo; "O que você guardou"; as
   perguntas, uma por vez, cada uma com o campo para responder e um versículo
