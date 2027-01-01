@@ -240,8 +240,8 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   embaixo "Ouvindo agora, Gênesis 43"; "Capítulos de hoje" mostra cada um (ouvido com
   check, o de agora em laranja) e tocar num deles vai para ele. Muitos capítulos: a
   fila rola para o lado. Dois livros: "Gênesis 50 a Êxodo 2", com o livro no botão. A
-  linha do tempo é a do capítulo que está tocando. Com um capítulo só, essa parte não
-  aparece.
+  linha do tempo é a do capítulo que está tocando. Com um capítulo só, essa parte
+  também aparece, como "Capítulo de hoje", para a pessoa saber que é só um.
 - A voz passa sozinha de um capítulo para o outro, sem a pessoa tocar em nada, até o
   último da leitura de hoje (conferir num celular de verdade com a tela apagada). No fim ela para,
   todos ficam com check e a tela diz "Você ouviu toda a leitura de hoje.", com "Ouvir
