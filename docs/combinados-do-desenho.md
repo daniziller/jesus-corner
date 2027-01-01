@@ -42,6 +42,18 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   continuam de onde pararam. Um versículo marcado abre a Bíblia nele. Enviar e
   Apagar ficam nos três pontos.
 
+- Procurar e perguntar na Biblioteca (em aprovação): o campo "Procure ou
+  pergunte" aparece na entrada e no alto de cada parte; dentro de uma parte, a
+  procura já começa só nela. Procurar por palavra é imediato e não gasta
+  pergunta. "Perguntar" responde só com o que a pessoa guardou e mostra de onde
+  veio, para tocar e ler. Regras: só no Premium (conferir também no servidor);
+  entra no mesmo limite de 40 perguntas por dia das perguntas da Bíblia, com o
+  aviso a partir de 10 e a tela de limite, em que procurar por palavra continua;
+  exige a autorização da escrita assistida; pedidos de oração e o que se escreve
+  durante a oração ficam de fora; vale também o limite de gasto do mês. Sem nada
+  sobre o assunto, diz que não achou, sem inventar. "Guardar" leva a conversa
+  para Conversas guardadas. Na tela, nunca a palavra "IA".
+
 ## Para a montagem da Leitura
 
 - Aviso de perguntas: a partir de 10 restantes no dia, com o número caindo; no
