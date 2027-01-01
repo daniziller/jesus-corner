@@ -6,10 +6,11 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 
 ## Para a Biblioteca (ainda não mexer)
 
-- **Respostas guardadas é uma categoria nova da Biblioteca.** O botão "Guardar"
-  da resposta, na tela de Perguntar (parte 8, Leitura), leva a resposta para lá,
-  tanto na pergunta do capítulo quanto na do versículo. Nasce junto com o novo
-  desenho da Biblioteca.
+- **Conversas guardadas é uma categoria nova da Biblioteca.** Na tela de Perguntar
+  (parte 8, Leitura), as perguntas formam uma conversa e o "Guardar" do alto
+  guarda a conversa inteira, do capítulo ou do versículo. O nome dela é a
+  primeira pergunta. Depois de guardada, o que a pessoa perguntar ali continua
+  entrando na mesma conversa. Nasce junto com o novo desenho da Biblioteca.
 - Como é hoje, para decidir na hora: a Biblioteca já tem o tipo "Perguntas"
   (`src/screens/PerguntasScreen.jsx`), que lista sozinho as perguntas de
   versículo e fica só no aparelho (`src/aiChat/passageQuestionStore.js`); o
@@ -25,6 +26,9 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   versículo.
 - Corrigir `api/ask-about-passage.js`: o dia do limite vira às 21h do Brasil;
   usar a mesma conta de `api/chat-about-text.js` (meia-noite de Brasília).
+- Perguntar não tem "Enviar": só "Guardar" (a conversa inteira). O "Enviar" é do
+  versículo: imagem ou texto, pela lista do celular, ou texto para a conversa do
+  grupo naquele capítulo.
 - A pergunta do capítulo passa a conferir os versículos citados, como a do
   versículo.
 - Texto original: dizer a língua certa (hebraico, grego ou aramaico; hoje todo o
