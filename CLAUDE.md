@@ -102,9 +102,10 @@ página só, a "Telas do app em desenho"
 - Cada tela do app é uma parte numerada, uma linha da página (1. Hoje, 2. Meu Plano,
   3. Ajustar plano, 4. Minhas métricas…). Tela nova entra como a próxima parte; não crie
   outra página.
-- As opções ficam lado a lado na linha da sua tela. Quando a pessoa escolhe, apague as
-  que eram só opção e deixe a versão decidida com as suas situações (antes, no meio,
-  completo, descanso, grátis, computador).
+- As opções ficam lado a lado na linha da sua tela, com a letra (A, B…) no começo do
+  título e grande em cima do desenho; a versão que já está no app leva "Atual". Quando
+  a pessoa escolhe, apague as que eram só opção e deixe a versão decidida com as suas
+  situações (antes, no meio, completo, descanso, grátis, computador).
 - Os toques entre telas funcionam no protótipo: o que abre outra tela leva até ela.
 - O código só muda quando a pessoa pedir para montar no app.
 
