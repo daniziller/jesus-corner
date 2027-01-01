@@ -116,7 +116,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Quem já assina continua vendo a assinatura atual e como gerenciar.
 - A lista sai de `planFeatures.js` (a mesma do onboarding e do fim do teste).
 
-## Estudos (parte 16, lista e criar decididos; estudo montado em aprovação)
+## Estudos (parte 16, lista, criar e estudo montado decididos; por dentro em aprovação)
 
 - Abre pelo cartão "Seus estudos" da Biblioteca. Substitui `AddStudyScreen.jsx`.
   Escolhida a A: cartão preto com o estudo em andamento, depois "Criar um estudo".
@@ -141,6 +141,17 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   que usa mais um do mês. Havendo outro estudo em andamento, um aviso diz que ele
   fica guardado no dia em que parou. Um estudo pronto abre nesta mesma tela, sem
   trocar, montar de novo nem descartar.
+- O estudo por dentro ("Ver os 7 dias"): cartão preto com o dia de hoje e o
+  botão, o caminho com todos os dias (sem esconder nenhum), o que a pessoa
+  escreveu nos dias feitos e a data dos próximos, pelos dias de estudo do plano.
+  Num dia sem estudo no plano, o cartão diz quando é o próximo ("Na quinta, dia
+  3 de 7") e o botão deixa adiantar ("Fazer hoje"). Embaixo, "Parar por enquanto"
+  e "Trocar de estudo". Um estudo parado abre igual, com "Continuar do dia 3".
+- Dia já feito: o que escreveu, com a pergunta; o versículo; ler o trecho de
+  novo, ver a explicação e mudar o que escreveu (hoje só dá no fim do dia).
+- Estudo terminado: "O caminho das suas respostas" (o texto que já existe hoje,
+  com o aviso de que pode ter erros), a frase da pessoa e as respostas de cada
+  dia. É a mesma tela no fim do estudo e quando ela volta depois.
 - O limite é dito pelo que resta ("Dá para criar mais 3 este mês"), nunca "0 de 4
   usados". Só no Premium.
 - Na montagem, continuam existindo: convites de amigos, os que a pessoa publicou
