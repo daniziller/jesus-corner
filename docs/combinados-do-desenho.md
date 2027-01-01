@@ -225,7 +225,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   há certeza) e revisar traduções que não combinam com o versículo (em Salmos
   23:4, "tribo" por vara e "arrepender-se" por consolar).
 
-## Para os passos do plano (partes 9 a 12, decididas no celular; computador em aprovação)
+## Para os passos do plano (partes 9 a 12, decididas; fim do dia no computador em aprovação)
 
 - Dois tempos sempre à vista, os dois contando para trás e juntos: o do plano no
   alto, com o aro do dia, e o do que a pessoa faz agora no cartão preto (cada
@@ -275,13 +275,19 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Para os 66 livros, em pt e en, falta escrever: o resumo em poucas partes (hoje
   `contextSections` é longo), as perguntas em linguagem mais simples (hoje
   `reflectionQuestions`) e o versículo de cada pergunta.
-- No computador (tamanho novo em aprovação): com o menu lateral. À esquerda, o
+- No computador (decidido): com o menu lateral. À esquerda, o
   cartão preto, as etapas num cartão branco logo abaixo (feita, agora, as outras) e
   o botão laranja; o que a pessoa faz fica à direita. Na oração, "Se ajudar, comece
   assim" fica embaixo da folha de escrever. Na Súplica, os
   pedidos viram cartões ao lado, e só esse lado rola. No fim, o dia fica à esquerda
   e a bênção, grande, à direita. A página de pedidos aberta pela Hoje usa o mesmo
   desenho do lado direito, com o menu.
+- Dia concluído no computador (em aprovação): à esquerda, o cartão preto do dia e
+  "Voltar para Hoje"; à direita, a frase, a linha do resumo e a roda da Bíblia ao
+  lado do livro. O resumo abre com o comentário à esquerda e o que a pessoa anotou e
+  marcou à direita. "Enviar o meu dia" tem a imagem à esquerda e as escolhas à
+  direita; como o computador não tem a lista do celular, os botões são "Copiar
+  imagem" e "Salvar imagem".
 - Estudo no computador: as três partes (Ler, Entender, Responder) ficam no cartão
   branco à esquerda. O trecho aparece em duas colunas quando cabe inteiro; se for maior, uma
   coluna só, que rola. Reflexão: a pergunta no cartão preto, a folha
