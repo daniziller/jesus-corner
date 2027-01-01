@@ -78,12 +78,17 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - **O que é grátis e o que é Premium (regra da pessoa, vale para o app todo):**
   no grátis a pessoa marca versículos, escreve anotações e procura por palavra.
   Qualquer uso de IA fica só no Premium, porque gera custo (conferir também no
-  servidor). Biblioteca no grátis: Anotações, Versículos marcados e Reflexões e
-  frases abertos; com cadeado, perguntar às anotações, perguntar sobre a Bíblia,
+  servidor). Biblioteca no grátis: Anotações, Versículos marcados e Reflexões
+  abertos; com cadeado, perguntar às anotações, perguntar sobre a Bíblia,
   pregações, resumos e estudos. **Anotar pregação é só no Premium** (decisão da
   pessoa): na folha "O que você quer guardar?" ela aparece com cadeado, e o
   botão da Hoje do grátis é "Anotar". Quem deixa o Premium continua lendo tudo o
   que já tinha guardado, inclusive pregações, conversas e resumos.
+  **A frase é só do plano, no Premium** (a pessoa lembrou): ela nasce na última
+  pergunta da reflexão do plano. No grátis, a Hoje mostra o versículo do dia no
+  lugar da frase, a Biblioteca diz só "Reflexões" (sem as abas Frases e Resumos)
+  e o caminho do fim do livro não tem o passo "A sua frase". Quem deixa o Premium
+  continua lendo as frases antigas na Biblioteca.
   Muda com isso: a Hoje do grátis ganha "Suas anotações"; na Leitura do grátis,
   marcar e Anotar são livres (Estudo, Texto original e Perguntar com cadeado);
   a aba Biblioteca sai de `lockedTabs`; `planFeatures.js` (o "library" do
