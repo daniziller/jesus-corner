@@ -32,7 +32,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   primeira anotação, ele convida a fazer a primeira, e a lista diz como cada
   parte se enche.
 
-- Telas de dentro (em aprovação), todas com o mesmo alto (voltar, nome, quantos,
+- Telas de dentro (fechadas), todas com o mesmo alto (voltar, nome, quantos,
   procurar): Anotações por data ou por livro, com as etiquetas da pessoa (sem
   etiqueta, a fileira some); Versículos marcados por livro ou por data, com
   filtro pelas quatro cores; Reflexões e frases em três abas (Reflexões, Frases,
@@ -42,7 +42,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   continuam de onde pararam. Um versículo marcado abre a Bíblia nele. Enviar e
   Apagar ficam nos três pontos.
 
-- Procurar e perguntar na Biblioteca (em aprovação): o campo "Procure ou
+- Procurar e perguntar na Biblioteca (fechado): o campo "Procure ou
   pergunte" aparece na entrada e no alto de cada parte; dentro de uma parte, a
   procura já começa só nela. Procurar por palavra é imediato e não gasta
   pergunta. "Perguntar" responde só com o que a pessoa guardou e mostra de onde
@@ -53,6 +53,15 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   durante a oração ficam de fora; vale também o limite de gasto do mês. Sem nada
   sobre o assunto, diz que não achou, sem inventar. "Guardar" leva a conversa
   para Conversas guardadas. Na tela, nunca a palavra "IA".
+
+- Anotar a partir da Biblioteca (em aprovação): a folha abre com o campo de
+  escrever (A) ou com as escolhas (B). Anotação sem versículo vai para Anotações
+  (hoje o tipo "Livre" cai em Pregações). "Juntar um versículo" liga a anotação a
+  ele. "Criar um estudo" sai desta folha, porque já tem o cartão dele na
+  Biblioteca. "Continuar de onde parou" só aparece com uma anotação por
+  terminar. Pregação: página de escrever com Versículo, Ponto e voz no pé; grava
+  sozinha; título, nome e igreja opcionais, para preencher quando quiser;
+  "Pronto" leva à pregação aberta.
 
 ## Para a montagem da Leitura
 
