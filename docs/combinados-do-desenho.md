@@ -116,6 +116,19 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Quem já assina continua vendo a assinatura atual e como gerenciar.
 - A lista sai de `planFeatures.js` (a mesma do onboarding e do fim do teste).
 
+## Estudos (parte 16, em aprovação)
+
+- Abre pelo cartão "Seus estudos" da Biblioteca. Substitui `AddStudyScreen.jsx`.
+  Opções: A (o estudo em andamento primeiro) e B (começa pelo tema).
+- Saem os filtros por origem e o nome "banco público": os estudos da equipe, dos
+  grupos e de outras pessoas ficam juntos em "Prontos para começar", cada um
+  dizendo de quem é. Sem contagem quando ninguém fez ainda.
+- O limite é dito pelo que resta ("Dá para criar mais 3 este mês"), nunca "0 de 4
+  usados". Só no Premium.
+- Na montagem, continuam existindo: convites de amigos, os que a pessoa publicou
+  (e tirar de lá), apagar um estudo, mudar os dias do estudo e o estudo que
+  ficou esperando ser revisado.
+
 ## Para a montagem da Leitura
 
 - Aviso de perguntas: a partir de 10 restantes no dia, com o número caindo; no
