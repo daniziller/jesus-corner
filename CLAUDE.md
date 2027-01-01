@@ -94,6 +94,20 @@ bíblico e push.
 **Estilo.** Variáveis CSS e classes globais em `src/index.css` + estilos inline; fonte
 Manrope auto-hospedada em `public/fonts`. Ícones de `lucide-react`.
 
+## Desenho de telas
+
+Regra combinada com quem cuida do app: toda tela nova ou redesenhada é trabalhada numa
+página só, a "Telas do app em desenho"
+(https://claude.ai/artifact/HSqx9fwQqo9mfZ3UrfqJ17), antes de mexer no código.
+- Cada tela do app é uma parte numerada, uma linha da página (1. Hoje, 2. Meu Plano,
+  3. Ajustar plano, 4. Minhas métricas…). Tela nova entra como a próxima parte; não crie
+  outra página.
+- As opções ficam lado a lado na linha da sua tela. Quando a pessoa escolhe, apague as
+  que eram só opção e deixe a versão decidida com as suas situações (antes, no meio,
+  completo, descanso, grátis, computador).
+- Os toques entre telas funcionam no protótipo: o que abre outra tela leva até ela.
+- O código só muda quando a pessoa pedir para montar no app.
+
 ## Deploy e lojas
 
 A Vercel roda `npm run build` e publica `dist/` com as funções de `api/`. Lojas:
