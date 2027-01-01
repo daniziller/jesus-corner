@@ -225,11 +225,18 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   há certeza) e revisar traduções que não combinam com o versículo (em Salmos
   23:4, "tribo" por vara e "arrepender-se" por consolar).
 
-- Ouvindo (A ou B em aprovação): a voz é a gravação da Nova Almeida Atualizada e o
-  texto na tela é NVT ou NTLH, então não dá para iluminar o versículo que está
-  sendo lido; a tela avisa que as palavras podem mudar um pouco. Ouvir sozinho não
-  marca o capítulo como lido: a pessoa toca no botão. Velocidade e "Parar sozinho"
-  mostram todas as opções (hoje é um botão que vai trocando).
+- Ouvindo (decidido): uma tela só de ouvir, porque a voz (Nova Almeida Atualizada) e
+  o texto (NVT ou NTLH) não são a mesma versão. Ler e ouvir são dois jeitos
+  separados: "Ler o texto" pausa a voz e abre o capítulo. Se um dia houver texto e
+  voz na mesma versão, dá para pensar nos dois juntos. Velocidade e "Parar sozinho"
+  mostram todas as opções (hoje é um botão que vai trocando). Ouvir sozinho não marca
+  o capítulo como lido: a pessoa toca no botão.
+- Ouvindo na leitura do plano: o tempo do plano continua no alto; pausar a voz pausa
+  o tempo. A voz termina junto com a leitura de hoje (se forem dois capítulos, segue
+  para o segundo) e não há "Parar sozinho". A leitura do plano ganha "Ouvir" no pé,
+  e o botão laranja passa a dizer "Concluir".
+- Ao sair da tela de ouvir, a voz continua e uma faixa preta fica acima do rodapé;
+  tocar nela volta para a tela de ouvir. Na tela de leitura a faixa não aparece.
 
 ## Para os passos do plano (partes 9 a 12, decididas)
 
