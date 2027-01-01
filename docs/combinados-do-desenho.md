@@ -39,7 +39,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   há certeza) e revisar traduções que não combinam com o versículo (em Salmos
   23:4, "tribo" por vara e "arrepender-se" por consolar).
 
-## Para os passos do plano (partes 9 a 12; a 9, da oração, e a 10, do estudo, estão fechadas)
+## Para os passos do plano (partes 9 a 12; oração, estudo e reflexão estão fechadas)
 
 - Dois tempos sempre à vista, os dois contando para trás e juntos: o do plano no
   alto, com o aro do dia, e o do que a pessoa faz agora no cartão preto (cada
@@ -56,6 +56,13 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   (some sem pedidos), a lista com o próximo marcado "agora" e a bênção. O botão
   vai para o próximo passo ainda não feito. Se a oração é o último (ou o único),
   ficam só o aro e a bênção, com "Terminar o dia".
+
+- Reflexão no fim de um livro: uma só com a do dia, com o aviso logo na
+  abertura. Abre com os números do livro, "O que você guardou" e "O livro em
+  resumo"; depois as perguntas do livro, uma por vez, e por último a frase. Some
+  o que não existe (sem anotações, sem tempo de leitura). O resumo do livro em
+  quatro partes é mais curto que o de hoje (`contextSections`): falta escrever
+  para os 66 livros, em pt e en.
 
 ## Para a montagem dos pedidos de oração (parte 13, fechada)
 
