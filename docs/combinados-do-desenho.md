@@ -215,7 +215,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   há certeza) e revisar traduções que não combinam com o versículo (em Salmos
   23:4, "tribo" por vara e "arrepender-se" por consolar).
 
-## Para os passos do plano (partes 9 a 12, fechadas; falta aprovar o Enviar o meu dia)
+## Para os passos do plano (partes 9 a 12, decididas no celular; computador em aprovação)
 
 - Dois tempos sempre à vista, os dois contando para trás e juntos: o do plano no
   alto, com o aro do dia, e o do que a pessoa faz agora no cartão preto (cada
@@ -247,7 +247,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   vez por dia. Nunca fala em nome de Deus. Dia sem anotação nem marcação: a
   linha some. "Guardar" leva para a Biblioteca: decidir o lugar quando formos
   mexer nela.
-- Enviar o meu dia (em aprovação): a mesma tela do Enviar do versículo, sem a
+- Enviar o meu dia: a mesma tela do Enviar do versículo, sem a
   opção de texto. Cor (laranja, areia, preto), Retrato/Quadrado/Story e "O que
   aparece na imagem": Minha frase, Meus tempos, Onde estou na Bíblia, Meu nome.
   Só com a frase, ela ocupa a imagem. Sem frase no dia, a opção some. O que está desligado
@@ -265,6 +265,13 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Para os 66 livros, em pt e en, falta escrever: o resumo em poucas partes (hoje
   `contextSections` é longo), as perguntas em linguagem mais simples (hoje
   `reflectionQuestions`) e o versículo de cada pergunta.
+- No computador (em aprovação): sem o menu lateral, como já acontece na leitura em
+  tela cheia. O cartão preto e o botão laranja ficam parados à esquerda; o que a
+  pessoa faz fica à direita. Na oração, o cartão mostra as quatro etapas embaixo
+  (feita, agora, as outras), e a folha de escrever é grande. Na Súplica, os
+  pedidos viram cartões ao lado, e só esse lado rola. No fim, o dia fica à esquerda
+  e a bênção, grande, à direita. A página de pedidos aberta pela Hoje usa o mesmo
+  desenho do lado direito, com o menu.
 
 ## Para a montagem dos pedidos de oração (parte 13, fechada)
 
