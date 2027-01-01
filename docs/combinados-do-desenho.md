@@ -120,19 +120,30 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 
 - Abre pelo cartão "Seus estudos" da Biblioteca. Substitui `AddStudyScreen.jsx`.
   Escolhida a A: cartão preto com o estudo em andamento, depois "Criar um estudo".
-- Reaberta a pedido de quem cuida do app ("o app está muito em lista"): comparar a
-  lista (A) com cartões sem capa (B), com capa lado a lado (C) e com capa
-  deslizando (D). Ao desenhar
-  telas novas, preferir cartões quando os itens são poucos e cada um tem nome e
-  andamento próprios; lista só para muitos itens ou para uma ordem.
-- Capas dos estudos (proposta, em aprovação): um conjunto de ilustrações nossas,
-  por tema, em formas chapadas na paleta do app, sem pessoas nem rostos. Quem
-  monta o estudo só escolhe qual combina (uma palavra a mais na resposta, sem
-  gerar imagem); sem nada que combine, entra uma capa neutra. Cada tema comum
-  precisa de mais de uma capa, para dois estudos não ficarem iguais lado a lado.
+- A lista virou cartões coloridos que deslizam para o lado, com o número de dias
+  em grande ("o app está muito em lista"). Capas ilustradas foram vistas e
+  descartadas: os temas são livres demais para ter um desenho para cada. Em telas
+  novas, preferir cartões quando os itens são poucos e têm nome próprio; lista só
+  para muitos itens ou para uma ordem.
 - Sem estudo em andamento, o cartão preto pergunta "Sobre o que você quer
-  estudar?", com o campo e os temas; o cartão "Criar um estudo" sai, porque é a
-  mesma coisa. "Os seus estudos" só aparece se houver algum.
+  estudar?" e leva a procurar; "Criar um estudo" continua logo abaixo. "Os seus
+  estudos" só aparece se houver algum.
+- Procurar um estudo (em aprovação): a pessoa escreve do jeito dela o que está
+  vivendo, e o app acha entre os estudos prontos (da equipe, dos grupos dela,
+  públicos) e os dela. Mostra o que mais combina com o motivo em uma frase, até
+  dois outros, e "Criar um só sobre isso", que leva o texto junto. Sem nada que
+  combine, diz isso e oferece criar. Embaixo, todos os prontos em cartões, com
+  filtros, sem gasto nenhum.
+  - Só gasta quando a pessoa toca em procurar; palavra que já está no nome de um
+    estudo é achada na hora, de graça. Cada procura inteligente conta no mesmo
+    limite de 40 perguntas por dia e no limite mensal de gasto; com o limite
+    atingido, a busca por palavra continua.
+  - A escolha é só entre os estudos da lista enviada, pelo id; o motivo sai do
+    resumo do próprio estudo. O que a pessoa escreveu não fica guardado nem vira
+    título, e frase de risco à vida mostra primeiro onde pedir ajuda. Nunca a
+    palavra "IA" na tela. Só no Premium, conferido também no servidor.
+  - Precisa de endpoint novo (`api/`); a busca de hoje
+    (`searchPublicStudies`) só acha palavra do título, do resumo ou do tema.
 - Criar um estudo: tema ou livro da Bíblia, quantos dias (3, 7, 14, 21, 30) e
   "Deixar outras pessoas usarem" (desligado). Se já existe um pronto sobre o
   tema, ele aparece antes: começar um pronto não gasta a conta do mês. Os
