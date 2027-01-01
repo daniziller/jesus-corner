@@ -1,0 +1,34 @@
+# Combinados do desenho das telas
+
+O que foi decidido enquanto as telas eram desenhadas (página "Telas do app em
+desenho", ver CLAUDE.md) e que só vale quando chegar a vez da tela ou da
+montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
+
+## Para a Biblioteca (ainda não mexer)
+
+- **Respostas guardadas é uma categoria nova da Biblioteca.** O botão "Guardar"
+  da resposta, na tela de Perguntar (parte 8, Leitura), leva a resposta para lá,
+  tanto na pergunta do capítulo quanto na do versículo. Nasce junto com o novo
+  desenho da Biblioteca.
+- Como é hoje, para decidir na hora: a Biblioteca já tem o tipo "Perguntas"
+  (`src/screens/PerguntasScreen.jsx`), que lista sozinho as perguntas de
+  versículo e fica só no aparelho (`src/aiChat/passageQuestionStore.js`); o
+  "Salvar na Biblioteca" da resposta soma o texto à nota do capítulo
+  (`saveAnswerToNote`, `src/screens/ReadingBlockView.jsx`). Decidir se a
+  categoria nova substitui a "Perguntas" e guardar na conta, para não se perder
+  ao trocar de celular.
+
+## Para a montagem da Leitura
+
+- Aviso de perguntas: a partir de 10 restantes no dia, com o número caindo; no
+  limite, a tela sem o campo de escrever. São 40 por dia, somando capítulo e
+  versículo.
+- Corrigir `api/ask-about-passage.js`: o dia do limite vira às 21h do Brasil;
+  usar a mesma conta de `api/chat-about-text.js` (meia-noite de Brasília).
+- A pergunta do capítulo passa a conferir os versículos citados, como a do
+  versículo.
+- Texto original: dizer a língua certa (hebraico, grego ou aramaico; hoje todo o
+  Antigo Testamento aparece como hebraico), escrever o contexto curto dos 66
+  livros (data, autor, língua; "por volta de" e "segundo a tradição" quando não
+  há certeza) e revisar traduções que não combinam com o versículo (em Salmos
+  23:4, "tribo" por vara e "arrepender-se" por consolar).

@@ -108,6 +108,8 @@ página só, a "Telas do app em desenho"
   situações (antes, no meio, completo, descanso, grátis, computador).
 - Os toques entre telas funcionam no protótipo: o que abre outra tela leva até ela.
 - O código só muda quando a pessoa pedir para montar no app.
+- O que fica combinado para uma tela que ainda não chegou a vez (ou para a montagem) vai
+  em `docs/combinados-do-desenho.md`; leia antes de desenhar ou montar a tela.
 
 ## Deploy e lojas
 
