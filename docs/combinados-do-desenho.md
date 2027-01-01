@@ -58,11 +58,13 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   ficam só o aro e a bênção, com "Terminar o dia".
 
 - Reflexão no fim de um livro: uma só com a do dia, com o aviso logo na
-  abertura. É um caminho, nesta ordem: abertura com os números do livro; "O que
-  você guardou"; o livro em resumo; as perguntas, uma por vez, cada uma com o
-  campo para responder e um versículo "Para lembrar"; e a frase. A abertura
-  lista as partes e dá para tocar numa e ir direto. Some o que não existe (sem
-  anotações nem marcações, o caminho vai da abertura ao resumo).
+  abertura. Ordem: abertura; o livro em resumo; "O que você guardou"; as
+  perguntas, uma por vez, cada uma com o campo para responder e um versículo
+  "Para lembrar"; e a frase. A abertura tem um cartão preto só, com os números
+  do livro e o caminho da reflexão no mesmo desenho do caminho do Meu Plano
+  (feito com check, a parte de agora em laranja, as outras vazias); tocar numa
+  parte abre nela. Some o que não existe (sem anotações nem marcações, o caminho
+  vai do resumo às perguntas).
 - Para os 66 livros, em pt e en, falta escrever: o resumo em poucas partes (hoje
   `contextSections` é longo), as perguntas em linguagem mais simples (hoje
   `reflectionQuestions`) e o versículo de cada pergunta.
