@@ -265,13 +265,19 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Para os 66 livros, em pt e en, falta escrever: o resumo em poucas partes (hoje
   `contextSections` é longo), as perguntas em linguagem mais simples (hoje
   `reflectionQuestions`) e o versículo de cada pergunta.
-- No computador (em aprovação): sem o menu lateral, como já acontece na leitura em
+- No computador (oração decidida; estudo, reflexão e fim do dia em aprovação): sem o menu lateral, como já acontece na leitura em
   tela cheia. O cartão preto e o botão laranja ficam parados à esquerda; o que a
   pessoa faz fica à direita. Na oração, o cartão mostra as quatro etapas embaixo
   (feita, agora, as outras), e a folha de escrever é grande. Na Súplica, os
   pedidos viram cartões ao lado, e só esse lado rola. No fim, o dia fica à esquerda
   e a bênção, grande, à direita. A página de pedidos aberta pela Hoje usa o mesmo
   desenho do lado direito, com o menu.
+- Estudo no computador: as três partes (Ler, Entender, Responder) ficam no cartão
+  preto. O trecho aparece em duas colunas quando cabe inteiro; se for maior, uma
+  coluna só, que rola. Reflexão: a pergunta no cartão preto, "O que você marcou"
+  logo abaixo (some sem marcação) e a folha ao lado; a frase de hoje é escrita em
+  letra grande. Folha livre, reflexão antes da leitura e fim de um livro seguem a
+  mesma divisão.
 
 ## Para a montagem dos pedidos de oração (parte 13, fechada)
 
