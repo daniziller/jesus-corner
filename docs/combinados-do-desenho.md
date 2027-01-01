@@ -94,6 +94,24 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   a aba Biblioteca sai de `lockedTabs`; `planFeatures.js` (o "library" do
   Premium passa a ser só as pregações), textos de assinatura, lojas e site; `test-assinatura`.
 
+## Tela do Premium (parte 15, em aprovação)
+
+- Pedido da pessoa: uma tela só, para onde vai quem toca em "Conhecer o Premium"
+  ou em qualquer item com cadeado, comparando o grátis com o Premium e com os
+  valores. Substitui o comparativo de `UpgradeScreen.jsx`. Opções: A (tabela por
+  assunto) e B (grátis e Premium em cada parte).
+- O botão diz sempre "Conhecer o Premium" (o "Desbloquear" das métricas sai). A
+  aba Comunidade, no grátis, também leva até ela. Voltar leva para onde a pessoa
+  estava.
+- Valores: R$ 29,90 por mês ou R$ 299,90 por ano (R$ 58,90 a menos); fora do
+  Brasil US$ 7,99 e US$ 79,99. Na loja, o preço e a conta da economia vêm dela.
+  O botão de assinar fica fixo embaixo e acompanha a escolha.
+- No iPhone: sem código de convite, sem moeda e sem citar outra loja; com
+  "Restaurar compras", o aviso de renovação, termos e privacidade (regras da
+  Apple). No Android, o aviso de renovação do Google Play.
+- Quem já assina continua vendo a assinatura atual e como gerenciar.
+- A lista sai de `planFeatures.js` (a mesma do onboarding e do fim do teste).
+
 ## Para a montagem da Leitura
 
 - Aviso de perguntas: a partir de 10 restantes no dia, com o número caindo; no
