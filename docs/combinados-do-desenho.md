@@ -236,6 +236,12 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   o tempo. A voz termina junto com a leitura de hoje (se forem dois capítulos, segue
   para o segundo) e não há "Parar sozinho". A leitura do plano ganha "Ouvir" no pé,
   e o botão laranja passa a dizer "Concluir".
+- Com mais de um capítulo no dia, o cartão mostra o trecho todo ("Gênesis 42 a 45") e
+  embaixo "Ouvindo agora, Gênesis 43"; "Capítulos de hoje" mostra cada um (ouvido com
+  check, o de agora em laranja) e tocar num deles vai para ele. Muitos capítulos: a
+  fila rola para o lado. Dois livros: "Gênesis 50 a Êxodo 2", com o livro no botão. A
+  linha do tempo é a do capítulo que está tocando. Com um capítulo só, essa parte não
+  aparece.
 - Ao sair da tela de ouvir, a voz continua e uma faixa preta fica acima do rodapé;
   tocar nela volta para a tela de ouvir. Na tela de leitura a faixa não aparece.
 
