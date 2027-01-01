@@ -75,6 +75,12 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   texto continua sendo o atalho. Ao terminar ou voltar, a pessoa volta para onde
   estava (a leitura ou a Biblioteca).
 
+- Biblioteca no plano grátis (em aprovação). Hoje o toque na aba leva direto à
+  tela de assinar, e quem deixa o Premium para de ver o que escreveu. Opção A:
+  as reflexões e frases (que já são do grátis) abrem, o resto aparece com
+  cadeado, e quem já teve Premium continua lendo, procurando e apagando tudo.
+  Opção B: tudo no Premium, com uma tela que explica a Biblioteca.
+
 ## Para a montagem da Leitura
 
 - Aviso de perguntas: a partir de 10 restantes no dia, com o número caindo; no
