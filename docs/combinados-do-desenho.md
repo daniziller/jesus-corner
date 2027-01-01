@@ -39,7 +39,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   há certeza) e revisar traduções que não combinam com o versículo (em Salmos
   23:4, "tribo" por vara e "arrepender-se" por consolar).
 
-## Para os passos do plano (partes 9 a 12, em desenho)
+## Para os passos do plano (partes 9 a 12; a oração está fechada, falta só a tela do fim dela)
 
 - Dois tempos sempre à vista, os dois contando para trás e juntos: o do plano no
   alto, com o aro do dia, e o do que a pessoa faz agora no cartão preto (cada
@@ -49,7 +49,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Quando o tempo da etapa acaba, ela não muda sozinha: o lugar do número diz
   "Fique o quanto quiser" e o tempo do plano continua.
 
-## Para a montagem dos pedidos de oração (parte 13, em desenho)
+## Para a montagem dos pedidos de oração (parte 13, fechada)
 
 - Uma lista só, "Para orar hoje": a mesma na Súplica, na página de pedidos e no
   aviso da tela Hoje. "Orei" em um lugar vale nos outros.
