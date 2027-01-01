@@ -61,7 +61,7 @@ export const sessionMinutes = passageMinutes
 export function upcomingRowsText(rows, lang = 'pt', from = new Date(), completedSet = null) {
   return rows.map(r => {
     if (r.kind === 'pause') {
-      return { key: `pausa:${r.startKey}`, kind: 'pause', day: tx(lang, 'freePauseRow'), title: pauseRangeText(r, lang), right: '' }
+      return { key: `pausa:${r.startKey}`, kind: 'pause', day: tx(lang, 'freePauseRow'), title: pauseRangeText(r, lang, from), right: '' }
     }
     const minutes = unreadPassageMinutes(r.session, completedSet)
     return {

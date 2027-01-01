@@ -102,11 +102,11 @@ check('Meu Plano (Premium): o total do dia soma o trecho', state.totalMinutes, 4
 const livre = computeMeuPlano({ routineModules: ['reading'], stepDays, minutes: hoje, dayEntry: {}, todayIdx: 1 })
 const cartaoGratis = buildPlanCard({ stepDays, routineModules: ['reading'], state: livre, free: true, ctx: { readingPassage: 'Gênesis 1–3', readingMinutes: 30 }, lang: 'pt' })
 const cartaoPremium = buildPlanCard({ stepDays, routineModules: mods, state, ctx: { readingPassage: 'Gênesis 1' }, lang: 'pt' })
-check('Hoje (grátis): 30 min', cartaoGratis.right[0], '30 min')
+check('Hoje (grátis): 30 min', cartaoGratis.right, '30 min')
 check('Hoje (Premium): a linha da leitura diz os mesmos 30 min', cartaoPremium.steps.find(s => s.key === 'reading').right, '30 min')
 const feito = computeMeuPlano({ routineModules: ['reading'], stepDays, minutes: minutesForToday(base, { todayReadingMinutes: 30 }), dayEntry: { reading: true, readingMinutes: 30 }, todayIdx: 1 })
-check('Hoje (grátis), leitura feita: continua 30 min',
-  buildPlanCard({ stepDays, routineModules: ['reading'], state: feito, free: true, ctx: { readingPassage: 'Gênesis 4–6', readingMinutes: 30 }, lang: 'pt' }).right[1], '30 min')
+check('Hoje (grátis), leitura feita: o tempo de verdade e os minutos da próxima',
+  (c => [c.title, c.next.sub])(buildPlanCard({ stepDays, routineModules: ['reading'], state: feito, free: true, ctx: { readingPassage: 'Gênesis 4–6', spentMinutes: 27, nextPassage: 'Gênesis 4–6', nextMinutes: 36 }, lang: 'pt' })), ['27 minutos com Deus', 'amanhã, 36 min'])
 check('"Amanhã" soma o PRÓXIMO trecho',
   tomorrowCard({ routineModules: mods, stepDays, minutes: minutesForNext(base, session), todayIdx: 1, lang: 'pt' }).text.endsWith('· 36 min'), true)
 

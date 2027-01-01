@@ -189,19 +189,32 @@ body {
   zoom: var(--text-zoom, 1);
 }
 
+/* Texto só para leitor de tela. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ── Bottom Nav ── */
 /* Identidade Bento (design_handoff_jesus_corner/Jesus Corner Redesign.dc.html,
    rodapé dos quadros 3c/4b/4c/5b/5f): barra branca de 76px, itens de 70px
-   distribuídos com space-around, ícone 20px sobre rótulo Manrope 10px com
-   gap 5px; ativo #1A1714/800, inativo #BDB5AC/600. Sem raio, sem sombra,
-   sem blur, sem pílula de fundo e sem botão central elevado. */
+   distribuídos com space-around e alinhados pelo rótulo, ícone 21px sobre
+   rótulo Manrope 11px. Sem raio, sem sombra e sem blur. Em destaque, só a
+   Bíblia (.featured): o ícone num retângulo preto, laranja quando ativa. */
 .bottom-nav {
   height: calc(var(--nav-height) + var(--safe-bottom));
   background: var(--bento-card);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-around;
-  padding: 0 10px var(--safe-bottom);
+  padding: 0 10px calc(var(--safe-bottom) + 12px);
   flex-shrink: 0;
   position: fixed;
   bottom: 0;
@@ -216,12 +229,12 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
+  justify-content: flex-end;
+  gap: 6px;
   cursor: pointer;
   padding: 0;
   width: 70px;
-  min-height: 44px;
+  min-height: 52px;
   background: none;
   transition: transform 0.15s;
   user-select: none;
@@ -230,21 +243,32 @@ body {
 
 .nav-icon {
   display: flex;
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
   align-items: center;
   justify-content: center;
 }
+.nav-item.featured { gap: 4px; }
+.nav-item.featured .nav-icon {
+  width: 52px;
+  height: 38px;
+  border-radius: 14px;
+  background: var(--bento-ink);
+  transition: background 0.2s;
+}
+.nav-item.featured.active .nav-icon { background: var(--bento-accent); }
 .nav-label {
   font-family: var(--font-bento);
-  font-size: 10px;
-  line-height: 1;
-  color: var(--bento-t5);
+  font-size: 11px;
+  line-height: 1.1;
+  white-space: nowrap;
+  color: var(--bento-t2);
   font-weight: 600;
   text-align: center;
   transition: color 0.2s;
 }
-.nav-item.active .nav-label { color: var(--bento-ink); font-weight: 800; }
+.nav-item.active .nav-label,
+.nav-item.featured .nav-label { color: var(--bento-ink); font-weight: 800; }
 
 /* Entrada das folhas que sobem de baixo (ToolsSheet, ChapterPickerSheet,
    ProfileSheet…). `to` usa transform:none (não translateY(0)) — mesmo
@@ -633,27 +657,31 @@ body {
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   flex: 1;
 }
 .sidebar-item {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 12px;
-  border-radius: 12px;
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 14px;
   border: none;
   background: none;
   cursor: pointer;
   font-family: var(--font-bento);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
-  color: var(--bento-t3);
+  color: var(--bento-t2);
   text-align: left;
   transition: background 0.15s, color 0.15s;
 }
 .sidebar-item:hover { background: var(--bento-line); }
-.sidebar-item.active { background: var(--bento-sand); color: var(--bento-sand-icon); font-weight: 800; }
+.sidebar-item.active { background: var(--bento-sand); color: var(--bento-ink); font-weight: 800; }
+.sidebar-item.featured { margin: 5px 0; background: var(--bento-ink); color: #fff; font-weight: 800; }
+.sidebar-item.featured:hover { background: #2E2A26; }
+.sidebar-item.featured.active { background: var(--bento-accent); color: var(--bento-ink); }
 .sidebar-profile {
   display: flex;
   align-items: center;
@@ -856,18 +884,6 @@ body {
   html:not(.admin-active) .app-content-inner {
     zoom: calc(var(--text-zoom, 1) * 1.1);
   }
-}
-
-/* Hoje no laptop: os quatro quadrados de "Sua caminhada" ficam numa linha
-   ao lado da roda da Bíblia (QuadradosCaminhada.jsx, wide). O número cresce
-   com a largura do quadrado — 122px num laptop de 1280, 150px em 1440 —
-   sem nunca passar da borda ("36h30", "2 de 5"). */
-.hoje-quadrado-wide {
-  container-type: inline-size;
-}
-.hoje-numero-wide {
-  font-size: 28px;
-  font-size: clamp(24px, 24cqw, 36px);
 }
 
 /* Bíblia no laptop (BibliaRaiz.jsx, wide): a coluna da busca, do progresso

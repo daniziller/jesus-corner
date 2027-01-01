@@ -14,12 +14,9 @@ import NotificationBell from './NotificationBell'
 const TAB_IDS = ['home', 'routine', 'journey', 'notes', 'groups']
 const TAB_ICONS = { home: 'Home', journey: 'BookOpen', routine: 'ClipboardList', groups: 'Users', notes: 'Library' }
 
-// Selo de destaque pra aba principal (Bíblia) — mesma ideia do círculo
-// elevado no BottomNav mobile, só sem a elevação (não faz sentido numa
-// lista vertical). Bento não usa gradiente (ver index.css) — laranja
-// sólido, ícone escuro por cima, igual a qualquer outro selo cheio.
-const sidebarFeaturedIconWrap = { position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 30, height: 30, borderRadius: '50%', background: 'var(--bento-accent)' }
-
+// A Bíblia é a aba em destaque, como no rodapé do celular: a linha inteira
+// preta com o ícone e o texto brancos, laranja quando a pessoa está nela
+// (.sidebar-item.featured em index.css).
 // A aba Admin não fica mais na nav — vira um item da lista de Configurações
 // no Perfil, visível só pra quem tem a permissão (ver ProfileScreen.jsx).
 export default function Sidebar({ activeTab, onNavigate, onBack, canGoBack, avatarInitials, avatarUrl, userName, groupsHasPending, disabledTabs = [], pendingCount = 0, onOpenNotice, noticesVersion = 0, lang, largeText, onToggleLargeText }) {
@@ -53,17 +50,18 @@ export default function Sidebar({ activeTab, onNavigate, onBack, canGoBack, avat
           return (
             <button
               key={id}
-              className={`sidebar-item ${active ? 'active' : ''}`}
+              className={`sidebar-item ${featured ? 'featured' : ''} ${active ? 'active' : ''}`}
+              aria-current={active ? 'page' : undefined}
               onClick={() => !disabled && onNavigate(id)}
               disabled={disabled}
               style={disabled ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
               title={tooltip}
             >
-              <span style={featured ? sidebarFeaturedIconWrap : { position: 'relative', display: 'inline-flex' }}>
-                <AppIcon name={TAB_ICONS[id]} size={featured ? 17 : 18} color={featured ? 'var(--bento-ink)' : active ? 'var(--bento-sand-icon)' : 'var(--bento-t4)'} />
+              <span style={{ position: 'relative', display: 'inline-flex' }}>
+                <AppIcon name={TAB_ICONS[id]} size={19} strokeWidth={featured || active ? 2.2 : 1.9} color={featured && !active ? '#fff' : active ? 'var(--bento-ink)' : 'var(--bento-t2)'} />
                 {id === 'groups' && groupsHasPending && !disabled && <span className="nav-pending-dot" />}
               </span>
-              <span style={featured ? { fontWeight: 700 } : undefined}>{label}</span>
+              <span>{label}</span>
             </button>
           )
         })}
