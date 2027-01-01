@@ -116,7 +116,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Quem já assina continua vendo a assinatura atual e como gerenciar.
 - A lista sai de `planFeatures.js` (a mesma do onboarding e do fim do teste).
 
-## Estudos (parte 16, lista, criar e estudo montado decididos; por dentro em aprovação)
+## Estudos (parte 16, lista, criar, procurar, estudo montado e Ver os 7 dias decididos; dia já feito e estudo terminado em aprovação)
 
 - Abre pelo cartão "Seus estudos" da Biblioteca. Substitui `AddStudyScreen.jsx`.
   Escolhida a A: cartão preto com o estudo em andamento, depois "Criar um estudo".
@@ -162,9 +162,8 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   que usa mais um do mês. Havendo outro estudo em andamento, um aviso diz que ele
   fica guardado no dia em que parou. Um estudo pronto abre nesta mesma tela, sem
   trocar, montar de novo nem descartar.
-- "Ver os 7 dias" em aprovação: A, o caminho em linha; B, um cartão por dia, com o
-  número em grande (branco com check o que foi feito, areia os próximos).
-- O estudo por dentro ("Ver os 7 dias"): cartão preto com o dia de hoje e o
+- O estudo por dentro ("Ver os 7 dias", decidido em caminho; cartões por dia foram
+  vistos e descartados): cartão preto com o dia de hoje e o
   botão, o caminho com todos os dias (sem esconder nenhum), o que a pessoa
   escreveu nos dias feitos e a data dos próximos, pelos dias de estudo do plano.
   Num dia sem estudo no plano, o cartão diz quando é o próximo ("Na quinta, dia
