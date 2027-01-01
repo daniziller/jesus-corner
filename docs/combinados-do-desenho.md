@@ -60,6 +60,6 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   etapa, com "Terminar a oração" fixo no pé. Aberta pela tela Hoje, é a mesma
   página sem o alto do passo e sem o cartão, com o título "Pedidos de oração".
 - Na Súplica, abrir um pedido, escrever ou ver os respondidos não sai do passo:
-  os dois tempos continuam. Descendo a página, o tempo da etapa vai para o
-  cabeçalho.
+  os dois tempos continuam. O cabeçalho, o cartão da Súplica e o botão do pé
+  ficam parados; só os pedidos rolam.
 - Do grupo, só quantas pessoas oraram, nunca quem.
