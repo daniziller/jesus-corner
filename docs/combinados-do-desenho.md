@@ -62,6 +62,13 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   lidos", "1 deles hoje"; toca e abre Sua Bíblia), a barra do livro e a leitura
   de amanhã. Num dia sem leitura, "deles hoje" some. A roda fica só nestas duas
   telas. Os botões do rodapé ficam fixos embaixo; o resto rola.
+- O resumo do dia (em aprovação, B na tela ou C ao tocar): um comentário curto
+  sobre o que a pessoa escreveu e orou, com um versículo, e embaixo o que ela
+  escreveu e pelo que orou. Regras: Premium, com a autorização da escrita
+  assistida e dentro do limite do mês; uma vez por dia, guardado. O que é escrito
+  durante a oração não entra (a tela promete "Só seu"), e de pedido de outra
+  pessoa do grupo só vai a contagem, nunca o texto. Nunca fala em nome de Deus
+  nem diz como Ele respondeu. Dia sem nada escrito nem orado: sem resumo.
 - Enviar o meu dia (em aprovação): a mesma tela do Enviar do versículo, sem a
   opção de texto. Cor (laranja, areia, preto), Retrato/Quadrado/Story e "O que
   aparece na imagem": Minha frase, Meus tempos, Onde estou na Bíblia, Meu nome.
