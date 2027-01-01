@@ -231,7 +231,8 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   voz na mesma versão, dá para pensar nos dois juntos. Velocidade e "Parar sozinho"
   mostram todas as opções (hoje é um botão que vai trocando). Ouvir sozinho não marca
   o capítulo como lido: a pessoa toca no botão.
-- Ouvindo na leitura do plano: o tempo do plano continua no alto; pausar a voz pausa
+- Ouvindo na leitura do plano: o cartão preto tem o mesmo tamanho da tela de ouvir
+  por conta própria (não estica para encher a tela); o tempo do plano continua no alto; pausar a voz pausa
   o tempo. A voz termina junto com a leitura de hoje (se forem dois capítulos, segue
   para o segundo) e não há "Parar sozinho". A leitura do plano ganha "Ouvir" no pé,
   e o botão laranja passa a dizer "Concluir".
