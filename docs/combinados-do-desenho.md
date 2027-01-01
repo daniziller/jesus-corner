@@ -116,7 +116,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Quem já assina continua vendo a assinatura atual e como gerenciar.
 - A lista sai de `planFeatures.js` (a mesma do onboarding e do fim do teste).
 
-## Estudos (parte 16, lista, criar, procurar, estudo montado e Ver os 7 dias decididos; dia já feito e estudo terminado em aprovação)
+## Estudos (parte 16, celular decidido; computador em aprovação)
 
 - Abre pelo cartão "Seus estudos" da Biblioteca. Substitui `AddStudyScreen.jsx`.
   Escolhida a A: cartão preto com o estudo em andamento, depois "Criar um estudo".
@@ -179,6 +179,14 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Na montagem, continuam existindo: convites de amigos, os que a pessoa publicou
   (e tirar de lá), apagar um estudo, mudar os dias do estudo e o estudo que
   ficou esperando ser revisado.
+- No computador (em aprovação): o cartão preto fica parado à esquerda, com
+  "Criar um estudo" embaixo, e o que muda fica à direita. Nada desliza: os
+  cartões aparecem todos em colunas. Ao procurar, a pergunta continua à esquerda e
+  o resultado entra à direita, com os trechos dos dias do estudo que mais combina.
+  Em "Ver os 7 dias", hoje, o caminho e o dia tocado ficam lado a lado (abre no
+  último dia feito; sem nenhum feito, mostra o de hoje). O estudo montado e o
+  terminado usam essa mesma divisão; criar um estudo e a folha de um dia abrem
+  como janela sobre a tela.
 
 ## Para a montagem da Leitura
 
