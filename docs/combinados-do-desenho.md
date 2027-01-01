@@ -19,10 +19,18 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   categoria nova substitui a "Perguntas" e guardar na conta, para não se perder
   ao trocar de celular.
 
-- Proposta em aprovação (opções A, B e C da entrada): menos nomes. "Notas" vira
+- Entrada decidida (por partes): busca, um cartão preto, a lista das partes com a
+  última coisa guardada em cada uma e "Seus estudos". Nomes: "Notas" vira
   Anotações, "Marcações" vira Versículos marcados, "Aplicações" (as frases do
   dia) entra em Reflexões e frases, junto com os resumos do dia guardados, e
   "Perguntas" vira Conversas guardadas. "Nova" vira "Anotar". Sem zeros.
+- Regra do cartão preto: se a pessoa escreveu algo hoje (anotação, reflexão ou
+  pregação), ele é "Você anotou hoje", com a mais recente grande e as outras de
+  hoje em linhas; tocar abre a anotação. Sem nada escrito hoje, é "Vale a pena
+  reler", com algo que a própria pessoa escreveu, a data e "Outra". Só marcar um
+  versículo não conta. O que está no cartão não se repete na lista. Antes da
+  primeira anotação, ele convida a fazer a primeira, e a lista diz como cada
+  parte se enche.
 
 ## Para a montagem da Leitura
 
