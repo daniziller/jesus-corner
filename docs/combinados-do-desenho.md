@@ -229,6 +229,26 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   terminado usam essa mesma divisão; criar um estudo e a folha de um dia abrem
   como janela sobre a tela.
 
+## Ajustar leitura (parte 17, em aprovação)
+
+- Tela própria, aberta do passo Leitura em Ajustar plano. Em cima, a frase da meta
+  ("Ler a Bíblia toda em 1 ano"), com minutos e capítulos por dia e a data final.
+- O que ler: a Bíblia toda, Antigo Testamento, Novo Testamento ou livros escolhidos
+  (com "Escolher todos" em cada bloco). Os prazos oferecidos mudam com o tamanho do
+  que foi escolhido. "Até o fim do ano" aparece quando não for igual a "1 ano" ou
+  "6 meses"; em janeiro é a mesma coisa.
+- Em quanto tempo e em que dias: o app calcula os minutos (`computeGoal`). Continua
+  valendo "Prefiro escolher o tempo por dia" (`goalFromDailyMinutes`).
+- Misturar Antigo e Novo: opcional e desligado; só aparece com livros dos dois. Cada
+  dia leva um pouco de cada um, na proporção do que falta, e os dois terminam juntos.
+  Não existe no app hoje: é regra nova na divisão da leitura.
+- Dia sem ler: o que faltou se divide sozinho pelos dias que restam e a data continua
+  a mesma. Hoje a pessoa precisa salvar a meta de novo; passa a ser automático, sem
+  falar em atraso. A combinar: o que oferecer quando o tempo por dia crescer demais.
+- No passo Leitura de Ajustar plano fica só o resumo da escolha, o botão "Ajustar
+  leitura" e o tempo "Só hoje" (`previewTodayTime`), que não muda a data.
+- Vale também no grátis (não usa IA). Lendo com o grupo, a data continua a do grupo.
+
 ## Para a montagem da Leitura
 
 - Aviso de perguntas: a partir de 10 restantes no dia, com o número caindo; no
