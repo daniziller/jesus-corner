@@ -280,6 +280,19 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   de novo"; "Concluir a leitura" marca os capítulos e leva ao próximo passo.
 - Ao sair da tela de ouvir, a voz continua e uma faixa preta fica acima do rodapé;
   tocar nela volta para a tela de ouvir. Na tela de leitura a faixa não aparece.
+- Parar antes do fim, na leitura do plano (em aprovação): com mais de um capítulo no
+  dia, o fim de cada capítulo mostra "Capítulos de hoje" ("1 de 4") e o botão laranja
+  "Ir para Gênesis 43"; no pé, o botão da direita diz "Parar aqui" (branco) enquanto
+  faltam capítulos e vira "Concluir" (laranja) no último.
+- "Parar aqui" abre "Até onde você leu?": os capítulos do dia, já marcado até o último
+  que a pessoa terminou; ela toca no certo e a folha diz "Da próxima vez, Gênesis 43."
+  "Concluir a leitura de hoje" deixa o passo feito (como já é hoje, `closesReadingDay`)
+  e segue para o próximo passo. "Continuar mais tarde" não fecha o passo e guarda o
+  lugar. Sem nenhum capítulo terminado, só aparece "Continuar mais tarde".
+- Com um capítulo só: no fim do texto, "Concluir" fecha direto; antes do fim, pergunta
+  "Você leu até o fim?". A mesma folha vale para "Concluir a leitura" na tela de ouvir
+  quando a voz ainda não terminou. Na montagem: guardar o versículo onde a pessoa
+  parou e conferir o que acontece com a leitura em grupo (todos terminam juntos).
 
 ## Para os passos do plano (partes 9 a 12, decididas)
 
