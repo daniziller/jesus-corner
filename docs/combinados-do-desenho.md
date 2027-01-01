@@ -39,7 +39,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   há certeza) e revisar traduções que não combinam com o versículo (em Salmos
   23:4, "tribo" por vara e "arrepender-se" por consolar).
 
-## Para os passos do plano (partes 9 a 12; a 9, da oração, está fechada)
+## Para os passos do plano (partes 9 a 12; a 9, da oração, e a 10, do estudo, estão fechadas)
 
 - Dois tempos sempre à vista, os dois contando para trás e juntos: o do plano no
   alto, com o aro do dia, e o do que a pessoa faz agora no cartão preto (cada
