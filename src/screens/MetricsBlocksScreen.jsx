@@ -18,6 +18,7 @@ import { useState, useEffect } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import { BOOK_EN, computeMetricsBlocks, computeTestamentTotals, computeMetricsBlockBooks } from '../data/metricsBlocks'
+import { formatPct } from '../gamification/format'
 import { exportMetricsPdf } from '../metrics/exportMetricsPdf'
 
 export default function MetricsBlocksScreen({ session, completedSet, onBack }) {
@@ -45,8 +46,8 @@ export default function MetricsBlocksScreen({ session, completedSet, onBack }) {
         {
           heading: L('exportSectionTestaments'),
           lines: [
-            `${L('oldTestament')}: ${ot.percent}% (${ot.chaptersRead} ${L('exportOf')} ${ot.chaptersTotal})`,
-            `${L('newTestament')}: ${nt.percent}% (${nt.chaptersRead} ${L('exportOf')} ${nt.chaptersTotal})`,
+            `${L('oldTestament')}: ${formatPct(ot.percent, lang)} (${ot.chaptersRead} ${L('exportOf')} ${ot.chaptersTotal})`,
+            `${L('newTestament')}: ${formatPct(nt.percent, lang)} (${nt.chaptersRead} ${L('exportOf')} ${nt.chaptersTotal})`,
           ],
         },
         {
@@ -56,7 +57,7 @@ export default function MetricsBlocksScreen({ session, completedSet, onBack }) {
             rows: metricsBlocks.map(b => [
               lang === 'en' ? b.nameEn : b.name,
               `${b.chaptersRead} ${L('exportOf')} ${b.chaptersTotal}`,
-              `${b.percent}%`,
+              formatPct(b.percent, lang),
             ]),
           },
         },
@@ -74,15 +75,15 @@ export default function MetricsBlocksScreen({ session, completedSet, onBack }) {
       </div>
 
       <div style={s.body}>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 12 }}>
           <div style={s.testamentDark}>
             <p style={s.testamentLabelDark}>{L('oldTestament')}</p>
-            <p style={s.testamentPctDark}>{ot.percent}%</p>
+            <p style={s.testamentPctDark}>{formatPct(ot.percent, lang)}</p>
             <p style={s.testamentSubDark}>{ot.chaptersRead} {L('exportOf')} {ot.chaptersTotal}</p>
           </div>
           <div style={s.testamentLight}>
             <p style={s.testamentLabelLight}>{L('newTestament')}</p>
-            <p style={s.testamentPctLight}>{nt.percent}%</p>
+            <p style={s.testamentPctLight}>{formatPct(nt.percent, lang)}</p>
             <p style={s.testamentSubLight}>{nt.chaptersRead} {L('exportOf')} {nt.chaptersTotal}</p>
           </div>
         </div>
@@ -94,14 +95,14 @@ export default function MetricsBlocksScreen({ session, completedSet, onBack }) {
             const books = open ? computeMetricsBlockBooks(b.id, completedSet) : []
             return (
               <div key={b.id} style={{ borderBottom: i === metricsBlocks.length - 1 && !open ? 'none' : '1px solid var(--bento-line)' }}>
-                <button style={s.blockRow} onClick={() => toggleBlock(b.id)}>
+                <button type="button" aria-expanded={open} style={s.blockRow} onClick={() => toggleBlock(b.id)}>
                   <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                     <p style={s.blockName}>{lang === 'en' ? b.nameEn : b.name}</p>
                     <p style={s.blockSub}>{L('chaptersOfTotal', { done: b.chaptersRead, total: b.chaptersTotal })}</p>
                   </div>
                   <div style={s.blockRight}>
                     <div style={s.blockBarTrack}><div style={{ ...s.blockBarFill, width: `${b.percent}%`, background: b.percent > 0 ? 'var(--bento-accent)' : 'transparent' }} /></div>
-                    <span style={{ ...s.blockPct, color: b.percent > 0 ? 'var(--bento-accent)' : 'var(--bento-t2)' }}>{b.percent}%</span>
+                    <span style={{ ...s.blockPct, color: b.percent > 0 ? 'var(--bento-now-text)' : 'var(--bento-t2)' }}>{formatPct(b.percent, lang)}</span>
                   </div>
                   <AppIcon name={open ? 'ChevronUp' : 'ChevronDown'} size={14} strokeWidth={2} color="var(--bento-t4)" />
                 </button>
@@ -134,36 +135,36 @@ export default function MetricsBlocksScreen({ session, completedSet, onBack }) {
 const FONT = 'var(--font-bento)'
 const s = {
   screen: { height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bento-bg)' },
-  header: { flex: 'none', padding: '22px 20px 12px', display: 'flex', alignItems: 'center', gap: 12 },
-  backBtn: { width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
-  title: { fontFamily: FONT, fontSize: 18, fontWeight: 800, letterSpacing: '-.6px', color: 'var(--bento-ink)', margin: 0 },
+  header: { flex: 'none', padding: '20px 16px 14px', display: 'flex', alignItems: 'center', gap: 12 },
+  backBtn: { width: 44, height: 44, flexShrink: 0, borderRadius: 15, border: 'none', background: 'var(--bento-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  title: { fontFamily: FONT, fontSize: 20, fontWeight: 800, lineHeight: 1.25, letterSpacing: '-.6px', color: 'var(--bento-ink)', margin: 0 },
 
-  body: { flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '0 20px 4px', display: 'flex', flexDirection: 'column', gap: 10 },
+  body: { flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '0 16px 4px', display: 'flex', flexDirection: 'column', gap: 12 },
 
-  testamentDark: { flex: 1, borderRadius: 22, background: 'var(--bento-ink)', padding: '16px 18px' },
-  testamentLabelDark: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,.42)', margin: '0 0 10px' },
-  testamentPctDark: { fontFamily: FONT, fontSize: 26, fontWeight: 800, letterSpacing: '-1.1px', color: '#fff', margin: '0 0 8px' },
-  testamentSubDark: { fontFamily: FONT, fontSize: 10.5, fontWeight: 500, color: 'rgba(255,255,255,.5)', margin: 0 },
-  testamentLight: { flex: 1, borderRadius: 22, background: '#fff', padding: '16px 18px' },
-  testamentLabelLight: { fontFamily: FONT, fontSize: 9.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 0 10px' },
-  testamentPctLight: { fontFamily: FONT, fontSize: 26, fontWeight: 800, letterSpacing: '-1.1px', color: 'var(--bento-t2)', margin: '0 0 8px' },
-  testamentSubLight: { fontFamily: FONT, fontSize: 10.5, fontWeight: 500, color: 'var(--bento-t2)', margin: 0 },
+  testamentDark: { flex: 1, minWidth: 0, borderRadius: 26, background: 'var(--bento-ink)', padding: '18px 20px' },
+  testamentLabelDark: { fontFamily: FONT, fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,.76)', margin: '0 0 6px' },
+  testamentPctDark: { fontFamily: FONT, fontSize: 26, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-1px', color: '#fff', margin: '0 0 4px' },
+  testamentSubDark: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,.76)', margin: 0 },
+  testamentLight: { flex: 1, minWidth: 0, borderRadius: 26, background: 'var(--bento-card)', padding: '18px 20px' },
+  testamentLabelLight: { fontFamily: FONT, fontSize: 13, fontWeight: 600, color: 'var(--bento-t2)', margin: '0 0 6px' },
+  testamentPctLight: { fontFamily: FONT, fontSize: 26, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-1px', color: 'var(--bento-ink)', margin: '0 0 4px' },
+  testamentSubLight: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'var(--bento-t2)', margin: 0 },
 
-  blocksCard: { borderRadius: 24, background: '#fff', padding: '16px 18px' },
-  blocksLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: '0 0 4px' },
-  blockRow: { width: '100%', display: 'flex', alignItems: 'center', gap: 10, height: 56, border: 'none', background: 'none', padding: 0, cursor: 'pointer' },
-  blockName: { fontFamily: FONT, fontSize: 14, fontWeight: 700, color: 'var(--bento-ink)', margin: '0 0 3px' },
-  blockSub: { fontFamily: FONT, fontSize: 10.5, fontWeight: 500, color: 'var(--bento-t2)', margin: 0 },
+  blocksCard: { flexShrink: 0, borderRadius: 26, background: 'var(--bento-card)', padding: '18px 20px 8px' },
+  blocksLabel: { fontFamily: FONT, fontSize: 19, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-.5px', color: 'var(--bento-ink)', margin: '0 0 6px' },
+  blockRow: { width: '100%', display: 'flex', alignItems: 'center', gap: 12, minHeight: 64, border: 'none', background: 'none', padding: '8px 0', cursor: 'pointer' },
+  blockName: { fontFamily: FONT, fontSize: 14.5, fontWeight: 800, lineHeight: 1.25, color: 'var(--bento-ink)', margin: '0 0 2px' },
+  blockSub: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'var(--bento-t2)', margin: 0 },
   blockRight: { width: 62, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 },
-  blockBarTrack: { width: 62, height: 5, borderRadius: 99, background: 'var(--bento-line)' },
-  blockBarFill: { height: 5, borderRadius: 99 },
-  blockPct: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800 },
-  bookList: { padding: '0 0 12px 4px', display: 'flex', flexDirection: 'column', gap: 8 },
+  blockBarTrack: { width: 62, height: 6, borderRadius: 99, background: 'var(--bento-line)' },
+  blockBarFill: { height: 6, borderRadius: 99 },
+  blockPct: { fontFamily: FONT, fontSize: 12.5, fontWeight: 800 },
+  bookList: { padding: '2px 0 14px', display: 'flex', flexDirection: 'column', gap: 9 },
   bookRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  bookName: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'var(--bento-t2)' },
-  bookStat: { fontFamily: FONT, fontSize: 11.5, fontWeight: 700, color: 'var(--bento-t3)' },
+  bookName: { fontFamily: FONT, fontSize: 13, fontWeight: 600, color: 'var(--bento-t2)' },
+  bookStat: { fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'var(--bento-t2)' },
 
-  footer: { flex: 'none', padding: '12px 20px calc(20px + var(--safe-bottom))' },
-  exportBtn: { width: '100%', height: 50, borderRadius: 17, border: 'none', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, fontWeight: 800, color: 'var(--bento-ink)' },
-  exportPdfTag: { fontFamily: FONT, fontSize: 11.5, fontWeight: 600, color: 'var(--bento-t2)' },
+  footer: { flex: 'none', padding: '12px 16px calc(20px + var(--safe-bottom))' },
+  exportBtn: { width: '100%', height: 52, borderRadius: 17, border: 'none', background: 'var(--bento-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer', fontFamily: FONT, fontSize: 14, fontWeight: 800, color: 'var(--bento-ink)' },
+  exportPdfTag: { fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'var(--bento-t2)' },
 }

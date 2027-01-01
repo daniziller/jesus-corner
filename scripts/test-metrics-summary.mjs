@@ -2,7 +2,7 @@
 // que faltavam pra montar 30b/30c em cima de sessionDurationMath.js/
 // readingProjection.js/metricsBlocks.js). Roda com:
 // node scripts/test-metrics-summary.mjs
-import { periodSinceDate, periodRange, mostCommonHour, hourRangeLabel, chaptersReadBetween, reflectionDaysInPeriod, splitHoursMinutes } from '../src/metrics/metricsSummary.js'
+import { periodSinceDate, periodRange, mostCommonHour, chaptersReadBetween, reflectionDaysInPeriod, splitHoursMinutes } from '../src/metrics/metricsSummary.js'
 import { brazilDayOf } from '../src/recap/weekNotesMath.js'
 
 let failures = 0
@@ -31,7 +31,7 @@ check('periodRange week ainda sem teto (untilDate null)', periodRange('week', nu
 check('periodRange custom usa os dois limites informados', periodRange('custom', '2026-08-10', '2026-08-20', from), { sinceDate: '2026-08-10', untilDate: '2026-08-20' })
 check('periodRange custom com só um limite preenchido', periodRange('custom', '2026-08-10', '', from), { sinceDate: '2026-08-10', untilDate: null })
 
-// mostCommonHour / hourRangeLabel — 3 leituras às 6h, 1 às 20h -> 6h vence.
+// mostCommonHour — 3 leituras às 6h, 1 às 20h -> 6h vence.
 // `localHour` monta o Date em hora LOCAL de quem roda o teste (não UTC) e
 // serializa com toISOString() — o mesmo round-trip que mostCommonHour faz
 // ao ler created_at (new Date(...).getHours(), também local) devolve a
@@ -46,11 +46,8 @@ const sessionRows = [
 ]
 const hour = mostCommonHour(sessionRows, 'reading')
 check('mostCommonHour (reading) = hora local 6', hour, 6)
-check('hourRangeLabel(6)', hourRangeLabel(hour), '6h–7h')
 check('mostCommonHour sem linhas -> null', mostCommonHour([], 'reading'), null)
 check('mostCommonHour passo sem linha -> null', mostCommonHour(sessionRows, 'reflection'), null)
-check('hourRangeLabel(null) -> null', hourRangeLabel(null), null)
-check('hourRangeLabel(23) vira 0h (meia-noite)', hourRangeLabel(23), '23h–0h')
 
 // mostCommonHour respeita sinceDate (via `data`, não created_at).
 const sinceLater = mostCommonHour(sessionRows, 'reading', '2026-08-28')

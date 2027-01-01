@@ -43,7 +43,7 @@ check('iPhone: as mesmas telas também em 6,3"', LOCALES.map(l => JSON.stringify
 
 // Métricas com vírgula e ponto de milhar (a captura 04 mostrou "4.2%").
 const met = readFileSync(new URL('../src/screens/MetricsScreen.jsx', import.meta.url), 'utf8')
-check('Métricas: porcentagem e números no idioma', [/formatPct\(chaptersPercent, lang\)/.test(met), /n: formatInt\(chaptersRemaining, lang\)/.test(met)], [true, true])
+check('Métricas: porcentagem e números no idioma', [/formatPct\(progress\.percent, lang\)/.test(met), /n: formatInt\(chaptersRemaining, lang\)/.test(met)], [true, true])
 
 console.log(failures ? `\n${failures} falha(s).` : '\nTudo certo.')
 if (failures) process.exit(1)

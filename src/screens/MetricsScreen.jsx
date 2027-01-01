@@ -1,317 +1,356 @@
-// MetricsScreen.jsx — "Minhas métricas" (quadro 30b, Bloco 7). Alcançada
-// pelo Perfil (19a, "Minhas métricas"). Uma métrica por pergunta que a
-// pessoa faz de verdade: quanto tempo com Deus, em quê, quanto já leu,
-// quanto falta e quando termina (ver nota da autora no handoff).
+// MetricsScreen.jsx — "Minhas métricas" (redesenho de 2027-01-01, no mesmo
+// desenho do Hoje). Aberta pelo Hoje (semanas e tempo), pelo Perfil e pelo
+// fim do mãos-livres. De cima para baixo, no celular:
+//   1. o período (Premium) e, logo abaixo, só o que ele muda: o tempo com
+//      Deus e o jeito de ler;
+//   2. o que é sempre "desde o começo": as semanas na meta e a Bíblia;
+//   3. para ver mais: progresso por bloco (com o PDF) e resumo da semana.
+// No laptop (useIsWide), 1 fica à esquerda e 2 à direita, terminando juntas.
 //
-// Dependência real que o handoff aponta: nada disso existia sem registrar
-// duração de sessão. session_seconds (migration 0049) e a tabela já
-// existiam desde o Bloco 2, mas NINGUÉM gravava nela ainda — esta rodada
-// conecta finishPrayer (PrayerScreen), finishReflection (ReflectionScreen,
-// os dois fluxos) e o cronômetro de leitura (ReadingBlockView) pra
-// gravarem de verdade. "Capítulos lidos" por período tem a mesma lacuna:
-// chapters_read (mesma migration) só recebia marcação MANUAL até agora —
-// toggleSession/toggleChapter em App.jsx passam a gravar lá também
-// (origem 'sessao'), ver chapterReadLog.js.
+// Grátis × Premium (pedido dela, 2026-12-09): no grátis ficam as métricas
+// básicas, sempre "desde o começo" — o tempo com Deus no total, as semanas na
+// meta (o número que o Hoje grátis mostra e que abre esta tela), capítulos e
+// livros. O resto é Premium e aparece resumido no cartão de desbloqueio.
 //
-// Limitação real, não escondida: "30 dias"/"Este ano" só contam capítulos
-// marcados A PARTIR desta mudança — quem já lia antes vê esses dois
-// períodos mais baixos que o real nos primeiros dias após o lançamento.
-// Nos períodos com data conta o que foi LIDO neles (chaptersReadBetween):
-// a releitura entra e o "já li este livro", marcado de uma vez, não.
-// "Desde o começo" nunca tem esse problema (usa completed_keys via
-// countChaptersRead, não chapters_read).
-import { computeBibleProgress } from '../gamification/bibleProgressMath'
+// Limitação conhecida: o registro de leitura com data (chapters_read) começou
+// em 2026-09; nos períodos com data conta só o que foi LIDO neles
+// (chaptersReadBetween): a releitura entra, e "já li este livro", marcado de
+// uma vez, não. "Tudo" usa os capítulos marcados e não tem esse limite.
 import { useState, useEffect, useMemo } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import PremiumLockCard from '../components/PremiumLockCard'
+import RodaDaBiblia from '../components/gamificacao/RodaDaBiblia'
+import { useIsWide } from '../utils/useIsDesktop'
+import { dateKey } from '../utils/dateKey'
+import { bookNameFor } from '../utils/progress'
+import { bookInfo } from '../data/gamificationBlocks'
+import { computeBibleProgress } from '../gamification/bibleProgressMath'
+import { computeWeekCapsules, computeWeeksInGoal } from '../gamification/weeksMath'
+import { firstActivityIso } from '../gamification/projectionMath'
+import { getGamificationRow } from '../gamification/achievementsStore'
+import { formatInt, formatPct } from '../gamification/format'
+import { bibleCardAria, bibleFinishedIso, bibleSummary } from '../hoje/hojeMath'
 import { getAllSessions } from '../metrics/sessionDurationStore'
-import { totalsByStep, averageSessionSeconds, withStudyRows, shownMinutes } from '../metrics/sessionDurationMath'
+import { totalsByStep, averageSessionSeconds, withStudyRows } from '../metrics/sessionDurationMath'
+import { periodRange, mostCommonHour, chaptersReadBetween, reflectionDaysInPeriod } from '../metrics/metricsSummary'
+import { timeCard, weeksCard, readingDaysBetween, habitTiles, finishLine } from '../metrics/metricasMath'
 import { getAllChapterReadRows } from '../bible/chapterReadLog'
-import { getDailyRoutine } from '../routine/dailyRoutineStore'
 import { getStepDays } from '../routine/stepDaysStore'
-import { periodRange, mostCommonHour, hourRangeLabel, chaptersReadBetween, reflectionDaysInPeriod, splitHoursMinutes } from '../metrics/metricsSummary'
-import { countChaptersRead, totalBibleChapters, formatYearsMonths } from '../plan/readingProjection'
 import { planFinish } from '../plan/readingTimes'
 import { getReadingGoal } from '../plan/readingGoalStore'
-import { computeCompletedBooks } from '../utils/progress'
-import { formatInt, formatPct } from '../gamification/format'
 
-// Pedido dela (2026-09-12): "adicionar esta semana e filtro de data de
-// início e fim pra filtrar as métricas" — 'week' usa a mesma segunda-feira
-// de sempre (mondayOf, ver periodSinceDate em metricsSummary.js); 'custom'
-// abre os dois campos de data (De/Até) em vez de um período fixo.
-const PERIODS = ['week', '30d', 'year', 'all', 'custom']
+// Os quatro períodos; o quinto, 'custom', é o botão do calendário.
+const PERIODS = ['week', '30d', 'year', 'all']
 
-// Grátis × Premium (pedido dela, 2026-12-09): no grátis ficam as métricas
-// básicas — tempo com Deus no total, capítulos lidos (quanto falta e a %)
-// e livros concluídos, sempre "desde o começo". O resto (períodos, tempo
-// por etapa, projeção, sessão média, horário, progresso por bloco e PDF)
-// é Premium e aparece resumido num cartão de desbloqueio.
+// A cor de cada passo na barra do tempo, sobre o preto.
+const STEP_COLOR = { prayer: 'var(--bento-accent)', reading: '#fff', study: 'var(--bento-sand)', reflection: 'var(--bento-sand-label)' }
 
-export default function MetricsScreen({ session, completedSet, sessionsByBlock, stepMinutes, hasWeeklySummary, onNavigate, onBack }) {
-  const { lang } = session
+const settle = (promise, fallback, what) => promise.catch(err => { console.error(`[metrics] ${what}`, err); return fallback })
+
+export default function MetricsScreen({ session, completedSet, stepMinutes, hasWeeklySummary, onNavigate, onBack, onOpenSuaBiblia }) {
+  const { lang, todaySession, dailyRoutine, weeklyGoalDays } = session
   const full = !!session.hasPremium
+  const wide = useIsWide()
   const L = (k, vars) => t(`metrics.${k}`, vars, lang)
   const [periodChoice, setPeriod] = useState('all')
   const period = full ? periodChoice : 'all'
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
-  const [sessionRows, setSessionRows] = useState([])
-  const [chapterRows, setChapterRows] = useState([])
-  const [dailyRoutine, setDailyRoutine] = useState({})
-  const [weeklyDays, setWeeklyDays] = useState(null)
-
+  // null = carregando: o tempo, as semanas e o jeito de ler esperam; a
+  // Bíblia, que já está no aparelho, aparece na hora.
+  const [data, setData] = useState(null)
   useEffect(() => {
     let alive = true
-    Promise.all([getAllSessions(), getAllChapterReadRows(), getDailyRoutine(), getStepDays()])
-      .then(([sessions, chapters, routine, days]) => {
-        if (!alive) return
-        setSessionRows(sessions)
-        setChapterRows(chapters)
-        setDailyRoutine(routine)
-        // Os dias da LEITURA (step_days, os que Ajustar grava) — não o
-        // weekly_days antigo, que Ajustar não muda: a projeção ficava presa
-        // aos dias de antes e discordava do Meu Plano.
-        setWeeklyDays(days.reading)
-      })
-      .catch(err => console.error('Failed to load metrics data', err))
+    Promise.all([
+      settle(getAllSessions(), [], 'tempos'), settle(getAllChapterReadRows(), [], 'capítulos'),
+      settle(getGamificationRow(), { goalHistory: [] }, 'metas'), settle(getStepDays(), null, 'dias'),
+      settle(getReadingGoal(), null, 'meta de leitura'),
+    ]).then(([sessionRows, chapterRows, row, days, readingGoal]) => {
+      // Os dias da LEITURA (step_days, os que Ajustar grava), não o
+      // weekly_days antigo, que Ajustar não muda.
+      if (alive) setData({ sessionRows, chapterRows, goalHistory: row?.goalHistory ?? [], weeklyDays: days?.reading ?? null, readingGoal: readingGoal ?? null })
+    })
     return () => { alive = false }
-  }, [])
+  }, [session.readingGoalVersion])
 
   const { sinceDate, untilDate } = periodRange(period, customFrom, customTo)
 
   // O tempo de estudo fica no dia, não em session_seconds: entra aqui para o
   // total ser o mesmo do Dia concluído. O número grande é a soma dos minutos
-  // que os cartões mostram.
-  const timeRows = useMemo(() => withStudyRows(sessionRows, dailyRoutine), [sessionRows, dailyRoutine])
-  const totals = useMemo(() => totalsByStep(timeRows, sinceDate, untilDate), [timeRows, sinceDate, untilDate])
-  const totalSeconds = totals.prayer + totals.reading + totals.study + totals.reflection
-  const totalHM = splitHoursMinutes(shownMinutes(totals) * 60)
-  const studyDays = useMemo(() => timeRows.filter(r => r.passo === 'study' && (!sinceDate || r.data >= sinceDate) && (!untilDate || r.data <= untilDate)).length, [timeRows, sinceDate, untilDate])
-  const pct = secs => totalSeconds > 0 ? Math.round((secs / totalSeconds) * 100) : 0
+  // que as partes mostram.
+  const timeRows = useMemo(() => withStudyRows(data?.sessionRows, dailyRoutine), [data, dailyRoutine])
+  const time = data && timeCard({ totals: totalsByStep(timeRows, sinceDate, untilDate), period, lang })
 
-  const chaptersInPeriod = useMemo(
-    () => (period === 'all' || (!sinceDate && !untilDate) ? countChaptersRead(completedSet) : chaptersReadBetween({ chapterReadRows: chapterRows, dailyRoutine, sinceDate, untilDate }).length),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [period, chapterRows, dailyRoutine, sinceDate, untilDate, completedSet]
-  )
-  const reflectionCount = useMemo(() => reflectionDaysInPeriod(dailyRoutine, sinceDate, untilDate), [dailyRoutine, sinceDate, untilDate])
+  const habits = useMemo(() => {
+    if (!full || !data) return []
+    const { sessionRows, chapterRows } = data
+    return habitTiles({
+      period, lang,
+      chapters: chaptersReadBetween({ chapterReadRows: chapterRows, dailyRoutine, sinceDate, untilDate }).length,
+      readingDays: readingDaysBetween({ sessionRows, dailyRoutine, sinceDate, untilDate }),
+      avgSeconds: averageSessionSeconds(timeRows, sinceDate, untilDate),
+      hour: mostCommonHour(sessionRows, 'reading', sinceDate, untilDate),
+      reflections: reflectionDaysInPeriod(dailyRoutine, sinceDate, untilDate),
+    })
+  }, [full, data, timeRows, dailyRoutine, period, sinceDate, untilDate, lang])
 
-  const totalChapters = totalBibleChapters()
-  const chaptersRemaining = Math.max(0, totalChapters - countChaptersRead(completedSet))
-  const chaptersPercent = totalChapters ? Math.round((countChaptersRead(completedSet) / totalChapters) * 1000) / 10 : 0
+  const weeks = useMemo(() => {
+    if (!data) return null
+    const first = firstActivityIso(data.chapterRows, data.sessionRows, dailyRoutine)
+    return weeksCard({
+      weeks: computeWeeksInGoal(dailyRoutine, data.goalHistory, weeklyGoalDays),
+      capsules: computeWeekCapsules(dailyRoutine, data.goalHistory, weeklyGoalDays, first ? dateKey(new Date(first)) : null),
+      dailyRoutine, goalHistory: data.goalHistory, weeklyGoalDays, lang,
+    })
+  }, [data, dailyRoutine, weeklyGoalDays, lang])
 
-  const readingMinutesPerDay = stepMinutes?.reading ?? session.plan.readingMinutes
+  const progress = useMemo(() => computeBibleProgress(completedSet), [completedSet])
+  const reads = useMemo(() => Object.fromEntries(Object.entries(progress.porLivro).map(([book, p]) => [book, p.lidos])), [progress])
+  const currentBook = todaySession?.type !== 'reflection' && todaySession?.book && bookInfo(todaySession.book) ? todaySession.book : null
+  const bible = bibleSummary(progress, currentBook, progress.bibliaInteira && data ? bibleFinishedIso(data.chapterRows) : null, lang, b => bookNameFor(b, lang))
+  const chaptersRemaining = progress.totalCapitulos - progress.capitulosLidos
+  const bibleLines = progress.capitulosLidos === 0 || progress.bibliaInteira ? bible.lines : [
+    bible.lines[0],
+    progress.livrosCompletos > 0 && L('booksOf', { n: progress.livrosCompletos }),
+    L(chaptersRemaining === 1 ? 'chaptersLeftOne' : 'chaptersLeftMany', { n: formatInt(chaptersRemaining, lang) }),
+  ].filter(Boolean)
   // "Minha ordem" (item T7): a previsão conta só os livros escolhidos, igual
-  // ao Meu Plano (session.planBooks; null = a Bíblia inteira). O cartão de
-  // cima continua falando da Bíblia inteira, então a frase da previsão diz
-  // "no seu plano" pra não parecer o mesmo número.
+  // ao Meu Plano (session.planBooks; null = a Bíblia inteira), e a frase diz
+  // "no seu plano". Com meta, a data é a da meta (planFinish).
   const planBooks = Array.isArray(session.planBooks) ? session.planBooks : null
-  // Com meta de leitura, o tempo que falta é o da meta — a mesma data do
-  // Meu Plano e de Minha meta de leitura (planFinish, readingTimes.js).
-  const [readingGoal, setReadingGoal] = useState(null)
-  useEffect(() => {
-    let alive = true
-    getReadingGoal().then(g => { if (alive) setReadingGoal(g ?? null) }).catch(() => {})
-    return () => { alive = false }
-  }, [session.readingGoalVersion])
-  const projection = weeklyDays
-    ? planFinish({ goal: session.hasNoPlan ? null : readingGoal, completedSet: session.planCompletedSet ?? completedSet, readingMinutesPerDay, weeklyDays, lang, books: planBooks, start: session.planStart, readingDoneToday: session.readingDoneToday, groupGoal: session.groupPlanGoal ?? null })
+  const readingMinutesPerDay = stepMinutes?.reading ?? session.plan?.readingMinutes
+  const projection = full && data?.weeklyDays
+    ? planFinish({ goal: session.hasNoPlan ? null : data.readingGoal, completedSet: session.planCompletedSet ?? completedSet, readingMinutesPerDay, weeklyDays: data.weeklyDays, lang, books: planBooks, start: session.planStart, readingDoneToday: session.readingDoneToday, groupGoal: session.groupPlanGoal ?? null })
     : null
+  // Sem nada lido ainda, não há ritmo de que falar.
+  const finish = progress.capitulosLidos === 0 ? '' : finishLine({ projection, hasGoal: !!session.groupPlanGoal, hasPlanBooks: !!planBooks, lang })
 
-  const avgSeconds = useMemo(() => averageSessionSeconds(timeRows, sinceDate, untilDate), [timeRows, sinceDate, untilDate])
-  const commonHour = useMemo(() => mostCommonHour(sessionRows, 'reading', sinceDate, untilDate), [sessionRows, sinceDate, untilDate])
-  // Todos os capítulos lidos = livro concluído, a mesma conta dos selos.
-  const completedBooks = useMemo(() => computeBibleProgress(completedSet).livrosCompletos, [completedSet])
+  // No laptop, a Bíblia vai para onde as duas colunas terminam juntas: à
+  // direita, com o jeito de ler do outro lado; à esquerda, sem ele (grátis);
+  // embaixo, em linha inteira, enquanto só há os dois cartões do topo.
+  const bibleSpot = (full && !data) || habits.length > 0 ? 'right' : weeks?.started ? 'left' : 'below'
 
-  const prayingHM = splitHoursMinutes(totals.prayer)
-  const readingHM = splitHoursMinutes(totals.reading)
-  const studyingHM = splitHoursMinutes(totals.study)
-  const reflectingHM = splitHoursMinutes(totals.reflection)
+  const blocoPeriodo = full && (
+    <div>
+      <div style={s.periods} role="group" aria-label={L('periodAria')}>
+        {PERIODS.map(p => (
+          <button key={p} type="button" aria-pressed={period === p} style={{ ...s.period, ...(period === p ? s.periodOn : null) }} onClick={() => setPeriod(p)}>{L(`period_${p}`)}</button>
+        ))}
+        <button type="button" aria-pressed={period === 'custom'} aria-label={L('period_custom')} style={{ ...s.period, ...s.calendar, ...(period === 'custom' ? s.periodOn : null) }} onClick={() => setPeriod('custom')}>
+          <AppIcon name="Calendar" size={18} strokeWidth={2} color={period === 'custom' ? '#fff' : 'var(--bento-t2)'} />
+        </button>
+      </div>
+      {period === 'custom' && (
+        <div style={s.dates}>
+          {[['dateFrom', customFrom, setCustomFrom], ['dateTo', customTo, setCustomTo]].map(([key, value, set]) => (
+            <label key={key} style={s.date}>
+              <span style={s.dateLabel}>{L(key)}</span>
+              <input type="date" style={s.dateInput} value={value} onChange={e => set(e.target.value)} />
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+
+  const blocoTempo = (
+    <section style={{ ...s.time, ...(wide && bibleSpot === 'below' ? { flexGrow: 1 } : null) }} data-metricas="tempo" aria-busy={!time || undefined}>
+      {!time ? <><span className="rb-context-skeleton" style={{ ...s.skeletonDark, width: '78%' }} /><span className="rb-context-skeleton" style={{ ...s.skeletonDark, width: '46%', marginTop: 10 }} /></> : (
+        <>
+          <p style={s.timeTitle}>{time.title}</p>
+          {time.sub && <p style={s.timeSub}>{time.sub}</p>}
+          {full && time.parts.length > 0 && (
+            <>
+              <div style={s.bar} aria-hidden="true">
+                {time.parts.map(p => <span key={p.key} style={{ flexGrow: p.minutes, flexBasis: 0, minWidth: 8, borderRadius: 99, background: STEP_COLOR[p.key] }} />)}
+              </div>
+              <div style={{ ...s.parts, gridTemplateColumns: `repeat(${time.parts.length === 4 && !wide ? 2 : Math.max(3, time.parts.length)}, minmax(0, 1fr))` }}>
+                {time.parts.map(p => (
+                  <div key={p.key}>
+                    <span style={s.partLabel}><span style={{ ...s.dot, background: STEP_COLOR[p.key] }} />{p.label}</span>
+                    <span style={s.partValue}>{p.value}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  )
+
+  const blocoJeito = habits.length > 0 && (
+    <section style={{ ...s.card, ...(wide ? s.grow : null) }} data-metricas="jeito">
+      <p style={s.heading}>{L(`habits_${period}`)}</p>
+      <div style={{ ...s.tiles, ...(wide ? { flexGrow: 1 } : null) }}>
+        {habits.map((h, i) => (
+          <div key={h.key} style={{ ...s.tile, ...(i === habits.length - 1 && habits.length % 2 ? { gridColumn: '1 / -1' } : null) }}>
+            <span style={s.tileValue}>{h.value}</span>
+            <span style={s.tileLabel}>{h.label}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+
+  const blocoSemanas = (
+    <section style={{ ...s.card, ...(wide ? s.grow : null) }} data-metricas="semanas" aria-busy={!weeks || undefined}>
+      {!weeks ? <><span className="rb-context-skeleton" style={{ ...s.skeleton, width: '52%' }} /><span style={{ display: 'block', height: 128 }} /></> : (
+        <>
+          <p style={s.heading}>{weeks.title}</p>
+          {weeks.line && <p style={s.sub}>{weeks.line}</p>}
+          <div style={{ ...s.weeksBox, minHeight: weeks.started ? 72 : 10, flexGrow: weeks.started ? 1 : 0 }} role="img" aria-label={L('weeksAria', { line: weeks.now })}>
+            <div style={s.weeks}>
+              {weeks.bars.map(b => <span key={b.key} style={{ ...s.week, height: `max(10px, ${Math.round(b.level * 100)}%)`, ...WEEK_LOOK[b.kind] }} />)}
+            </div>
+          </div>
+          <div style={s.weekEnds}><span>{weeks.started ? weeks.from : ''}</span><span>{weeks.now}</span></div>
+        </>
+      )}
+    </section>
+  )
+
+  const blocoBiblia = (
+    <button type="button" style={{ ...s.card, ...s.bible, ...(wide && bibleSpot !== 'below' ? { flexGrow: 1 } : null) }} onClick={onOpenSuaBiblia} aria-label={`${bibleCardAria(progress, lang)}. ${finish}`.trim()} data-metricas="biblia">
+      <span style={s.bibleTop}>
+        <span style={{ display: 'block', flexShrink: 0 }} aria-hidden="true">
+          <RodaDaBiblia reads={reads} mode="livros" size={116} currentBook={progress.bibliaInteira ? null : currentBook} centerLine1={formatPct(progress.percent, lang)} centerSize={54} centerSpacing={-2} />
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={s.heading}>{bible.title}</span>
+          {bibleLines.map(line => <span key={line} style={{ ...s.sub, display: 'block' }}>{line}</span>)}
+        </span>
+      </span>
+      <span style={s.bibleFoot}>
+        <span style={{ flex: 1, minWidth: 0 }}>{finish || L('seeBible')}</span>
+        <AppIcon name="ChevronRight" size={18} strokeWidth={2} color="var(--bento-t2)" style={{ flexShrink: 0 }} />
+      </span>
+    </button>
+  )
+
+  // O resumo da semana só depois do primeiro (domingo à noite): antes não há
+  // para onde levar.
+  const more = [
+    full && { key: 'metricsBlocks', icon: 'BarChart3', title: L('seeBlocksBtn'), sub: L('seeBlocksSub') },
+    hasWeeklySummary && { key: 'weeklySummaryNumbers', icon: 'Calendar', title: L('weeklySummaryRowBtn'), sub: L('weeklySummaryRowSub') },
+  ].filter(Boolean)
+  const blocoMais = more.length > 0 && (
+    <div style={wide ? { display: 'grid', gridTemplateColumns: `repeat(${more.length}, minmax(0, 1fr))`, gap: 12 } : s.moreCard}>
+      {more.map((row, i) => (
+        <button key={row.key} type="button" onClick={() => onNavigate?.(row.key)} style={{ ...s.more, ...(wide ? s.moreWide : i ? { borderTop: '1px solid var(--bento-line)' } : null) }}>
+          <span style={s.moreTile} aria-hidden="true"><AppIcon name={row.icon} size={18} strokeWidth={2} color="var(--bento-sand-icon)" /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={s.moreTitle}>{row.title}</span>
+            <span style={s.moreSub}>{row.sub}</span>
+          </span>
+          <AppIcon name="ChevronRight" size={16} strokeWidth={2} color="var(--bento-t2)" style={{ flexShrink: 0 }} />
+        </button>
+      ))}
+    </div>
+  )
+  const blocoPremium = !full && <PremiumLockCard large lang={lang} onNavigate={onNavigate} title={L('lockTitle')} sub={L('lockSub')} />
 
   return (
     <div style={s.screen}>
-      <div style={s.header}>
-        <div style={s.headerTop}>
-          <button style={s.backBtn} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
-            <AppIcon name="ChevronLeft" size={16} strokeWidth={2} color="var(--bento-ink)" />
-          </button>
-          <p style={s.title}>{L('title')}</p>
-        </div>
-        {full && <div style={s.periodRow}>
-          {PERIODS.map(p => (
-            <button key={p} style={{ ...s.periodBtn, ...(period === p ? s.periodBtnOn : {}) }} onClick={() => setPeriod(p)}>
-              {L(`period_${p}`)}
-            </button>
-          ))}
-        </div>}
-
-        {/* "Escolher período" (pedido dela, 2026-09-12: "filtro de data de
-            início e fim") — o mesmo par De/Até do período da busca da
-            Biblioteca (FolhaDePeriodo.jsx). */}
-        {period === 'custom' && (
-          <div style={s.dateRangeRow}>
-            <input
-              type="date" style={s.dateInput} value={customFrom}
-              onChange={e => setCustomFrom(e.target.value)}
-              aria-label={L('dateFrom')}
-            />
-            <span style={s.dateRangeSep}>–</span>
-            <input
-              type="date" style={s.dateInput} value={customTo}
-              onChange={e => setCustomTo(e.target.value)}
-              aria-label={L('dateTo')}
-            />
-          </div>
-        )}
-      </div>
-
-      <div style={s.body}>
-        <div style={s.heroCard}>
-          <p style={s.heroLabel}>{L('timeWithGod')}</p>
-          <p style={s.heroValue}>{L('heroValue', { h: totalHM.h, m: totalHM.m })}</p>
-          {full && <>
-          <div style={s.heroBar}>
-            <div style={{ ...s.heroSeg, width: `${pct(totals.prayer)}%`, background: 'var(--bento-accent)' }} />
-            <div style={{ ...s.heroSeg, width: `${pct(totals.reading)}%`, background: 'var(--bento-sand)' }} />
-            {totals.study > 0 && <div style={{ ...s.heroSeg, width: `${pct(totals.study)}%`, background: 'var(--bento-sand-label)' }} />}
-            <div style={{ ...s.heroSeg, width: `${pct(totals.reflection)}%`, background: 'rgba(255,255,255,.3)' }} />
-          </div>
-          <div style={s.heroLegend}>
-            <span style={s.legendItem}><span style={{ ...s.legendDot, background: 'var(--bento-accent)' }} />{L('legendPraying')}</span>
-            <span style={s.legendItem}><span style={{ ...s.legendDot, background: 'var(--bento-sand)' }} />{L('legendReading')}</span>
-            {totals.study > 0 && <span style={s.legendItem}><span style={{ ...s.legendDot, background: 'var(--bento-sand-label)' }} />{L('legendStudying')}</span>}
-            <span style={s.legendItem}><span style={{ ...s.legendDot, background: 'rgba(255,255,255,.3)' }} />{L('legendReflecting')}</span>
-          </div>
-          </>}
-        </div>
-
-        {full && <div style={{ ...s.statsRow, ...(totals.study > 0 ? s.statsGrid : null) }}>
-          <div style={s.statCard}>
-            <p style={s.statValue}>{prayingHM.h}<span style={s.statUnit}>h</span>{prayingHM.m}</p>
-            <p style={s.statSub}>{L('statPrayingLine1')}<br />{L('statPrayingLine2')}</p>
-          </div>
-          <div style={s.statCard}>
-            <p style={s.statValue}>{readingHM.h}<span style={s.statUnit}>h</span>{readingHM.m}</p>
-            <p style={s.statSub}>{L('statReadingLine1')}<br />{L(chaptersInPeriod === 1 ? 'statReadingChapterOne' : 'statReadingChaptersMany', { n: chaptersInPeriod })}</p>
-          </div>
-          {/* Só para quem estuda; com quatro, os cartões vão de dois em dois. */}
-          {totals.study > 0 && <div style={s.statCard}>
-            <p style={s.statValue}>{studyingHM.h}<span style={s.statUnit}>h</span>{studyingHM.m}</p>
-            <p style={s.statSub}>{L('statStudyingLine1')}<br />{L(studyDays === 1 ? 'statStudyingDayOne' : 'statStudyingDaysMany', { n: studyDays })}</p>
-          </div>}
-          <div style={s.statCard}>
-            <p style={s.statValue}>{reflectingHM.h}<span style={s.statUnit}>h</span>{reflectingHM.m}</p>
-            <p style={s.statSub}>{L('statReflectingLine1')}<br />{L(reflectionCount === 1 ? 'statReflectingAnswerOne' : 'statReflectingAnswersMany', { n: reflectionCount })}</p>
-          </div>
-        </div>}
-
-        <div style={s.chaptersCard}>
-          <div style={s.chaptersTopRow}>
-            <p style={s.cardLabel}>{L('chaptersLabel')}</p>
-            <span style={s.chaptersPercent}>{formatPct(chaptersPercent, lang)}</span>
-          </div>
-          <div style={s.chaptersNumRow}>
-            <p style={s.chaptersBig}>{formatInt(countChaptersRead(completedSet), lang)}</p>
-            <p style={s.chaptersOf}>{L(chaptersRemaining === 1 ? 'chaptersReadRemainingOne' : countChaptersRead(completedSet) === 1 ? 'chapterReadRemaining' : 'chaptersReadRemaining', { n: formatInt(chaptersRemaining, lang) })}</p>
-          </div>
-          <div style={s.chaptersBarTrack}><div style={{ ...s.chaptersBarFill, width: `${chaptersPercent}%` }} /></div>
-          {full && projection?.monthsRemaining != null && projection.chaptersRemaining > 0 && (
-            <p style={s.projectionText}>{L(`${planBooks ? 'projectionTextPlan' : 'projectionText'}${projection.chaptersRemaining === 1 ? 'One' : ''}`, { n: formatInt(projection.chaptersRemaining, lang), time: formatYearsMonths(projection.monthsRemaining, lang) })}</p>
-          )}
-        </div>
-
-        <div style={s.listCard}>
-          {full && <>
-          <div style={s.listRow}>
-            <span style={s.listLabel}>{L('avgSessionLabel')}</span>
-            <span style={s.listValue}>{avgSeconds > 0 ? L('avgSessionValue', { n: Math.round(avgSeconds / 60) }) : '—'}</span>
-          </div>
-          <div style={s.listRow}>
-            <span style={s.listLabel}>{L('commonHourLabel')}</span>
-            <span style={s.listValue}>{hourRangeLabel(commonHour) ?? '—'}</span>
-          </div>
-          </>}
-          <div style={{ ...s.listRow, borderBottom: 'none' }}>
-            <span style={s.listLabel}>{L('booksCompletedLabel')}</span>
-            <span style={s.listValue}>{L('booksCompletedValue', { n: completedBooks })}</span>
-          </div>
-        </div>
-
-        {!full && <PremiumLockCard lang={lang} onNavigate={onNavigate} title={L('lockTitle')} sub={L('lockSub')} />}
-
-        {/* Resumo semanal (31a-c, Bloco 13) — só aparece depois do primeiro
-            resumo (domingo à noite); antes disso não tem pra onde levar. */}
-        {hasWeeklySummary && (
-          <button style={s.blocksBtn} onClick={() => onNavigate?.('weeklySummaryNumbers')}>
-            <span>{L('weeklySummaryRowBtn')}</span>
-            <span style={{ color: 'var(--bento-accent)', fontWeight: 700 }}><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
-          </button>
-        )}
-      </div>
-
-      {full && <div style={s.footer}>
-        <button style={s.blocksBtn} onClick={() => onNavigate?.('metricsBlocks')}>
-          <span>{L('seeBlocksBtn')}</span>
-          <span style={{ color: 'var(--bento-accent)', fontWeight: 700 }}><AppIcon name="ArrowRight" size={16} strokeWidth={2.4} style={{ verticalAlign: '-3px' }} /></span>
+      <div style={{ ...s.header, ...(wide ? { padding: '28px 24px 18px', alignItems: 'flex-start' } : null) }}>
+        <button type="button" style={s.back} onClick={onBack} aria-label={t('a11y.goBack', undefined, lang)} data-voltar="">
+          <AppIcon name="ChevronLeft" size={18} strokeWidth={2.2} color="var(--bento-ink)" />
         </button>
-      </div>}
+        <h1 style={{ ...s.title, ...(wide ? { fontSize: 24, lineHeight: '44px' } : null) }}>{L('title')}</h1>
+        {wide && blocoPeriodo && <div style={{ width: 430, marginLeft: 'auto' }}>{blocoPeriodo}</div>}
+      </div>
+      {wide ? (
+        <div style={{ ...s.body, padding: '0 24px 28px' }}>
+          <div style={s.columns}>
+            <div style={s.column}>{blocoTempo}{blocoJeito}{bibleSpot === 'left' && blocoBiblia}</div>
+            <div style={s.column}>{blocoSemanas}{bibleSpot === 'right' && blocoBiblia}</div>
+          </div>
+          {bibleSpot === 'below' && blocoBiblia}
+          {blocoMais}
+          {blocoPremium}
+        </div>
+      ) : (
+        <div style={s.body}>
+          {blocoPeriodo}
+          {blocoTempo}
+          {blocoJeito}
+          {blocoSemanas}
+          {blocoBiblia}
+          {blocoMais}
+          {blocoPremium}
+        </div>
+      )}
     </div>
   )
+}
+
+// As barras das semanas: preta quando bateu a meta, areia quando não, laranja
+// na semana de hoje, quase invisível antes de a pessoa começar.
+const WEEK_LOOK = {
+  met: { background: 'var(--bento-ink)' },
+  partial: { background: '#CFC5B9' },
+  rest: { background: '#CFC5B9' },
+  current: { background: 'var(--bento-accent)' },
+  before: { background: 'var(--bento-line)' },
 }
 
 const FONT = 'var(--font-bento)'
 const s = {
   screen: { height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bento-bg)' },
-  header: { flex: 'none', padding: '22px 20px 12px' },
-  headerTop: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 },
-  backBtn: { width: 44, height: 44, flexShrink: 0, borderRadius: 14, border: 'none', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
-  title: { fontFamily: FONT, fontSize: 18, fontWeight: 800, letterSpacing: '-.6px', color: 'var(--bento-ink)', margin: 0 },
-  // 5 pílulas (week/30d/year/all/custom) rolam horizontal em telas
-  // estreitas em vez de espremer o texto — scrollbar escondida global
-  // (index.css, ::-webkit-scrollbar { display: none }).
-  periodRow: { display: 'flex', gap: 6, overflowX: 'auto' },
-  periodBtn: { flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: 11.5, fontWeight: 700, lineHeight: 1, color: 'var(--bento-t2)', background: '#fff', border: 'none', borderRadius: 99, padding: '9px 13px', cursor: 'pointer' },
-  periodBtnOn: { fontWeight: 800, color: '#fff', background: 'var(--bento-ink)' },
-  dateRangeRow: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 },
-  dateRangeSep: { fontFamily: FONT, fontSize: 12, fontWeight: 700, color: 'var(--bento-t4)' },
-  dateInput: { flex: 1, minWidth: 0, border: 'none', borderRadius: 11, padding: '9px 10px', fontFamily: FONT, fontSize: 11.5, fontWeight: 600, color: 'var(--bento-ink)', background: '#fff' },
+  header: { flex: 'none', display: 'flex', alignItems: 'center', gap: 12, padding: '20px 16px 14px' },
+  back: { width: 44, height: 44, flexShrink: 0, borderRadius: 15, border: 'none', background: 'var(--bento-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  title: { fontFamily: FONT, fontSize: 20, fontWeight: 800, lineHeight: 1.25, letterSpacing: '-.6px', color: 'var(--bento-ink)', margin: 0 },
 
-  body: { flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '0 20px 4px', display: 'flex', flexDirection: 'column', gap: 10 },
+  periods: { display: 'flex', gap: 7 },
+  period: { flexGrow: 1, flexBasis: 0, minWidth: 0, height: 44, border: 'none', borderRadius: 99, padding: 0, background: 'var(--bento-card)', fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--bento-t2)', whiteSpace: 'nowrap', cursor: 'pointer' },
+  periodOn: { background: 'var(--bento-ink)', color: '#fff', fontWeight: 800 },
+  calendar: { flexGrow: 0, flexBasis: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  dates: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 7, marginTop: 7 },
+  date: { minWidth: 0, borderRadius: 18, background: 'var(--bento-card)', padding: '8px 14px 6px' },
+  dateLabel: { display: 'block', fontFamily: FONT, fontSize: 12, fontWeight: 700, color: 'var(--bento-t2)' },
+  // 16px: abaixo disso o iPhone aproxima a tela ao tocar no campo.
+  dateInput: { width: '100%', minWidth: 0, height: 30, boxSizing: 'border-box', border: 'none', padding: 0, background: 'none', fontFamily: FONT, fontSize: 16, fontWeight: 700, color: 'var(--bento-ink)' },
 
-  heroCard: { borderRadius: 26, background: 'var(--bento-ink)', padding: 20 },
-  heroLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,.42)', margin: '0 0 10px' },
-  heroValue: { fontFamily: FONT, fontSize: 38, fontWeight: 800, letterSpacing: '-1.8px', color: '#fff', margin: '0 0 16px' },
-  heroBar: { display: 'flex', gap: 3, height: 10, margin: '0 0 14px' },
-  heroSeg: { borderRadius: 99 },
-  heroLegend: { display: 'flex', gap: 14, flexWrap: 'wrap' },
-  legendItem: { display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: FONT, fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,.6)' },
-  legendDot: { width: 8, height: 8, borderRadius: 3, flexShrink: 0 },
+  body: { flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '0 16px calc(24px + var(--safe-bottom))', display: 'flex', flexDirection: 'column', gap: 12 },
+  columns: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, flexShrink: 0 },
+  column: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
+  grow: { flexGrow: 1, display: 'flex', flexDirection: 'column' },
 
-  statsRow: { display: 'flex', gap: 8 },
-  statsGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr' },
-  statCard: { flex: 1, minWidth: 0, borderRadius: 20, background: '#fff', padding: '14px 14px' },
-  statValue: { fontFamily: FONT, fontSize: 24, fontWeight: 800, letterSpacing: '-1px', color: 'var(--bento-ink)', margin: '0 0 6px' },
-  statUnit: { fontSize: 14 },
-  statSub: { fontFamily: FONT, fontSize: 10.5, fontWeight: 600, lineHeight: 1.25, color: 'var(--bento-t2)', margin: 0 },
+  card: { flexShrink: 0, boxSizing: 'border-box', borderRadius: 26, background: 'var(--bento-card)', padding: 20 },
+  heading: { display: 'block', fontFamily: FONT, fontSize: 19, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-.5px', color: 'var(--bento-ink)', margin: 0 },
+  sub: { fontFamily: FONT, fontSize: 13, fontWeight: 600, lineHeight: 1.45, color: 'var(--bento-t2)', margin: '4px 0 0' },
+  skeleton: { display: 'block', height: 22, borderRadius: 8, background: 'var(--bento-line)' },
+  skeletonDark: { display: 'block', height: 28, borderRadius: 10, background: 'rgba(255,255,255,.14)' },
 
-  chaptersCard: { borderRadius: 24, background: '#fff', padding: '18px 20px' },
-  chaptersTopRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '0 0 12px' },
-  cardLabel: { fontFamily: FONT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--bento-t4)', margin: 0 },
-  chaptersPercent: { fontFamily: FONT, fontSize: 12, fontWeight: 800, color: 'var(--bento-accent)' },
-  chaptersNumRow: { display: 'flex', alignItems: 'baseline', gap: 10, margin: '0 0 12px' },
-  chaptersBig: { fontFamily: FONT, fontSize: 30, fontWeight: 800, letterSpacing: '-1.3px', color: 'var(--bento-ink)', margin: 0 },
-  chaptersOf: { fontFamily: FONT, fontSize: 12, fontWeight: 600, color: 'var(--bento-t2)', margin: 0 },
-  chaptersBarTrack: { height: 10, borderRadius: 99, background: 'var(--bento-line)', margin: '0 0 10px' },
-  chaptersBarFill: { height: 10, borderRadius: 99, background: 'var(--bento-accent)' },
-  projectionText: { fontFamily: FONT, fontSize: 11, fontWeight: 500, lineHeight: 1.3, color: 'var(--bento-t2)', margin: 0 },
+  time: { flexShrink: 0, borderRadius: 26, background: 'var(--bento-ink)', padding: '22px 20px' },
+  timeTitle: { fontFamily: FONT, fontSize: 26, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-1px', color: '#fff', margin: 0, maxWidth: 380, textWrap: 'balance' },
+  timeSub: { fontFamily: FONT, fontSize: 13.5, fontWeight: 600, lineHeight: 1.45, color: 'rgba(255,255,255,.76)', margin: '8px 0 0' },
+  bar: { display: 'flex', gap: 4, height: 14, marginTop: 22 },
+  parts: { display: 'grid', gap: '12px 8px', marginTop: 14 },
+  partLabel: { display: 'flex', alignItems: 'center', gap: 6, fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,.76)' },
+  partValue: { display: 'block', fontFamily: FONT, fontSize: 18, fontWeight: 800, letterSpacing: '-.5px', color: '#fff', marginTop: 3 },
+  dot: { width: 9, height: 9, flexShrink: 0, borderRadius: '50%' },
 
-  listCard: { borderRadius: 24, background: '#fff', padding: '0 20px' },
-  listRow: { display: 'flex', alignItems: 'center', gap: 12, height: 44, borderBottom: '1px solid var(--bento-line)' },
-  listLabel: { flex: 1, fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'var(--bento-t2)' },
-  listValue: { fontFamily: FONT, fontSize: 13, fontWeight: 800, color: 'var(--bento-ink)' },
+  tiles: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 14 },
+  tile: { minWidth: 0, borderRadius: 18, background: '#F7F3EE', padding: 14 },
+  tileValue: { display: 'block', fontFamily: FONT, fontSize: 18, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-.5px', color: 'var(--bento-ink)' },
+  tileLabel: { display: 'block', fontFamily: FONT, fontSize: 12.5, fontWeight: 600, lineHeight: 1.3, color: 'var(--bento-t2)', marginTop: 3 },
 
-  footer: { flex: 'none', padding: '12px 20px calc(20px + var(--safe-bottom))' },
-  blocksBtn: { width: '100%', height: 50, borderRadius: 17, border: 'none', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, fontWeight: 800, color: 'var(--bento-ink)' },
+  // A caixa cresce com o cartão no laptop; as barras ocupam a altura dela.
+  weeksBox: { position: 'relative', marginTop: 18 },
+  weeks: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', gap: 5 },
+  week: { flexGrow: 1, flexBasis: 0, minWidth: 0, borderRadius: 8 },
+  weekEnds: { display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 10, fontFamily: FONT, fontSize: 12.5, fontWeight: 600, color: 'var(--bento-t2)' },
+
+  bible: { width: '100%', border: 'none', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, display: 'flex', flexDirection: 'column', justifyContent: 'center' },
+  bibleTop: { display: 'flex', alignItems: 'center', gap: 16, width: '100%' },
+  bibleFoot: { display: 'flex', alignItems: 'center', gap: 12, width: '100%', boxSizing: 'border-box', marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--bento-line)', fontFamily: FONT, fontSize: 13.5, fontWeight: 700, lineHeight: 1.45, color: 'var(--bento-ink)' },
+
+  moreCard: { flexShrink: 0, borderRadius: 26, background: 'var(--bento-card)', padding: '4px 18px' },
+  more: { width: '100%', minHeight: 68, display: 'flex', alignItems: 'center', gap: 13, border: 'none', background: 'none', padding: '12px 0', textAlign: 'left', cursor: 'pointer', fontFamily: FONT },
+  moreWide: { borderRadius: 26, background: 'var(--bento-card)', padding: '14px 20px' },
+  moreTile: { width: 40, height: 40, flexShrink: 0, borderRadius: 13, background: 'var(--bento-sand)', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  moreTitle: { display: 'block', fontFamily: FONT, fontSize: 14.5, fontWeight: 800, lineHeight: 1.25, color: 'var(--bento-ink)' },
+  moreSub: { display: 'block', fontFamily: FONT, fontSize: 12.5, fontWeight: 600, lineHeight: 1.35, color: 'var(--bento-t2)', marginTop: 2 },
 }
