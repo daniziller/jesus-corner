@@ -21,9 +21,10 @@ import { messagesBadgeText, communityTabLabel } from '../groups/messagesBadge'
 //
 // Visual: identidade Bento (rodapé dos quadros 3c/4b/4c/5b/5f do
 // design_handoff_jesus_corner/Jesus Corner Redesign.dc.html) — barra branca
-// de 76px, ícones 20px de traço 1.9, rótulo Manrope 10px; ativo #1A1714,
-// inativo #BDB5AC. Sem botão central elevado e sem pílula de fundo: a aba
-// ativa se marca só pela cor/peso (medidas em index.css, .bottom-nav).
+// de 76px, ícones 21px, rótulo Manrope 11px; a aba ativa se marca pela cor,
+// pelo peso e pelo traço mais grosso. A Bíblia é a aba em destaque (pedido
+// dela, 2026-12-31): o ícone branco num retângulo preto, dentro da barra, que
+// fica laranja quando a pessoa está nela (medidas em index.css, .bottom-nav).
 const TAB_IDS = ['home', 'routine', 'journey', 'notes', 'groups']
 // Equivalentes Lucide dos traçados do protótipo: casa, prancheta com
 // linhas, livro aberto, capelo (Biblioteca) e pessoas.
@@ -59,18 +60,20 @@ export default function BottomNav({ activeTab, onNavigate, groupsHasPending, gro
         const label = t(`nav.${id}`, undefined, lang)
         const active = activeTab === id || (id === 'routine' && ROUTINE_ALIAS_TABS.includes(activeTab))
         const disabled = disabledTabs.includes(id)
+        const featured = id === 'journey'
         return (
           <button
             key={id}
             data-tour={`nav-${id}`}
-            className={`nav-item ${active ? 'active' : ''}`}
+            className={`nav-item ${featured ? 'featured' : ''} ${active ? 'active' : ''}`}
+            aria-current={active ? 'page' : undefined}
             onClick={() => !disabled && onNavigate(id)}
             disabled={disabled}
             aria-label={id === 'groups' && !disabled ? communityTabLabel(label, groupsUnread) : label}
             style={{ border: 'none', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1 }}
           >
             <span className="nav-icon" style={{ position: 'relative' }}>
-              <AppIcon name={TAB_ICONS[id]} size={20} strokeWidth={1.9} color={active ? 'var(--bento-ink)' : 'var(--bento-t5)'} />
+              <AppIcon name={TAB_ICONS[id]} size={featured ? 23 : 21} strokeWidth={featured ? 2.1 : active ? 2.3 : 1.9} color={featured && !active ? '#fff' : active ? 'var(--bento-ink)' : 'var(--bento-t3)'} />
               {id === 'groups' && !disabled && (unread
                 ? <span className="nav-unread-count" aria-hidden="true">{unread}</span>
                 : groupsHasPending && <span className="nav-pending-dot" />)}

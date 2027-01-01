@@ -1,28 +1,28 @@
-// HomeScreen.jsx — Hoje (handoff-hoje-50, H1), rota `/`. Quatro blocos,
-// nesta ordem e nada entre eles:
-//   1. Sua caminhada — o cartão da Bíblia (a roda em 132px) e os três
-//      quadrados Semanas · Dias · Selos;
-//   2. Seu plano de hoje — os passos de hoje com círculos e o único botão
-//      laranja da tela (o mesmo "abrir o passo de agora e emendar os
-//      seguintes" do Meu Plano);
-//   3. Próxima conquista — "a mais perto" de Minhas conquistas;
-//   4. Para hoje — resumo da semana (só não lido), versículo do dia,
-//      aplicação de ontem com "Cumpri", anotar uma pregação (e o desafio
-//      de leitura do grupo, quando há um ativo).
-// As mensagens novas viraram o número na aba Comunidade (BottomNav.jsx).
+// HomeScreen.jsx — Hoje (redesenho de 2027-01-01), rota `/`. No celular, de
+// cima para baixo:
+//   1. a semana (FaixaSemana), sem cartão em volta;
+//   2. o plano de hoje (CartaoPlano): a fazer, concluído ou descanso;
+//   3. a frase da pessoa, aberta no meio da página — ou, sem frase, o
+//      versículo do dia nesse lugar (TextoAberto);
+//   4. a caminhada (CartaoCaminhada): a roda da Bíblia, três números e, no
+//      Premium, a trilha em linhas finas;
+//   5. Para você (ParaVoce): até três linhas, só com o que é verdade hoje;
+//   6. Suas anotações (SuasAnotacoes), no Premium;
+//   7. o versículo do dia, quando a frase ocupa o lugar 3.
+// No laptop (useIsWide), a semana vai para o cabeçalho e o resto em duas
+// colunas que terminam juntas: à esquerda 2, 3 e 4; à direita 5, 6 e 7.
+// Nada aqui depende da hora em que a pessoa lê.
 //
-// Nada aqui é calculado de novo: percentual, semanas, cápsulas, selos,
-// passos de hoje e "a mais perto" vêm das funções da gamificação
-// (src/gamification) e do Meu Plano (src/meuPlano); src/hoje/hojeMath.js
-// só dá as palavras de cada bloco. A tela pinta em camadas: a roda e o
-// cartão do plano primeiro; semanas, selos, conquista e as linhas que
-// dependem de busca chegam logo depois, com esqueleto — nunca um spinner
-// de tela cheia.
+// Nada é calculado de novo: percentual, semanas, trilha, passos de hoje e
+// anotações vêm da gamificação (src/gamification), do Meu Plano
+// (src/meuPlano) e da Biblioteca; src/hoje/hojeMath.js só escolhe o que
+// dizer. A tela pinta em camadas: a semana, a roda e o plano primeiro; o que
+// depende de busca chega logo depois, com esqueleto — nunca um spinner.
 import { useEffect, useMemo, useState } from 'react'
 import { useIsWide } from '../utils/useIsDesktop'
 import EstudoEsperando from '../components/estudos/EstudoEsperando'
 import AppIcon from '../icons/AppIcon'
-import { totalsByStep, withStudyRows, shownMinutes } from '../metrics/sessionDurationMath'
+import { totalsByStep, totalsForDay, withStudyRows, shownMinutes } from '../metrics/sessionDurationMath'
 import { t as translate } from '../i18n'
 import { getPinnedApplicationEntry } from '../reflection/applicationPhraseStore'
 import { getShowApplicationCard } from '../reflection/applicationCardVisibilityStore'
@@ -35,23 +35,27 @@ import { dateKey, parseLocalDateKey } from '../utils/dateKey'
 import { getStepDays } from '../routine/stepDaysStore'
 import { getPrayerMethod } from '../prayer/prayerMethodStore'
 import { getReflectionMethod } from '../reflection/reflectionMethodStore'
-import { computeMeuPlano, resolveMinutes, tomorrowCard } from '../meuPlano/meuPlanoMath'
+import { computeMeuPlano, resolveMinutes } from '../meuPlano/meuPlanoMath'
 import { loadActiveStudy } from '../meuPlano/activeStudy'
 import CartaoPlano from '../components/hoje/CartaoPlano'
 import PlanoTerminado from '../components/plano/PlanoTerminado'
 import { modulesFor } from '../plan/planEndMath'
-import CartaoTrilha from '../components/hoje/CartaoTrilha'
-import ParaHoje from '../components/hoje/ParaHoje'
-import CartaoFrase from '../components/hoje/CartaoFrase'
+import FaixaSemana from '../components/hoje/FaixaSemana'
+import CartaoCaminhada from '../components/hoje/CartaoCaminhada'
+import ParaVoce from '../components/hoje/ParaVoce'
+import SuasAnotacoes from '../components/hoje/SuasAnotacoes'
+import { FraseAberta, VersiculoAberto, CartaoVersiculo } from '../components/hoje/TextoAberto'
 import FolhaVersiculo from '../components/hoje/FolhaVersiculo'
 import { computeTrilha } from '../gamification/trilhaMath'
-import CartaoBiblia from '../components/hoje/CartaoBiblia'
-import QuadradosCaminhada from '../components/hoje/QuadradosCaminhada'
+import { computeWeeksInGoal, computeCurrentWeekGoal } from '../gamification/weeksMath'
+import { formatPct } from '../gamification/format'
 import { computeBibleProgress } from '../gamification/bibleProgressMath'
 import { bookInfo } from '../data/gamificationBlocks'
 import { loadGamificationStats } from '../gamification/evaluate'
-import { recentSeals } from '../gamification/sealDetails'
-import { bibleFinishedIso, buildPlanCard, homePhrase, paraHojeRows, requestsSummary, requestsLine } from '../hoje/hojeMath'
+import { bibleCardAria, bibleFinishedIso, bibleSummary, buildPlanCard, homePhrase, homeVerse, notesCard, paraVoceRows, requestsSummary, trailSummary, walkNumbers, weekStrip } from '../hoje/hojeMath'
+import { getSeenPrayers, isReadTogetherDismissed, dismissReadTogether } from '../hoje/novidadesStore'
+import { useBiblioteca } from '../biblioteca/useBiblioteca'
+import { bibliotecaApi as realBibliotecaApi } from '../biblioteca/bibliotecaApi'
 import { pedidosApi as realPedidosApi } from '../pedidos/pedidosApi'
 import { bookNameFor } from '../utils/progress'
 import { computeProjection } from '../plan/readingProjection'
@@ -61,6 +65,7 @@ import { minutesForToday } from '../plan/readingTimes'
 import TrialBanner from '../components/TrialBanner'
 import { challengeOnToday } from '../groups/groupChallengeMath'
 import { activitiesOnToday, todayRow, withMark } from '../groups/groupActivitiesMath'
+import { getGroupReadingPulse } from '../groups/groupGoalStore'
 import { getGroupActivities, markGroupActivity } from '../groups/groupActivitiesStore'
 
 
@@ -90,10 +95,10 @@ function weekdayIndexMonday(date) {
 export default function HomeScreen({
   session, authUser, completedSet, stepMinutes,
   onNavigate, onReadToday, onLeaveGroupReading, onOpenProfile, onOpenGroupReading, onOpenGroupActivities, challengeInvite = null,
-  onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote,
+  onOpenWeeklySummary, weeklySummaries, onOpenBiblePassage, onOpenSermonNote, onOpenNote, onOpenStudy,
   applicationRefreshKey, todayKey, onOpenSuaBiblia, onOpenEstante, onOpenTrilha, gamification,
   bell = null, primeirosPassos = null, waitingStudy = null, onOpenWaiting,
-  active = true, pedidosApi = realPedidosApi,
+  active = true, canJoinGroups = true, pedidosApi = realPedidosApi, bibliotecaApi = realBibliotecaApi, groupPulseApi = getGroupReadingPulse,
 }) {
   const {
     lang, userName, avatarInitials, todaySession,
@@ -298,7 +303,7 @@ export default function HomeScreen({
   const planDayEntry = dailyRoutine?.[todayKeyStr]
   // No grátis o cartão é "Sua leitura de hoje": só o passo de leitura entra
   // na conta (os outros são do plano guiado, Premium) e nada do Premium
-  // aparece — pedido dela, 2026-12-15. Ver buildFreePlanCard em hojeMath.js.
+  // aparece — pedido dela, 2026-12-15. Ver FREE_BUTTONS em hojeMath.js.
   const freePlan = !session.hasPremium
   const cardModules = useMemo(() => (freePlan ? ['reading'] : routineModules), [freePlan, routineModules])
   // Plano terminado: hoje não há leitura a pedir (planEndMath.js).
@@ -307,6 +312,51 @@ export default function HomeScreen({
     () => (stepDays ? computeMeuPlano({ routineModules: todayModules, stepDays, minutes: todayMinutes, dayEntry: planDayEntry, todayIdx: todayWeekdayIdx, hasActiveStudy: !!activeStudyId }) : null),
     [todayModules, stepDays, todayMinutes, planDayEntry, todayWeekdayIdx, activeStudyId],
   )
+  // ── A caminhada e a semana ──
+  // A roda: só completedSet (síncrono, 1.189 consultas num Set) — nada de rede,
+  // nada que atrase a primeira pintura. Marcador = livro da sessão de hoje, se
+  // for um livro da Bíblia (sem plano de leitura ativo, sem marcador).
+  const bibleProgress = useMemo(() => computeBibleProgress(completedSet), [completedSet])
+  const bibleReads = useMemo(() => {
+    const out = {}
+    for (const nome in bibleProgress.porLivro) out[nome] = bibleProgress.porLivro[nome].lidos
+    return out
+  }, [bibleProgress])
+  const currentBibleBook = todaySession?.type !== 'reflection' && todaySession?.book && bookInfo(todaySession.book) ? todaySession.book : null
+  // Semanas, tempo, trilha e a data de término vêm de UMA carga das fontes da
+  // gamificação (a mesma de Minhas conquistas), que não segura o resto da
+  // tela: enquanto não chega, só os números que dependem dela ficam em
+  // esqueleto. Uma falha cai num default seguro (sem histórico, sem datas).
+  const [gami, setGami] = useState(null)
+  useEffect(() => {
+    let alive = true
+    loadGamificationStats({ completedSet, dailyRoutine, weeklyGoalDays: session.weeklyGoalDays })
+      .then(d => { if (alive) setGami(d) })
+      .catch(err => {
+        console.error('[hoje] gamificação', err)
+        if (alive) setGami({ row: { goalHistory: [], bookSeals: {} }, firstActivityIso: null, stats: { chapterRows: [] }, states: null })
+      })
+    return () => { alive = false }
+  }, [completedSet, dailyRoutine, session.weeklyGoalDays])
+  // A trilha, recalculada das mesmas fontes a partir do dia em que a pessoa
+  // entrou nela (journey.startedAt, gravado pelo App na primeira abertura).
+  const journey = gamification?.journey ?? gami?.row?.journey ?? null
+  const trilha = useMemo(() => (gami?.stats?.progress && journey?.startedAt ? computeTrilha({ startedAt: journey.startedAt, stats: gami.stats }) : null), [gami, journey?.startedAt])
+  const bibleFinishedAt = useMemo(
+    () => (bibleProgress.bibliaInteira && gami ? bibleFinishedIso(gami.stats.chapterRows) : null),
+    [bibleProgress.bibliaInteira, gami],
+  )
+  // O tempo com Deus, no total e hoje, com o tempo de estudo (que fica no
+  // dia): a mesma conta das Métricas.
+  const timeRows = useMemo(() => (gami ? withStudyRows(gami.stats.sessionRows, dailyRoutine) : null), [gami, dailyRoutine])
+  const totalSeconds = timeRows ? shownMinutes(totalsByStep(timeRows)) * 60 : null
+  const spentToday = timeRows ? shownMinutes(totalsForDay(timeRows, todayKeyStr)) : undefined
+  const goalHistory = gami?.row.goalHistory ?? null
+  const weeks = useMemo(() => (gami ? computeWeeksInGoal(dailyRoutine, goalHistory, session.weeklyGoalDays) : null), [gami, dailyRoutine, goalHistory, session.weeklyGoalDays])
+  // Os dias da semana seguem o que está marcado no plano; no grátis, só a
+  // leitura.
+  const strip = weekStrip({ stepDays, routineModules: cardModules, weeklyDays: session.weeklyDays, dailyRoutine, lang })
+
   // A meta na linha do cartão grátis: quando a leitura termina, no ritmo de
   // hoje (minutos por dia × dias marcados) — a mesma conta do Meu Plano.
   // Com meta escolhida (Minha meta de leitura), a linha diz a data combinada
@@ -325,13 +375,14 @@ export default function HomeScreen({
     if (!freePlan || hasNoPlan || !stepDays || session.planFinished) return ''
     if (readingGoal) return goalHomeLine(goalProgress({ goal: readingGoal, minutes: planMinutes.reading, weeklyDays: stepDays.reading, completedSet: planSet, books: session.planBooks ?? null }), lang)
     const { finishDateLabel } = computeProjection({ completedSet: planSet, readingMinutesPerDay: planMinutes.reading, weeklyDays: stepDays.reading, lang, books: session.planBooks ?? null, start: session.planStart, readingDoneToday: session.readingDoneToday })
-    return finishDateLabel ? translate('hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
+    return finishDateLabel ? translate(session.planBooks ? 'hojeTx.freeGoalLineBooks' : 'hojeTx.freeGoalLine', { date: finishDateLabel }, lang) : ''
   }, [freePlan, hasNoPlan, stepDays, readingGoal, planSet, planMinutes.reading, session.planBooks, session.planStart?.book, session.planStart?.chapter, session.planFinished, session.readingDoneToday, lang])
   const pauseToday = freePlan && readingGoal ? pauseOn(readingGoal.pauses) : null
   // Só o que falta ler do trecho (readingTimes.js) — o par dos minutos.
   const todayReadingTitle = session.todayReadingTitle ?? ''
   const planCard = buildPlanCard({
     loadError: stepDaysLoadError, stepDays, routineModules: todayModules, state: planState, free: freePlan,
+    nextModules: modulesFor(cardModules, session.readingOver, 'tomorrow'),
     ctx: {
       prayerMethod, reflectionMethod, study: activeStudy,
       // No grátis o título é o trecho inteiro de hoje ("Gênesis 1–2"), que é
@@ -339,26 +390,21 @@ export default function HomeScreen({
       readingPassage: hasNoPlan ? '' : todayReadingTitle || (currentBlock?.book && currentBlock?.chapter ? `${bookNameFor(currentBlock.book, lang)} ${currentBlock.chapter}` : ''),
       // O que foi lido hoje no plano, não o último texto aberto.
       readingDonePassage: session.readingDonePassage ?? '',
+      readToday: !!planDayEntry?.reading, spentMinutes: spentToday,
+      // A próxima leitura do plano (readingTimes.js): o trecho e os minutos.
+      nextPassage: session.nextReadingTitle ?? '', nextMinutes: session.nextReadingMinutes ?? null, pauses: readingGoal?.pauses ?? null,
       goalLine: freeGoalLine,
-      // O cartão oferece "Tempo de hoje" (sem meta ainda, a folha leva
-      // para escolher uma). Com a leitura de hoje já feita, ou num plano
-      // que não segue a meta (cronológico, por tema, do grupo), não aparece.
-      // ("Mudar só hoje" saiu com a meta por data, 2026-12-20.)
-      canSetToday: false,
       // Hoje dentro de uma pausa da meta (férias): o cartão diz até quando.
       pausedUntil: pauseToday ? formatGoalDate(parseGoalDateKey(pauseToday.endKey), lang) : '',
-      // "Hoje não vou ler" (uma pausa só de hoje): o cartão diz isso, e dá
-      // para voltar atrás em "Mudar só hoje".
+      // "Hoje não vou ler" (uma pausa só de hoje): o cartão diz isso.
       skippedToday: !!pauseToday && !!todayOnlyPause(readingGoal),
       // Os minutos do trecho de hoje de verdade (livro curto e fim de livro
       // dão dias menores que o tamanho da sessão).
       readingMinutes: session.todayReadingMinutes ?? null,
     },
-    nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: modulesFor(cardModules, session.readingOver, 'tomorrow'), stepDays, minutes: planMinutes, todayIdx: todayWeekdayIdx })?.weekdayIdx ?? null) : null,
     lang,
   })
-  // O botão do cartão: 'start' é a MESMA função do botão do Meu Plano
-  // (abre o passo de agora e emenda os seguintes); as outras só navegam.
+  // Os botões do cartão só navegam (ver PLAN_BUTTONS em hojeMath.js).
   function handlePlanAction(action) {
     if (action === 'plan') onNavigate?.('routine')
     else if (action === 'listen') onNavigate?.('handsFree')
@@ -366,35 +412,44 @@ export default function HomeScreen({
     else if (action === 'read') { if (hasNoPlan) onNavigate?.('adjustPlan'); else onReadToday?.() }
     else if (action === 'adjust') onNavigate?.('adjustPlan')
     else if (action === 'goal') onNavigate?.('readingGoal')
-    else if (action === 'todayTime') onNavigate?.('todayTime')
     else if (action === 'retry') loadStepDays()
   }
 
-  // ── Bloco 4 — PARA HOJE (handoff-hoje-50 §6) ──
-  // A frase da pessoa tem o próprio cartão, no alto da tela (pedido dela,
-  // 2026-12-29). A preferência de mostrar/esconder (Perfil, por
-  // dispositivo, applicationCardVisibilityStore.js) continua valendo.
+  // ── A frase e o versículo ──
+  // A frase fica até a pessoa trocar. Sem frase, ou com ela desligada no
+  // Perfil (por dispositivo, applicationCardVisibilityStore.js), o versículo
+  // do dia toma o lugar dela.
   const phrase = pinnedEntry ? homePhrase({ text: pinnedEntry.text, date: pinnedEntry.date, visible: getShowApplicationCard(), todayKey: todayKeyStr, lang }) : null
+  const openVerse = homeVerse(verseData)
 
-  // Pedidos de oração no Hoje (pedido dela, 2026-12-16): um botão só deles
-  // — chega-se aos pedidos sem passar pelo plano — que diz quantos ainda
-  // esperam a oração de hoje. Pedidos são da Comunidade (Premium): no
-  // grátis o botão não aparece. A Home monta de novo a cada visita (screens[activeTab]
-  // em App.jsx), então o resumo é relido ao voltar — orar na Súplica ou na
-  // lista muda o número; `active` só pesa enquanto ela está na frente.
-  // Falha de leitura: o botão fica com a frase genérica.
+  // ── Para você ──
+  // Pedidos de oração são da Comunidade (Premium). A Home monta de novo a
+  // cada visita (screens[activeTab] em App.jsx), então o resumo é relido ao
+  // voltar; `active` só pesa enquanto ela está na frente. Falha de leitura:
+  // a linha não aparece.
   const [requests, setRequests] = useState(null)
   useEffect(() => {
     if (!active || !session.hasPremium) return
     let alive = true
     pedidosApi.load()
-      .then(r => { if (alive) setRequests(requestsSummary(r.pedidos)) })
+      .then(r => { if (alive) setRequests(requestsSummary(r.pedidos, getSeenPrayers())) })
       .catch(err => { console.error('[hoje] pedidos de oração', err); if (alive) setRequests(null) })
     return () => { alive = false }
   }, [active, session.hasPremium, pedidosApi])
+  // Quantos do grupo já leram hoje: o banco só conta para quem modera (0129).
+  const pulseGroupId = session.hasPremium && session.groupPlanGoal && (session.myGroups ?? []).find(g => g.groupId === session.groupPlanGoal.groupId)?.myRole === 'moderator' ? session.groupPlanGoal.groupId : null
+  const [pulse, setPulse] = useState(null)
+  useEffect(() => {
+    if (!pulseGroupId) { setPulse(null); return }
+    if (!active) return
+    let alive = true
+    groupPulseApi(pulseGroupId).then(p => { if (alive) setPulse(p) }).catch(err => console.error('[hoje] leitura do grupo', err))
+    return () => { alive = false }
+  }, [active, pulseGroupId, todayKeyStr, groupPulseApi])
+  const [inviteDismissed, setInviteDismissed] = useState(isReadTogetherDismissed)
 
   // Os desafios variados da igreja de que a pessoa participa (migration
-  // 0131): linhas da lista "Para hoje", com o botão de marcar.
+  // 0131): linhas de "Para você", com o botão de marcar.
   const [activities, setActivities] = useState([])
   const inGroups = session.hasPremium && (session.myGroups ?? []).length > 0
   useEffect(() => {
@@ -419,104 +474,46 @@ export default function HomeScreen({
 
   const latestSummary = (weeklySummaries ?? [])[0]
   const challengeDay = groupChallenge?.day
-  const paraHoje = paraHojeRows({
+  const weekGoal = freePlan ? computeCurrentWeekGoal(dailyRoutine, goalHistory, session.weeklyGoalDays) : null
+  const paraVoce = paraVoceRows({
     challenge: groupChallenge ? {
       title: groupChallenge.title, dayTitle: challengeDay.dayTitle, done: groupChallenge.doneToday,
       ref: `${lang === 'en' ? (challengeDay.bookEn ?? challengeDay.book) : challengeDay.book} ${challengeDay.chStart === challengeDay.chEnd ? challengeDay.chStart : `${challengeDay.chStart}-${challengeDay.chEnd}`}`,
     } : null,
     activities: activitiesOnToday(activities, todayKeyStr).map(a => todayRow(a, todayKeyStr, lang)),
+    requests,
+    group: pulse ? { read: pulse.readToday, total: pulse.following, passage: session.readingDonePassage || todayReadingTitle } : null,
     summary: latestSummary ? { seen: !!latestSummary.seen, period: recapPeriodLabel(latestSummary, lang) } : null,
-    verse: verseData, verseLoading: loading,
-    lang, free: !session.hasPremium,
+    // O estudo que já está no plano de hoje aparece no cartão do plano.
+    study: activeStudy && activeStudy.dayDone < activeStudy.dayTotal && !waitingStudy && !planDayEntry?.study && planState && !planState.steps.some(st => st.key === 'study') ? activeStudy : null,
+    invite: canJoinGroups && !inviteDismissed && (session.myGroups ?? []).length === 0 && !!requests && !requests.fromFriends,
+    week: weekGoal ? { done: weekGoal.feitos, goal: weekGoal.meta, daysLeft: 7 - todayWeekdayIdx - (planDayEntry?.reading || planDayEntry?.study ? 1 : 0) } : null,
+    lang, free: freePlan,
   })
-  function handleParaHojeOpen(key) {
+  function handleParaVoceOpen(key) {
     if (key === 'challenge') onOpenBiblePassage?.(challengeDay.book, challengeDay.chStart)
     else if (key.startsWith('activity:')) onOpenGroupActivities?.(activities.find(a => `activity:${a.id}` === key)?.groupId)
     else if (key === 'summary') onOpenWeeklySummary?.(latestSummary.weekKey)
-    else if (key === 'verse') { if (verseData.text) setVerseOpen(true) }
-    else if (key === 'sermon') onOpenSermonNote?.()
+    else if (key === 'requests') onNavigate?.('prayerRequests')
+    else if (key === 'group') onOpenGroupReading?.()
+    else if (key === 'study') onOpenStudy?.()
+    else if (key === 'invite') onNavigate?.('groups')
+    else if (key === 'week') onNavigate?.('metrics')
   }
-  function handleParaHojeAction(key) {
+  function handleParaVoceAction(key) {
     if (key === 'challenge') handleMarkChallengeDone()
     else if (key.startsWith('activity:')) markActivity(key.slice('activity:'.length))
+    else if (key === 'invite') { dismissReadTogether(); setInviteDismissed(true) }
   }
 
-  // ── Bloco 1 — SUA CAMINHADA (handoff-hoje-50 §3) ──
-  // A roda: só completedSet (síncrono, 1.189 consultas num Set) — nada de rede,
-  // nada que atrase a primeira pintura. Memo: recalcula só quando o
-  // progresso muda. Marcador = livro da sessão de hoje, se for um livro
-  // da Bíblia (sem plano de leitura ativo, sem marcador).
-  const bibleProgress = useMemo(() => computeBibleProgress(completedSet), [completedSet])
-  const bibleReads = useMemo(() => {
-    const out = {}
-    for (const nome in bibleProgress.porLivro) out[nome] = bibleProgress.porLivro[nome].lidos
-    return out
-  }, [bibleProgress])
-  const currentBibleBook = todaySession?.type !== 'reflection' && todaySession?.book && bookInfo(todaySession.book) ? todaySession.book : null
-  // Semanas, selos e a data de término vêm de UMA carga das fontes da
-  // gamificação (a mesma de Minhas conquistas), que não segura o resto da
-  // tela: enquanto não chega, só os números e complementos que dependem
-  // dela ficam em esqueleto. Uma falha cai no mesmo default seguro de
-  // antes (sem histórico de meta, sem datas).
-  const [gami, setGami] = useState(null)
-  useEffect(() => {
-    let alive = true
-    loadGamificationStats({ completedSet, dailyRoutine, weeklyGoalDays: session.weeklyGoalDays })
-      .then(d => { if (alive) setGami(d) })
-      .catch(err => {
-        console.error('[hoje] gamificação', err)
-        if (alive) setGami({ row: { goalHistory: [], bookSeals: {} }, firstActivityIso: null, stats: { chapterRows: [] }, states: null })
-      })
-    return () => { alive = false }
-  }, [completedSet, dailyRoutine, session.weeklyGoalDays])
-  const firstActivityKey = gami?.firstActivityIso ? dateKey(new Date(gami.firstActivityIso)) : null
-  // Selos: a linha que o App mantém (atualizada logo depois de cada
-  // avaliação) quando existe; senão a que veio na carga acima.
-  const bookSeals = gamification?.bookSeals ?? gami?.row.bookSeals ?? null
-  const sealNames = useMemo(() => (bookSeals ? recentSeals(bibleProgress.completos, bookSeals) : null), [bibleProgress, bookSeals])
-  // Bloco 3 — SUA TRILHA (Trilha na montanha, dezembro de 2026): no lugar
-  // da "Próxima conquista", logo depois do plano. Recalculada das mesmas
-  // fontes da gamificação a partir do dia em que a pessoa entrou na trilha
-  // (journey.startedAt, gravado pelo App na primeira abertura).
-  const journey = gamification?.journey ?? gami?.row?.journey ?? null
-  const trilha = useMemo(() => (gami?.stats?.progress && journey?.startedAt ? computeTrilha({ startedAt: journey.startedAt, stats: gami.stats }) : null), [gami, journey?.startedAt])
-  const bibleFinishedAt = useMemo(
-    () => (bibleProgress.bibliaInteira && gami ? bibleFinishedIso(gami.stats.chapterRows) : null),
-    [bibleProgress.bibliaInteira, gami],
-  )
+  // ── Suas anotações (a Biblioteca é Premium) ──
+  // No laptop sem frase, o cartão completa a coluna com as quatro últimas.
+  const library = useBiblioteca({ api: bibliotecaApi, enabled: active && session.hasPremium, refreshKey: applicationRefreshKey })
+  const notes = library.status === 'loading' ? null
+    : library.status === 'error' ? { empty: false, count: null, rows: [] }
+    : notesCard({ items: library.items, readByDay: library.readByDay, max: wide && !phrase ? 4 : 1, lang })
 
-  // Os blocos da tela, montados uma vez e arrumados de dois jeitos: no
-  // celular, uma coluna na ordem do handoff (Bíblia → quadrados → plano →
-  // trilha → Para hoje); no laptop (useIsWide), duas colunas — à esquerda
-  // o que se faz hoje (plano e Para hoje), à direita a caminhada (Bíblia,
-  // quadrados e trilha).
-  // "Tempo com Deus" no total (só no laptop, quarto quadrado): soma das
-  // sessões que a carga da gamificação já trouxe — nenhuma leitura a mais.
-  const totalSeconds = useMemo(() => {
-    if (!gami) return null
-    // Com o tempo de estudo, que fica no dia: o mesmo total das Métricas.
-    return shownMinutes(totalsByStep(withStudyRows(gami.stats.sessionRows, dailyRoutine))) * 60
-  }, [gami, dailyRoutine])
-
-  const blocoBiblia = (
-    // Bloco 1 — SUA CAMINHADA (handoff-hoje-50 §3): o cartão da Bíblia
-    // e os três quadrados Semanas · Dias · Selos.
-    <CartaoBiblia
-      wide={wide} progress={bibleProgress} reads={bibleReads} currentBook={currentBibleBook}
-      finishedIso={bibleFinishedAt} onOpen={onOpenSuaBiblia}
-    />
-  )
-  const blocoQuadrados = (
-    <QuadradosCaminhada
-      wide={wide} timeSeconds={wide ? totalSeconds : undefined}
-      dailyRoutine={dailyRoutine} goalHistory={gami ? gami.row.goalHistory : null}
-      weeklyGoalDays={session.weeklyGoalDays} weeklyDays={session.weeklyDays} firstActivityKey={firstActivityKey}
-      livrosCompletos={bibleProgress.livrosCompletos} totalLivros={bibleProgress.totalLivros} sealNames={sealNames}
-      onOpenMetrics={() => onNavigate?.('metrics')} onOpenEstante={onOpenEstante}
-    />
-  )
-  // Bloco 2 — SEU PLANO DE HOJE (handoff-hoje-50 §4). Pinta assim que
-  // os dias do plano chegam, sem esperar o resto da tela.
+  // ── Os blocos, montados uma vez e arrumados de dois jeitos ──
   // Quem participa do desafio de leitura do grupo: o plano abaixo já é a
   // parte de hoje dele, e o cartão diz isso; quem ficou para trás vê como
   // terminar junto e pode mudar os dias.
@@ -549,36 +546,32 @@ export default function HomeScreen({
         onOpenPlan={() => (planCard.free ? handlePlanAction(planCard.button?.action ?? 'read') : onNavigate?.('routine'))} onAction={handlePlanAction} /> : null}
     </>
   )
-  // Bloco 3 — SUA TRILHA, com esqueleto enquanto a carga não vem. A trilha
-  // é do Premium: no grátis o cartão não aparece (nada do Premium no Hoje
-  // de quem está no grátis).
-  const blocoTrilha = !session.hasPremium ? null : !gami
-    ? <div className="rb-context-skeleton" style={{ ...styles.skeletonBlock, height: 84 }} />
-    : trilha && <CartaoTrilha trilha={trilha} lang={lang} onOpen={onOpenTrilha} />
-  // O botão "Pedidos de oração" (só Premium): leva à lista de pedidos, a
-  // mesma que a Súplica mostra dentro do plano.
-  const blocoPedidos = session.hasPremium && (
-    <button type="button" style={styles.requests} onClick={() => onNavigate?.('prayerRequests')}>
-      <span style={styles.requestsIcon} aria-hidden="true">
-        <AppIcon name="HandHeart" size={20} strokeWidth={2} color="var(--bento-accent)" />
-      </span>
-      <span style={styles.requestsText}>
-        <span style={styles.requestsTitle}>{translate('hojeTx.requestsTitle', undefined, lang)}</span>
-        <span style={styles.requestsSub}>{requestsLine(requests, lang)}</span>
-      </span>
-      <span style={styles.requestsGo} aria-hidden="true">
-        <AppIcon name="ArrowRight" size={16} strokeWidth={2.6} color="var(--bento-ink)" />
-      </span>
-    </button>
+  const bible = bibleSummary(bibleProgress, currentBibleBook, bibleFinishedAt, lang, b => bookNameFor(b, lang))
+  // A trilha é do Premium: no grátis o cartão termina nos três números. Sem
+  // trilha começada (a carga falhou), também.
+  const trail = !session.hasPremium ? undefined : !gami ? null : trilha ? { ...trailSummary(trilha, lang), level: trilha.level, progressInLevel: trilha.progressInLevel } : undefined
+  const blocoCaminhada = (
+    <CartaoCaminhada
+      wide={wide} trail={trail} numbers={walkNumbers({ weeks, seconds: totalSeconds, books: bibleProgress.livrosCompletos, lang })}
+      bible={{ ...bible, pct: formatPct(bibleProgress.percent, lang), aria: bibleCardAria(bibleProgress, lang), reads: bibleReads, marker: bibleProgress.bibliaInteira ? null : currentBibleBook }}
+      onOpenBible={onOpenSuaBiblia} onOpenMetrics={() => onNavigate?.('metrics')} onOpenShelf={onOpenEstante} onOpenTrail={onOpenTrilha}
+    />
   )
-  // Bloco 4 — PARA HOJE (handoff-hoje-50 §6).
-  const blocoParaHoje = paraHoje.length > 0 && (
+  const blocoParaVoce = (paraVoce.length > 0 || markFailed) && (
     <div>
-      <ParaHoje rows={paraHoje} onOpen={handleParaHojeOpen} onAction={handleParaHojeAction} />
+      {paraVoce.length > 0 && <ParaVoce rows={paraVoce} onOpen={handleParaVoceOpen} onAction={handleParaVoceAction} />}
       {markFailed && <p style={styles.markFailed} role="alert">{translate('groupActivities.markFailed', undefined, lang)}</p>}
     </div>
   )
-  const blocoFrase = phrase && <CartaoFrase phrase={phrase} wide={wide} onOpen={() => onNavigate?.('applicationPhrases')} />
+  const verseActions = { verse: openVerse, onOpen: () => setVerseOpen(true), onShare: handleShareVerse }
+  const blocoTexto = phrase ? <FraseAberta phrase={phrase} wide={wide} onOpen={() => onNavigate?.('applicationPhrases')} />
+    : openVerse ? <VersiculoAberto {...verseActions} wide={wide} />
+    : loading ? <div className="rb-context-skeleton" style={styles.skeletonText} /> : null
+  // Num dia de descanso o cartão do plano já é de areia: o versículo fica branco.
+  const blocoVersiculo = phrase && openVerse && <CartaoVersiculo {...verseActions} tone={planCard.tone === 'rest' ? 'white' : 'sand'} grow={wide} />
+  const blocoAnotacoes = session.hasPremium && (
+    <SuasAnotacoes card={notes} grow={wide && !blocoVersiculo} onOpenNote={onOpenNote} onNewSermon={onOpenSermonNote} onOpenLibrary={() => onNavigate?.('notes')} />
+  )
   // Teste grátis de 3 dias (TrialBanner): só enquanto vale.
   const faixaTeste = <TrialBanner trial={session.trial} lang={lang} onSubscribe={() => onNavigate?.('upgrade')} />
 
@@ -600,48 +593,37 @@ export default function HomeScreen({
             </button>
           </div>
         )}
+        {wide && <div style={styles.stripWide}><FaixaSemana days={strip} /></div>}
       </div>
 
       {wide ? (
         <div style={styles.bodyWide}>
           {faixaTeste}
-          {blocoFrase}
-          {/* Sua caminhada em evidência: a roda da Bíblia e os quatro
-              números numa faixa de ponta a ponta, antes do plano. */}
-          <div style={styles.walkHead}>
-            <p style={styles.walkLabel}>{translate('hojeTx.walk', undefined, lang)}</p>
-            <button type="button" style={styles.walkLink} onClick={() => onNavigate?.('metrics')}>
-              {translate('hojeTx.seeMetrics', undefined, lang)}
-              <AppIcon name="ArrowRight" size={13} strokeWidth={2.2} color="var(--bento-t2)" />
-            </button>
-          </div>
-          <div style={styles.walk}>
-            {blocoBiblia}
-            {blocoQuadrados}
-          </div>
           <div style={styles.columns}>
-            <div style={styles.colMain}>
+            <div style={{ ...styles.column, justifyContent: 'space-between' }}>
               {primeirosPassos}
               <div data-tour="today" style={styles.tourWrap}>{blocoPlano}</div>
+              {blocoTexto}
+              <div data-tour="progress" style={styles.tourWrap}>{blocoCaminhada}</div>
             </div>
-            <div style={styles.colAside}>
-              {blocoPedidos}
-              {blocoParaHoje}
-              {blocoTrilha}
+            <div style={styles.column}>
+              {blocoParaVoce}
+              {blocoAnotacoes}
+              {blocoVersiculo}
             </div>
           </div>
         </div>
       ) : (
         <div style={styles.body}>
+          <FaixaSemana days={strip} />
           {faixaTeste}
-          {blocoFrase}
           {primeirosPassos}
-          <div data-tour="progress" style={styles.tourWrap}>{blocoBiblia}</div>
-          {blocoQuadrados}
           <div data-tour="today" style={styles.tourWrap}>{blocoPlano}</div>
-          {blocoPedidos}
-          {blocoTrilha}
-          {blocoParaHoje}
+          {blocoTexto}
+          <div data-tour="progress" style={styles.tourWrap}>{blocoCaminhada}</div>
+          {blocoParaVoce}
+          {blocoAnotacoes}
+          {blocoVersiculo}
         </div>
       )}
 
@@ -690,37 +672,25 @@ const styles = {
   // Embrulho só para o passeio guiado achar o cartão; não muda o layout.
   tourWrap: { display: 'contents' },
   screen: { background: 'var(--bento-bg)', height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch', display: 'flex', flexDirection: 'column' },
-  header: { flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '22px 20px 0' },
-  body: { padding: '14px 20px calc(var(--nav-height) + 24px)', display: 'flex', flexDirection: 'column', gap: 10 },
+  header: { flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 20px 0' },
+  body: { padding: '12px 16px calc(var(--nav-height) + 24px)', display: 'flex', flexDirection: 'column', gap: 12 },
   headerActions: { display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 },
-  greeting: { fontFamily: FONT, fontSize: 21, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-.7px', color: 'var(--bento-ink)', margin: 0, maxWidth: 'calc((100vw - 150px) / var(--text-zoom, 1))', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  date: { fontFamily: FONT, fontSize: 12.5, fontWeight: 500, lineHeight: 1.2, color: 'var(--bento-t2)', margin: '4px 0 0' },
+  greeting: { fontFamily: FONT, fontSize: 21, fontWeight: 800, lineHeight: 1.25, letterSpacing: '-.7px', color: 'var(--bento-ink)', margin: 0, maxWidth: 'calc((100vw - 150px) / var(--text-zoom, 1))', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  date: { fontFamily: FONT, fontSize: 13, fontWeight: 600, lineHeight: 1.25, color: 'var(--bento-t2)', margin: '1px 0 0' },
   avatar: {
     width: 38, height: 38, flexShrink: 0, borderRadius: 13, border: 'none', padding: 0, background: 'var(--bento-accent)',
     display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
     fontFamily: FONT, fontSize: 12, fontWeight: 800, lineHeight: '38px', color: 'var(--bento-ink)',
   },
 
-  skeletonBlock: { borderRadius: 24, background: 'var(--bento-line)' },
-
-  // O botão "Pedidos de oração": um cartão de tinta, com a seta laranja.
-  requests: { width: '100%', minHeight: 72, border: 'none', borderRadius: 24, background: 'var(--bento-ink)', padding: '14px 14px 14px 16px', display: 'flex', alignItems: 'center', gap: 13, cursor: 'pointer', textAlign: 'left', boxSizing: 'border-box' },
-  requestsIcon: { width: 44, height: 44, flexShrink: 0, borderRadius: 15, background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  requestsText: { flex: 1, minWidth: 0 },
-  requestsTitle: { display: 'block', fontFamily: FONT, fontSize: 15.5, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-.3px', color: '#fff', margin: '0 0 4px' },
-  requestsSub: { display: 'block', fontFamily: FONT, fontSize: 12, fontWeight: 500, lineHeight: 1.3, color: 'rgba(255,255,255,.6)' },
-  requestsGo: { width: 40, height: 40, flexShrink: 0, borderRadius: 14, background: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  skeletonText: { flexShrink: 0, height: 76, borderRadius: 20, background: 'var(--bento-line)', margin: '18px 24px' },
 
   // ── Laptop (useIsWide): duas colunas ──
-  headerWide: { flex: 'none', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: '36px 36px 0' },
+  headerWide: { flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, padding: '30px 36px 0' },
+  stripWide: { width: 390, flexShrink: 0 },
   greetingWide: { fontFamily: FONT, fontSize: 30, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-1.1px', color: 'var(--bento-ink)', margin: 0 },
   dateWide: { fontFamily: FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.2, color: 'var(--bento-t2)', margin: '7px 0 0' },
-  bodyWide: { padding: '24px 36px 40px', display: 'flex', flexDirection: 'column', gap: 12 },
-  walkHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px' },
-  walkLabel: { fontFamily: FONT, fontSize: 10, fontWeight: 800, lineHeight: 1, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--bento-t3)', margin: 0 },
-  walkLink: { display: 'flex', alignItems: 'center', gap: 6, border: 'none', background: 'none', padding: '4px 0', cursor: 'pointer', fontFamily: FONT, fontSize: 12.5, fontWeight: 700, color: 'var(--bento-t2)' },
-  walk: { display: 'grid', gridTemplateColumns: 'minmax(300px, 1.45fr) minmax(0, 2fr)', gap: 10, alignItems: 'stretch', marginBottom: 6 },
-  columns: { display: 'grid', gridTemplateColumns: 'minmax(0, 1.55fr) minmax(320px, 1fr)', gap: 14, alignItems: 'start' },
-  colMain: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
-  colAside: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 },
+  bodyWide: { padding: '20px 36px 36px', display: 'flex', flexDirection: 'column', gap: 14, flex: '1 0 auto' },
+  columns: { display: 'grid', gridTemplateColumns: 'minmax(0, 1.62fr) minmax(0, 1fr)', gap: 14, alignItems: 'stretch' },
+  column: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 },
 }

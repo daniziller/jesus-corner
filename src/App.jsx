@@ -214,7 +214,7 @@ import { OUTSIDE } from './biblia/origemMath'
 import { planSetOf, alreadyReadInBooks, alreadyReadOptions, applyAlreadyReadChoice, rereadWithout } from './plan/planRereadMath'
 import FolhaTrechosJaLidos from './components/FolhaTrechosJaLidos'
 import FolhaDeAviso from './components/FolhaDeAviso'
-import { joinGroupReading, leaveGroupReading, groupRereadOnLeave, groupGoalStamp, groupRereadForGoal, keysToRanges, groupSchedule, groupQueueOutdated, groupGoalScopeText, groupGoalBooks, keysForGroupGoal, joinedDateKey, chaptersReadIn } from './groups/groupGoalMath'
+import { joinGroupReading, leaveGroupReading, groupRereadOnLeave, groupGoalStamp, groupRereadForGoal, keysToRanges, groupSchedule, groupDayRangesText, groupQueueOutdated, groupGoalScopeText, groupGoalBooks, keysForGroupGoal, joinedDateKey, chaptersReadIn } from './groups/groupGoalMath'
 import { groupPlanFor, groupGoalWaits, rangesChapters } from './groups/groupPlanMath'
 import { goalOver, goalAllRead, takesPart, withNextGroup, withoutNextGroup, afterLeaving, nextGroupStep } from './groups/groupReadingChoiceMath'
 import {
@@ -3036,6 +3036,17 @@ export default function App() {
     goToTab('verseNote')
   }
 
+  // A última anotação, tocada no Hoje: abre no mesmo lugar em que a
+  // Biblioteca abriria (BibliotecaScreen.jsx, openItem). O que só existe
+  // dentro dela (reflexão, frase, pergunta) abre lá, já no item.
+  function openNoteFromHome(item) {
+    if (item.type === 'pregacao') editSermonNoteFromLibrary(item.id, { draft: item.draft })
+    else if (item.type === 'marcacao') openBiblePassage(item.book, item.chapter, item.verses?.[0], item.note ? { noteId: item.id } : undefined)
+    else if (item.type === 'nota' && item.id) openVerseNote(item.id)
+    else if (item.type === 'nota' && item.book) openBiblePassage(item.book, item.chapter, undefined, { noteKey: item.noteKey })
+    else openLibraryAt({ itemKey: item.key })
+  }
+
   // "Começar leitura de hoje" no card do plano por tema ativo (ver
   // PlanScreen.jsx) — grava a escolha do dia e já abre a leitura restrita a
   // só esses textos.
@@ -5111,6 +5122,13 @@ export default function App() {
       const next = entry?.reading || !session.readingDayToday ? groupPlan.ranges : groupPlan.next
       session.nextReadingMinutes = keysMinutes(rangesChapters(next)) ?? session.nextReadingMinutes
     }
+    // O título dessa próxima leitura, para o Hoje ("Próxima leitura: Gênesis
+    // 43"). Vazio sem fila conhecida: sem plano, plano por tema ou terminado.
+    const nextAt = entry?.reading || !session.readingDayToday ? 0 : 1
+    const nextRanges = groupPlan ? (nextAt === 0 ? groupPlan.ranges : groupPlan.next) : null
+    session.nextReadingTitle = session.planFinished || planId === 'none' ? ''
+      : groupPlan ? (nextRanges?.length ? groupDayRangesText(nextRanges, session.lang) : '')
+      : goalIgnoresPlan || !upcomingReadingSessions[nextAt] ? '' : unreadPassageTitle(upcomingReadingSessions[nextAt], planCompletedSet, session.lang)
   }
   session.guided = guidedFlow
     ? { steps: guidedFlow.steps, idx: guidedFlow.idx, total: guidedFlow.steps.length, step: guidedFlow.steps[guidedFlow.idx] }
@@ -5302,6 +5320,7 @@ export default function App() {
       onOpenProfile={() => setProfileOpen(true)}
       onOpenWeeklySummary={() => openWeeklySummary()}
       onOpenBiblePassage={openBiblePassage} onOpenSermonNote={openSermonNoteFromHome}
+      onOpenNote={openNoteFromHome} onOpenStudy={() => openLibraryStudy(activeStudyId)} canJoinGroups={!disabledTabs.includes('groups')}
       applicationRefreshKey={applicationRefreshVersion}
       active={activeTab === 'home'}
       onOpenSuaBiblia={() => goToTab('suaBiblia')}

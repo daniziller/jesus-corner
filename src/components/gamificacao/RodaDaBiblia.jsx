@@ -10,7 +10,8 @@
 //   size           lado em px
 //   currentBook    livro atual do plano (marcador laranja) — opcional
 //   highlightBook  livro com contorno de destaque — opcional
-//   centerLine1    texto grande do centro — opcional
+//   centerLine1    texto grande do centro — opcional (sozinho, fica
+//                  centrado na roda)
 //   centerLine2    texto pequeno do centro — opcional
 //   centerSize     tamanho da linha 1 em unidades do viewBox (54 no Hoje,
 //                  44 em G2)
@@ -103,7 +104,7 @@ export default function RodaDaBiblia({
         <circle cx={marker[0]} cy={marker[1]} r={5.5} fill="var(--bento-accent)" stroke="#fff" strokeWidth={2.5} />
       )}
       {centerLine1 != null && (
-        <text x={CENTER} y={CENTER} textAnchor="middle" fontSize={centerSize} fontWeight={800} letterSpacing={centerSpacing} fill="var(--bento-ink)">{centerLine1}</text>
+        <text x={CENTER} y={centerLine2 == null ? CENTER + centerSize * 0.35 : CENTER} textAnchor="middle" fontSize={centerSize} fontWeight={800} letterSpacing={centerSpacing} fill="var(--bento-ink)">{centerLine1}</text>
       )}
       {centerLine2 != null && (
         <text x={CENTER} y={centerLine2Y} textAnchor="middle" fontSize={centerLine2Size} fontWeight={centerLine2Weight} fill="var(--bento-t3)">{centerLine2}</text>

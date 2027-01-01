@@ -7,7 +7,7 @@ import {
   activitiesOnToday, todayRow, withMark, newActivityForm, activityFormError, activityFromForm, versesIn, verseTextFrom, hideWords,
 } from '../src/groups/groupActivitiesMath.js'
 import { groupTiles } from '../src/comunidade/comunidadeMath.js'
-import { paraHojeRows } from '../src/hoje/hojeMath.js'
+import { paraVoceRows } from '../src/hoje/hojeMath.js'
 import { noticeTarget } from '../src/notifications/noticesMath.js'
 import { STRINGS as translations } from '../src/i18n/translations.js'
 
@@ -48,7 +48,7 @@ check('no Hoje, só os que a pessoa escolheu, em andamento', activitiesOnToday(l
 check('no Hoje, o de uma vez só sai no dia seguinte', [activitiesOnToday([versiculo({ joined: true, myDays: [HOJE] })], HOJE).length, activitiesOnToday([versiculo({ joined: true, myDays: ['2026-12-28'] })], HOJE).length], [1, 0])
 const linha = todayRow(versiculo({ joined: true, title: 'Decorar' }), HOJE)
 check('a linha do Hoje', linha, { key: 'activity:a', title: 'Decorar', subtitle: 'Filipenses 4:6-7 · Igreja · Até 2 de janeiro', right: { kind: 'button', label: 'Já sei de cor' } })
-check('na lista "Para hoje", depois da leitura do grupo', paraHojeRows({ challenge: { title: 'x', ref: 'y' }, activities: [linha], verse: { text: 'v' } }).map(r => r.key), ['challenge', 'activity:a', 'verse', 'sermon'])
+check('em "Para você", depois da leitura do grupo', paraVoceRows({ challenge: { title: 'x', ref: 'y' }, activities: [linha], invite: true }).map(r => r.key), ['challenge', 'activity:a', 'invite'])
 const marcada = withMark(lista, 'meu', HOJE, true).find(a => a.id === 'meu')
 check('marcar e desmarcar mudam a conta uma vez', [marcada.myDays, marcada.peopleDone, withMark([marcada], 'meu', HOJE, true)[0].peopleDone, withMark([marcada], 'meu', HOJE, false)[0].peopleDone], [[HOJE], 1, 1, 0])
 

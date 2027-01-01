@@ -17,7 +17,7 @@ import { getStepDays } from '../routine/stepDaysStore'
 import { getReadingGoal } from '../plan/readingGoalStore'
 import { dateKey } from '../utils/dateKey'
 import { useIsWide } from '../utils/useIsDesktop'
-import { computeMeuPlano, resolveMinutes, tomorrowCard } from '../meuPlano/meuPlanoMath'
+import { computeMeuPlano, resolveMinutes } from '../meuPlano/meuPlanoMath'
 import { buildPlanCard } from '../hoje/hojeMath'
 import { goalProgress, pauseOn, todayOnlyPause, normalizePauses, formatGoalDate, parseGoalDateKey, formatDailyMinutes, daysPerWeekText, todayOverride } from '../plan/readingGoalMath'
 import { upcomingReadings, upcomingRowsText, goalStatusText, sessionMinutes } from '../meuPlano/planoGratisMath'
@@ -80,8 +80,8 @@ export default function MeuPlanoGratisScreen({ session, completedSet, stepMinute
   const todayTitle = session.todayReadingTitle ?? ''
   const fullCard = buildPlanCard({
     loadError, stepDays, routineModules: READING_ONLY, state, free: true,
-    ctx: { readingPassage: hasNoPlan ? '' : todayTitle, readingDonePassage: session.readingDonePassage ?? '', goalLine: '', pausedUntil, skippedToday, readingMinutes: session.todayReadingMinutes ?? sessionMinutes(todaySession) },
-    nextWeekdayIdx: stepDays ? (tomorrowCard({ routineModules: modulesFor(READING_ONLY, session.readingOver, 'tomorrow'), stepDays, minutes, todayIdx })?.weekdayIdx ?? null) : null,
+    ctx: { readingPassage: hasNoPlan ? '' : todayTitle, readingDonePassage: session.readingDonePassage ?? '', goalLine: '', pausedUntil, skippedToday, pauses, readToday: !!session.todayRoutine?.reading, readingMinutes: session.todayReadingMinutes ?? sessionMinutes(todaySession), nextPassage: session.nextReadingTitle ?? '', nextMinutes: session.nextReadingMinutes ?? null, spentMinutes: null },
+    nextModules: modulesFor(READING_ONLY, session.readingOver, 'tomorrow'),
     lang,
   })
   const card = fullCard.button ? { ...fullCard, button: { ...fullCard.button, extras: undefined } } : fullCard

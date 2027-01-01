@@ -99,7 +99,7 @@ check('o dia guarda o livro e diz a reflexão, nos dois idiomas', [diaReflexao, 
 check('sem registro do que foi feito, não inventa trecho', [doneReadingLabel({ reading: true }), doneReadingLabel(null)], ['', ''])
 check('leu também: valem os capítulos', doneReadingLabel({ ...diaReflexao, planRead: ['Levítico:1', 'Levítico:2'] }), 'Levítico 1–2')
 check('desmarcar apaga só a deste livro', [withBookReflection(diaReflexao, 'Êxodo', false), withBookReflection(diaReflexao, 'Rute', false).bookReflection], [{ reading: true, readingMinutes: 30 }, 'Êxodo'])
-const feito = (ctx, done = true) => { const st = { steps: [{ key: 'reading', status: done ? 'done' : 'now', minutes: 10 }] }; return [planTitle(done ? 'done' : 'before', st, ctx), planSteps(st, ctx)[0].detail] }
+const feito = (ctx, done = true) => { const st = { steps: [{ key: 'reading', status: done ? 'done' : 'now', minutes: 10 }] }; return [planTitle(st, ctx), planSteps(st, ctx)[0].detail] }
 check('o cartão nunca mostra o próximo trecho como lido', feito({ readingPassage: 'Levítico 1–6', readingDonePassage: '' }), ['Leitura', ''])
 check('o cartão de um dia antigo diz a reflexão do livro', [feito({ readingPassage: 'Levítico 1–6', readingDonePassage: doneReadingLabel(diaReflexao) })], [['Reflexão do livro de Êxodo', 'Reflexão do livro de Êxodo']])
 

@@ -317,8 +317,8 @@ export function recentItems(items, limit = RECENT_LIMIT) {
 
 // Cada linha de "Recentes": o rótulo do tipo no singular (na cor do
 // tipo), quando, o título e uma linha do texto.
-export function recentRows(items, { now = new Date(), readByDay = {}, verseTexts = {}, lang = 'pt' } = {}) {
-  return recentItems(items).map(item => {
+export function recentRows(items, { now = new Date(), readByDay = {}, verseTexts = {}, limit = RECENT_LIMIT, lang = 'pt' } = {}) {
+  return recentItems(items, limit).map(item => {
     const meta = typeMeta(item.type, lang)
     return {
       key: item.key, item, label: meta.singular, color: meta.color,

@@ -21,7 +21,7 @@
 //
 // Privacidade: de um pedido aparecem o texto, a origem e QUANTAS pessoas
 // oraram — nunca quem.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import AppIcon from '../icons/AppIcon'
 import CabecalhoDoPasso from '../components/passos/CabecalhoDoPasso'
@@ -31,6 +31,7 @@ import CartaoDoPedido from '../components/pedidos/CartaoDoPedido'
 import BlocoRespondidos from '../components/pedidos/BlocoRespondidos'
 import FolhasDePedidos, { useFolhasDePedidos } from '../components/pedidos/FolhasDePedidos'
 import { usePedidos } from '../pedidos/usePedidos'
+import { markPrayersSeen } from '../hoje/novidadesStore'
 import { pedidosTabs, pedidosOfTab, ativosByTag, pedidoLabel, answeredBlock, answeredRow, cardTap, othersCard } from '../pedidos/pedidosMath'
 
 const FONT = 'var(--font-bento)'
@@ -41,6 +42,8 @@ export default function PrayerRequestsScreen({ session, authUser, onBack, onOpen
   const { lang } = session
   const Q = (k, vars) => t(`pedidosTx.${k}`, vars, lang)
   const pedidos = usePedidos({ api: pedidosApi })
+  // Aberta a lista, as orações novas deixam de ser novidade no Hoje.
+  useEffect(() => { if (pedidos.list) markPrayersSeen(pedidos.list) }, [pedidos.list])
   const [tab, setTab] = useState(initialTab)
   const [tagFilter, setTagFilter] = useState('todas')
   const folhas = useFolhasDePedidos()

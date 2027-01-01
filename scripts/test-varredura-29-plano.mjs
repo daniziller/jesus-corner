@@ -241,6 +241,6 @@ const src = file => readFileSync(new URL(`../src/${file}`, import.meta.url), 'ut
 console.log(failed ? `\n${failed} falha(s)` : '\nTodos os testes da varredura de 29/12 (plano) passaram.')
 // Sem leitura hoje, o cartão do Hoje leva o nome do passo que falta.
 const semLeitura = oracao => ({ steps: [{ key: 'prayer', status: oracao }, { key: 'reflection', status: 'todo' }] })
-check('título do cartão: o passo que falta', [planTitle('before', semLeitura('now'), {}), planTitle('during', semLeitura('done'), {})], ['Oração', 'Reflexão'])
+check('título do cartão: o passo que falta', [planTitle(semLeitura('now'), {}), planTitle(semLeitura('done'), {})], ['Oração', 'Reflexão'])
 
 if (failed) process.exitCode = 1

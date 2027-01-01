@@ -70,12 +70,10 @@ import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../src/index.css'
 import HomeScreen from '../src/screens/HomeScreen'
-import CartaoBiblia from '../src/components/hoje/CartaoBiblia'
-import QuadradosCaminhada from '../src/components/hoje/QuadradosCaminhada'
-import { computeBibleProgress } from '../src/gamification/bibleProgressMath'
+import MeuPlanoGratisScreen from '../src/screens/MeuPlanoGratisScreen'
 import CartaoPlano from '../src/components/hoje/CartaoPlano'
-import { buildPlanCard, paraHojeRows } from '../src/hoje/hojeMath'
-import ParaHoje from '../src/components/hoje/ParaHoje'
+import { buildPlanCard } from '../src/hoje/hojeMath'
+import Sidebar from '../src/components/Sidebar'
 import BottomNav from '../src/components/BottomNav'
 import JourneyScreen from '../src/screens/JourneyScreen'
 import BibliaRaiz from '../src/components/biblia/BibliaRaiz'
@@ -213,6 +211,8 @@ function seedGuestTables(estado) {
     if (tempo === '1') sessions.push(linha('prayer', 40))
     else if (tempo !== '0') sessions.push(linha('prayer', 600), ...(soEstudo || params.get('dia') === 'um' ? [] : [linha('reading', 1020)]), ...(params.get('dia') === 'um' ? [] : [linha('reflection', 300)]))
   }
+  // Hoje com o plano feito: 9 + 15 + 8 minutos com Deus.
+  if (tela === 'hoje' && (params.get('plano') === 'p3' || params.get('leu') === 'sim')) for (const [passo, segundos] of params.get('premium') === 'nao' || params.get('leu') ? [['reading', 900]] : [['prayer', 540], ['reading', 900], ['reflection', 480]]) sessions.push({ data: dateKey(), passo, segundos, created_at: new Date().toISOString(), livro: 'Gênesis' })
   localStorage.setItem('jc_guest_table_chapters_read', JSON.stringify(chapters))
   localStorage.setItem('jc_guest_table_session_seconds', JSON.stringify(sessions))
   // 20 semanas de rotina: meta 4 dias (Seg/Ter/Qui/Sáb); 18 batem, 2 não.
@@ -263,6 +263,8 @@ function seedGuestTables(estado) {
     ? { prayer: nenhumDia, reading: nenhumDia, study: nenhumDia, reflection: nenhumDia }
     : planoState === 'p4'
     ? { prayer: semHoje, reading: semHoje, study: [false, false, false, false, false, false, false], reflection: semHoje }
+    : planoState === 'oracao'
+      ? { prayer: all, reading: semHoje, study: nenhumDia, reflection: semHoje }
     : planoState === 'p5'
       ? { prayer: all, reading: semHoje, study: soHoje.map((v, i) => v || i === (todayIdx + 2) % 7 || i === (todayIdx + 4) % 7), reflection: all }
       : planoState === 'quatro'
@@ -281,7 +283,7 @@ function seedGuestTables(estado) {
     p1i: { prayer: true, prayerAt: atH(6, 42), readingProgress: { startedAt: atH(7, 0), elapsedSeconds: 372 } },
     p2: {},
     p3: { prayer: true, prayerAt: atH(6, 42), reading: true, readingAt: atH(7, 1), reflection: true, reflectionAt: atH(7, 8) },
-    p4: {}, um: {}, quatro: {}, p5: { prayer: true, prayerAt: atH(6, 40) },
+    p4: params.get('leu') === 'sim' ? { reading: true } : {}, um: {}, quatro: {}, p5: { prayer: true, prayerAt: atH(6, 40) },
   }[planoState] ?? {}
   routine[dateKey(new Date())] = { ...(routine[dateKey(new Date())] ?? {}), ...todayEntry }
   // `&meus=exemplo` (tela=estudos): estudos guardados — dois criados, um
@@ -299,7 +301,9 @@ function seedGuestTables(estado) {
   // (34e) aparece na Bíblia.
   const lapis = params.get('lapis')
   const anotacaoDoLapis = { id: 'sermon-r', createdAt: '2026-11-08T13:00:00.000Z', updatedAt: '2026-11-08T13:30:00.000Z', title: 'A espera que forma', passages: [{ book: 'Gênesis', chapter: 43, verseStart: 3, verseEnd: 3 }, { book: 'Tiago', chapter: 1, verseStart: 3, verseEnd: 4 }], body: [{ id: 'a', type: 'text', text: 'Judá voltou.' }], text: 'Judá voltou.', finalizedAt: null, tags: ['espera'], sharedGroupIds: ['g1'] }
-  const sermon_notes = lapis === 'rascunho' ? [{ ...anotacaoDoLapis, id: 'sermon-f', finalizedAt: '2026-11-09T10:00:00.000Z' }, anotacaoDoLapis]
+  // `&anotacoes=exemplo` (tela=hoje): a última pregação, de cinco dias atrás.
+  const sermon_notes = params.get('anotacoes') === 'exemplo' ? [{ ...anotacaoDoLapis, title: params.get('lang') === 'en' ? 'Faith that waits' : 'A fé que espera', createdAt: day(5), updatedAt: day(5), finalizedAt: day(5) }]
+    : lapis === 'rascunho' ? [{ ...anotacaoDoLapis, id: 'sermon-f', finalizedAt: '2026-11-09T10:00:00.000Z' }, anotacaoDoLapis]
     : lapis === 'finalizada' ? [{ ...anotacaoDoLapis, finalizedAt: '2026-11-09T10:00:00.000Z' }]
       : lapis === 'vazio' ? [{ ...anotacaoDoLapis, title: '', passages: [], body: [{ id: 'a', type: 'text', text: '  ' }], text: '' }] : []
   localStorage.setItem('jc_guest_data', JSON.stringify({ sermon_notes, completed_keys: [...completedSet], daily_routine: nova ? {} : routine, weekly_goal_history: nova ? [] : history, highlights, notes, step_days: stepDays, ai_studies: [...(comEstudo ? [estudo] : []), ...meusEstudos.ai], inductive_studies: meusEstudos.inductive, studies_completed: meusEstudos.completed, active_study: comEstudo ? { studyId: estudo.id } : null, reading_clock_prefs: { showOnReading: params.get('relogio') !== 'nao', warnAtZero: true, askToContinue: params.get('perguntar') === 'sim' } }))
@@ -353,6 +357,24 @@ const session = {
   // &premium=nao: a conta grátis (o Hoje do plano grátis — capturas da loja, 2026-12-26).
   myGroups: [], hasNoPlan: false, hasPremium: params.get('premium') !== 'nao', weeklyGoalDays: 4, weeklyDays: [true, true, false, true, false, true, false],
   currentBlock: { name: 'Pentateuco', book: 'Gênesis', chapter: estado === 'b1' ? 41 : 42, bookChapters: 50, bookPercent: 82 },
+}
+// O Hoje com a leitura do plano: o trecho de hoje, o que foi lido e o próximo.
+// `&grupo=sim|lider`: lendo com um grupo, como quem participa ou quem modera.
+if (tela === 'hoje') {
+  const genesis = previewLang === 'en' ? 'Genesis' : 'Gênesis'
+  const feita = planoState === 'p3' || params.get('leu') === 'sim'
+  Object.assign(session, {
+    todayReadingTitle: `${genesis} 42`, readingDonePassage: feita ? `${genesis} 42` : '', readingDoneToday: feita, todayReadingMinutes: 15,
+    nextReadingTitle: `${genesis} 43`, nextReadingMinutes: 15, weeklyDays: [true, true, false, true, false, true, false],
+  })
+  if (params.get('grupo')) {
+    Object.assign(session, {
+      myGroups: [{ groupId: 'g1', name: previewLang === 'en' ? 'Seed Group' : 'Grupo Semente', myRole: params.get('grupo') === 'lider' ? 'moderator' : 'member' }],
+      groupPlanGoal: { groupId: 'g1', endKey: '2027-12-31' }, groupChallengeName: previewLang === 'en' ? 'Seed Group' : 'Grupo Semente',
+      groupToday: { status: 'running', endKey: '2027-12-31' }, groupSchedule: { status: 'onTrack' },
+    })
+  }
+  if (params.get('teste') === 'sim') session.trial = { daysLeft: 2, endsAt: new Date(Date.now() + 2 * 86400000).toISOString() }
 }
 const authUser = { email: 'preview@example.com' }
 // Resumo da semana (Para hoje): pronto e não lido, já lido, ou nenhum.
@@ -1325,43 +1347,18 @@ function Preview() {
     body = gamiData ? <NovaConquistaScreen celebration={{ kind: celebId.startsWith('bloco:') ? 'bloco' : 'degrau', id: celebId }} data={gamiData} userName="Diego" onContinue={() => setScreen('hoje')} onOpenConquistas={() => setScreen('conquistas')} /> : null
   } else if (screen === 'suaBiblia') {
     body = <SuaBibliaPreview onBack={() => setScreen('hoje')} />
-  } else if (params.get('parahoje') === 'todas') {
-    // As quatro linhas de "Para hoje" juntas (o desafio do grupo depende de
-    // um grupo de verdade, então a lista é montada aqui com paraHojeRows).
-    const rows = paraHojeRows({
-      challenge: { title: 'Romanos em 16 dias', ref: 'Romanos 8', dayTitle: 'Nenhuma condenação', done: false },
-      summary: { seen: false, period: '25 a 31 de agosto' },
-      verse: { text: 'O Senhor estava com José e lhe mostrou sua fiel bondade.', bookPt: 'Gênesis', chapter: 39, verseNum: 21 },
-    })
-    body = (
-      <div style={{ background: 'var(--bento-bg)', height: '100%', padding: '14px 20px', boxSizing: 'border-box' }}>
-        <ParaHoje rows={rows} onOpen={k => alert(`abrir: ${k}`)} onAction={k => alert(`marcar: ${k}`)} />
-      </div>
-    )
   } else if (planoState === 'erro' || planoState === 'carregando') {
     // Cartão do plano sem os dias do plano: ainda carregando, ou a busca
     // falhou (os dados locais do preview nunca falham, então monta aqui).
-    const card = buildPlanCard({ loadError: planoState === 'erro', stepDays: null, routineModules: session.routineModules, state: null, ctx: {}, nextWeekdayIdx: null })
+    const card = buildPlanCard({ loadError: planoState === 'erro', stepDays: null, routineModules: session.routineModules, state: null, ctx: {} })
     body = (
       <div style={{ background: 'var(--bento-bg)', height: '100%', padding: '14px 20px', boxSizing: 'border-box' }}>
         <CartaoPlano card={card} onAction={a => alert(`ação: ${a}`)} />
       </div>
     )
-  } else if (estado === 'carregando') {
-    // Hoje carregando (handoff-hoje-50 §8): os dados locais do preview
-    // chegam na hora, então o esqueleto da caminhada é montado aqui com os
-    // mesmos componentes e nada carregado ainda.
-    const progress = computeBibleProgress(completedSet)
-    const reads = Object.fromEntries(Object.entries(progress.porLivro).map(([nome, p]) => [nome, p.lidos]))
-    body = (
-      <div style={{ background: 'var(--bento-bg)', height: '100%', padding: '14px 20px', display: 'flex', flexDirection: 'column', gap: 10, boxSizing: 'border-box' }}>
-        <CartaoBiblia progress={progress} reads={reads} currentBook="Gênesis" finishedIso={null} />
-        <QuadradosCaminhada
-          dailyRoutine={dailyRoutine} goalHistory={null} weeklyGoalDays={4} weeklyDays={session.weeklyDays} firstActivityKey={null}
-          livrosCompletos={progress.livrosCompletos} totalLivros={progress.totalLivros} sealNames={null}
-        />
-      </div>
-    )
+  } else if (params.get('meuplano') === 'sim') {
+    // `&meuplano=sim`: o Meu Plano do grátis, que usa o mesmo cartão do dia.
+    body = <MeuPlanoGratisScreen session={session} completedSet={completedSet} stepMinutes={{ reading: 15 }} upcomingSessions={[]} onNavigate={t => alert(`navegar: ${t}`)} onReadToday={() => alert('abrir a leitura')} onOpenBookReflection={() => {}} />
   } else {
     body = (
       <HomeScreen
@@ -1369,10 +1366,11 @@ function Preview() {
         onNavigate={t => alert(`navegar: ${t}`)} onOpenProfile={() => {}}
         onStartGuided={() => alert('abrir o passo de agora e emendar os seguintes')}
         onOpenWeeklySummary={k => alert(`resumo ${k}`)} onOpenBiblePassage={(b, c) => alert(`abrir ${b} ${c}`)} onOpenSermonNote={() => alert('anotar pregação')}
-        applicationRefreshKey={0} pedidosApi={pedidosDePreview}
+        applicationRefreshKey={0} pedidosApi={pedidosDePreview} groupPulseApi={async () => ({ following: 12, readToday: planoState === 'p3' ? 9 : 5, weekDays: 30 })}
+        onOpenNote={item => alert(`abrir a anotação ${item.key}`)} onOpenTrilha={() => alert('abrir a trilha')} onOpenGroupReading={() => alert('abrir o grupo')}
         onOpenSuaBiblia={() => setScreen('suaBiblia')} onOpenEstante={() => setScreen('estante')}
         onOpenFamilia={id => alert(`família ${id}`)}
-        gamification={gami}
+        gamification={gami && estado !== 'nova' ? { ...gami, journey: { startedAt: new Date(Date.now() - 70 * 86400000).toISOString() } } : gami}
       />
     )
   }
@@ -1384,6 +1382,20 @@ function Preview() {
       <div style={{ height: '100%' }}>
         <BibliaPreview onPastRootChange={setBibliaPastRoot} />
         {!bibliaPastRoot && params.get('leitura') !== 'plano' && <BottomNav activeTab="journey" onNavigate={t => alert(`aba: ${t}`)} lang={params.get('lang') === 'en' ? 'en' : 'pt'} />}
+      </div>
+    )
+  }
+  // `&casca=sim`: o Hoje com o menu de verdade — lateral no computador, rodapé
+  // no celular (`&aba=journey` mostra a Bíblia ativa).
+  if (screen === 'hoje' && params.get('casca') === 'sim') {
+    const aba = params.get('aba') ?? 'home'
+    return (
+      <div className="app-shell" style={{ height: '100%' }}>
+        {window.innerWidth >= 768 && <Sidebar activeTab={aba} onNavigate={t => alert(`aba: ${t}`)} avatarInitials="DZ" userName="Diego" lang={previewLang} />}
+        <div className="app-main">
+          <BottomNav activeTab={aba} onNavigate={t => alert(`aba: ${t}`)} groupsUnread={Number(params.get('msgs') ?? 0)} lang={previewLang} />
+          <div className="app-content"><div className="app-content-inner" data-wide="">{body}</div></div>
+        </div>
       </div>
     )
   }
