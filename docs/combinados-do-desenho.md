@@ -59,13 +59,21 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   com o campo e "Juntar um versículo"; etiquetas e "Quem vê" aparecem depois que
   a pessoa começa a escrever. "Sobre um versículo" decidida: procurar por
   referência ou palavra, os marcados há pouco (some sem marcações) ou pelo livro;
-  tocar no versículo já abre para escrever. "Uma pregação" em aprovação. Anotação sem versículo vai para Anotações
+  tocar no versículo já abre para escrever. "Uma pregação" decidida. Anotação sem versículo vai para Anotações
   (hoje o tipo "Livre" cai em Pregações). "Juntar um versículo" liga a anotação a
   ele. "Criar um estudo" sai desta folha, porque já tem o cartão dele na
   Biblioteca. "Continuar de onde parou" só aparece com uma anotação por
   terminar. Pregação: página de escrever com Versículo, Ponto e voz no pé; grava
   sozinha; título, nome e igreja opcionais, para preencher quando quiser;
   "Pronto" leva à pregação aberta.
+
+- O "Anotar" é um só: na Biblioteca e dentro da leitura da Bíblia abrem a mesma
+  folha, com as mesmas escolhas e as mesmas telas de escrever (pedido da pessoa;
+  montar como um componente só). Na leitura mudam três coisas: a anotação já
+  fica ligada ao capítulo aberto, "Sobre um versículo" começa pelos versículos
+  dele, e aparece "Você já anotou aqui" quando houver. Tocar num versículo do
+  texto continua sendo o atalho. Ao terminar ou voltar, a pessoa volta para onde
+  estava (a leitura ou a Biblioteca).
 
 ## Para a montagem da Leitura
 
