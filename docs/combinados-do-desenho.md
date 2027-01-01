@@ -94,14 +94,14 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   a aba Biblioteca sai de `lockedTabs`; `planFeatures.js` (o "library" do
   Premium passa a ser só as pregações), textos de assinatura, lojas e site; `test-assinatura`.
 
-## Tela do Premium (parte 15, em aprovação)
+## Tela do Premium (parte 15, decidida)
 
 - Pedido da pessoa: uma tela só, para onde vai quem toca em "Conhecer o Premium"
   ou em qualquer item com cadeado, comparando o grátis com o Premium e com os
   valores. Substitui o comparativo de `UpgradeScreen.jsx`. A pessoa não quer o
   preço em destaque logo de cara: primeiro os benefícios (seis, com uma linha
   cada, e "E mais"), depois a comparação curta (cinco linhas) e só então os
-  valores. Opção C em aprovação; A e B saíram.
+  valores. Escolhida a C, já abrindo com a página inteira.
 - Para não precisar descer: o botão fixo embaixo diz "Quero o Premium" e leva
   direto aos valores; ali ele vira "Assinar por R$ 29,90 por mês".
 - O botão diz sempre "Conhecer o Premium" (o "Desbloquear" das métricas sai). A
