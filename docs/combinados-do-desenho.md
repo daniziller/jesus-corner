@@ -58,11 +58,14 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   ficam só o aro e a bênção, com "Terminar o dia".
 
 - Reflexão no fim de um livro: uma só com a do dia, com o aviso logo na
-  abertura. Abre com os números do livro, "O que você guardou" e "O livro em
-  resumo"; depois as perguntas do livro, uma por vez, e por último a frase. Some
-  o que não existe (sem anotações, sem tempo de leitura). O resumo do livro em
-  quatro partes é mais curto que o de hoje (`contextSections`): falta escrever
-  para os 66 livros, em pt e en.
+  abertura. A abertura mostra os números do livro, a lista das perguntas (tocar
+  numa abre nela) e, para ajudar a responder, "O que você guardou" e "O livro em
+  resumo". Depois vêm as perguntas, uma por vez, cada uma com o campo para
+  responder e um versículo "Para lembrar", e por último a frase. Some o que não
+  existe (sem anotações, sem tempo de leitura).
+- Para os 66 livros, em pt e en, falta escrever: o resumo em poucas partes (hoje
+  `contextSections` é longo), as perguntas em linguagem mais simples (hoje
+  `reflectionQuestions`) e o versículo de cada pergunta.
 
 ## Para a montagem dos pedidos de oração (parte 13, fechada)
 
