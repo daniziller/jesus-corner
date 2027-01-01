@@ -26,6 +26,8 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   versículo.
 - Corrigir `api/ask-about-passage.js`: o dia do limite vira às 21h do Brasil;
   usar a mesma conta de `api/chat-about-text.js` (meia-noite de Brasília).
+- Perguntar abre com "Pergunte o que quiser." e o campo grande; as perguntas
+  prontas ficam embaixo, discretas ("Se quiser uma ideia").
 - Perguntar não tem "Enviar": só "Guardar" (a conversa inteira). O "Enviar" é do
   versículo: imagem ou texto, pela lista do celular, ou texto para a conversa do
   grupo naquele capítulo.
