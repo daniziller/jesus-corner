@@ -14,6 +14,30 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   de 12px entre cartões. Pode sobrar fundo vazio embaixo.
 - As colunas terminam juntas quando isso não cria espaço vazio dentro de um cartão.
 
+## Leitura e estudo: nomes iguais em todas as telas (decidido)
+
+As pessoas confundiam o plano de leitura com o estudo, porque o app chamava o estudo
+de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
+
+- **Leitura da Bíblia** (o passo se chama "Leitura", "A Bíblia aos poucos"): ler a
+  Bíblia um pouco por dia, com data para terminar.
+- **Estudo por tema** (o passo diz "Um assunto a fundo"): ir mais fundo num assunto,
+  por alguns dias. Título da tela: "Estudos por tema". Nunca chamar um estudo de
+  "plano", "plano curto" nem "plano de leitura".
+- **Meu Plano** é só o dia da pessoa, onde os dois podem entrar.
+- **Entender** é o botão e a folha da leitura que explicam o capítulo (antes
+  "Estudo"). Assim "estudo" quer dizer uma coisa só.
+- "Estudo" sozinho só onde falta espaço e o tema está ao lado, como na legenda do aro
+  e em "Estudo, Ansiedade, dia 2 de 7".
+- Passo desligado em Ajustar plano: diz o que o passo é (e não "Fora do seu plano"),
+  com o botão "Incluir".
+- Antes do primeiro estudo, a tela Estudos por tema mostra o cartão "Estudo ou
+  leitura?", que compara os dois; ele some depois que a pessoa começa um estudo. Vale
+  também no computador (não desenhado à parte).
+- Na montagem, trocar os textos de `src/i18n/translations.js` nos dois idiomas
+  (`new_study_sub`, `tip_studies_body`, "planos e estudos por tema" e parecidos), os
+  do cadastro, das lojas e do site.
+
 ## Para a Biblioteca (parte 14, decidida)
 
 - **Conversas guardadas é uma categoria nova da Biblioteca.** Na tela de Perguntar
