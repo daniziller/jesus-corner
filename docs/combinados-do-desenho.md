@@ -38,3 +38,13 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   livros (data, autor, língua; "por volta de" e "segundo a tradição" quando não
   há certeza) e revisar traduções que não combinam com o versículo (em Salmos
   23:4, "tribo" por vara e "arrepender-se" por consolar).
+
+## Para os passos do plano (partes 9 a 12, em desenho)
+
+- Dois tempos sempre à vista, os dois contando para trás e juntos: o do plano no
+  alto, com o aro do dia, e o do que a pessoa faz agora no cartão preto (cada
+  etapa da oração, o estudo, a reflexão). Na leitura, ele fica embaixo do
+  capítulo. Pausar um pausa os dois.
+- No último passo os dois são iguais: aparece só o do plano.
+- Quando o tempo da etapa acaba, ela não muda sozinha: o lugar do número diz
+  "Fique o quanto quiser" e o tempo do plano continua.
