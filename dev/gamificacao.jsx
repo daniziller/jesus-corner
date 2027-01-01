@@ -15,6 +15,7 @@
 //      p1i interrompido · p3 tudo feito · p4 descanso · um · quatro · p5 dia de estudo) + semplano · erro · carregando
 //      Ordem do plano (35i): tela=ordem — "Leitura da Bíblia" com a fila do plano de verdade. &ordem=canonical|chronological|custom|free
 //      · &livros=João,Salmos,Rute (minha ordem) · &partida=Salmos:23 · &livre=João:3 · &abrir=leitura (a leitura do plano)
+//      Minhas métricas: tela=metricas — &casca=sim · &premium=nao · &estado=nova|inteira · &estudo=sim · &resumo=sim · &ordem=minha · tela=metricasBlocos
 //      Reiniciar a leitura do zero: tela=suaBiblia — o botão no fim da tela; a senha de mentira é "certa123". &senha=nao · &rede=fora · &gravar=falha
 //      Comunidade (redesenho 2026-11): tela=comunidade — a raiz. &grupos=0|1|3|6 · &amigos=0|2|5 · &novas=0|1|4 · &trecho=nao · &espera=0|3
 //      · &carregando=sim · &foto=sim · &envio=falha · &responder=falha. Código que entra: BC-4271 (JA = já pediu; outro = inválido)
@@ -79,6 +80,8 @@ import JourneyScreen from '../src/screens/JourneyScreen'
 import BibliaRaiz from '../src/components/biblia/BibliaRaiz'
 import { deriveProgress, computeBookChapterCounts, bookNameFor } from '../src/utils/progress'
 import SuaBibliaScreen from '../src/screens/SuaBibliaScreen'
+import MetricsScreen from '../src/screens/MetricsScreen'
+import MetricsBlocksScreen from '../src/screens/MetricsBlocksScreen'
 import { PLANS } from '../src/data/bibleBlocks'
 import { GAMIFICATION_BOOKS, bookInfo } from '../src/data/gamificationBlocks'
 import BookChapterScreen from '../src/screens/BookChapterScreen'
@@ -202,6 +205,12 @@ function seedGuestTables(estado) {
     const jaTem = sessions.filter(x => x.livro === 'Gênesis').reduce((t, x) => t + x.segundos, 0)
     sessions.push({ data: day(1).slice(0, 10), passo: 'reading', segundos: Math.max(0, 22200 - jaTem), created_at: day(1), livro: 'Gênesis' })
   }
+  // Minhas métricas: oração e reflexão em parte dos dias, às 6h da manhã.
+  if (tela === 'metricas' && estado !== 'nova') {
+    const as6 = n => { const d = new Date(Date.now() - n * 86400000); d.setHours(6, 20, 0, 0); return d.toISOString() }
+    for (const x of sessions) x.created_at = x.created_at.slice(0, 10) + as6(0).slice(10)
+    for (let d = 68; d >= 0; d -= 4) sessions.push({ data: day(d).slice(0, 10), passo: 'prayer', segundos: 540, created_at: as6(d) }, { data: day(d).slice(0, 10), passo: 'reflection', segundos: 280, created_at: as6(d) })
+  }
   // Dia concluído (S5): os tempos reais de hoje — 10 + 17 + 5 minutos.
   if (tela === 'dia') {
     const tempo = params.get('tempo') ?? '32'
@@ -226,6 +235,9 @@ function seedGuestTables(estado) {
     }
   }
   routine[dateKey(monday)] = { reading: true }
+  if (tela === 'metricas') {
+    for (let w = 9; w >= 0; w--) { const d = new Date(monday); d.setDate(d.getDate() - 7 * w); const k = dateKey(d); routine[k] = { ...routine[k], reflection: true, ...(params.get('estudo') === 'sim' ? { study: true, studySeconds: 900 } : {}) } }
+  }
   const history = [{ desde: dateKey(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - 7 * 20)), dias: 4 }]
   const nova = estado === 'nova'
   const highlights = nova ? [] : [{ id: 'hl-1', book: 'Jonas', bookEn: 'Jonah', chapter: 2, verses: [2], text: '', color: 'amarelo', createdAt: day(30), date: day(30).slice(0, 10) }]
@@ -1345,6 +1357,10 @@ function Preview() {
     body = <FamiliaScreen {...common} familyId={familia} gamification={gami} onBack={() => setScreen('conquistas')} />
   } else if (screen === 'novaConquista') {
     body = gamiData ? <NovaConquistaScreen celebration={{ kind: celebId.startsWith('bloco:') ? 'bloco' : 'degrau', id: celebId }} data={gamiData} userName="Diego" onContinue={() => setScreen('hoje')} onOpenConquistas={() => setScreen('conquistas')} /> : null
+  } else if (screen === 'metricas') {
+    body = <MetricsScreen session={{ ...session, ...(params.get('ordem') === 'minha' ? { planBooks: ['Gênesis', 'João'] } : {}) }} completedSet={completedSet} stepMinutes={{ reading: 15 }} hasWeeklySummary={params.get('resumo') === 'sim'} onOpenSuaBiblia={() => setScreen('suaBiblia')} onNavigate={k => (k === 'metricsBlocks' ? setScreen('metricasBlocos') : alert(`navegar: ${k}`))} onBack={() => setScreen('hoje')} />
+  } else if (screen === 'metricasBlocos') {
+    body = <MetricsBlocksScreen session={session} completedSet={completedSet} onBack={() => setScreen('metricas')} />
   } else if (screen === 'suaBiblia') {
     body = <SuaBibliaPreview onBack={() => setScreen('hoje')} />
   } else if (planoState === 'erro' || planoState === 'carregando') {
@@ -1387,13 +1403,13 @@ function Preview() {
   }
   // `&casca=sim`: o Hoje com o menu de verdade — lateral no computador, rodapé
   // no celular (`&aba=journey` mostra a Bíblia ativa).
-  if (screen === 'hoje' && params.get('casca') === 'sim') {
+  if (['hoje', 'metricas'].includes(screen) && params.get('casca') === 'sim') {
     const aba = params.get('aba') ?? 'home'
     return (
       <div className="app-shell" style={{ height: '100%' }}>
         {window.innerWidth >= 768 && <Sidebar activeTab={aba} onNavigate={t => alert(`aba: ${t}`)} avatarInitials="DZ" userName="Diego" lang={previewLang} />}
         <div className="app-main">
-          <BottomNav activeTab={aba} onNavigate={t => alert(`aba: ${t}`)} groupsUnread={Number(params.get('msgs') ?? 0)} lang={previewLang} />
+          {screen === 'hoje' && <BottomNav activeTab={aba} onNavigate={t => alert(`aba: ${t}`)} groupsUnread={Number(params.get('msgs') ?? 0)} lang={previewLang} />}
           <div className="app-content"><div className="app-content-inner" data-wide="">{body}</div></div>
         </div>
       </div>

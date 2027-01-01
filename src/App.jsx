@@ -247,7 +247,7 @@ import { keysForChallenge } from './groups/challengeKeys'
 // Telas em colunas no laptop (o Hoje redesenhado e as que já eram lista +
 // detalhe: Comunidade e Estudos): ganham a coluna larga
 // (--wide-width em index.css) em vez da padrão de 760px.
-const WIDE_TABS = new Set(['home', 'routine', 'groups', 'studies', 'profile'])
+const WIDE_TABS = new Set(['home', 'routine', 'groups', 'studies', 'profile', 'metrics'])
 
 // O painel admin tem mais de 200 KB e só é
 // usado por quem é admin: carregado sob demanda, fica fora do arquivo
@@ -5584,7 +5584,7 @@ export default function App() {
     // `stats`) saiu de vez em 2026-09-07 (rodada 34) — já estava
     // supersedida por esta tela, e o handoff pede pra apagar qualquer
     // "Progresso"/"Sua caminhada" que ainda existisse.
-    metrics: <MetricsScreen session={session} completedSet={completedSet} sessionsByBlock={trueProgress.sessionsByBlock} stepMinutes={stepMinutes} hasWeeklySummary={weeklySummaries.length > 0} onNavigate={navigateTo} onBack={goBack} />,
+    metrics: <MetricsScreen session={session} completedSet={completedSet} onOpenSuaBiblia={() => navigateTo('suaBiblia')} stepMinutes={stepMinutes} hasWeeklySummary={weeklySummaries.length > 0} onNavigate={navigateTo} onBack={goBack} />,
     // Progresso por bloco e o PDF fazem parte das métricas completas (Premium).
     metricsBlocks: hasPremium
       ? <MetricsBlocksScreen session={session} completedSet={completedSet} onBack={goBack} />

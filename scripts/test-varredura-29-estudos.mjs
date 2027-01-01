@@ -63,7 +63,7 @@ check('só aparecem os números que subiram', recapTiles({ ...um, chapters: 0, s
 check('Súplica é um passo da oração, não o tempo dela', [STRINGS.pt.weeklySummary.prayerTimeLabel, STRINGS.en.weeklySummary.prayerTimeLabel], ['Tempo em oração', 'Time in prayer'])
 const plurais = {
   weeklySummary: ['chaptersCountLabelOne', 'daysMarkedTagOne', 'daysMetSuffixOne', 'step_study'],
-  metrics: ['chapterReadRemaining', 'chaptersReadRemainingOne', 'projectionTextOne', 'projectionTextPlanOne', 'legendStudying', 'statStudyingLine1', 'statStudyingDayOne', 'statStudyingDaysMany'],
+  metrics: ['tileChaptersOne', 'tileDaysOne', 'tileReflectionsOne', 'weeksMetOne', 'weeksHowOne', 'weekNowOne', 'chaptersLeftOne', 'step_study'],
   studyComplete: ['metaLineOne'],
   billing: ['priceBeforeConfirm'],
   onb: ['trialAfterNoPrice'],

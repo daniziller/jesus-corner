@@ -59,13 +59,6 @@ export function mostCommonHour(rows, passo, sinceDate = null, untilDate = null) 
   return counts[bestHour] > 0 ? bestHour : null
 }
 
-// "6h–7h" — janela de 1h a partir da hora mais comum. `hour` pode ser null
-// (sem dado ainda), devolve null junto.
-export function hourRangeLabel(hour) {
-  if (hour == null) return null
-  return `${hour}h–${(hour + 1) % 24}h`
-}
-
 // Os capítulos que a pessoa LEU de fato no período, sem repetir: os que o
 // plano registrou em cada dia (daily_routine[dia].planRead — é o único
 // lugar onde uma releitura fica com a data) mais os do registro de leitura

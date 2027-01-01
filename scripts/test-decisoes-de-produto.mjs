@@ -43,7 +43,7 @@ check('N8: "Refazer", "Trocar" e "+" da proposta antiga mandam os dias',
 // T7 — Métricas com "Minha ordem"
 const metricas = ler('screens/MetricsScreen.jsx')
 check('T7: a previsão das Métricas usa os livros do plano e a frase própria',
-  [/books: planBooks/.test(metricas), /projectionTextPlan/.test(metricas)], [true, true])
+  [/books: planBooks/.test(metricas), /hasPlanBooks: !!planBooks/.test(metricas)], [true, true])
 check('T7: a frase de "Minha ordem" fala do plano, não da Bíblia, nos dois idiomas',
   [STRINGS.pt.metrics.projectionTextPlan.includes('no seu plano'), STRINGS.en.metrics.projectionTextPlan.includes('in your plan')], [true, true])
 
