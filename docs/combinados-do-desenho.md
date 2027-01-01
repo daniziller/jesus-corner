@@ -128,7 +128,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Sem estudo em andamento, o cartão preto pergunta "Sobre o que você quer
   aprender?" e leva a procurar; "Criar um estudo" continua logo abaixo. "Os seus
   estudos" só aparece se houver algum.
-- Procurar um estudo (em aprovação): "Sobre o que você quer aprender?" (não
+- Procurar um estudo (decidido): "Sobre o que você quer aprender?" (não
   usar "o que você está vivendo"). A pessoa escreve do jeito dela, e o app acha entre os estudos prontos (da equipe, dos grupos dela,
   públicos) e os dela. Mostra o que mais combina com o motivo em uma frase, até
   dois outros, e "Criar um só sobre isso", que leva o texto junto. Sem nada que
@@ -162,6 +162,8 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   que usa mais um do mês. Havendo outro estudo em andamento, um aviso diz que ele
   fica guardado no dia em que parou. Um estudo pronto abre nesta mesma tela, sem
   trocar, montar de novo nem descartar.
+- "Ver os 7 dias" em aprovação: A, o caminho em linha; B, um cartão por dia, com o
+  número em grande (branco com check o que foi feito, areia os próximos).
 - O estudo por dentro ("Ver os 7 dias"): cartão preto com o dia de hoje e o
   botão, o caminho com todos os dias (sem esconder nenhum), o que a pessoa
   escreveu nos dias feitos e a data dos próximos, pelos dias de estudo do plano.
