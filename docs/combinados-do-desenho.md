@@ -116,10 +116,18 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Quem já assina continua vendo a assinatura atual e como gerenciar.
 - A lista sai de `planFeatures.js` (a mesma do onboarding e do fim do teste).
 
-## Estudos (parte 16, em aprovação)
+## Estudos (parte 16, lista decidida; criar em aprovação)
 
 - Abre pelo cartão "Seus estudos" da Biblioteca. Substitui `AddStudyScreen.jsx`.
-  Opções: A (o estudo em andamento primeiro) e B (começa pelo tema).
+  Escolhida a A: cartão preto com o estudo em andamento, depois "Criar um estudo".
+- Sem estudo em andamento, o cartão preto pergunta "Sobre o que você quer
+  estudar?", com o campo e os temas; o cartão "Criar um estudo" sai, porque é a
+  mesma coisa. "Os seus estudos" só aparece se houver algum.
+- Criar um estudo: tema ou livro da Bíblia, quantos dias (3, 7, 14, 21, 30) e
+  "Deixar outras pessoas usarem" (desligado). Se já existe um pronto sobre o
+  tema, ele aparece antes: começar um pronto não gasta a conta do mês. Os
+  formatos "Plano temático" e "Tema" viram um só. Num livro, os dias vêm do
+  tamanho dele.
 - Saem os filtros por origem e o nome "banco público": os estudos da equipe, dos
   grupos e de outras pessoas ficam juntos em "Prontos para começar", cada um
   dizendo de quem é. Sem contagem quando ninguém fez ainda.
