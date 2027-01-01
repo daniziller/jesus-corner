@@ -62,6 +62,12 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   lidos", "1 deles hoje"; toca e abre Sua Bíblia), a barra do livro e a leitura
   de amanhã. Num dia sem leitura, "deles hoje" some. A roda fica só nestas duas
   telas. Os botões do rodapé ficam fixos embaixo; o resto rola.
+- Enviar o meu dia (em aprovação): a mesma tela do Enviar do versículo, sem a
+  opção de texto. Cor (laranja, areia, preto), Retrato/Quadrado/Story e "O que
+  aparece na imagem": Minha frase, Meus tempos, Onde estou na Bíblia, Meu nome.
+  Só com a frase, ela ocupa a imagem. Sem frase no dia, a opção some. Salvar
+  imagem e Enviar (lista do próprio celular). Hoje é `DayShareScreen.jsx` +
+  `src/routine/dayCompleteImage.js`.
 - Reflexão no fim de um livro: uma só com a do dia, com o aviso logo na
   abertura. Ordem: abertura; o livro em resumo; "O que você guardou"; as
   perguntas, uma por vez, cada uma com o campo para responder e um versículo
