@@ -4,7 +4,7 @@ O que foi decidido enquanto as telas eram desenhadas (página "Telas do app em
 desenho", ver CLAUDE.md) e que só vale quando chegar a vez da tela ou da
 montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 
-## Para a Biblioteca (parte 14, celular decidido; computador em aprovação)
+## Para a Biblioteca (parte 14, decidida)
 
 - **Conversas guardadas é uma categoria nova da Biblioteca.** Na tela de Perguntar
   (parte 8, Leitura), as perguntas formam uma conversa e o "Guardar" do alto
@@ -93,7 +93,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   marcar e Anotar são livres (Estudo, Texto original e Perguntar com cadeado);
   a aba Biblioteca sai de `lockedTabs`; `planFeatures.js` (o "library" do
   Premium passa a ser só as pregações), textos de assinatura, lojas e site; `test-assinatura`.
-- No computador (em aprovação): à esquerda, o cartão preto ("Você anotou hoje" ou
+- No computador: à esquerda, o cartão preto ("Você anotou hoje" ou
   "Vale a pena reler") e "Seus estudos"; à direita, cada parte vira um cartão com a
   quantidade em grande e o último item guardado. Parte vazia não mostra zero: fica
   a frase que explica o que entra ali. Dentro, as partes ficam no alto, a lista à
@@ -250,7 +250,8 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Enviar o meu dia (em aprovação): a mesma tela do Enviar do versículo, sem a
   opção de texto. Cor (laranja, areia, preto), Retrato/Quadrado/Story e "O que
   aparece na imagem": Minha frase, Meus tempos, Onde estou na Bíblia, Meu nome.
-  Só com a frase, ela ocupa a imagem. Sem frase no dia, a opção some. Salvar
+  Só com a frase, ela ocupa a imagem. Sem frase no dia, a opção some. O que está desligado
+  não aparece em lugar nenhum da imagem. Salvar
   imagem e Enviar (lista do próprio celular). Hoje é `DayShareScreen.jsx` +
   `src/routine/dayCompleteImage.js`.
 - Reflexão no fim de um livro: uma só com a do dia, com o aviso logo na
