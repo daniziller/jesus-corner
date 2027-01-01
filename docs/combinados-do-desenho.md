@@ -126,10 +126,10 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   novas, preferir cartões quando os itens são poucos e têm nome próprio; lista só
   para muitos itens ou para uma ordem.
 - Sem estudo em andamento, o cartão preto pergunta "Sobre o que você quer
-  estudar?" e leva a procurar; "Criar um estudo" continua logo abaixo. "Os seus
+  aprender?" e leva a procurar; "Criar um estudo" continua logo abaixo. "Os seus
   estudos" só aparece se houver algum.
-- Procurar um estudo (em aprovação): a pessoa escreve do jeito dela o que está
-  vivendo, e o app acha entre os estudos prontos (da equipe, dos grupos dela,
+- Procurar um estudo (em aprovação): "Sobre o que você quer aprender?" (não
+  usar "o que você está vivendo"). A pessoa escreve do jeito dela, e o app acha entre os estudos prontos (da equipe, dos grupos dela,
   públicos) e os dela. Mostra o que mais combina com o motivo em uma frase, até
   dois outros, e "Criar um só sobre isso", que leva o texto junto. Sem nada que
   combine, diz isso e oferece criar. Embaixo, todos os prontos em cartões, com
