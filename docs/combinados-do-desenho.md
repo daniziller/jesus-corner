@@ -4,7 +4,7 @@ O que foi decidido enquanto as telas eram desenhadas (página "Telas do app em
 desenho", ver CLAUDE.md) e que só vale quando chegar a vez da tela ou da
 montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 
-## Para a Biblioteca (parte 14, em desenho)
+## Para a Biblioteca (parte 14, celular decidido; computador em aprovação)
 
 - **Conversas guardadas é uma categoria nova da Biblioteca.** Na tela de Perguntar
   (parte 8, Leitura), as perguntas formam uma conversa e o "Guardar" do alto
@@ -93,6 +93,13 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   marcar e Anotar são livres (Estudo, Texto original e Perguntar com cadeado);
   a aba Biblioteca sai de `lockedTabs`; `planFeatures.js` (o "library" do
   Premium passa a ser só as pregações), textos de assinatura, lojas e site; `test-assinatura`.
+- No computador (em aprovação): à esquerda, o cartão preto ("Você anotou hoje" ou
+  "Vale a pena reler") e "Seus estudos"; à direita, cada parte vira um cartão com a
+  quantidade em grande e o último item guardado. Parte vazia não mostra zero: fica
+  a frase que explica o que entra ali. Dentro, as partes ficam no alto, a lista à
+  esquerda e o item aberto à direita (vale para as cinco partes). Em perguntar, um
+  campo só, à esquerda; a resposta e "De onde veio" à direita. "Anotar" abre como
+  janela, com as mesmas três opções do celular.
 
 ## Tela do Premium (parte 15, decidida)
 
@@ -116,7 +123,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Quem já assina continua vendo a assinatura atual e como gerenciar.
 - A lista sai de `planFeatures.js` (a mesma do onboarding e do fim do teste).
 
-## Estudos (parte 16, celular decidido; computador em aprovação)
+## Estudos (parte 16, decidida)
 
 - Abre pelo cartão "Seus estudos" da Biblioteca. Substitui `AddStudyScreen.jsx`.
   Escolhida a A: cartão preto com o estudo em andamento, depois "Criar um estudo".
@@ -179,7 +186,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Na montagem, continuam existindo: convites de amigos, os que a pessoa publicou
   (e tirar de lá), apagar um estudo, mudar os dias do estudo e o estudo que
   ficou esperando ser revisado.
-- No computador (em aprovação): o cartão preto fica parado à esquerda, com
+- No computador: o cartão preto fica parado à esquerda, com
   "Criar um estudo" embaixo, e o que muda fica à direita. Nada desliza: os
   cartões aparecem todos em colunas. Ao procurar, a pergunta continua à esquerda e
   o resultado entra à direita, com os trechos dos dias do estudo que mais combina.
