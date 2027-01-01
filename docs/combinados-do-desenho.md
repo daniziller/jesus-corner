@@ -39,7 +39,7 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   há certeza) e revisar traduções que não combinam com o versículo (em Salmos
   23:4, "tribo" por vara e "arrepender-se" por consolar).
 
-## Para os passos do plano (partes 9 a 12; oração, estudo e reflexão estão fechadas)
+## Para os passos do plano (partes 9 a 12, fechadas; falta aprovar o Enviar o meu dia)
 
 - Dois tempos sempre à vista, os dois contando para trás e juntos: o do plano no
   alto, com o aro do dia, e o do que a pessoa faz agora no cartão preto (cada
@@ -57,18 +57,20 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   vai para o próximo passo ainda não feito. Se a oração é o último (ou o único),
   ficam só o aro e a bênção, com "Terminar o dia".
 
-- Dia concluído (ainda em aprovação): embaixo da frase, um cartão branco com a
+- Dia concluído (fechado): embaixo da frase, um cartão branco com a
   roda da Bíblia, a mesma da tela Hoje (a porcentagem no meio, "51 capítulos
   lidos", "1 deles hoje"; toca e abre Sua Bíblia), a barra do livro e a leitura
   de amanhã. Num dia sem leitura, "deles hoje" some. A roda fica só nestas duas
   telas. Os botões do rodapé ficam fixos embaixo; o resto rola.
-- O resumo do dia (em aprovação, B na tela ou C ao tocar): um comentário curto
+- O resumo do dia (fechado): uma linha no Dia concluído, "O resumo do seu dia",
+  que abre uma página; o comentário só é escrito quando a pessoa toca. Ele é curto,
   sobre o que a pessoa anotou e marcou na Bíblia no dia, com um versículo, e
   embaixo as anotações (da leitura e da reflexão) e os versículos marcados.
   Pedidos de oração não entram, nem o que é escrito durante a oração. Regras:
   Premium, com a autorização da escrita assistida e dentro do limite do mês; uma
-  vez por dia, guardado. Nunca fala em nome de Deus. Dia sem anotação nem
-  marcação: sem resumo.
+  vez por dia. Nunca fala em nome de Deus. Dia sem anotação nem marcação: a
+  linha some. "Guardar" leva para a Biblioteca: decidir o lugar quando formos
+  mexer nela.
 - Enviar o meu dia (em aprovação): a mesma tela do Enviar do versículo, sem a
   opção de texto. Cor (laranja, areia, preto), Retrato/Quadrado/Story e "O que
   aparece na imagem": Minha frase, Meus tempos, Onde estou na Bíblia, Meu nome.
