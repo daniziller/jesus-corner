@@ -440,8 +440,9 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Desafios e estudos na página do grupo (escolhida a B): cartão "Para fazer juntos", entre o
   aviso e a oração, com uma linha para cada. Desafio com "Fiz hoje" direto dali (depois,
   "Feito") e só o total de quem já fez; estudo sugerido com "Conhecer". Mostra no máximo dois,
-  o do dia primeiro; com mais, entra "Ver tudo". "Sugerir" no alto do cartão. Sem nenhum, o
-  cartão some e fica só uma linha no fim da página, "Sugerir algo para fazer juntos".
+  o do dia primeiro; com mais, entra "Ver tudo". Sem nenhum, o
+  cartão some. Só quem cuida do grupo coloca desafio ou estudo ("Colocar", no alto do cartão);
+  os outros não sugerem mais.
 - O que abre dali (em aprovação):
   - o desafio: dias em bolinhas (feito, hoje, os que vêm; dia que passou sem marcar fica
     apagado, sem X), "Fiz hoje", "Desmarcar hoje", como fazer, só os totais e "Sair do
@@ -449,8 +450,29 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     e com "Já fiz"; de decorar: "Ver o texto", "Treinar" e "Já sei de cor", como hoje;
   - o estudo sugerido: o recado de quem sugeriu, o que vai ler e "Começar o estudo". Quem já
     tem um estudo ativo escolhe entre trocar e guardar este para depois;
-  - sugerir: os cinco tipos de desafio de hoje e um estudo por tema. Para a liderança o botão é
-    "Colocar no grupo"; para os outros, "Enviar para a liderança". Jejum mantém o aviso de saúde.
+  - colocar no grupo (só quem cuida): os cinco tipos de desafio de hoje e um estudo por tema.
+    Jejum mantém o aviso de saúde.
+- Quem cuida do grupo, os adms (regras da pessoa; telas em aprovação):
+  - quem cria o grupo já é adm e pode escolher outros. Os adms deixam entrar, aprovam pedidos
+    de oração, moderam, apagam, arquivam conversas, começam desafios, sugerem estudos,
+    silenciam, tiram e bloqueiam pessoas. Ninguém tira quem criou o grupo;
+  - marca: o círculo do adm é preto com aro laranja e um escudinho, em todo lugar em que fala ou
+    faz algo (aviso, conversa, capítulo, oração, desafio, estudo), com "cuida do grupo" ao lado do
+    nome. A lista de adms aparece no cartão "Pessoas" da página do grupo e no alto de "Pessoas";
+  - denunciar: toda mensagem, comentário e pedido tem (três bolinhas). A mensagem fica escondida
+    para o grupo até um adm liberar ou tirar; a pessoa não sabe quem denunciou. Mensagem de adm
+    não some sozinha: outro adm decide e, se não houver outro, vai para o painel do Master.
+    Liberada uma vez, não some de novo pela mesma razão;
+  - pedido de oração do grupo só aparece depois que um adm aprova; mudar o texto manda aprovar de
+    novo; o de um adm entra direto. "Não publicar" avisa a pessoa com gentileza e o pedido
+    continua na lista dela. Pedido sem nome também chega sem nome ao adm;
+  - página do grupo do adm: escudo no alto e "4 esperando você", que some quando não há nada.
+    "Cuidar do grupo": o que espera, o que está no grupo agora e os dados do grupo. "Esperando
+    você": tudo numa lista só, decidido ali mesmo;
+  - arquivar tira a mensagem e as respostas da conversa; ficam em "Conversas arquivadas", de onde
+    voltam. Tirar do grupo permite voltar com convite; bloquear, não;
+  - na montagem: aprovação de pedidos, esconder ao denunciar, arquivar, bloquear no grupo e
+    desfazer adm são novos (migration); hoje a sugestão de membros existe e sai.
 
 ## Para a montagem da Leitura
 
