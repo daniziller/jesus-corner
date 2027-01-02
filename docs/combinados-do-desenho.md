@@ -713,11 +713,20 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   **canto de baixo do menu lateral, à esquerda, em todas as telas**: foto, nome e "Perfil e ajustes".
 - Primeira tela (decidida, B): por assunto. Quem você é, o plano, Lembretes, Leitura e aparência, Conta e privacidade, Ajuda e
   Sair da conta; cada linha mostra um resumo da escolha atual.
-- **Lembretes (mostrada, sem resposta ainda)**: "Lembrar do meu plano" com horário e dias; desligado, os dois somem. Regra nova:
+- **Lembretes (decidida)**: "Lembrar do meu plano" com horário e dias; desligado, os dois somem. Regra nova:
   se o dia já estiver completo, o aviso não vem. Embaixo, o resumo da semana por e-mail (sai de Privacidade) e o encorajamento.
-- **Leitura e aparência (mostrada, sem resposta ainda)**: tamanho da letra com um versículo de exemplo (um tamanho só para a
+- **Leitura e aparência (decidida)**: tamanho da letra com um versículo de exemplo (um tamanho só para a
   leitura e para o app), versão da Bíblia, idioma, frase no Hoje e assistente de leitura (estes dois só no Premium). No
   assistente: respostas curtas, explicadas ou para estudar; contexto antes do capítulo; perguntas na reflexão.
+- **Editar, Conta e privacidade (mostrada, sem resposta ainda)**:
+  - Editar: foto, nome e idade; o e-mail só aparece. Sai a "Mensagem do perfil" (a página nova do amigo não a mostra).
+  - Conta: trocar a senha (só para quem tem senha), privacidade, pessoas bloqueadas (a linha só aparece se houver alguém),
+    baixar os dados e excluir a conta.
+  - Privacidade: "Mostrar quando eu li" (o antigo perfil público), escrita assistida, novidades por e-mail, ofertas por e-mail e
+    pelo WhatsApp (ligar este pede o número). "Anúncio pelo qual você chegou" continua, só para quem autorizou.
+  - Excluir: antes, oferece baixar os dados; o botão acende quando o e-mail confere. Assinatura da App Store ou do Google Play:
+    manter o aviso de cancelar por lá.
+  - No computador, privacidade fica aberta na própria página; senha, bloqueadas, dados e excluir abrem em janela.
 - No computador: os assuntos à esquerda e o assunto aberto à direita.
 - Sai do Perfil o que já tem lugar próprio: métricas (Hoje), conquistas (Minha estante), ordem dos livros e recomeçar a leitura
   (Minha leitura), anotações, estudos e frases (Biblioteca). A trilha sai do app.
