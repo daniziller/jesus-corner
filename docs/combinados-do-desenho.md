@@ -591,14 +591,21 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - No card das métricas, "faltam 9 para o selo" vira "faltam 9 capítulos", porque selo agora é de desafio.
   - No Premium, "a trilha com 48 desafios" vira "a estante com medalhas e desafios".
 - **Grátis (decidido: tudo só no Premium)**: livros, medalhas, desafios, selos e telas de parabéns de medalha são do
-  Premium. Hoje grátis segue sem o card da estante. Telas do grátis (mostradas, sem resposta ainda):
+  Premium. Hoje grátis segue sem o card da estante. Telas do grátis (decididas):
   - Sua Bíblia: "Minha estante / No Premium" abre a tela abaixo; o PDF leva ao Premium.
   - Minha estante: a prateleira com o que a pessoa já tem, o que são livros, medalhas e desafios, e "Conhecer o Premium".
   - Ao terminar um livro: "Você terminou Jonas", com versículo, "Enviar", "Continuar" e "Ver Jonas na minha estante".
   - O app continua contando no grátis; quem assina encontra a estante já preenchida.
   - **Atenção na montagem**: no app atual a Estante e as Conquistas são grátis (só a trilha é Premium). Muda
     `planFeatures.js`, App.jsx (`estante`, `conquistas`, `familia`, `selo`, `novaConquista`), textos das lojas e site.
-- Falta: as abas na estante do computador.
+- **No computador (mostrado, sem resposta ainda)**: as três abas ficam no alto, à direita do título; a régua de medalhas saiu
+  do cartão preto.
+  - Medalhas: a medalha tocada abre à esquerda (sem folha por cima); à direita, seis prateleiras com todas as medalhas,
+    pontilhadas até chegar. A sexta é "Prateleiras completas" (8 medalhas; o número é quantos livros ela tem), e entrou
+    também na lista do celular.
+  - Desafios: o de agora e os cumpridos à esquerda; a cartela e os outros nove à direita. Tocar num desafio abre uma
+    janela no meio. No celular, a lista agora mostra os nove.
+  - Parabéns: ocupa a tela toda ao lado do menu, na cor da medalha.
 - A régua de medalhas de livros sai do card preto (fica na medalha de livros).
 - A trilha sai também de: card do Hoje (celular e computador), Perfil (nível e "mostrar aos amigos"), página do
   amigo, parabéns de parada nova, lista do Premium (telas, `planFeatures.js`, textos das lojas e do site).
