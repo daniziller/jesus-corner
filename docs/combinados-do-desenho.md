@@ -421,12 +421,15 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - Na montagem: hoje há uma pergunta só por capítulo, separada das respostas; passa a ser
     comentário da liderança (migration, sem perder as perguntas já feitas). Tirar da tela as
     palavras "sala" e "spoiler".
-- Oração do grupo (em aprovação). Opções: A, em lista; B, um pedido de cada vez, com cartões
-  que passam para o lado e "Ver em lista". Nas duas: "Pedir oração" no alto, o seu pedido em
-  areia com "Deus respondeu" (a mesma folha da parte 13), "Sem nome" em vez de "Anônimo",
-  só quantas pessoas oraram, nunca quem. "Orei" vale também na lista do dia e na Súplica.
-  Proposta nova: "Como Deus respondeu", com as respostas que cada pessoa escolheu contar ao
-  grupo. Apagar (liderança) vai para dentro do pedido.
+- Pedidos de oração do grupo (em aprovação). No alto, pedido da pessoa, um cartão preto com o
+  resumo: pedidos ativos, orações na semana (soma das pessoas que oraram em cada dia, nunca
+  quem), pedidos que Deus já respondeu (toca e abre a lista), "Hoje você já orou por 1 de 2
+  pedidos" (os dos outros) e "Pedir oração". Número que seria zero não aparece.
+  Opções para os pedidos: A, em lista; B, um de cada vez, com cartões que passam para o lado
+  e "Ver em lista". Nas duas: o seu pedido em areia com "Deus respondeu" (a mesma folha da
+  parte 13) e "Sem nome" em vez de "Anônimo". "Orei" vale também na lista do dia e na
+  Súplica. Proposta nova: a lista do que Deus respondeu junta as respostas que cada pessoa
+  escolheu contar ao grupo. Apagar (liderança) vai para dentro do pedido.
 
 ## Para a montagem da Leitura
 
