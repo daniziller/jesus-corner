@@ -519,10 +519,14 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   dia, o campo de comentar e o texto do capítulo para reler; tocar num versículo o coloca no comentário.
   À direita rolam os comentários, com os de quem cuida do grupo em preto. Sem comentários ainda, o texto do capítulo ocupa
   a direita. Quem não leu vê só a faixa preta com "Ler Mateus 1".
-- **No computador, pedidos de oração do grupo (mostrada, sem resposta ainda)**: à esquerda, o resumo com "Pedir oração" e o
+- **No computador, pedidos de oração do grupo (decidida)**: à esquerda, o resumo com "Pedir oração" e o
   seu pedido; no meio, os pedidos do grupo; à direita, as mensagens do pedido tocado, que no computador não abre outra
   tela (o primeiro já vem aberto). "Pedir oração" e "Deus respondeu" abrem uma janela no centro. "Como Deus
   respondeu" põe as respostas em cartões, dois por linha.
+- **No computador, avisos e pessoas (mostrada, sem resposta ainda)**: avisos em duas colunas, o de agora no cartão preto e os
+  anteriores ao lado; quem cuida do grupo já vê os nomes de quem vai e "Escrever um aviso" no alto, que abre uma janela.
+  Pessoas: quem cuida e "Sair do grupo" à esquerda, todas as outras à direita em duas colunas, por ordem alfabética, sem
+  "Ver as outras"; as três bolinhas (só para quem cuida) abrem as opções numa janela.
 
 ## Criar e entrar num grupo (parte 20, decidido)
 
