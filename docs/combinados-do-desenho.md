@@ -249,6 +249,10 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Dias: "Em que dias da semana você quer se comprometer a ler?", com "E se eu ficar um dia
   sem ler?": o plano todo é recalculado e a data final continua a mesma (nos planos com
   data).
+- Voltar: toda pergunta, da segunda em diante, tem "Voltar" embaixo e leva à anterior, com
+  a resposta já dada marcada. A pessoa toca em outra para mudar ou em "Continuar" para
+  deixar como está. Mudar uma resposta não apaga as seguintes; os minutos e a data se
+  recalculam. O X em cima sai da tela sem salvar.
 - No fim, o resumo: "A Bíblia toda em 1 ano", minutos por dia, data e uma linha para cada
   escolha. "Mudar leitura" abre direto no resumo, e cada linha abre só a sua pergunta, com
   a resposta atual marcada, e volta para o resumo. "Por onde começar" fica só no resumo.
