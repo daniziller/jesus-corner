@@ -17,6 +17,12 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   de 12px entre cartões. Pode sobrar fundo vazio embaixo.
 - As colunas terminam juntas quando isso não cria espaço vazio dentro de um cartão.
 
+## Onde paramos no computador (pausado em 2027-01-02, a pedido)
+
+- Mostrado, sem resposta: Minha leitura (17), Novidades (22). Falta mostrar: entrar num grupo que já está lendo (20).
+- Próximas, na ordem: confirmações do grupo (silenciar, tirar, bloquear, encerrar, quem criou e está só), celular e
+  computador; do Básico para o Premium; lista completa de pedidos (13); Leitura (8); Biblioteca do Plano Básico.
+
 ## Nomes dos planos (decidido em 2027-01-02)
 
 - O plano sem custo se chama **Plano Básico** e o pago, **Plano Premium** (em inglês, Basic plan e Premium plan).
@@ -907,3 +913,12 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   os dois tempos continuam. O cabeçalho, o cartão da Súplica e o botão do pé
   ficam parados; só os pedidos rolam.
 - Do grupo, só quantas pessoas oraram, nunca quem.
+
+## Primeira tela do site (parte 26, três ideias mostradas, sem resposta ainda)
+
+- Números e pesquisa que levaram a elas: `docs/ideias-de-crescimento.md`, "Site e primeiro contato".
+- A: a leitura (Gênesis 1) já está na página; a conta só aparece depois do capítulo. B: a pessoa escolhe os minutos
+  por dia e vê quando termina. C: "A Bíblia inteira em 2027". B e C levam à leitura da A.
+- A conta depois da primeira leitura muda a regra de 2026-09-07 ("ninguém lê sem conta"): só vale se for aprovado.
+- Contas da amostra (NVT, 685.331 palavras, 100 por minuto, todos os dias a partir de 2/1/2027): 10 min, nov. 2028;
+  15, abr. 2028; 20, dez. 2027; 30, ago. 2027; até 31/12/2027, 19 min. Gênesis 1 = 7 min, 1 a 3 = 18 min.

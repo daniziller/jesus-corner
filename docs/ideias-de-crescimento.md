@@ -42,3 +42,25 @@ Guardadas para depois. Números só em totais, sem dado pessoal.
   dois toques.
 - Questionário de personalização antes do cadastro/pagamento: screensdesign.com
   (Bible Path, Glorify), recapio.com (Bible Chat).
+
+## Site e primeiro contato (medido em 2027-01-02)
+
+**Onde as pessoas param** (28/12 a 2/1, só totais):
+- Cerca de 2.800 toques do Brasil em `/baixar` (o link dos anúncios), quase todos do Facebook. Nenhum cadastro veio deles.
+- A boas-vindas abriu 3 vezes em aparelho novo pelo app do Google Play e 2 pelo do iPhone desde 26/12.
+- A página do Google Play mostrava "5+ downloads", nenhuma avaliação e a novidade de 11/12.
+- O site novo quase não foi visto: cerca de 10 visitantes do Brasil desde 27/12, porque o anúncio pula o site.
+- A boas-vindas na web teve 51 aberturas desde 26/12 e ninguém tocou em "Começar grátis"; boa parte vem de fora do Brasil, pelo
+  Facebook, com cara de verificação automática dos anúncios.
+- Entre 3 e 26/12, de 21 que chegaram ao cadastro, 9 criaram a conta.
+
+**O que não dá para saber daqui**: quantos chegaram de fato à página da loja (Play Console) e qual é o objetivo da
+campanha no Gerenciador de Anúncios. Mandar o anúncio direto para a loja (item 2 de "Fazer primeiro") não funcionou até agora.
+
+**O que apps de sucesso fazem**:
+- Duolingo: a primeira lição vem antes da conta; pessoas ativas por dia subiram cerca de 20% (relato da própria equipe).
+- Noom: a cada poucas perguntas mostra de novo a data em que a pessoa chega à meta.
+- Finch: a primeira sessão termina com algo que já é seu (o bichinho) e uma tarefa bem pequena.
+- Hallow: campanha com data (Quaresma), igrejas com QR code; mexer no começo fez 35% mais gente iniciar uma oração.
+- Blinkist: explicar o teste dia a dia, com aviso antes do fim, deu 23% mais testes; em outros apps não se repetiu.
+- Lojas: avaliação baixa ou ausente pesa na decisão de instalar (dados de fornecedores, sem número para "nenhuma").
