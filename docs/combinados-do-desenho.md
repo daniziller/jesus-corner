@@ -1002,15 +1002,20 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 
 ## Página do site (parte 27, mostrada, sem resposta ainda)
 
-- Só o celular por enquanto (o computador está em pausa). A página nova tem cerca de 3.600 px de altura; a que está no ar
-  tem 12.180.
-- **A**: abre com os 6 cards do Primeiro contato, iguais. **B**: abre com as 6 palavras em botões e o plano da palavra
-  escolhida já aberto (o mesmo card preto do Meu Plano), com "Começar". Daí para baixo as duas são iguais.
-- Ordem: começo; "A Bíblia inteira, no tempo que você tem." (10, 15, 20 ou 30 min e a data em que termina); "O app por
-  dentro." (5 telas decididas, passando para o lado: Oração, Perguntar, Mãos-livres, Grupo, Minhas métricas); "Dois
-  planos."; "Perguntas."; fim com "Escolher uma palavra", selos oficiais das lojas e rodapé.
-- Saem as seções "Três passos", a lista de 6 recursos com a etiqueta Premium, "Não é sobre fazer mais" e o menu do alto.
-- Sem a palavra "grátis": Plano Básico "Sem custo" e "3 dias de Plano Premium ao criar a conta".
-- Ao montar: a data do ritmo é calculada no dia; "Contato" abre o formulário em `/#contato`, que é o link de suporte das
-  lojas e não pode mudar; português e inglês; o teste dos 6 temas precisa existir no app antes de o site apontar para ele;
-  no app do iPhone os 3 dias não são oferecidos.
+- Pedido da pessoa (2027-01-02): "o site precisa ser muito bem informativo. Essa parte de usar o app pode ser uma pagina
+  de teste, mas o site eu quero manter com as informações do que o app faz". Por isso as opções A e B (que abriam com os 6
+  cards) saíram.
+- **São duas páginas**: o **site** (opção C) explica o app; a **página de teste** é a primeira tela da parte 26 (os 6
+  cards), aberta pelo botão "Experimentar agora", que aparece na abertura e no meio do site.
+- Ordem do site: abertura (título, "Experimentar agora", selos das lojas, tela Hoje); "Como funciona." em três passos, com
+  os minutos por dia e a data em que termina; "O que o app faz." em cinco assuntos (Ler e entender, Orar, Ir mais fundo,
+  Com a sua igreja, Continuar), dez cards com a tela decidida e a etiqueta "Plano Premium" ou "Nos dois planos";
+  "Experimente antes de baixar."; "Não é sobre fazer mais. É sobre estar mais perto."; "Dois planos." com comparação,
+  preços e o presente de 3 dias; "Perguntas." e "Falar com a equipe"; fim com as lojas e o rodapé.
+- Só o celular por enquanto (o computador está em pausa). Altura: cerca de 11.200 px; a que está no ar tem 12.180.
+- Falta desenhar: o menu aberto e o formulário de contato aberto.
+- Sem a palavra "grátis".
+- Ao montar: a data do ritmo é calculada no dia; "Falar com a equipe" e "Contato" abrem o formulário em `/#contato`, que é
+  o link de suporte das lojas e não pode mudar; português e inglês; o site só descreve o que já estiver no app, então vai
+  ao ar junto com as telas novas; o botão do teste depende de a página de teste existir; no app do iPhone os 3 dias não são
+  oferecidos.
