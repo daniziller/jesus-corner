@@ -961,6 +961,13 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   | Perdão | Salmos 32:1-7 | Davi parou de esconder e contou tudo a Deus. O que você quer entregar a ele hoje? | Existe alguém que você também precisa perdoar? | Posso contar tudo a Deus. |
 - Quem leu só um trecho (Coragem, Esperança, Direção, Perdão) não completou um capítulo: no Dia concluído, a roda mostra o
   livro e "Primeira leitura", sem contar capítulo nem porcentagem. Paz e Gratidão são capítulos inteiros e contam 1.
+- **A pergunta sobre o texto, nos 6 temas (pedido de 2027-01-02).** No "Entender", o botão "Perguntar sobre este capítulo"
+  abre "Perguntar" com 3 ideias; a primeira leva à resposta. São as telas da parte 8, sem "Conversas guardadas" (quem chega
+  não tem nenhuma). Perguntas respondidas no desenho: Paz "O que é o vale escuro?"; Coragem "Por que Deus repete 'seja forte
+  e corajoso'?"; Gratidão "Que portas e pátios são esses?"; Esperança "O que quer dizer 'o Senhor é minha porção'?"; Direção
+  "Como Deus mostra o caminho?"; Perdão "O que quer dizer 'pecado coberto'?".
+  Proposta para a montagem, **ainda não confirmada**: sem conta, as 3 ideias têm resposta já escrita e revisada (não custa
+  nada); escrever a própria pergunta pede a conta, porque cada resposta nova tem custo.
 - **Cadastro: decidida a B** (2027-01-02), três perguntas na moldura de Minha leitura: nome; e-mail e senha; autorização.
   Depois, "Abra o seu e-mail". A página única (A) e a tela atual saíram do desenho.
 - **Baixar o app (decidido em 2027-01-02):** aparece quando a pessoa ativa a conta pelo link do e-mail e está no navegador.
