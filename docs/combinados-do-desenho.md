@@ -508,9 +508,11 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - "Seus amigos": pedidos para responder em areia, a lista ("Leu hoje" só quando leu; senão, o
   grupo em comum) e os pedidos enviados, com "Cancelar". Nada diz quem não leu.
 - Adicionar: enviar o link, procurar pelo e-mail ou escolher nos grupos.
-- Página do amigo: o que leu hoje, quanto da Bíblia já leu, os grupos em comum e "Chamar para outro
-  grupo". Perfil fechado mostra só nome, foto e grupos em comum. Sai a lista de amigos do amigo.
-  Nas três bolinhas: desfazer a amizade e bloquear.
+- Página do amigo: a primeira versão (cartão preto com o que leu hoje e a porcentagem) foi recusada.
+  Em escolha: A, o que vocês têm em comum (o pedido de oração, o comentário do capítulo e os
+  grupos, só do que já é visível aos dois); B, a estante com os livros que a pessoa já leu.
+  Nas duas: "Mandar um ânimo" e "Chamar para outro grupo". Perfil fechado mostra só nome, foto e
+  grupos em comum. Sai a lista de amigos do amigo. Três bolinhas: desfazer a amizade e bloquear.
 - "Mandar um ânimo" (ideia nova): quatro frases prontas, sem texto livre, uma por dia para cada
   amigo. Precisa de migration e de aviso no celular.
 
