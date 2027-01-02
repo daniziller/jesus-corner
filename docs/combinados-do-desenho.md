@@ -914,30 +914,32 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   ficam parados; só os pedidos rolam.
 - Do grupo, só quantas pessoas oraram, nunca quem.
 
-## Primeiro contato (parte 26, "o primeiro dia" mostrado, sem resposta ainda)
+## Primeiro contato (parte 26, caminho novo mostrado; cadastro com duas opções, sem resposta ainda)
 
 - Números e pesquisa: `docs/ideias-de-crescimento.md`, "Site e primeiro contato".
-- **A primeira tela está sendo repensada** (pedido: muito cativante; a pessoa monta um plano curto e faz na hora). Duas
-  opções mostradas, sem resposta. A: "O que você busca em Deus hoje?", seis palavras, cada uma com a sua passagem; ao
-  tocar, o plano aparece pronto (3, 5 ou 10 minutos, passos que ligam e desligam). B: a pessoa toca em Ler, Refletir e
-  Orar e o aro se forma. As duas seguem para a leitura. A tela 1 antiga (o cartão pronto e os minutos por dia) saiu.
-- Passagens da A (NVT, todas de cerca de 1 minuto): Paz, Salmos 23; Coragem, Josué 1:5-9; Gratidão, Salmos 100;
-  Esperança, Lamentações 3:21-26; Direção, Salmos 25:4-10; Perdão, Salmos 32:1-7. Cada uma precisa da sua pergunta,
-  resposta, três frases, resumo e continuação, escritos uma vez só. Só a Paz está desenhada até o fim.
-- Das três ideias, ficou a A (a pessoa usa o app na própria página), a melhorar e **com as telas reais do app**.
-- Caminho desenhado, 3 minutos com o Salmo 23: 1. a página com o cartão do Meu Plano; 2. a Leitura, com a pergunta
-  "O que é o vale escuro?" no versículo 4; 3. a resposta; 4. a Reflexão por toque (escolher uma frase do salmo);
-  5. a Oração sobre a frase escolhida; 6. o Dia concluído, com a frase e a roda da Bíblia.
-- A ordem é leitura, reflexão, oração: a oração parte da frase que a pessoa escolheu.
-- A resposta do passo 3 é um texto pronto, igual para todos: não gasta com cada visitante.
-- A parte dos minutos por dia (antiga ideia B) ficou embaixo, na página. A C saiu.
-- O dia completo é **a mesma tela Dia concluído do app (parte 12)**, com a roda da Bíblia de verdade. Ela não quis uma
-  roda só do salmo. O gancho no fim do cartão, no lugar da barra do livro: "Continue a sua leitura", a primeira frase do
-  Salmo 24 e "Amanhã, Salmos 24"; o botão é "Continuar a minha leitura" e leva à conta.
+- **Regra dada por quem cuida do app: não inventar tela.** A pessoa precisa ter a experiência do app de verdade. A única
+  tela nova é a primeira, com os seis cards; todas as outras são cópias exatas das telas já fechadas, na mesma ordem do
+  app, trocando só o texto, o tempo e para onde cada toque leva.
+- Caminho: 1. seis cards ("O que você busca em Deus hoje?"); 2. Meu Plano já pronto, 5 minutos (Oração 2, Leitura 1,
+  Reflexão 2); Oração nas quatro etapas e a bênção; Leitura (com o versículo e o Entender); Reflexão e a frase; Dia
+  concluído. Saiu a frase "Sem baixar nada e sem criar conta" e saiu a opção de montar o aro.
+- Passagens (NVT, cerca de 1 minuto) e os dias seguintes: Paz, Salmos 23 (Salmos 27, Filipenses 4); Coragem, Josué 1:5-9
+  (Salmos 46, Isaías 41); Gratidão, Salmos 100 (Salmos 103, Lucas 17:11-19); Esperança, Lamentações 3:21-26 (Salmos 130,
+  Romanos 8:18-30); Direção, Salmos 25:4-10 (Provérbios 3, Tiago 1); Perdão, Salmos 32:1-7 (Lucas 15, Salmos 103). Os dias
+  seguintes são sugestão. Cada uma precisa das suas perguntas, escritas uma vez só. Só a Paz está desenhada até o fim.
+- Dia concluído: a mesma tela da parte 12, com a roda da Bíblia. O gancho no lugar da barra do livro: "Continue a sua
+  leitura", a primeira frase de Salmos 27 e "Amanhã, Salmos 27"; o botão "Continuar a minha leitura" leva ao cadastro.
 - Na roda, o livro da leitura atual aparece com pelo menos um terço da fatia, para o primeiro capítulo não sumir.
-- O resumo do dia é um texto pronto para cada uma das três frases (só a de "Tu estás ao meu lado" está escrita); se a
-  pessoa escrever a própria frase, falta decidir o que aparece.
-- Falta desenhar: a conta depois do dia completo, montar o plano e quando o Premium aparece.
+- **Cadastro redesenhado (pedido em 2027-01-02), duas opções:** A, tudo numa página; B, três perguntas na moldura de Minha
+  leitura (nome; e-mail e senha; autorização). Depois das duas, "Abra o seu e-mail". Recomendada: B.
+- No cadastro, todas as caixas nascem desmarcadas (o desenho B3 mostra as obrigatórias já tocadas). Ficam separadas: 18
+  anos, termos e privacidade, dados sobre a fé; opcionais: novidades por e-mail e contato da divulgação (o canal se
+  escolhe ao marcar). Proposta a confirmar: a autorização da escrita assistida sai do cadastro e aparece na primeira vez
+  que a pessoa usar a função. A caixa de campanha continua, só para quem chega por anúncio. Os textos curtos novos das
+  autorizações precisam ser conferidos com a política de privacidade antes de montar.
+- Google e Apple estão desligados no servidor; o cadastro é só com e-mail e senha.
+- Falta desenhar: baixar o app depois da conta, as mensagens de erro do cadastro, a tela de entrar e quando o Premium
+  aparece. Falta decidir o que o resumo do dia mostra nesse primeiro dia.
 - A conta só no fim muda a regra de 2026-09-07 ("ninguém lê sem conta"): vale só para este primeiro dia, se aprovado.
 - Contas da amostra (NVT, 685.331 palavras, 100 por minuto, todos os dias a partir de 2/1/2027): 10 min, nov. 2028;
   15, abr. 2028; 20, dez. 2027; 30, ago. 2027. Salmo 23 tem 105 palavras: 1 minuto.
