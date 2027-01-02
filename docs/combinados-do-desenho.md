@@ -437,11 +437,20 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     sem nome é contado sem nome);
   - "Como Deus respondeu" do grupo: só o que cada pessoa contou, com "Amém".
   - Na montagem: "Contar ao grupo" e o "Amém" das respostas são novos (migration).
-- Desafios e estudos na página do grupo, "Para fazer juntos" (em aprovação), entre o aviso e a
-  oração; some quando não há nenhum. Opções: A, cartões que passam de lado; B, um cartão só
-  com uma linha para cada. Nas duas: desafio com "Fiz hoje" direto dali e só o total de quem já
-  fez; estudo sugerido com "Conhecer o estudo". Mostra no máximo dois, o do dia primeiro; com
-  mais, entra "Ver tudo".
+- Desafios e estudos na página do grupo (escolhida a B): cartão "Para fazer juntos", entre o
+  aviso e a oração, com uma linha para cada. Desafio com "Fiz hoje" direto dali (depois,
+  "Feito") e só o total de quem já fez; estudo sugerido com "Conhecer". Mostra no máximo dois,
+  o do dia primeiro; com mais, entra "Ver tudo". "Sugerir" no alto do cartão. Sem nenhum, o
+  cartão some e fica só uma linha no fim da página, "Sugerir algo para fazer juntos".
+- O que abre dali (em aprovação):
+  - o desafio: dias em bolinhas (feito, hoje, os que vêm; dia que passou sem marcar fica
+    apagado, sem X), "Fiz hoje", "Desmarcar hoje", como fazer, só os totais e "Sair do
+    desafio". Quem ainda não participa vê "Participar". Desafio de uma vez só: sem as bolinhas
+    e com "Já fiz"; de decorar: "Ver o texto", "Treinar" e "Já sei de cor", como hoje;
+  - o estudo sugerido: o recado de quem sugeriu, o que vai ler e "Começar o estudo". Quem já
+    tem um estudo ativo escolhe entre trocar e guardar este para depois;
+  - sugerir: os cinco tipos de desafio de hoje e um estudo por tema. Para a liderança o botão é
+    "Colocar no grupo"; para os outros, "Enviar para a liderança". Jejum mantém o aviso de saúde.
 
 ## Para a montagem da Leitura
 
