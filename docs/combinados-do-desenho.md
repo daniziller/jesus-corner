@@ -559,6 +559,15 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Trocar de desafio guarda o andamento. Nos de leitura, o que já foi lido conta, e o selo chega mesmo sem ter
   escolhido. Nos de dias, conta a partir de quando a pessoa escolhe.
 - Quem está começando vê as medalhas pontilhadas com o que falta, sem zeros, e "Escolha o seu primeiro desafio."
+- **Telas de parabéns (em aprovação)**: tela cheia na cor da medalha, medalha pendurada no alto, papel picado
+  (no app, cai uma vez e para; parado para quem pediu menos movimento), "Parabéns, Ana", o que foi alcançado, um
+  versículo da NVT, a próxima medalha, "Enviar" e "Continuar".
+  - Uma por tipo; o primeiro livro e a Bíblia inteira têm texto próprio (a inteira mostra os 66 livros na fila).
+  - Aparece depois do "Dia concluído" ou ao sair da leitura, nunca no meio de um passo. Duas ou mais no mesmo dia
+    viram uma tela só. Se a medalha chegou sem a pessoa ver, aparece na próxima abertura, uma vez.
+  - Selo: "Desafio cumprido", com "Escolher outro desafio".
+  - Livro terminado continua com a reflexão do fim do livro; a medalha de livros vem depois dela.
+  - Medalhas que a pessoa já tinha quando a novidade chegar entram na estante sem tela de parabéns.
 - Falta: as abas na estante do computador.
 - A régua de medalhas de livros sai do card preto (fica na medalha de livros).
 - A trilha sai também de: card do Hoje (celular e computador), Perfil (nível e "mostrar aos amigos"), página do
