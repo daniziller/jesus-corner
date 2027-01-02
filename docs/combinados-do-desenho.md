@@ -947,6 +947,20 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   ver `trialOffered` em `src/billing/trialStore.js`): lá o plano pronto leva direto ao cadastro. No site e no Android, vale.
 - **A palavra "grátis" não é usada em nenhum momento** (2027-01-02), nem como oferta: vale também para os textos do teste
   que já estão no app ("3 dias grátis", `trial.*`, `onb.trial*`), a trocar na montagem. Use "presente", "sem custo".
+- **Os 6 temas desenhados até o fim (2027-01-02).** As mesmas telas do Paz; mudam a leitura, o "Entender" (o do app, em
+  `public/bible-context`), as perguntas e a frase. A oração é a mesma nos 6: no protótipo, nos outros 5 temas, "Começar"
+  vai direto para "Oração feita". A frase é só exemplo: quem escreve é a pessoa.
+
+  | Tema | Leitura (NVT) | Pergunta 1 | Pergunta 2 (texto proposto, sem tela) | Frase de exemplo |
+  |---|---|---|---|---|
+  | Paz | Salmos 23 | Davi passa pelo vale e diz que Deus está ao lado dele. Onde você precisa se lembrar disso hoje? | O que tira a sua paz nestes dias? | Deus está ao meu lado no vale. |
+  | Coragem | Josué 1:5-9 | Deus promete estar com Josué por onde ele andar. Que passo pede coragem de você agora? | O que muda quando você lembra que não vai sem companhia? | Deus vai comigo por onde eu andar. |
+  | Gratidão | Salmos 100 | O salmo agradece porque o Senhor é bom e o seu amor dura para sempre. O que você quer agradecer hoje? | Quem você pode agradecer hoje também? | O amor de Deus dura para sempre. |
+  | Esperança | Lamentações 3:21-26 | No meio da dor, o autor escolhe se lembrar da fidelidade de Deus. Do que você quer se lembrar hoje? | O que você está esperando de Deus? | Deus é fiel, hoje também. |
+  | Direção | Salmos 25:4-10 | Davi não pede só uma resposta. Ele pede que Deus ensine o caminho. Em que decisão você precisa da direção dele? | O que você já sabe que é o próximo passo certo? | Deus me ensina o caminho. |
+  | Perdão | Salmos 32:1-7 | Davi parou de esconder e contou tudo a Deus. O que você quer entregar a ele hoje? | Existe alguém que você também precisa perdoar? | Posso contar tudo a Deus. |
+- Quem leu só um trecho (Coragem, Esperança, Direção, Perdão) não completou um capítulo: no Dia concluído, a roda mostra o
+  livro e "Primeira leitura", sem contar capítulo nem porcentagem. Paz e Gratidão são capítulos inteiros e contam 1.
 - **Cadastro: decidida a B** (2027-01-02), três perguntas na moldura de Minha leitura: nome; e-mail e senha; autorização.
   Depois, "Abra o seu e-mail". A página única (A) e a tela atual saíram do desenho.
 - **Baixar o app (decidido em 2027-01-02):** aparece quando a pessoa ativa a conta pelo link do e-mail e está no navegador.
