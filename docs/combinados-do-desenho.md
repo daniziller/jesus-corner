@@ -395,9 +395,18 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   próximos dias e "Ver todos os dias, até 30 de junho"), o aviso da liderança, a oração (o
   pedido mais recente, com "Orei por isso"), a conversa (as duas últimas e o campo de
   escrever) e as pessoas. O título de cada parte abre a parte inteira. Parte vazia some.
-- Depois de ler (em aprovação): "Você já leu hoje", a contagem com a pessoa dentro e, no lugar
+- Depois de ler: "Você já leu hoje", a contagem com a pessoa dentro e, no lugar
   de "Ler hoje", "Ver o que acharam de Mateus 1" (a conversa do capítulo, que só abre para quem
   já leu).
+- Responder uma mensagem, pedido da pessoa: cada mensagem tem "Responder" à vista, na conversa
+  inteira e nas duas últimas da página do grupo. Tocou: a mensagem ganha contorno laranja, o
+  campo mostra "Respondendo a Marina" com o trecho e um X para desistir. A resposta entra no
+  fim da conversa com o trecho em cima; tocar no trecho leva à mensagem original. Mensagem
+  apagada: o trecho vira "Mensagem apagada". Quem recebeu a resposta vê no sininho.
+- A conversa fica da mais antiga para a mais nova, com a escrita embaixo (hoje é o contrário).
+  Curtir e as três bolinhas (fixar, apagar, denunciar, bloquear) continuam.
+- Na montagem: guardar a quem a mensagem responde pede coluna nova nos recados do grupo
+  (migration), e o aviso no sininho também é novo.
 
 ## Para a montagem da Leitura
 
