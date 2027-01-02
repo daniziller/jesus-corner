@@ -542,9 +542,14 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Nome, descrição e convite: a descrição aparece no "É este o grupo?" (parte 20). "Trocar o código"
   faz o antigo parar de valer. "Encerrar o grupo" só para quem criou, com confirmação.
 
-## Na fila
+## Mãos-livres (parte 24, em aprovação)
 
-- Plano em modo mãos livres (pedido da pessoa): desenhar logo depois do Cuidar do grupo.
+- Abre pelo botão "Mãos-livres" do Meu Plano. Antes de começar: os passos do dia na ordem da pessoa,
+  ligar ou desligar cada um, minutos da oração e da reflexão, e o tempo total no botão "Começar". A
+  leitura mostra os minutos do áudio. O estudo não entra (como hoje); passo já feito ou que não é
+  de hoje começa desligado.
+- Depois de começar nada pede toque. A tela é escura, com poucas palavras e botões muito grandes.
+  Em escolha: A, o aro do dia em volta do botão de pausar; B, o caminho do dia com o botão embaixo.
 
 ## Para a montagem da Leitura
 
