@@ -249,6 +249,17 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Dias: "Em que dias da semana você quer se comprometer a ler?", com "E se eu ficar um dia
   sem ler?": o plano todo é recalculado e a data final continua a mesma (nos planos com
   data).
+- Depois de montada (em aprovação): "Mudar", em Seu ritmo (Meu Plano), e "Mudar leitura", em
+  Montar o seu plano, abrem Minha leitura com todas as escolhas numa lista: O que ler, O que
+  já li, Terminar em, Dias e Ordem (com "Continuar de outro ponto"). Tocar em uma abre só
+  ela, numa folha por cima. Ao trocar, a folha diz o efeito ("De 21 para 18 min por dia. Você
+  continua terminando em 31 de dezembro de 2027.") e aparece "Salvar"; fechar não muda nada.
+  Salvou: vale na hora, as outras escolhas ficam como estavam e dá para "Desfazer". As
+  perguntas desde o começo só voltam em "Montar tudo de novo".
+  - Lendo com grupos: a lista mostra uma linha por leitura. A de um grupo só deixa abrir o
+    grupo ou parar de ler com ele (o que ler e a data são do grupo; a pessoa continua no
+    grupo); a "Por conta própria" abre as escolhas dela; os dias valem para todas.
+  - Plano por minutos: no lugar de "Terminar em" vem "Tempo por dia", com a previsão.
 - Ler com o grupo é sempre a última opção de "O que você quer ler?". Para quem está num
   grupo com leitura aberta: "A leitura do Grupo Semente / Novo Testamento, até 30 de junho".
   O grupo já decidiu o que ler, a data e a ordem, então só falta uma pergunta, os dias (2
