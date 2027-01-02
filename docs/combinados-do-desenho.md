@@ -718,7 +718,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - **Leitura e aparência (decidida)**: tamanho da letra com um versículo de exemplo (um tamanho só para a
   leitura e para o app), versão da Bíblia, idioma, frase no Hoje e assistente de leitura (estes dois só no Premium). No
   assistente: respostas curtas, explicadas ou para estudar; contexto antes do capítulo; perguntas na reflexão.
-- **Editar, Conta e privacidade (mostrada, sem resposta ainda)**:
+- **Editar, Conta e privacidade (decidida)**:
   - Editar: foto, nome e idade; o e-mail só aparece. Sai a "Mensagem do perfil" (a página nova do amigo não a mostra).
   - Conta: trocar a senha (só para quem tem senha), privacidade, pessoas bloqueadas (a linha só aparece se houver alguém),
     baixar os dados e excluir a conta.
@@ -727,6 +727,14 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - Excluir: antes, oferece baixar os dados; o botão acende quando o e-mail confere. Assinatura da App Store ou do Google Play:
     manter o aviso de cancelar por lá.
   - No computador, privacidade fica aberta na própria página; senha, bloqueadas, dados e excluir abrem em janela.
+- **Ajuda (mostrada, sem resposta ainda)**: como usar o app, falar com a gente, Instagram, o porquê do nome, termos, política
+  e versão. Em "Falar com a gente" quem entrou só escreve a mensagem: nome e e-mail o app já sabe. Mantém o aviso dos 15 dias.
+  - Corrigir na montagem: o app mostra Mateus 6:6 como NVT, mas o texto é de outra tradução. O desenho usa o da NVT.
+- **Seu plano (mostrada, sem resposta ainda)**: preço, renovação, o que a pessoa tem e "Cuidar da assinatura", que abre a página
+  de pagamento (no iPhone e no Android, a assinatura na loja; no iPhone continua "Restaurar compras"). Situações: cancelado,
+  pagamento não passou e de presente. Faltam o acesso vitalício e os 3 dias (sem falar em teste no iPhone).
+- **Perfil no Plano Básico (mostrada, sem resposta ainda)**: o card preto diz "Plano Básico, Conhecer o Premium" e leva à tela do
+  Premium. Em Lembretes, "Lembrar da leitura" e sem encorajamento; em Leitura e aparência, sem frase e sem assistente.
 - No computador: os assuntos à esquerda e o assunto aberto à direita.
 - Sai do Perfil o que já tem lugar próprio: métricas (Hoje), conquistas (Minha estante), ordem dos livros e recomeçar a leitura
   (Minha leitura), anotações, estudos e frases (Biblioteca). A trilha sai do app.
