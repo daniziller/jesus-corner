@@ -372,9 +372,10 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Primeira página, pedido: o perfil da pessoa continua no topo (foto, nome, grupos, amigos,
   semanas na meta e o quanto da Bíblia já leu). Depois "Seus grupos", com um cartão por
   grupo que rola para o lado; o da frente é preto e mostra a leitura de hoje do grupo.
-- Tudo o que vem logo abaixo, em "Neste grupo", é só do grupo que está na frente: aviso,
-  oração, conversa, estudo sugerido. Passou o cartão, essa parte muda junto; o que o grupo
-  não tem não aparece. Em "Para você" fica o que não é de um grupo: convites e amigos.
+- Página curta, pedido da pessoa: aviso, oração, conversa e estudo sugerido ficam só dentro
+  do grupo. No cartão, uma linha diz o que há de novo ("Novo: 1 aviso e 4 mensagens"); sem
+  novidade, ela não aparece. Depois dos grupos vêm os convites, os amigos, "Criar um grupo" e
+  "Tenho um código".
 - Ao lado de "Seus grupos", as iniciais de cada grupo: tocar vai direto a ele, e a bolinha
   diz qual tem novidade. Com mais de quatro, a fileira rola.
 - O primeiro cartão é o do grupo com quem a pessoa lê, e "Ler hoje" aparece
@@ -388,11 +389,15 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   "Adicionar um amigo"; e, no fim, o que os outros veem. Com convite esperando, ele vem antes
   do cartão preto, com "Entrar no grupo" e "Agora não", e passa a ser o botão laranja.
 
-## Dentro do grupo (parte 19, em aprovação)
+## Dentro do grupo (parte 19)
 
-- Opções: A, tudo numa página (leitura, aviso, oração, conversa e pessoas, com "Orei por isso"
-  e o campo de escrever ali mesmo); B, abas no alto (Leitura, Oração, Conversa e Mais), cada
-  parte inteira na mesma tela. Nas duas, a leitura vem primeiro, com os próximos dias.
+- Escolhida a A, tudo numa página, nesta ordem: a leitura de hoje (cartão preto, com os dois
+  próximos dias e "Ver todos os dias, até 30 de junho"), o aviso da liderança, a oração (o
+  pedido mais recente, com "Orei por isso"), a conversa (as duas últimas e o campo de
+  escrever) e as pessoas. O título de cada parte abre a parte inteira. Parte vazia some.
+- Depois de ler (em aprovação): "Você já leu hoje", a contagem com a pessoa dentro e, no lugar
+  de "Ler hoje", "Ver o que acharam de Mateus 1" (a conversa do capítulo, que só abre para quem
+  já leu).
 
 ## Para a montagem da Leitura
 
