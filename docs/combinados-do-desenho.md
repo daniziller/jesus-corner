@@ -428,7 +428,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   Depois, os pedidos num cartão só, com "Orei por isso" e as mensagens, e o seu em areia com
   "Deus respondeu". "Sem nome" em vez de "Anônimo". "Orei" vale também na lista do dia e na
   Súplica.
-- O que abre dali (em aprovação):
+- O que abre dali (decidido):
   - um pedido: o texto grande, "Orei por isso" e as mensagens para quem pediu (iguais à
     conversa, com "Responder"); em pedido sem nome, "Mensagens" e "Escrever uma mensagem";
     apagar (liderança) e denunciar ficam nas três bolinhas;
@@ -437,6 +437,11 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     sem nome é contado sem nome);
   - "Como Deus respondeu" do grupo: só o que cada pessoa contou, com "Amém".
   - Na montagem: "Contar ao grupo" e o "Amém" das respostas são novos (migration).
+- Desafios e estudos na página do grupo, "Para fazer juntos" (em aprovação), entre o aviso e a
+  oração; some quando não há nenhum. Opções: A, cartões que passam de lado; B, um cartão só
+  com uma linha para cada. Nas duas: desafio com "Fiz hoje" direto dali e só o total de quem já
+  fez; estudo sugerido com "Conhecer o estudo". Mostra no máximo dois, o do dia primeiro; com
+  mais, entra "Ver tudo".
 
 ## Para a montagem da Leitura
 
