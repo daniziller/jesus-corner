@@ -231,10 +231,18 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 
 ## Minha leitura (parte 17, em aprovação)
 
-- A versão em cartões ficou poluída, com cartão demais para escolher. Em escolha, sem
-  cartões: A, uma frase que se monta ("Quero ler a Bíblia toda em 1 ano, de segunda a
-  sábado", cada pedaço abre a sua lista); B, uma pergunta por vez e o resumo no fim. O
-  que está abaixo (opções, contas e regras) vale para a que for escolhida.
+- Decidido: sem cartões (a versão em cartões ficou poluída). É uma frase que se monta.
+  Na primeira vez, "Vamos montar o seu plano de leitura?" e "Quero ler ____" com as
+  opções logo abaixo; cada toque completa a frase e abre o pedaço seguinte: o que ler,
+  em quanto tempo, em que dias. No fim, "Quero ler a Bíblia toda em 1 ano, de segunda a
+  sábado. Na ordem da Bíblia, a partir de Gênesis 42, pulando o que já li.", com os
+  minutos por dia, a data e "Salvar a minha leitura" embaixo. Depois, tocar num pedaço
+  sublinhado abre só a lista dele.
+- "Quer se aprofundar em um tema?" virou uma linha no fim da primeira tela, que abre uma
+  folha com a explicação (no grátis, com "Conhecer o Premium").
+- O que está abaixo fala dos cartões antigos, mas as opções, contas e regras continuam
+  valendo. Ordem, por onde começar, o que já leu e escolher livros ainda vão passar para
+  o estilo limpo.
 
 - Nomes: "Ajustar plano" virou "Montar o seu plano" (botão "Montar" em Meu Plano) e a
   tela da leitura é "Minha leitura" ("Ajustar leitura" e "Montar a sua leitura" não
