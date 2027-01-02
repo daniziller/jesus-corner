@@ -548,8 +548,11 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   ligar ou desligar cada um, minutos da oração e da reflexão, e o tempo total no botão "Começar". A
   leitura mostra os minutos do áudio. O estudo não entra (como hoje); passo já feito ou que não é
   de hoje começa desligado.
-- Depois de começar nada pede toque. A tela é escura, com poucas palavras e botões muito grandes.
-  Em escolha: A, o aro do dia em volta do botão de pausar; B, o caminho do dia com o botão embaixo.
+- Depois de começar nada pede toque. A tela tem cara de player de música (pedido da pessoa; as duas
+  primeiras ideias saíram): capa na cor do passo com o aro do dia, nome da parte, barra de tempo e
+  os botões voltar, pausar e avançar, bem grandes. Em escolha: A, capa grande; B, capa menor e o
+  dia em faixas (tocar numa faixa vai para ela).
+- Voltar e avançar andam de parte em parte; no fim do passo, avançar vai para o próximo passo.
 
 ## Para a montagem da Leitura
 
