@@ -589,8 +589,15 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - Sem desafio escolhido: três medalhas e "Faltam 8 semanas para a próxima medalha" (a mais perto de chegar).
   - No dia em que ganhou um selo: o selo com cor e "O selo de 15 dias é seu!".
   - No card das métricas, "faltam 9 para o selo" vira "faltam 9 capítulos", porque selo agora é de desafio.
-  - No Premium, "a trilha com 48 desafios" vira "12 desafios com selos".
-  - Grátis (sugestão, falta a resposta): livros e medalhas são de todos; desafios e selos só no Premium.
+  - No Premium, "a trilha com 48 desafios" vira "a estante com medalhas e desafios".
+- **Grátis (decidido: tudo só no Premium)**: livros, medalhas, desafios, selos e telas de parabéns de medalha são do
+  Premium. Hoje grátis segue sem o card da estante. Telas do grátis (mostradas, sem resposta ainda):
+  - Sua Bíblia: "Minha estante / No Premium" abre a tela abaixo; o PDF leva ao Premium.
+  - Minha estante: a prateleira com o que a pessoa já tem, o que são livros, medalhas e desafios, e "Conhecer o Premium".
+  - Ao terminar um livro: "Você terminou Jonas", com versículo, "Enviar", "Continuar" e "Ver Jonas na minha estante".
+  - O app continua contando no grátis; quem assina encontra a estante já preenchida.
+  - **Atenção na montagem**: no app atual a Estante e as Conquistas são grátis (só a trilha é Premium). Muda
+    `planFeatures.js`, App.jsx (`estante`, `conquistas`, `familia`, `selo`, `novaConquista`), textos das lojas e site.
 - Falta: as abas na estante do computador.
 - A régua de medalhas de livros sai do card preto (fica na medalha de livros).
 - A trilha sai também de: card do Hoje (celular e computador), Perfil (nível e "mostrar aos amigos"), página do
