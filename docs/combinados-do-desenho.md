@@ -407,7 +407,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   Curtir e as três bolinhas (fixar, apagar, denunciar, bloquear) continuam.
 - Na montagem: guardar a quem a mensagem responde pede coluna nova nos recados do grupo
   (migration), e o aviso no sininho também é novo.
-- "O que acharam de Mateus 1" (em aprovação; hoje é a "sala" do capítulo). Conversa aberta,
+- "O que acharam de Mateus 1" (decidida; hoje é a "sala" do capítulo). Conversa aberta,
   pedido da pessoa: não prender a uma pergunta só.
   - No alto, os capítulos do dia para trocar e o convite geral "O que você achou de Mateus 1?".
   - Comentários em cartões brancos, com versículo opcional, "Amém" e "Responder"; as respostas
@@ -421,6 +421,12 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - Na montagem: hoje há uma pergunta só por capítulo, separada das respostas; passa a ser
     comentário da liderança (migration, sem perder as perguntas já feitas). Tirar da tela as
     palavras "sala" e "spoiler".
+- Oração do grupo (em aprovação). Opções: A, em lista; B, um pedido de cada vez, com cartões
+  que passam para o lado e "Ver em lista". Nas duas: "Pedir oração" no alto, o seu pedido em
+  areia com "Deus respondeu" (a mesma folha da parte 13), "Sem nome" em vez de "Anônimo",
+  só quantas pessoas oraram, nunca quem. "Orei" vale também na lista do dia e na Súplica.
+  Proposta nova: "Como Deus respondeu", com as respostas que cada pessoa escolheu contar ao
+  grupo. Apagar (liderança) vai para dentro do pedido.
 
 ## Para a montagem da Leitura
 
