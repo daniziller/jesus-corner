@@ -246,9 +246,16 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   "6 meses"; em janeiro é a mesma coisa.
 - Em quanto tempo e em que dias: o app calcula os minutos (`computeGoal`). Continua
   valendo "Prefiro escolher o tempo por dia" (`goalFromDailyMinutes`).
-- Misturar Antigo e Novo: opcional e desligado; só aparece com livros dos dois. Cada
-  dia leva um pouco de cada um, na proporção do que falta, e os dois terminam juntos.
-  Não existe no app hoje: é regra nova na divisão da leitura.
+- "A ordem dos livros" (e não "ordem da Bíblia"), com a explicação e por onde se começa
+  em cada uma: Como na Bíblia; Novo Testamento primeiro (`nt_first`); Antigo e Novo
+  juntos; Na ordem dos acontecimentos (Premium, como hoje); Na ordem que você quiser
+  (arrastar; quais livros entram se decide em "O que você quer ler?"). A "Ordem livre"
+  de hoje não aparece mais para escolher; quem já usa continua com ela até trocar.
+- Antigo e Novo juntos: cada dia leva um pouco de cada um, na proporção do que falta, e
+  os dois terminam juntos. Só aparece com livros dos dois. Não existe no app hoje: é
+  regra nova na divisão da leitura.
+- "Por onde começar": de onde parou, Mateus, João, Salmos, Provérbios ou outro ponto. O
+  que fica para trás não é marcado como lido e entra no fim (já é assim, `planStart`).
 - Dia sem ler: o que faltou se divide sozinho pelos dias que restam e a data continua
   a mesma. Hoje a pessoa precisa salvar a meta de novo; passa a ser automático, sem
   falar em atraso. A combinar: o que oferecer quando o tempo por dia crescer demais.
