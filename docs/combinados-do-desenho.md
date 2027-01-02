@@ -962,13 +962,25 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - O **Dia concluído** é o mesmo desenho nos 6 temas (pedido da pessoa: "manter o mesmo layout e design, só mudar as
   informações"). Paz e Gratidão são capítulos inteiros: "0,1%" e "1 capítulo lido / O seu primeiro". Nos trechos, a conta é por
   versículo: "0,02%" e "5 versículos lidos / Os seus primeiros" (5 em Coragem, 6 em Esperança, 7 em Direção e Perdão).
-- **A pergunta sobre o texto, nos 6 temas (pedido de 2027-01-02).** No "Entender", o botão "Perguntar sobre este capítulo"
-  abre "Perguntar" com 3 ideias; a primeira leva à resposta. São as telas da parte 8, sem "Conversas guardadas" (quem chega
-  não tem nenhuma). Perguntas respondidas no desenho: Paz "O que é o vale escuro?"; Coragem "Por que Deus repete 'seja forte
-  e corajoso'?"; Gratidão "Que portas e pátios são esses?"; Esperança "O que quer dizer 'o Senhor é minha porção'?"; Direção
-  "Como Deus mostra o caminho?"; Perdão "O que quer dizer 'pecado coberto'?".
-  Proposta para a montagem, **ainda não confirmada**: sem conta, as 3 ideias têm resposta já escrita e revisada (não custa
-  nada); escrever a própria pergunta pede a conta, porque cada resposta nova tem custo.
+- **Nada de IA no primeiro contato (decidido em 2027-01-02).** "Não pode ter uso de IA nesse teste": as perguntas são guiadas e
+  já escolhidas, só para a pessoa ter uma ideia. Na leitura, logo abaixo do versículo marcado, há **um botão preto com uma
+  pergunta pronta**; ele abre "Entender" com a **resposta já escrita**, igual para todos, a frase "No app, você toca em qualquer
+  versículo e pergunta com as suas palavras." e "Voltar à leitura". Não existe campo para escrever pergunta: no fim do
+  "Entender" e ao tocar no versículo, o botão preto é a mesma pergunta pronta ("Veja a resposta."). Ao tocar em outro versículo,
+  esse botão não aparece.
+
+  | Tema | Versículo | Pergunta pronta |
+  |---|---|---|
+  | Paz | Salmos 23:4 | O que é o vale escuro? |
+  | Coragem | Josué 1:6 | Por que Deus repete "seja forte"? |
+  | Gratidão | Salmos 100:4 | Que portas e pátios são esses? |
+  | Esperança | Lamentações 3:24 | O que quer dizer "minha porção"? |
+  | Direção | Salmos 25:4 | Como Deus mostra o caminho? |
+  | Perdão | Salmos 32:1 | O que é "pecado coberto"? |
+
+  Na montagem, a mesma regra vale para o resto do caminho sem conta: "Outra pergunta" (Reflexão) troca por uma pergunta já
+  escrita; "O resumo do seu dia" só junta o que a pessoa marcou e escreveu, sem gerar texto; o áudio usa a gravação ou a voz do
+  aparelho; o microfone usa o ditado do aparelho ou não aparece.
 - **Cadastro: decidida a B** (2027-01-02), três perguntas na moldura de Minha leitura: nome; e-mail e senha; autorização.
   Depois, "Abra o seu e-mail". A página única (A) e a tela atual saíram do desenho.
 - **Baixar o app (decidido em 2027-01-02):** aparece quando a pessoa ativa a conta pelo link do e-mail e está no navegador.
