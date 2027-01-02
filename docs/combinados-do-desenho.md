@@ -229,9 +229,16 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   terminado usam essa mesma divisão; criar um estudo e a folha de um dia abrem
   como janela sobre a tela.
 
-## Ajustar leitura (parte 17, em aprovação)
+## Minha leitura (parte 17, em aprovação)
 
-- Tela própria, aberta do passo Leitura em Ajustar plano. Em cima, a frase da meta
+- Nomes: "Ajustar plano" virou "Montar o seu plano" (botão "Montar" em Meu Plano) e a
+  tela da leitura é "Minha leitura" ("Ajustar leitura" e "Montar a sua leitura" não
+  ficaram boas). O botão no passo é "Escolher" antes e "Mudar leitura" depois.
+- Sem leitura escolhida: o cartão preto diz "Escolha a sua leitura" e a frase vai se
+  montando a cada toque; prazo e dias só aparecem depois de escolher o que ler, com os
+  dias do plano já marcados. Em Montar o seu plano, "Falta escolher a sua leitura.".
+
+- Tela própria, aberta do passo Leitura em Montar o seu plano. Em cima, a frase da meta
   ("Ler a Bíblia toda em 1 ano"), com minutos e capítulos por dia e a data final.
 - O que ler: a Bíblia toda, Antigo Testamento, Novo Testamento ou livros escolhidos
   (com "Escolher todos" em cada bloco). Os prazos oferecidos mudam com o tamanho do
@@ -245,7 +252,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Dia sem ler: o que faltou se divide sozinho pelos dias que restam e a data continua
   a mesma. Hoje a pessoa precisa salvar a meta de novo; passa a ser automático, sem
   falar em atraso. A combinar: o que oferecer quando o tempo por dia crescer demais.
-- No passo Leitura de Ajustar plano fica só o resumo da escolha, o botão "Ajustar
+- No passo Leitura de Montar o seu plano fica só o resumo da escolha, o botão "Mudar
   leitura" e o tempo "Só hoje" (`previewTodayTime`), que não muda a data.
 - Vale também no grátis (não usa IA). Lendo com o grupo, a data continua a do grupo.
 

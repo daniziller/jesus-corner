@@ -100,7 +100,7 @@ Regra combinada com quem cuida do app: toda tela nova ou redesenhada é trabalha
 página só, a "Telas do app em desenho"
 (https://claude.ai/artifact/HSqx9fwQqo9mfZ3UrfqJ17), antes de mexer no código.
 - Cada tela do app é uma parte numerada, uma linha da página (1. Hoje, 2. Meu Plano,
-  3. Ajustar plano, 4. Minhas métricas…). Tela nova entra como a próxima parte; não crie
+  3. Montar o seu plano, 4. Minhas métricas…). Tela nova entra como a próxima parte; não crie
   outra página.
 - As opções ficam lado a lado na linha da sua tela, com a letra (A, B…) no começo do
   título e grande em cima do desenho; a versão que já está no app leva "Atual". Quando
