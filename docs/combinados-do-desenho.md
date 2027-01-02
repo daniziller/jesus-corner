@@ -407,12 +407,20 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   Curtir e as três bolinhas (fixar, apagar, denunciar, bloquear) continuam.
 - Na montagem: guardar a quem a mensagem responde pede coluna nova nos recados do grupo
   (migration), e o aviso no sininho também é novo.
-- "O que acharam de Mateus 1" (em aprovação; hoje é a "sala" do capítulo): no alto, os
-  capítulos do dia para trocar; cartão preto com a pergunta de quem cuida do grupo e "6 de 14
-  pessoas já leram"; as respostas em cartões, com o versículo escolhido, "Amém" e "Responder"
-  (igual à conversa). Sem pergunta do grupo, o cartão diz "O que você achou de Mateus 1?". Sem
-  respostas: "Comece a conversa". Quem ainda não leu vê a pergunta, "Ler Mateus 1" e
-  quantas respostas já há, sem os textos. Tirar da tela as palavras "sala" e "spoiler".
+- "O que acharam de Mateus 1" (em aprovação; hoje é a "sala" do capítulo). Conversa aberta,
+  pedido da pessoa: não prender a uma pergunta só.
+  - No alto, os capítulos do dia para trocar e o convite geral "O que você achou de Mateus 1?".
+  - Comentários em cartões brancos, com versículo opcional, "Amém" e "Responder"; as respostas
+    ficam embaixo do comentário, no mesmo cartão (duas à vista e "Ver mais N respostas").
+  - Quem cuida do grupo pode perguntar a qualquer hora, quantas vezes quiser, mesmo com a
+    conversa já começada. Tudo o que essa pessoa começa (não as respostas dela) aparece em
+    destaque: cartão preto, "Cuida do grupo" e "Responder" em laranja, no lugar do horário em
+    que foi escrito. O campo avisa: "O que você começar aqui aparece em destaque". Quem já leu
+    o capítulo recebe a pergunta nova no sininho, que abre direto nela.
+  - Quem ainda não leu vê quantos comentários há e "Ler Mateus 1", sem os textos.
+  - Na montagem: hoje há uma pergunta só por capítulo, separada das respostas; passa a ser
+    comentário da liderança (migration, sem perder as perguntas já feitas). Tirar da tela as
+    palavras "sala" e "spoiler".
 
 ## Para a montagem da Leitura
 
