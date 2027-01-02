@@ -1,11 +1,15 @@
 # Combinados do desenho das telas
 
-O que foi decidido enquanto as telas eram desenhadas (página "Telas do app em
-desenho", ver CLAUDE.md) e que só vale quando chegar a vez da tela ou da
+O que foi decidido enquanto as telas eram desenhadas (páginas "Telas do app em
+desenho", do celular, e "Telas do computador em desenho", ver CLAUDE.md) e que só vale quando chegar a vez da tela ou da
 montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 
 ## Para todas as telas do computador
 
+- Ficam na página do computador, com o mesmo número da parte do celular. Botões que ainda não abrem nada lá,
+  porque a tela do computador não foi desenhada: a lista completa dos pedidos de oração (Hoje), Minha leitura (Meu
+  Plano e escolha das mãos-livres), a leitura de hoje (conversa do capítulo para quem ainda não leu), os dias do
+  grupo (grupo recém-criado) e a Biblioteca do Plano Básico (Premium). Ligar quando forem desenhadas.
 - O menu lateral fica sempre visível, também nos passos do plano, na leitura e no
   Premium (hoje `sidebarHidden`, no App.jsx, o esconde na leitura).
 - Cada cartão tem a altura do que carrega: nada de esticar até o pé da tela. A

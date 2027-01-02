@@ -96,12 +96,17 @@ Manrope auto-hospedada em `public/fonts`. Ícones de `lucide-react`.
 
 ## Desenho de telas
 
-Regra combinada com quem cuida do app: toda tela nova ou redesenhada é trabalhada numa
-página só, a "Telas do app em desenho"
-(https://claude.ai/artifact/HSqx9fwQqo9mfZ3UrfqJ17), antes de mexer no código.
+Regra combinada com quem cuida do app: toda tela nova ou redesenhada é trabalhada em
+duas páginas, antes de mexer no código:
+- **celular**: "Telas do app em desenho" (https://claude.ai/artifact/HSqx9fwQqo9mfZ3UrfqJ17);
+- **computador**: "Telas do computador em desenho"
+  (https://claude.ai/artifact/KzHyf4TzFcHWwumCZjwqqh). Foi separada porque uma página
+  guarda no máximo 512 arquivos.
+
+Nas duas:
 - Cada tela do app é uma parte numerada, uma linha da página (1. Hoje, 2. Meu Plano,
-  3. Montar o seu plano, 4. Minhas métricas…). Tela nova entra como a próxima parte; não crie
-  outra página.
+  3. Montar o seu plano, 4. Minhas métricas…), com **o mesmo número** no celular e no
+  computador. Tela nova entra como a próxima parte; não crie outra página.
 - As opções ficam lado a lado na linha da sua tela, com a letra (A, B…) no começo do
   título e grande em cima do desenho; a versão que já está no app leva "Atual". Quando
   a pessoa escolhe, apague as que eram só opção e deixe a versão decidida com as suas
