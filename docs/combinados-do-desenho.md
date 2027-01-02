@@ -474,7 +474,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - na montagem: aprovação de pedidos, esconder ao denunciar, arquivar, bloquear no grupo e
     desfazer adm são novos (migration); hoje a sugestão de membros existe e sai.
 
-- Avisos do grupo (em aprovação): o cartão se chama "Avisos do grupo", com o ícone de aviso, e não
+- Avisos do grupo (decidido): o cartão se chama "Avisos do grupo", com o ícone de aviso, e não
   leva o nome de quem escreveu (pedido da pessoa), também no alto da conversa. Abre a tela com o
   aviso de agora, quem escreveu e os anteriores.
   - Só quem cuida do grupo escreve. "É um encontro" pede dia, hora e lugar e mostra "Eu vou" a
