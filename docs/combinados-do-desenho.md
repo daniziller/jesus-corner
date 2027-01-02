@@ -1015,7 +1015,8 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   e Novo Testamento** (10 no celular, 25 no computador), tudo cabendo na tela; **sem a linha "Julho, 19 de 66 livros"** e sem
   botões embaixo. Mexer nos minutos muda quantos livros ficam completos. A data final usa as palavras reais da NVT e 100
   palavras por minuto. Para quem pede menos movimento, ela já aparece pronta.
-- **Logo abaixo da abertura, a primeira tela é o Hoje** com o card do plano inteiro à vista; depois Oração, Leitura, Reflexão e
+- **Logo abaixo da abertura, a primeira tela é o Hoje** com o card do plano inteiro à vista, e o título fala do dia e do
+  progresso ("Você abre o app e já sabe o que fazer hoje e o quanto já avançou"); depois Oração, Leitura, Reflexão e
   Dia concluído.
 - **Só no site** ("só no site. não mude nada no app"): a Minha estante do app (parte 5) continua como foi aprovada.
 - **Ordem**: abertura com a estante; um dia no app (Hoje, oração, leitura, reflexão, dia concluído, com a
