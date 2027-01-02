@@ -231,18 +231,18 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 
 ## Minha leitura (parte 17, em aprovação)
 
-- Decidido: sem cartões (a versão em cartões ficou poluída). É uma frase que se monta.
-  Na primeira vez, "Vamos montar o seu plano de leitura?" e "Quero ler ____" com as
-  opções logo abaixo; cada toque completa a frase e abre o pedaço seguinte: o que ler,
-  em quanto tempo, em que dias. No fim, "Quero ler a Bíblia toda em 1 ano, de segunda a
-  sábado. Na ordem da Bíblia, a partir de Gênesis 42, pulando o que já li.", com os
-  minutos por dia, a data e "Salvar a minha leitura" embaixo. Depois, tocar num pedaço
-  sublinhado abre só a lista dele.
-- "Quer se aprofundar em um tema?" virou uma linha no fim da primeira tela, que abre uma
+- Decidido: sem cartões (a versão em cartões ficou poluída) e sem a frase que se montava.
+  O app vai perguntando, uma tela por pergunta, com a barra de passos em cima:
+  1. "Vamos montar o seu plano de leitura?" com "O que você quer ler?"; 2. "E o que você
+  já leu?" (só para quem já leu algo do que escolheu; sem ela são 4 passos); 3. "Em
+  quanto tempo?"; 4. "Em que dias?"; 5. "Em que ordem?". Tocar na resposta já passa para
+  a próxima; só os dias têm "Continuar".
+- No fim, o resumo: "A Bíblia toda em 1 ano", minutos por dia, data e uma linha para cada
+  escolha. "Mudar leitura" abre direto no resumo, e cada linha abre só a sua pergunta, com
+  a resposta atual marcada, e volta para o resumo. "Por onde começar" fica só no resumo.
+- "Quer se aprofundar em um tema?" é uma linha no fim da primeira pergunta, que abre uma
   folha com a explicação (no grátis, com "Conhecer o Premium").
-- O que está abaixo fala dos cartões antigos, mas as opções, contas e regras continuam
-  valendo. Ordem, por onde começar, o que já leu e escolher livros ainda vão passar para
-  o estilo limpo.
+- Alguns itens abaixo ainda falam dos cartões antigos; as opções, contas e regras valem.
 
 - Nomes: "Ajustar plano" virou "Montar o seu plano" (botão "Montar" em Meu Plano) e a
   tela da leitura é "Minha leitura" ("Ajustar leitura" e "Montar a sua leitura" não
