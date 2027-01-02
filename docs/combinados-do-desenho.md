@@ -254,9 +254,20 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   O grupo já decidiu o que ler, a data e a ordem, então só falta uma pergunta, os dias (2
   passos), e vem o resumo: "Todos terminam juntos em 30 de junho." O que já foi lido
   entra de novo, como hoje (`groupRereadOnJoin`). O tempo vem de `groupDayPace`.
-  - Em mais de um grupo com leitura: a linha vira "Ler com um grupo" e abre "Com qual
-    grupo?" (um por vez; o próximo aceito continua valendo). Grupo que ainda vai começar:
-    "Começa em …", e até lá o plano de agora continua.
+  - Em mais de um grupo com leitura: a linha vira "Ler com os seus grupos" e abre "Com quais
+    grupos?", onde se marca um ou vários (em aprovação). Cada linha mostra o tempo, e embaixo
+    vem a soma ("17 min por dia, somando os dois"). Os dias valem para todos. Cada grupo
+    mantém a sua leitura, a sua data e a sua conta: o que faltou em um se divide só nos
+    próximos dias dele. Capítulo que está em duas leituras é lido uma vez e vale para as duas.
+    Cada grupo vê só a leitura dele.
+  - Com mais de um grupo, o passo Leitura em Meu Plano lista uma linha por grupo e só fica
+    feito quando todas estiverem lidas; o botão passa de uma para a outra. Na Comunidade,
+    "Ler hoje" aparece em cada grupo com quem a pessoa lê.
+  - Na montagem: hoje o app guarda um grupo por vez (`joinGroupReading`, `withNextGroup`) e
+    uma fila de leitura só; ler com vários pede guardar uma lista de grupos e montar o dia
+    com a soma das leituras. Conferir se precisa de migration e manter o formato antigo
+    para quem está com o app do iPhone sem atualizar.
+  - Grupo que ainda vai começar: "Começa em …", e até lá ele não entra no dia.
   - Sem grupo, ou grupo sem leitura: "Ler com um grupo" abre uma folha
     com "Entrar com um código" e "Criar um grupo". No grátis, "Conhecer o Premium".
   - No resumo, o que o grupo vê: quem modera vê quantos capítulos dessa leitura a pessoa já
@@ -333,8 +344,8 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   não tem não aparece. Em "Para você" fica o que não é de um grupo: convites e amigos.
 - Ao lado de "Seus grupos", as iniciais de cada grupo: tocar vai direto a ele, e a bolinha
   diz qual tem novidade. Com mais de quatro, a fileira rola.
-- O primeiro cartão é o do grupo com quem a pessoa lê, e só ele tem "Ler hoje" (lê-se com
-  um grupo por vez). Grupo sem leitura: quem cuida dele vê "Escolher"; os outros, só
+- O primeiro cartão é o do grupo com quem a pessoa lê, e "Ler hoje" aparece
+  em todos aqueles com quem ela lê. Grupo sem leitura: quem cuida dele vê "Escolher"; os outros, só
   "Abrir o grupo". Um grupo só: um cartão na largura toda, sem as iniciais.
 - "5 de 14 pessoas já leram Mateus 1" vem de `getRoomStats` (por capítulo, sem nomes).
 - Mensagem de capítulo que a pessoa ainda não leu continua sem mostrar o texto.
