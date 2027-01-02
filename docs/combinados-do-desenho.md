@@ -407,6 +407,12 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   Curtir e as três bolinhas (fixar, apagar, denunciar, bloquear) continuam.
 - Na montagem: guardar a quem a mensagem responde pede coluna nova nos recados do grupo
   (migration), e o aviso no sininho também é novo.
+- "O que acharam de Mateus 1" (em aprovação; hoje é a "sala" do capítulo): no alto, os
+  capítulos do dia para trocar; cartão preto com a pergunta de quem cuida do grupo e "6 de 14
+  pessoas já leram"; as respostas em cartões, com o versículo escolhido, "Amém" e "Responder"
+  (igual à conversa). Sem pergunta do grupo, o cartão diz "O que você achou de Mateus 1?". Sem
+  respostas: "Comece a conversa". Quem ainda não leu vê a pergunta, "Ler Mateus 1" e
+  quantas respostas já há, sem os textos. Tirar da tela as palavras "sala" e "spoiler".
 
 ## Para a montagem da Leitura
 
