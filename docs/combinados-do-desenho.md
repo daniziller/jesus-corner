@@ -392,7 +392,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 ## Dentro do grupo (parte 19)
 
 - Escolhida a A, tudo numa página, nesta ordem: a leitura de hoje (cartão preto, com os dois
-  próximos dias e "Ver todos os dias, até 30 de junho"), o aviso da liderança, a oração (o
+  próximos dias e "Ver todos os dias, até 30 de junho"), os avisos do grupo, a oração (o
   pedido mais recente, com "Orei por isso"), a conversa (as duas últimas e o campo de
   escrever) e as pessoas. O título de cada parte abre a parte inteira. Parte vazia some.
 - Depois de ler: "Você já leu hoje", a contagem com a pessoa dentro e, no lugar
@@ -474,7 +474,15 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - na montagem: aprovação de pedidos, esconder ao denunciar, arquivar, bloquear no grupo e
     desfazer adm são novos (migration); hoje a sugestão de membros existe e sai.
 
-- Outras situações da página do grupo (em aprovação):
+- Avisos do grupo (em aprovação): o cartão se chama "Avisos do grupo", com o ícone de aviso, e não
+  leva o nome de quem escreveu (pedido da pessoa), também no alto da conversa. Abre a tela com o
+  aviso de agora, quem escreveu e os anteriores.
+  - Só quem cuida do grupo escreve. "É um encontro" pede dia, hora e lugar e mostra "Eu vou" a
+    todos; quem não vai não precisa responder. O adm toca em "8 pessoas vão" e vê os nomes.
+  - O encontro que passou vai sozinho para os anteriores; os outros ficam até o próximo aviso ou
+    até alguém tirar. Na montagem: avisos com data e respostas são novos (migration); hoje há só
+    um aviso fixado por grupo.
+- Outras situações da página do grupo (decidido):
   - acabou de entrar: "Que bom ter você aqui", o convite "Ler com o grupo" e "Agora não";
   - participa, mas não lê junto: a leitura vira uma linha com "Ler junto"; o resto é igual;
   - dia que a pessoa não escolheu: "Hoje é o seu dia de descanso", a próxima leitura e "Adiantar
@@ -494,6 +502,17 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   enviado. Hoje o app pede para entrar sem mostrar o grupo antes: na montagem, uma consulta por
   código que devolve só isso, com limite de tentativas (migration).
 - Grupo é do Premium: no grátis, os dois botões levam ao Premium.
+
+## Amigos (parte 21, em aprovação)
+
+- "Seus amigos": pedidos para responder em areia, a lista ("Leu hoje" só quando leu; senão, o
+  grupo em comum) e os pedidos enviados, com "Cancelar". Nada diz quem não leu.
+- Adicionar: enviar o link, procurar pelo e-mail ou escolher nos grupos.
+- Página do amigo: o que leu hoje, quanto da Bíblia já leu, os grupos em comum e "Chamar para outro
+  grupo". Perfil fechado mostra só nome, foto e grupos em comum. Sai a lista de amigos do amigo.
+  Nas três bolinhas: desfazer a amizade e bloquear.
+- "Mandar um ânimo" (ideia nova): quatro frases prontas, sem texto livre, uma por dia para cada
+  amigo. Precisa de migration e de aviso no celular.
 
 ## Para a montagem da Leitura
 
