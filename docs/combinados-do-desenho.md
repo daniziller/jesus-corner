@@ -249,6 +249,22 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Dias: "Em que dias da semana você quer se comprometer a ler?", com "E se eu ficar um dia
   sem ler?": o plano todo é recalculado e a data final continua a mesma (nos planos com
   data).
+- Ler com o grupo é a primeira opção de "O que você quer ler?" para quem está num grupo
+  com leitura aberta: "A leitura do Grupo Semente / Novo Testamento, até 30 de junho".
+  O grupo já decidiu o que ler, a data e a ordem, então só falta uma pergunta, os dias (2
+  passos), e vem o resumo: "Todos terminam juntos em 30 de junho." O que já foi lido
+  entra de novo, como hoje (`groupRereadOnJoin`). O tempo vem de `groupDayPace`.
+  - Em mais de um grupo com leitura: a linha vira "Ler com um grupo" e abre "Com qual
+    grupo?" (um por vez; o próximo aceito continua valendo). Grupo que ainda vai começar:
+    "Começa em …", e até lá o plano de agora continua.
+  - Sem grupo, ou grupo sem leitura: "Ler com um grupo" fica por último e abre uma folha
+    com "Entrar com um código" e "Criar um grupo". No grátis, "Conhecer o Premium".
+  - No resumo, o que o grupo vê: quem modera vê quantos capítulos dessa leitura a pessoa já
+    leu e quantas pessoas leram hoje, sem os nomes (texto de hoje, `moderatorSees`).
+  - Quem já tinha um plano: ele fica guardado e volta quando a leitura do grupo terminar
+    ou a pessoa sair dela; avisar no resumo nesse caso.
+  - Em Montar o seu plano saem os botões "Sozinho | Com o grupo": fica o mesmo cartão de
+    resumo com "Mudar leitura", mais "Ver a leitura do grupo".
 - Voltar: toda pergunta, da segunda em diante, tem "Voltar" embaixo e leva à anterior, com
   a resposta já dada marcada. A pessoa toca em outra para mudar ou em "Continuar" para
   deixar como está. Mudar uma resposta não apaga as seguintes; os minutos e a data se
