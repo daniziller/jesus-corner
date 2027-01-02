@@ -403,7 +403,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - **No computador (mostrado, sem resposta ainda)**: à esquerda ficam o perfil, os convites e os amigos em lista (quem
   leu hoje e "Adicionar um amigo"); à direita, todos os grupos à vista, dois por linha, sem rolar para o lado e sem a
   fileira de iniciais. O do grupo com quem a pessoa lê primeiro é o preto. O último cartão, cor de areia, é "Mais um grupo",
-  com "Criar um grupo" e "Tenho um código"; quando a conta é par, ele ocupa a linha toda.
+  com "Criar um grupo" e "Tenho um código"; com dois grupos (ou outro número par), ele ocupa a linha toda.
   - Com um grupo só, os dois cartões ficam lado a lado. Sem grupo: o cartão preto e "O que vocês fazem juntos"
     lado a lado; o convite, quando há, vem numa faixa em cima dos dois.
 
