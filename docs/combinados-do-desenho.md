@@ -938,17 +938,21 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Combinar ao montar: quem fecha as perguntas volta ao dia concluído; falta decidir se dá para seguir com o plano do tema
   (os próximos dias que aparecem no Meu Plano) sem montar outro.
 - Na roda, o livro da leitura atual aparece com pelo menos um terço da fatia, para o primeiro capítulo não sumir.
-- **O presente (pedido em 2027-01-02, tela preta decidida; o selo, em três jeitos, sem resposta ainda):** tela chamativa que diz que a pessoa ganhou
+- **O presente (pedido em 2027-01-02, decidida: tela preta com selo):** tela chamativa que diz que a pessoa ganhou
   3 dias de Plano Premium. Fica entre "Salvar o meu plano" e o cadastro (sugestão minha, para o presente ser o motivo de
   criar a conta). Em letras menores: "Depois desses 3 dias, se preferir, você segue lendo no Plano Básico, sem custo."
   Decidida a tela preta com a lista do que ganha (textos da tela do Premium). A medalha saiu: no lugar, um selo.
-  A = selo recortado, "3 dias" (o mesmo desenho dos desafios); B = selo com "Plano Premium • 3 dias" em volta; C = selo de carta.
+  Selo decidido: redondo recortado, com "Plano Premium • 3 dias" escrito em volta e o 3 no centro.
 - Os 3 dias começam a contar quando a conta é criada. Dentro do app do iPhone o presente não existe hoje (regra da Apple,
   ver `trialOffered` em `src/billing/trialStore.js`): lá o plano pronto leva direto ao cadastro. No site e no Android, vale.
 - **A palavra "grátis" não é usada em nenhum momento** (2027-01-02), nem como oferta: vale também para os textos do teste
   que já estão no app ("3 dias grátis", `trial.*`, `onb.trial*`), a trocar na montagem. Use "presente", "sem custo".
 - **Cadastro: decidida a B** (2027-01-02), três perguntas na moldura de Minha leitura: nome; e-mail e senha; autorização.
   Depois, "Abra o seu e-mail". A página única (A) e a tela atual saíram do desenho.
+- **Baixar o app (duas opções, sem resposta ainda):** aparece quando a pessoa ativa a conta pelo link do e-mail e está no
+  navegador. A = "O seu plano já está no app", com a tela Meu Plano de verdade dentro de um celular; B = "Conta criada",
+  com o plano, o presente e os dois passos. O botão é da loja do aparelho da pessoa (Google Play ou App Store); embaixo,
+  "Continuar pelo navegador". Quem já está no app não vê essa tela: vai direto para o plano.
 - No cadastro, todas as caixas nascem desmarcadas (o desenho mostra as obrigatórias já tocadas). Ficam separadas: 18
   anos, termos e privacidade, dados sobre a fé; opcionais: novidades por e-mail e contato da divulgação (o canal se
   escolhe ao marcar). Proposta a confirmar: a autorização da escrita assistida sai do cadastro e aparece na primeira vez
