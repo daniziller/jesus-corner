@@ -107,6 +107,8 @@ Nas duas:
 - Cada tela do app é uma parte numerada, uma linha da página (1. Hoje, 2. Meu Plano,
   3. Montar o seu plano, 4. Minhas métricas…), com **o mesmo número** no celular e no
   computador. Tela nova entra como a próxima parte; não crie outra página.
+- Na página do celular cada parte é uma seção do menu no alto ("1. Página Hoje", "2. Meu
+  Plano"…), com até 10 telas por fileira: com todas juntas ela abria a 1% e nada aparecia.
 - As opções ficam lado a lado na linha da sua tela, com a letra (A, B…) no começo do
   título e grande em cima do desenho; a versão que já está no app leva "Atual". Quando
   a pessoa escolhe, apague as que eram só opção e deixe a versão decidida com as suas
