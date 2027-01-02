@@ -532,6 +532,20 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   abas por grupo). O que passou de 30 dias sai. Na montagem: as novidades precisam de uma lista
   própria no banco (migration).
 
+## Cuidar do grupo, por dentro (parte 23, em aprovação)
+
+- Leitura do grupo: o que o grupo lê, quantos leem e quantos já leram hoje (só o total, nunca nomes
+  de quem não leu). Dá para mudar o que ler, quando termina e escolher a próxima. Mudar não apaga o
+  que cada um já leu: o app refaz os minutos por dia e avisa o grupo. Encerrar pede confirmação.
+- Quando termina: cada data mostra os minutos por dia antes de confirmar.
+- Conversas arquivadas: só os adms veem; devolver à conversa ou apagar (com confirmação).
+- Nome, descrição e convite: a descrição aparece no "É este o grupo?" (parte 20). "Trocar o código"
+  faz o antigo parar de valer. "Encerrar o grupo" só para quem criou, com confirmação.
+
+## Na fila
+
+- Plano em modo mãos livres (pedido da pessoa): desenhar logo depois do Cuidar do grupo.
+
 ## Para a montagem da Leitura
 
 - Aviso de perguntas: a partir de 10 restantes no dia, com o número caindo; no
