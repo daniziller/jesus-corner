@@ -515,10 +515,14 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     parado embaixo; responder acontece ali mesmo. No computador não há tela separada da conversa.
   - Quem cuida do grupo vê "4 esperando você" no alto do meio, "Colocar" em "Para fazer juntos" e "Cuidar
     do grupo" ao lado de "Convidar". Grupo sem leitura: o convite "Escolher a leitura" no lugar da leitura.
-- **No computador, "O que acharam de Mateus 1" (mostrada, sem resposta ainda)**: à esquerda ficam parados os capítulos do
+- **No computador, "O que acharam de Mateus 1" (decidida)**: à esquerda ficam parados os capítulos do
   dia, o campo de comentar e o texto do capítulo para reler; tocar num versículo o coloca no comentário.
   À direita rolam os comentários, com os de quem cuida do grupo em preto. Sem comentários ainda, o texto do capítulo ocupa
   a direita. Quem não leu vê só a faixa preta com "Ler Mateus 1".
+- **No computador, pedidos de oração do grupo (mostrada, sem resposta ainda)**: à esquerda, o resumo com "Pedir oração" e o
+  seu pedido; no meio, os pedidos do grupo; à direita, as mensagens do pedido tocado, que no computador não abre outra
+  tela (o primeiro já vem aberto). "Pedir oração" e "Deus respondeu" abrem uma janela no centro. "Como Deus
+  respondeu" põe as respostas em cartões, dois por linha.
 
 ## Criar e entrar num grupo (parte 20, decidido)
 
