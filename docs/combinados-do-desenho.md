@@ -711,9 +711,14 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 
 - Onde abre (pedido): no celular, no ícone do topo direito do Hoje (e em "Meu perfil", na Comunidade). No computador, no
   **canto de baixo do menu lateral, à esquerda, em todas as telas**: foto, nome e "Perfil e ajustes".
-- Primeira tela (mostrada, sem resposta ainda): **A** tudo numa página só, com o valor à direita; **B** por assunto (quem você
-  é, o plano, Lembretes, Leitura e aparência, Conta e privacidade, Ajuda, Sair da conta). Recomendada: B.
-- No computador (desenhado com a B): os assuntos à esquerda e o assunto aberto à direita.
+- Primeira tela (decidida, B): por assunto. Quem você é, o plano, Lembretes, Leitura e aparência, Conta e privacidade, Ajuda e
+  Sair da conta; cada linha mostra um resumo da escolha atual.
+- **Lembretes (mostrada, sem resposta ainda)**: "Lembrar do meu plano" com horário e dias; desligado, os dois somem. Regra nova:
+  se o dia já estiver completo, o aviso não vem. Embaixo, o resumo da semana por e-mail (sai de Privacidade) e o encorajamento.
+- **Leitura e aparência (mostrada, sem resposta ainda)**: tamanho da letra com um versículo de exemplo (um tamanho só para a
+  leitura e para o app), versão da Bíblia, idioma, frase no Hoje e assistente de leitura (estes dois só no Premium). No
+  assistente: respostas curtas, explicadas ou para estudar; contexto antes do capítulo; perguntas na reflexão.
+- No computador: os assuntos à esquerda e o assunto aberto à direita.
 - Sai do Perfil o que já tem lugar próprio: métricas (Hoje), conquistas (Minha estante), ordem dos livros e recomeçar a leitura
   (Minha leitura), anotações, estudos e frases (Biblioteca). A trilha sai do app.
 - Não perder na montagem: assistente de leitura (Premium), frase no Hoje, pessoas bloqueadas, baixar os dados, excluir a
