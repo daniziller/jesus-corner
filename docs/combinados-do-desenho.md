@@ -531,7 +531,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   "Fiz hoje" à esquerda, "Como fazer" e o total de quem já fez à direita. Estudo: cartão preto e o recado de quem sugeriu
   à esquerda, os dias todos já abertos à direita (sem "Ver os 7 dias"). "Colocar" e o desafio novo abrem uma janela
   sobre a página do grupo, só para quem cuida.
-- **No computador, denunciar uma mensagem (mostrada, sem resposta ainda)**: as três bolinhas abrem a janela de denúncia sobre a página;
+- **No computador, denunciar uma mensagem (decidida)**: as três bolinhas abrem a janela de denúncia sobre a página;
   depois de enviar, o aviso de mensagem denunciada aparece no lugar dela, na própria conversa. Para quem cuida do grupo, as
   três bolinhas abrem fixar, arquivar, apagar e as opções da pessoa.
 
@@ -547,6 +547,9 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   enviado. Hoje o app pede para entrar sem mostrar o grupo antes: na montagem, uma consulta por
   código que devolve só isso, com limite de tentativas (migration).
 - Grupo é do Premium: no grátis, os dois botões levam ao Premium.
+- **No computador (mostrada, sem resposta ainda)**: as mesmas perguntas, uma por vez, numa janela de 560px no centro, sobre a
+  Comunidade; o botão vem logo abaixo da resposta. O grupo no primeiro dia é página inteira, em três colunas: a leitura,
+  o convite e "Comece por aqui".
 
 ## Amigos (parte 21)
 
