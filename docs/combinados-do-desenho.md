@@ -22,7 +22,8 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 - Onde o plano é apresentado, fica escrito que ele não custa: "Sem custo" ou "O Plano Básico não tem custo."
 - "Grátis" só aparece como oferta ("3 dias grátis", "2 meses grátis"), nunca como nome de plano.
 - Quem ganhou acesso pelo painel tem "Plano Premium de presente" (no painel, "Cortesia").
-- Já trocado no app (textos pt/en). Falta: site, termos e política, e a ficha das lojas.
+- Já trocado no app (textos pt/en). **Por enquanto, só no app** (decidido): site, termos, política e a ficha das
+  lojas continuam com "grátis" até a pessoa pedir.
 
 ## Leitura e estudo: nomes iguais em todas as telas (decidido)
 
