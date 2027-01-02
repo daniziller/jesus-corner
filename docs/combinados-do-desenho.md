@@ -519,7 +519,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - "Mandar um ânimo" (ideia nova): quatro frases prontas, sem texto livre, uma por dia para cada
   amigo. Precisa de migration e de aviso no celular.
 
-## Novidades, no sininho (parte 22, em aprovação)
+## Novidades, no sininho (parte 22)
 
 - O sininho abre "Novidades" (hoje "Mensagens", só com mensagens dos grupos e pedidos de amizade).
   O cartão "2 convites para responder" da Comunidade abre a mesma tela.
