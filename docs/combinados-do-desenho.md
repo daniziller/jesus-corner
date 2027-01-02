@@ -914,7 +914,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   ficam parados; só os pedidos rolam.
 - Do grupo, só quantas pessoas oraram, nunca quem.
 
-## Primeiro contato (parte 26, caminho novo mostrado; cadastro com duas opções, sem resposta ainda)
+## Primeiro contato (parte 26, cadastro decidido; montar o plano mostrado, sem resposta ainda)
 
 - Números e pesquisa: `docs/ideias-de-crescimento.md`, "Site e primeiro contato".
 - **Regra dada por quem cuida do app: não inventar tela.** A pessoa precisa ter a experiência do app de verdade. A única
@@ -928,11 +928,19 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   Romanos 8:18-30); Direção, Salmos 25:4-10 (Provérbios 3, Tiago 1); Perdão, Salmos 32:1-7 (Lucas 15, Salmos 103). Os dias
   seguintes são sugestão. Cada uma precisa das suas perguntas, escritas uma vez só. Só a Paz está desenhada até o fim.
 - Dia concluído: a mesma tela da parte 12, com a roda da Bíblia. O gancho no lugar da barra do livro: "Continue a sua
-  leitura", a primeira frase de Salmos 27 e "Amanhã, Salmos 27"; o botão "Continuar a minha leitura" leva ao cadastro.
+  leitura. Escolha o que ler, em quanto tempo e em que dias. O app monta o plano com você."; botão "Montar o meu plano".
+- **Montar o plano antes da conta (pedido em 2027-01-02):** depois do dia concluído, cópias das telas já fechadas: três das
+  cinco perguntas de Minha leitura (o que ler, em quanto tempo, em que dias) e, no fim, Montar o seu plano já pronto, com
+  "Salvar o meu plano", que leva ao cadastro. Ficam fora "E o que você já leu?" (a pessoa está começando) e a ordem (vale
+  "Como na Bíblia"; muda depois, em Minha leitura).
+- No plano pronto, oração e reflexão mantêm os 2 minutos do primeiro dia. Amostra: a Bíblia toda em 1 ano, 22 min de
+  segunda a sábado (19 com o domingo), 26 min por dia ao todo, 24 no sábado, 2 h 34 por semana; amanhã, Gênesis 1 a 3.
+- Combinar ao montar: quem fecha as perguntas volta ao dia concluído; falta decidir se dá para seguir com o plano do tema
+  (os próximos dias que aparecem no Meu Plano) sem montar outro.
 - Na roda, o livro da leitura atual aparece com pelo menos um terço da fatia, para o primeiro capítulo não sumir.
-- **Cadastro redesenhado (pedido em 2027-01-02), duas opções:** A, tudo numa página; B, três perguntas na moldura de Minha
-  leitura (nome; e-mail e senha; autorização). Depois das duas, "Abra o seu e-mail". Recomendada: B.
-- No cadastro, todas as caixas nascem desmarcadas (o desenho B3 mostra as obrigatórias já tocadas). Ficam separadas: 18
+- **Cadastro: decidida a B** (2027-01-02), três perguntas na moldura de Minha leitura: nome; e-mail e senha; autorização.
+  Depois, "Abra o seu e-mail". A página única (A) e a tela atual saíram do desenho.
+- No cadastro, todas as caixas nascem desmarcadas (o desenho mostra as obrigatórias já tocadas). Ficam separadas: 18
   anos, termos e privacidade, dados sobre a fé; opcionais: novidades por e-mail e contato da divulgação (o canal se
   escolhe ao marcar). Proposta a confirmar: a autorização da escrita assistida sai do cadastro e aparece na primeira vez
   que a pessoa usar a função. A caixa de campanha continua, só para quem chega por anúncio. Os textos curtos novos das
