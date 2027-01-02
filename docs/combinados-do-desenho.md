@@ -949,10 +949,11 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   que já estão no app ("3 dias grátis", `trial.*`, `onb.trial*`), a trocar na montagem. Use "presente", "sem custo".
 - **Cadastro: decidida a B** (2027-01-02), três perguntas na moldura de Minha leitura: nome; e-mail e senha; autorização.
   Depois, "Abra o seu e-mail". A página única (A) e a tela atual saíram do desenho.
-- **Baixar o app (duas opções, sem resposta ainda):** aparece quando a pessoa ativa a conta pelo link do e-mail e está no
-  navegador. A = "O seu plano já está no app", com a tela Meu Plano de verdade dentro de um celular; B = "Conta criada",
-  com o plano, o presente e os dois passos. O botão é da loja do aparelho da pessoa (Google Play ou App Store); embaixo,
-  "Continuar pelo navegador". Quem já está no app não vê essa tela: vai direto para o plano.
+- **Baixar o app (decidido em 2027-01-02):** aparece quando a pessoa ativa a conta pelo link do e-mail e está no navegador.
+  "O seu plano já está no app", com a tela Meu Plano de verdade dentro de um celular. O botão é o **selo oficial** da loja
+  do aparelho (Google Play no Android, App Store no iPhone), sem mudar cor nem desenho, como as lojas pedem; embaixo,
+  "Continuar no navegador". Quem já está no app não vê essa tela: vai direto para o plano. Selos em português e inglês:
+  `play.google.com/intl/en_us/badges/` e `tools.applemediaservices.com/api/badges/`. O site ainda usa selos próprios.
 - No cadastro, todas as caixas nascem desmarcadas (o desenho mostra as obrigatórias já tocadas). Ficam separadas: 18
   anos, termos e privacidade, dados sobre a fé; opcionais: novidades por e-mail e contato da divulgação (o canal se
   escolhe ao marcar). Proposta a confirmar: a autorização da escrita assistida sai do cadastro e aparece na primeira vez
