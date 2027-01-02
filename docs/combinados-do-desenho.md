@@ -938,10 +938,11 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Combinar ao montar: quem fecha as perguntas volta ao dia concluído; falta decidir se dá para seguir com o plano do tema
   (os próximos dias que aparecem no Meu Plano) sem montar outro.
 - Na roda, o livro da leitura atual aparece com pelo menos um terço da fatia, para o primeiro capítulo não sumir.
-- **O presente (pedido em 2027-01-02, duas aparências sem resposta ainda):** tela chamativa que diz que a pessoa ganhou
+- **O presente (pedido em 2027-01-02, tela preta decidida; o selo, em três jeitos, sem resposta ainda):** tela chamativa que diz que a pessoa ganhou
   3 dias de Plano Premium. Fica entre "Salvar o meu plano" e o cadastro (sugestão minha, para o presente ser o motivo de
   criar a conta). Em letras menores: "Depois desses 3 dias, se preferir, você segue lendo no Plano Básico, sem custo."
-  A = laranja com o 3 gigante; B = preta com a medalha e a lista do que ganha (textos da tela do Premium).
+  Decidida a tela preta com a lista do que ganha (textos da tela do Premium). A medalha saiu: no lugar, um selo.
+  A = selo recortado, "3 dias" (o mesmo desenho dos desafios); B = selo com "Plano Premium • 3 dias" em volta; C = selo de carta.
 - Os 3 dias começam a contar quando a conta é criada. Dentro do app do iPhone o presente não existe hoje (regra da Apple,
   ver `trialOffered` em `src/billing/trialStore.js`): lá o plano pronto leva direto ao cadastro. No site e no Android, vale.
 - **A palavra "grátis" não é usada em nenhum momento** (2027-01-02), nem como oferta: vale também para os textos do teste
