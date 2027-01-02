@@ -519,6 +519,19 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - "Mandar um ânimo" (ideia nova): quatro frases prontas, sem texto livre, uma por dia para cada
   amigo. Precisa de migration e de aviso no celular.
 
+## Novidades, no sininho (parte 22, em aprovação)
+
+- O sininho abre "Novidades" (hoje "Mensagens", só com mensagens dos grupos e pedidos de amizade).
+  O cartão "2 convites para responder" da Comunidade abre a mesma tela.
+- No alto, em areia, o que espera resposta: convite de grupo ("Ver o grupo" abre o "É este o
+  grupo?") e pedido de amizade. Para quem cuida de grupo, também "4 esperando você".
+- Depois, por dia: quem respondeu a pessoa, avisos, desafios e estudos novos, quem orou pelos pedidos
+  dela, ânimos e convites aceitos. A conversa entra numa linha só por grupo ("4 mensagens na
+  conversa"), nunca uma linha por mensagem. Nada sobre quem não leu.
+- O que é novo tem a bolinha laranja; sair da tela já marca como visto (saem "marcar como lidas" e as
+  abas por grupo). O que passou de 30 dias sai. Na montagem: as novidades precisam de uma lista
+  própria no banco (migration).
+
 ## Para a montagem da Leitura
 
 - Aviso de perguntas: a partir de 10 restantes no dia, com o número caindo; no
