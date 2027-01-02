@@ -452,7 +452,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     tem um estudo ativo escolhe entre trocar e guardar este para depois;
   - colocar no grupo (só quem cuida): os cinco tipos de desafio de hoje e um estudo por tema.
     Jejum mantém o aviso de saúde.
-- Quem cuida do grupo, os adms (regras da pessoa; telas em aprovação):
+- Quem cuida do grupo, os adms (decidido):
   - quem cria o grupo já é adm e pode escolher outros. Os adms deixam entrar, aprovam pedidos
     de oração, moderam, apagam, arquivam conversas, começam desafios, sugerem estudos,
     silenciam, tiram e bloqueiam pessoas. Ninguém tira quem criou o grupo;
@@ -473,6 +473,19 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     voltam. Tirar do grupo permite voltar com convite; bloquear, não;
   - na montagem: aprovação de pedidos, esconder ao denunciar, arquivar, bloquear no grupo e
     desfazer adm são novos (migration); hoje a sugestão de membros existe e sai.
+
+## Criar e entrar num grupo (parte 20, em aprovação)
+
+- Mesmo jeito da Minha leitura: uma pergunta por tela, com Voltar. Criar tem três: o nome, o que
+  ler (com "Decidir depois", que pula a terceira) e até quando, com os minutos por dia de cada
+  prazo e o dia em que começa. Os prazos em meses fecham no fim do mês.
+- Depois: "está pronto", com o convite e o código de 6 letras. Quem criou já cuida do grupo.
+- O grupo no primeiro dia não mostra partes vazias: a leitura, o convite e "Comece por aqui"
+  (aviso, oração, desafio), que some quando o grupo começa a andar.
+- Entrar: o código, "É este o grupo?" (nome, leitura, quem cuida) antes de pedir, e o pedido
+  enviado. Hoje o app pede para entrar sem mostrar o grupo antes: na montagem, uma consulta por
+  código que devolve só isso, com limite de tentativas (migration).
+- Grupo é do Premium: no grátis, os dois botões levam ao Premium.
 
 ## Para a montagem da Leitura
 
