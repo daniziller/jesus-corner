@@ -249,6 +249,9 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Na primeira tela (antes de escolher), cartão areia "Quer se aprofundar em um tema?":
   um botão só, "Ir para Estudos por tema", que abre a tela de estudos. É do Premium: no grátis o
   cartão tem cadeado e leva a "Conhecer o Premium". A leitura em si continua grátis.
+  Nos dois, o cartão explica a diferença (a leitura segue livro por livro; o estudo fica
+  em um só assunto), por que é bom e o que vem nele (passagens escolhidas, texto
+  explicado e perguntas, de 3 a 30 dias).
 - "A ordem dos livros" (e não "ordem da Bíblia"), com a explicação e por onde se começa
   em cada uma: Como na Bíblia; Novo Testamento primeiro (`nt_first`); Antigo e Novo
   juntos; Na ordem dos acontecimentos (Premium, como hoje); Na ordem que você quiser
