@@ -547,7 +547,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   enviado. Hoje o app pede para entrar sem mostrar o grupo antes: na montagem, uma consulta por
   código que devolve só isso, com limite de tentativas (migration).
 - Grupo é do Premium: no grátis, os dois botões levam ao Premium.
-- **No computador (mostrada, sem resposta ainda)**: as mesmas perguntas, uma por vez, numa janela de 560px no centro, sobre a
+- **No computador (decidido)**: as mesmas perguntas, uma por vez, numa janela de 560px no centro, sobre a
   Comunidade; o botão vem logo abaixo da resposta. O grupo no primeiro dia é página inteira, em três colunas: a leitura,
   o convite e "Comece por aqui".
 
@@ -566,6 +566,9 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     pessoa não recebe aviso.
 - "Mandar um ânimo" (ideia nova): quatro frases prontas, sem texto livre, uma por dia para cada
   amigo. Precisa de migration e de aviso no celular.
+- **No computador (mostrada, sem resposta ainda)**: tudo numa página. À esquerda, o pedido para responder, a lista e os pedidos
+  enviados; à direita, a página do amigo tocado (o primeiro já vem aberto). Adicionar, o ânimo e as três bolinhas abrem uma
+  janela no centro.
 
 ## Novidades, no sininho (parte 22)
 
