@@ -595,6 +595,10 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Conversas arquivadas: só os adms veem; devolver à conversa ou apagar (com confirmação).
 - Nome, descrição e convite: a descrição aparece no "É este o grupo?" (parte 20). "Trocar o código"
   faz o antigo parar de valer. "Encerrar o grupo" só para quem criou, com confirmação.
+- **No computador (mostrada, sem resposta ainda)**: uma página só, como o Perfil: à esquerda "4 esperando você", o que está no
+  grupo e os dados; à direita, o assunto aberto. Abre no que espera; sem nada esperando, o cartão preto some e abre na leitura.
+  Desafio, estudo, avisos e pessoas levam às páginas que já existem. Mudar a data, chamar alguém para cuidar e sair do grupo abrem
+  em janela no centro.
 
 ### A trilha sai do app; as conquistas vão para a estante (parte 5, decidido em abas)
 
@@ -727,13 +731,13 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - Excluir: antes, oferece baixar os dados; o botão acende quando o e-mail confere. Assinatura da App Store ou do Google Play:
     manter o aviso de cancelar por lá.
   - No computador, privacidade fica aberta na própria página; senha, bloqueadas, dados e excluir abrem em janela.
-- **Ajuda (mostrada, sem resposta ainda)**: como usar o app, falar com a gente, Instagram, o porquê do nome, termos, política
+- **Ajuda (decidida)**: como usar o app, falar com a gente, Instagram, o porquê do nome, termos, política
   e versão. Em "Falar com a gente" quem entrou só escreve a mensagem: nome e e-mail o app já sabe. Mantém o aviso dos 15 dias.
   - Corrigir na montagem: o app mostra Mateus 6:6 como NVT, mas o texto é de outra tradução. O desenho usa o da NVT.
-- **Seu plano (mostrada, sem resposta ainda)**: preço, renovação, o que a pessoa tem e "Cuidar da assinatura", que abre a página
+- **Seu plano (decidida)**: preço, renovação, o que a pessoa tem e "Cuidar da assinatura", que abre a página
   de pagamento (no iPhone e no Android, a assinatura na loja; no iPhone continua "Restaurar compras"). Situações: cancelado,
   pagamento não passou e de presente. Faltam o acesso vitalício e os 3 dias (sem falar em teste no iPhone).
-- **Perfil no Plano Básico (mostrada, sem resposta ainda)**: o card preto diz "Plano Básico, Conhecer o Premium" e leva à tela do
+- **Perfil no Plano Básico (decidida)**: o card preto diz "Plano Básico, Conhecer o Premium" e leva à tela do
   Premium. Em Lembretes, "Lembrar da leitura" e sem encorajamento; em Leitura e aparência, sem frase e sem assistente.
 - No computador: os assuntos à esquerda e o assunto aberto à direita.
 - Sai do Perfil o que já tem lugar próprio: métricas (Hoje), conquistas (Minha estante), ordem dos livros e recomeçar a leitura
