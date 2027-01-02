@@ -542,7 +542,18 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Nome, descrição e convite: a descrição aparece no "É este o grupo?" (parte 20). "Trocar o código"
   faz o antigo parar de valer. "Encerrar o grupo" só para quem criou, com confirmação.
 
-## Mãos-livres (parte 24; player decidido, falta aprovar leitura, reflexão, pausa e final)
+### Um novo adm e sair do grupo (parte 23, em aprovação)
+
+- "Cuidar do grupo junto", nas opções da pessoa, abre a confirmação com o que ela vai poder. Ela recebe
+  um aviso. Só quem criou o grupo desfaz.
+- "Sair do grupo" fica no fim de "Pessoas". A folha diz o que continua com a pessoa (o que leu,
+  anotações, amizades) e o que sai (a leitura com o grupo no plano, conversa, pedidos, avisos). O que
+  ela escreveu fica sem o nome, como já é hoje. O grupo não recebe aviso. O botão laranja é ficar.
+- Quem criou escolhe antes quem fica no lugar, com quem já cuida do grupo no alto; essa pessoa passa a poder
+  tudo, até encerrar o grupo. Adm que não criou sai como qualquer pessoa. Sozinho no grupo: sair
+  encerra o grupo, e a folha avisa.
+
+## Mãos-livres (parte 24, decidido)
 
 - Abre pelo botão "Mãos-livres" do Meu Plano. Antes de começar: os passos do dia na ordem da pessoa,
   ligar ou desligar cada um, minutos da oração e da reflexão, e o tempo total no botão "Começar". A
