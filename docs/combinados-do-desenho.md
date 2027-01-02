@@ -262,6 +262,15 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   regra nova na divisão da leitura.
 - "Por onde começar": de onde parou, Mateus, João, Salmos, Provérbios ou outro ponto. O
   que fica para trás não é marcado como lido e entra no fim (já é assim, `planStart`).
+- "O que você já leu" (linha em Minha leitura, só para quem já leu algo do que escolheu),
+  com três opções e o tempo por dia de cada uma: "Pular o que já li" (padrão, como hoje);
+  "Ler tudo de novo, sem apagar" (o plano passa por tudo, e a estante e a porcentagem
+  ficam como estão); "Apagar e começar do zero" (confirma com a senha, ou com a palavra
+  para quem entra com Google ou Apple; é a mesma folha de "Reiniciar a leitura do zero").
+  Nas três, anotações, marcações e tempo com Deus ficam guardados.
+  Na montagem: reler é novo. O plano precisa saber o que foi lido desde que a releitura
+  começou, separado do que já estava marcado; provavelmente pede mudança no banco.
+  Apagar leva também os livros completos e as medalhas (hoje a pessoa escolhe cada um).
 - Dia sem ler: o que faltou se divide sozinho pelos dias que restam e a data continua
   a mesma. Hoje a pessoa precisa salvar a meta de novo; passa a ser automático, sem
   falar em atraso. A combinar: o que oferecer quando o tempo por dia crescer demais.
