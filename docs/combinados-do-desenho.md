@@ -1008,16 +1008,20 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   pode; versões de celular e de computador.
 - **O site que funciona** (animado, serve para os dois tamanhos): https://claude.ai/artifact/9n91PEok4mTsPVsQtMs7QK . Nas duas
   páginas de desenho a parte 27 mostra a imagem dele; tocar abre o que funciona.
-- **Ideia central**: os 66 livros numa estante. A pessoa diz quantos minutos tem por dia, os livros que ela termina este ano se
-  enchem, os meses aparecem embaixo e sai a data final. A conta usa as palavras reais da NVT e 100 palavras por minuto.
-- **Ordem**: abertura com a estante e "Ver o plano mês a mês"; um dia no app (oração, leitura, reflexão, dia concluído, com a
+- **Ideia central**: a estante que se enche. A pessoa diz quantos minutos tem por dia e os livros chegam um a um, no ritmo de
+  verdade (o ano passa em 11 segundos), com o mês e quantos livros já foram lidos embaixo. A conta usa as palavras reais da NVT
+  e 100 palavras por minuto. Pedido da pessoa (2027-01-02): quatro fileiras no celular ficaram grandes e poluíam; agora é
+  **uma prateleira só, baixa**, que anda para o lado no celular e cabe inteira no computador. Mexer nos minutos recomeça a
+  estante. Tem "Parar" e "Ver de novo"; para quem pede menos movimento, ela já aparece no fim.
+- **Só no site** ("só no site. não mude nada no app"): a Minha estante do app (parte 5) continua como foi aprovada.
+- **Ordem**: abertura com a estante; um dia no app (oração, leitura, reflexão, dia concluído, com a
   tela trocando); "Não entendeu? Toque no versículo e pergunte." com três respostas prontas da parte 26; seis telas do Premium
-  que passam para o lado; os 3 dias em linha do tempo com Básico x Premium; seis perguntas; fim com lojas e computador.
+  que passam para o lado; os 3 dias em linha do tempo com Básico x Premium; sete perguntas (a última mostra o plano mês a mês); fim com lojas e computador.
 - **Botões**: "Montar o meu plano" abre as perguntas do plano (Chegada-monta-oque) e segue para o presente e o cadastro;
   "Experimentar" abre os 6 cards. No celular, "Montar o meu plano" fica fixo embaixo depois da abertura.
 - **Para a pessoa voltar**: "Mandar no WhatsApp" leva o plano dela com um link que reabre o site no mesmo ritmo
   (`?min=20`); o site lembra os minutos escolhidos no aparelho.
-- Altura no celular: cerca de 7.280 px (a C tinha 11.190 e o site no ar tem 12.180). No computador: 5.520.
+- Altura no celular: cerca de 6.800 px (a C tinha 11.190 e o site no ar tem 12.180). No computador: 5.470.
 - Falta desenhar: o formulário de contato aberto, a versão em inglês e as páginas de busca (abaixo).
 - **Ao montar**: título e data calculados no dia; a abertura precisa vir pronta no HTML (não esperar o script); "Contato"
   continua abrindo o formulário em `/#contato`, que é o link de suporte das lojas; o site só descreve o que já estiver no app,
