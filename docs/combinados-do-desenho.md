@@ -542,17 +542,24 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Nome, descrição e convite: a descrição aparece no "É este o grupo?" (parte 20). "Trocar o código"
   faz o antigo parar de valer. "Encerrar o grupo" só para quem criou, com confirmação.
 
-## Mãos-livres (parte 24, em aprovação)
+## Mãos-livres (parte 24; player decidido, falta aprovar leitura, reflexão, pausa e final)
 
 - Abre pelo botão "Mãos-livres" do Meu Plano. Antes de começar: os passos do dia na ordem da pessoa,
   ligar ou desligar cada um, minutos da oração e da reflexão, e o tempo total no botão "Começar". A
   leitura mostra os minutos do áudio. O estudo não entra (como hoje); passo já feito ou que não é
   de hoje começa desligado.
-- Depois de começar nada pede toque. A tela tem cara de player de música (pedido da pessoa; as duas
-  primeiras ideias saíram): capa na cor do passo com o aro do dia, nome da parte, barra de tempo e
-  os botões voltar, pausar e avançar, bem grandes. Em escolha: A, capa grande; B, capa menor e o
-  dia em faixas (tocar numa faixa vai para ela).
-- Voltar e avançar andam de parte em parte; no fim do passo, avançar vai para o próximo passo.
+- Depois de começar nada pede toque: um passo leva ao outro. A tela é um player de música (opção A,
+  decidida): capa grande na cor do passo (laranja na oração, clara na leitura, marrom na reflexão)
+  com o aro do dia dentro, nome da parte, barra de tempo, e voltar, pausar e avançar bem grandes.
+  Embaixo, só o que vem depois. Voltar e avançar andam de parte em parte; no fim do passo, avançar
+  vai para o próximo. Os botões do fone e do carro fazem o mesmo.
+- Na reflexão a pergunta aparece escrita e a capa fica menor. A voz pergunta e deixa o silêncio.
+- Pausado: a capa escurece e o botão do meio vira "tocar", em laranja.
+- A setinha de cima não para a voz: a pessoa anda pelo app com a faixa preta acima do rodapé, a
+  mesma de ouvir a Bíblia. O X da faixa para.
+- No fim: com tudo feito, "O seu dia está completo" e "Ver o meu dia" (Dia concluído). Se um passo foi
+  pulado ou o áudio dele não tocou, ele "ficou para depois", não é marcado, e o botão leva a ele.
+- No app de hoje não existem: voltar uma parte, continuar tocando fora da tela e seguir a ordem da pessoa.
 
 ## Para a montagem da Leitura
 
