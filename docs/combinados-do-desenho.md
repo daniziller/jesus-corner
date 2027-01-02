@@ -568,6 +568,20 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - Selo: "Desafio cumprido", com "Escolher outro desafio".
   - Livro terminado continua com a reflexão do fim do livro; a medalha de livros vem depois dela.
   - Medalhas que a pessoa já tinha quando a novidade chegar entram na estante sem tela de parabéns.
+- **Quantas são**: 38 medalhas (cinco tipos x seis etapas = 30, mais uma por prateleira completa = 8).
+- **Selos de progresso (pedido; em aprovação)**: cada desafio vira uma cartela; cada dia ou capítulo é um carimbo e
+  cada fileira termina num selo. Total de 49 selos, 12 deles o do desafio completo:
+  7 dias (3, 5, 7); 30 dias (de 5 em 5); 100 dias (10, 25, 50, 75, 100); orar a semana (3, 5, 7); Evangelho,
+  cartas de Paulo e leitura em grupo (um quarto, metade, três quartos, completo); Salmos (de 30 em 30); Lei (um por
+  livro); Antigo Testamento (um por prateleira, 5); Novo Testamento (um por prateleira, 3); estudo (metade, completo).
+- **Encorajamento todo dia (pedido; em aprovação)**:
+  - Depois de cada passo: faixa laranja no alto, que entra e sai sozinha, sem toque. Frases variam.
+  - No fim do dia: "Mais um dia, Ana!" com o número e a fileira da cartela; "Continuar" leva ao Dia concluído.
+    Sem desafio escolhido, mostra os dias da semana no lugar da cartela.
+  - Selo de progresso no lugar da tela do fim do dia (nunca as duas). Medalha no mesmo dia vem na mesma tela.
+  - Falta um: "Falta só um dia, Ana!". Depois de três dias ou mais sem abrir: "Que bom ver você de novo", sem
+    falar do que não foi feito.
+  - Nunca culpa, nunca perde nada, nunca interrompe um passo. No Perfil, dá para desligar o encorajamento.
 - Falta: as abas na estante do computador.
 - A régua de medalhas de livros sai do card preto (fica na medalha de livros).
 - A trilha sai também de: card do Hoje (celular e computador), Perfil (nível e "mostrar aos amigos"), página do
