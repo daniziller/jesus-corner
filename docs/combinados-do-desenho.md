@@ -229,7 +229,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   terminado usam essa mesma divisão; criar um estudo e a folha de um dia abrem
   como janela sobre a tela.
 
-## Minha leitura (parte 17, em aprovação)
+## Minha leitura (parte 17, decidida)
 
 - Decidido: sem cartões (a versão em cartões ficou poluída) e sem a frase que se montava.
   O app vai perguntando, uma tela por pergunta, com a barra de passos em cima:
@@ -322,6 +322,15 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - No passo Leitura de Montar o seu plano fica só o resumo da escolha, o botão "Mudar
   leitura" e o tempo "Só hoje" (`previewTodayTime`), que não muda a data.
 - Vale também no grátis (não usa IA). Lendo com o grupo, a data continua a do grupo.
+
+## Comunidade (parte 18, em aprovação)
+
+- Começa pela primeira página, com três opções: A "O grupo em primeiro", B "O que
+  aconteceu", C "Um cartão por grupo" (rola para o lado). Nas três, a leitura do grupo fica
+  em evidência no alto (hoje ela nem aparece nesta página), e o perfil vira só a foto no
+  canto: as semanas na meta e o quanto da Bíblia já foi lido estão em Minhas métricas.
+- "5 de 14 pessoas já leram Mateus 1" vem de `getRoomStats` (por capítulo, sem nomes).
+- Mensagem de capítulo que a pessoa ainda não leu continua sem mostrar o texto.
 
 ## Para a montagem da Leitura
 
