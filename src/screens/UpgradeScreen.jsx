@@ -333,7 +333,7 @@ export default function UpgradeScreen({ session, subscription, onSubscriptionRef
         {isRecurringActive && !resubscribing && !cancelScheduled && (
           <div style={s.statusCard}>
             <p style={s.statusLabel}>{t('billing.currentContributionTitle', undefined, lang)}</p>
-            <p style={s.statusTitle}>{t('billing.tiers.premium', undefined, lang)}</p>
+            <p style={s.statusTitle}>{t('billing.tiers.premiumFull', undefined, lang)}</p>
             <p style={s.statusAmount}>
               {subscription.amount_cents != null && subscription.currency
                 ? `${formatAmount(subscription.amount_cents, subscription.currency)}${t(subscription.plan === 'annual' ? 'billing.perYear' : 'billing.perMonth', undefined, lang)}`

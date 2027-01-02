@@ -154,7 +154,7 @@ export default function OnboardingPlans({ lang, onContinue, onBack, trial = fals
 
         <section style={s.premiumCard} aria-labelledby="plano-premium">
           <div style={s.cardTop}>
-            <p style={s.premiumLabel} id="plano-premium">{B('tiers.premium')}</p>
+            <p style={s.premiumLabel} id="plano-premium">{B('tiers.premiumFull')}</p>
             {price && <p style={s.premiumPrice}>{price.month}<span style={s.premiumUnit}>{B('perMonth')}</span></p>}
           </div>
           <p style={price ? s.premiumOr : s.premiumNoPrice}>{price ? price.annualLine : B('priceBeforeConfirm')}</p>

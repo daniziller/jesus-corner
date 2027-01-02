@@ -27,7 +27,7 @@ export function subscriptionSub(subscription, hasPremium, lang, trial = null) {
   if (subscription?.access_type === 'free') return t('billing.subscriptionFreeSub', undefined, lang)
   if (subscription?.access_type === 'lifetime') return t('billing.subscriptionLifetimeSub', undefined, lang)
   if (!hasPremium) return t('billing.subscriptionUpgradeSub', undefined, lang)
-  const tierName = t('billing.tiers.premium', undefined, lang)
+  const tierName = t('billing.tiers.premiumFull', undefined, lang)
   // No teste grátis não há assinatura para gerenciar: o Perfil diz o mesmo
   // que o aviso do Hoje.
   if (trial && !subscription) {

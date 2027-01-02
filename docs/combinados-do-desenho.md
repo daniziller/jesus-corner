@@ -14,6 +14,16 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
   de 12px entre cartões. Pode sobrar fundo vazio embaixo.
 - As colunas terminam juntas quando isso não cria espaço vazio dentro de um cartão.
 
+## Nomes dos planos (decidido em 2027-01-02)
+
+- O plano sem custo se chama **Plano Básico** e o pago, **Plano Premium** (em inglês, Basic plan e Premium plan).
+  Onde o espaço é curto (colunas, etiquetas, frases corridas) vale só "Básico" e "Premium". Neste arquivo,
+  "grátis" quer dizer Plano Básico.
+- Onde o plano é apresentado, fica escrito que ele não custa: "Sem custo" ou "O Plano Básico não tem custo."
+- "Grátis" só aparece como oferta ("3 dias grátis", "2 meses grátis"), nunca como nome de plano.
+- Quem ganhou acesso pelo painel tem "Plano Premium de presente" (no painel, "Cortesia").
+- Já trocado no app (textos pt/en). Falta: site, termos e política, e a ficha das lojas.
+
 ## Leitura e estudo: nomes iguais em todas as telas (decidido)
 
 As pessoas confundiam o plano de leitura com o estudo, porque o app chamava o estudo

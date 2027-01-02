@@ -74,6 +74,13 @@ check('as demonstrações de recurso pago dizem "No Premium"', /const premium = 
 check('a ordem cronológica aparece marcada como Premium para quem não assina', /!session\.hasPremium && <span style=\{s\.premiumTag\}>/.test(ler('src/screens/ChooseStartScreen.jsx')), true)
 check('a demonstração não promete versões que o app não tem', [/Cinco versões|Five Bible versions/.test(JSON.stringify(STRINGS)), STRINGS.pt.onb.demoReadingBody.includes('NVT'), STRINGS.en.onb.demoReadingBody.includes('NLT')], [false, true, true])
 check('o resultado não diz que "Perguntar sobre o texto" vem ligado', [STRINGS.pt.onb.resultAiSuffix.includes('Premium'), STRINGS.en.onb.resultAiSuffix.includes('Premium')], [true, true])
+// Os nomes dos planos (pedido de 2027-01-02): "Plano Básico" e "Plano Premium".
+// "Grátis" fica só para oferta (dias de teste, meses do anual), nunca como nome.
+for (const [l, basico, premium, nome] of [['pt', 'Plano Básico', 'Plano Premium', /\b(no|do|o|plano|versão) gr[áa]tis|conta (volta a ser|vira) gratuita/i], ['en', 'Basic plan', 'Premium plan', /\bFree plan\b|\b(on|to|in) Free\b|free version/]]) {
+  const textos = JSON.stringify([STRINGS[l].billing, STRINGS[l].trial, STRINGS[l].onb, STRINGS[l].welcome])
+  check(`${l}: os nomes dos planos`, [STRINGS[l].billing.tiers.freeFull, STRINGS[l].billing.tiers.premiumFull, STRINGS[l].onb.plansFreeLabel], [basico, premium, basico])
+  check(`${l}: "grátis" não é mais nome de plano`, textos.match(nome)?.[0] ?? null, null)
+}
 check('boas-vindas: o que é grátis e o que é Premium', [STRINGS.pt.welcome.promise1.includes('grátis'), STRINGS.pt.welcome.promise3.includes('Premium'), STRINGS.en.welcome.promise1.includes('free'), STRINGS.en.welcome.promise3.includes('Premium')], [true, true, true, true])
 check('textos novos do onboarding nos dois idiomas', ['plansKicker', 'plansTitle', 'plansSub', 'plansFreeLabel', 'plansFreePrice', 'plansPremiumLead', 'plansNote', 'plansBtn', 'demoPremium', 'resultGuided'].filter(k => !STRINGS.pt.onb[k] || !STRINGS.en.onb[k]), [])
 
