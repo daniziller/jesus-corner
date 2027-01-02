@@ -523,10 +523,14 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   seu pedido; no meio, os pedidos do grupo; à direita, as mensagens do pedido tocado, que no computador não abre outra
   tela (o primeiro já vem aberto). "Pedir oração" e "Deus respondeu" abrem uma janela no centro. "Como Deus
   respondeu" põe as respostas em cartões, dois por linha.
-- **No computador, avisos e pessoas (mostrada, sem resposta ainda)**: avisos em duas colunas, o de agora no cartão preto e os
+- **No computador, avisos e pessoas (decidida)**: avisos em duas colunas, o de agora no cartão preto e os
   anteriores ao lado; quem cuida do grupo já vê os nomes de quem vai e "Escrever um aviso" no alto, que abre uma janela.
   Pessoas: quem cuida e "Sair do grupo" à esquerda, todas as outras à direita em duas colunas, por ordem alfabética, sem
   "Ver as outras"; as três bolinhas (só para quem cuida) abrem as opções numa janela.
+- **No computador, desafio e estudo do grupo (mostrada, sem resposta ainda)**: duas colunas. Desafio: cartão preto com os dias e
+  "Fiz hoje" à esquerda, "Como fazer" e o total de quem já fez à direita. Estudo: cartão preto e o recado de quem sugeriu
+  à esquerda, os dias todos já abertos à direita (sem "Ver os 7 dias"). "Colocar" e o desafio novo abrem uma janela
+  sobre a página do grupo, só para quem cuida.
 
 ## Criar e entrar num grupo (parte 20, decidido)
 
