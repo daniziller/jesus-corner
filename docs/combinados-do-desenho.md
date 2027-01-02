@@ -247,7 +247,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Em quanto tempo e em que dias: o app calcula os minutos (`computeGoal`). Continua
   valendo "Prefiro escolher o tempo por dia" (`goalFromDailyMinutes`).
 - Na primeira tela (antes de escolher), cartão areia "Quer se aprofundar em um tema?":
-  "Ver os prontos" (procurar um estudo) e "Criar um estudo". É do Premium: no grátis o
+  um botão só, "Ir para Estudos por tema", que abre a tela de estudos. É do Premium: no grátis o
   cartão tem cadeado e leva a "Conhecer o Premium". A leitura em si continua grátis.
 - "A ordem dos livros" (e não "ordem da Bíblia"), com a explicação e por onde se começa
   em cada uma: Como na Bíblia; Novo Testamento primeiro (`nt_first`); Antigo e Novo
