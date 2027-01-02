@@ -914,11 +914,17 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   ficam parados; só os pedidos rolam.
 - Do grupo, só quantas pessoas oraram, nunca quem.
 
-## Primeira tela do site (parte 26, três ideias mostradas, sem resposta ainda)
+## Primeiro contato (parte 26, "o primeiro dia" mostrado, sem resposta ainda)
 
-- Números e pesquisa que levaram a elas: `docs/ideias-de-crescimento.md`, "Site e primeiro contato".
-- A: a leitura (Gênesis 1) já está na página; a conta só aparece depois do capítulo. B: a pessoa escolhe os minutos
-  por dia e vê quando termina. C: "A Bíblia inteira em 2027". B e C levam à leitura da A.
-- A conta depois da primeira leitura muda a regra de 2026-09-07 ("ninguém lê sem conta"): só vale se for aprovado.
+- Números e pesquisa: `docs/ideias-de-crescimento.md`, "Site e primeiro contato".
+- Das três ideias, ficou a A (a pessoa usa o app na própria página), a melhorar e **com as telas reais do app**.
+- Caminho desenhado, 3 minutos com o Salmo 23: 1. a página com o cartão do Meu Plano; 2. a Leitura, com a pergunta
+  "O que é o vale escuro?" no versículo 4; 3. a resposta; 4. a Reflexão por toque (escolher uma frase do salmo);
+  5. a Oração sobre a frase escolhida; 6. o Dia concluído, com a frase e a roda da Bíblia.
+- A ordem é leitura, reflexão, oração: a oração parte da frase que a pessoa escolheu.
+- A resposta do passo 3 é um texto pronto, igual para todos: não gasta com cada visitante.
+- A parte dos minutos por dia (antiga ideia B) ficou embaixo, na página. A C saiu.
+- Falta desenhar: a conta depois do dia completo, montar o plano e quando o Premium aparece.
+- A conta só no fim muda a regra de 2026-09-07 ("ninguém lê sem conta"): vale só para este primeiro dia, se aprovado.
 - Contas da amostra (NVT, 685.331 palavras, 100 por minuto, todos os dias a partir de 2/1/2027): 10 min, nov. 2028;
-  15, abr. 2028; 20, dez. 2027; 30, ago. 2027; até 31/12/2027, 19 min. Gênesis 1 = 7 min, 1 a 3 = 18 min.
+  15, abr. 2028; 20, dez. 2027; 30, ago. 2027. Salmo 23 tem 105 palavras: 1 minuto.
