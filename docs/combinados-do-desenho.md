@@ -267,6 +267,15 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     uma fila de leitura só; ler com vários pede guardar uma lista de grupos e montar o dia
     com a soma das leituras. Conferir se precisa de migration e manter o formato antigo
     para quem está com o app do iPhone sem atualizar.
+  - Depois dos grupos vem "Quer ler algo também por conta própria?": "Só com os grupos" (o
+    plano de agora fica guardado), "Continuar a minha leitura" (com os minutos que ela
+    soma) ou "Escolher outra leitura" (segue as perguntas de sempre: o que, tempo, ordem).
+    Vale também para quem está num grupo só. Quem não tem leitura própria não vê a do meio.
+  - O que é lido com os grupos conta na leitura própria, e o tempo dela já vem sem esses
+    capítulos (Bíblia toda até 31/12: de 21 para 15 min). Os grupos não veem a leitura
+    própria. No resumo e em Meu Plano ela aparece como "Por conta própria".
+  - Em Meu Plano, tocar numa das leituras começa por ela; o botão começa pela primeira que
+    falta. Ficou alguma para trás: cada uma se recalcula sozinha e mantém a sua data.
   - Grupo que ainda vai começar: "Começa em …", e até lá ele não entra no dia.
   - Sem grupo, ou grupo sem leitura: "Ler com um grupo" abre uma folha
     com "Entrar com um código" e "Criar um grupo". No grátis, "Conhecer o Premium".
