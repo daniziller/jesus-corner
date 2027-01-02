@@ -421,15 +421,22 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - Na montagem: hoje há uma pergunta só por capítulo, separada das respostas; passa a ser
     comentário da liderança (migration, sem perder as perguntas já feitas). Tirar da tela as
     palavras "sala" e "spoiler".
-- Pedidos de oração do grupo (em aprovação). No alto, pedido da pessoa, um cartão preto com o
-  resumo: pedidos ativos, orações na semana (soma das pessoas que oraram em cada dia, nunca
-  quem), pedidos que Deus já respondeu (toca e abre a lista), "Hoje você já orou por 1 de 2
-  pedidos" (os dos outros) e "Pedir oração". Número que seria zero não aparece.
-  Opções para os pedidos: A, em lista; B, um de cada vez, com cartões que passam para o lado
-  e "Ver em lista". Nas duas: o seu pedido em areia com "Deus respondeu" (a mesma folha da
-  parte 13) e "Sem nome" em vez de "Anônimo". "Orei" vale também na lista do dia e na
-  Súplica. Proposta nova: a lista do que Deus respondeu junta as respostas que cada pessoa
-  escolheu contar ao grupo. Apagar (liderança) vai para dentro do pedido.
+- Pedidos de oração do grupo (escolhida a A, em lista). No alto, pedido da pessoa, um cartão
+  preto com o resumo: pedidos ativos, orações na semana (soma das pessoas que oraram em cada
+  dia, nunca quem), pedidos que Deus já respondeu (toca e abre a lista), "Hoje você já orou
+  por 1 de 2 pedidos" (os dos outros) e "Pedir oração". Número que seria zero não aparece.
+  Depois, os pedidos num cartão só, com "Orei por isso" e as mensagens, e o seu em areia com
+  "Deus respondeu". "Sem nome" em vez de "Anônimo". "Orei" vale também na lista do dia e na
+  Súplica.
+- O que abre dali (em aprovação):
+  - um pedido: o texto grande, "Orei por isso" e as mensagens para quem pediu (iguais à
+    conversa, com "Responder"); em pedido sem nome, "Mensagens" e "Escrever uma mensagem";
+    apagar (liderança) e denunciar ficam nas três bolinhas;
+  - "Pedir oração": já vem para este grupo, com "Pedir sem o meu nome" desligado;
+  - "Deus respondeu": a folha da parte 13 mais "Contar ao grupo", que começa desligado (pedido
+    sem nome é contado sem nome);
+  - "Como Deus respondeu" do grupo: só o que cada pessoa contou, com "Amém".
+  - Na montagem: "Contar ao grupo" e o "Amém" das respostas são novos (migration).
 
 ## Para a montagem da Leitura
 
