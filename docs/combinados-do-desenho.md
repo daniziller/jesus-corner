@@ -542,7 +542,17 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Nome, descrição e convite: a descrição aparece no "É este o grupo?" (parte 20). "Trocar o código"
   faz o antigo parar de valer. "Encerrar o grupo" só para quem criou, com confirmação.
 
-### Um novo adm e sair do grupo (parte 23, em aprovação)
+### Entrar num grupo que já está lendo (parte 20, em aprovação)
+
+- Quem entra com a leitura no meio responde "Por onde você quer começar?": de onde o grupo está
+  (já vem marcado) ou desde o início. Cada opção mostra os minutos por dia. Todos terminam na mesma data.
+- De onde o grupo está: os capítulos anteriores ficam sem marcar, para ler quando quiser, e não pesam
+  no tempo do dia nem na conta do grupo. Desde o início: divide tudo até a data do grupo.
+- Se a diferença for menor que 2 min por dia, o app não pergunta e começa do início.
+- Hoje o app só tem "desde o início", dividido até a data final. Os números do exemplo são de verdade
+  (Novo Testamento de 4/1 a 30/6, entrando em 1/3: 11 e 16 min, de segunda a sábado).
+
+### Um novo adm e sair do grupo (parte 23, decidido)
 
 - "Cuidar do grupo junto", nas opções da pessoa, abre a confirmação com o que ela vai poder. Ela recebe
   um aviso. Só quem criou o grupo desfaz.
