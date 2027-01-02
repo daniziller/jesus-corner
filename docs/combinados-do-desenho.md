@@ -566,7 +566,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     pessoa não recebe aviso.
 - "Mandar um ânimo" (ideia nova): quatro frases prontas, sem texto livre, uma por dia para cada
   amigo. Precisa de migration e de aviso no celular.
-- **No computador (mostrada, sem resposta ainda)**: tudo numa página. À esquerda, o pedido para responder, a lista e os pedidos
+- **No computador (decidido)**: tudo numa página. À esquerda, o pedido para responder, a lista e os pedidos
   enviados; à direita, a página do amigo tocado (o primeiro já vem aberto). Adicionar, o ânimo e as três bolinhas abrem uma
   janela no centro.
 
@@ -582,6 +582,9 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - O que é novo tem a bolinha laranja; sair da tela já marca como visto (saem "marcar como lidas" e as
   abas por grupo). O que passou de 30 dias sai. Na montagem: as novidades precisam de uma lista
   própria no banco (migration).
+- **No computador (mostrada, sem resposta ainda)**: o sininho abre um painel de 440px embaixo dele, sobre a página, sem trocar de
+  tela; o que não cabe rola dentro do painel. Clicar fora ou no sininho de novo fecha. "2 convites para responder" abre o
+  mesmo painel.
 
 ## Cuidar do grupo, por dentro (parte 23)
 
