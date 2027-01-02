@@ -400,6 +400,13 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   "Adicionar um amigo"; e, no fim, o que os outros veem. Com convite esperando, ele vem antes
   do cartão preto, com "Entrar no grupo" e "Agora não", e passa a ser o botão laranja.
 
+- **No computador (mostrado, sem resposta ainda)**: à esquerda ficam o perfil, os convites e os amigos em lista (quem
+  leu hoje e "Adicionar um amigo"); à direita, todos os grupos à vista, dois por linha, sem rolar para o lado e sem a
+  fileira de iniciais. O do grupo com quem a pessoa lê primeiro é o preto. O último cartão, cor de areia, é "Mais um grupo",
+  com "Criar um grupo" e "Tenho um código"; quando a conta é par, ele ocupa a linha toda.
+  - Com um grupo só, os dois cartões ficam lado a lado. Sem grupo: o cartão preto e "O que vocês fazem juntos"
+    lado a lado; o convite, quando há, vem numa faixa em cima dos dois.
+
 ## Dentro do grupo (parte 19)
 
 - Escolhida a A, tudo numa página, nesta ordem: a leitura de hoje (cartão preto, com os dois
@@ -609,7 +616,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - O app continua contando no grátis; quem assina encontra a estante já preenchida.
   - **Atenção na montagem**: no app atual a Estante e as Conquistas são grátis (só a trilha é Premium). Muda
     `planFeatures.js`, App.jsx (`estante`, `conquistas`, `familia`, `selo`, `novaConquista`), textos das lojas e site.
-- **No computador (mostrado, sem resposta ainda)**: as três abas ficam no alto, à direita do título; a régua de medalhas saiu
+- **No computador (decidido)**: as três abas ficam no alto, à direita do título; a régua de medalhas saiu
   do cartão preto.
   - Medalhas: a medalha tocada abre à esquerda (sem folha por cima); à direita, seis prateleiras com todas as medalhas,
     pontilhadas até chegar. A sexta é "Prateleiras completas" (8 medalhas; o número é quantos livros ela tem), e entrou
