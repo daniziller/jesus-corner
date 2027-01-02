@@ -917,6 +917,13 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 ## Primeiro contato (parte 26, "o primeiro dia" mostrado, sem resposta ainda)
 
 - Números e pesquisa: `docs/ideias-de-crescimento.md`, "Site e primeiro contato".
+- **A primeira tela está sendo repensada** (pedido: muito cativante; a pessoa monta um plano curto e faz na hora). Duas
+  opções mostradas, sem resposta. A: "O que você busca em Deus hoje?", seis palavras, cada uma com a sua passagem; ao
+  tocar, o plano aparece pronto (3, 5 ou 10 minutos, passos que ligam e desligam). B: a pessoa toca em Ler, Refletir e
+  Orar e o aro se forma. As duas seguem para a leitura. A tela 1 antiga (o cartão pronto e os minutos por dia) saiu.
+- Passagens da A (NVT, todas de cerca de 1 minuto): Paz, Salmos 23; Coragem, Josué 1:5-9; Gratidão, Salmos 100;
+  Esperança, Lamentações 3:21-26; Direção, Salmos 25:4-10; Perdão, Salmos 32:1-7. Cada uma precisa da sua pergunta,
+  resposta, três frases, resumo e continuação, escritos uma vez só. Só a Paz está desenhada até o fim.
 - Das três ideias, ficou a A (a pessoa usa o app na própria página), a melhorar e **com as telas reais do app**.
 - Caminho desenhado, 3 minutos com o Salmo 23: 1. a página com o cartão do Meu Plano; 2. a Leitura, com a pergunta
   "O que é o vale escuro?" no versículo 4; 3. a resposta; 4. a Reflexão por toque (escolher uma frase do salmo);
