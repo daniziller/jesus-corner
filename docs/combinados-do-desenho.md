@@ -1008,20 +1008,24 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   pode; versões de celular e de computador.
 - **O site que funciona** (animado, serve para os dois tamanhos): https://claude.ai/artifact/9n91PEok4mTsPVsQtMs7QK . Nas duas
   páginas de desenho a parte 27 mostra a imagem dele; tocar abre o que funciona.
-- **Ideia central**: a estante que se enche. A pessoa diz quantos minutos tem por dia e os livros chegam um a um, no ritmo de
-  verdade (o ano passa em 11 segundos), com o mês e quantos livros já foram lidos embaixo. A conta usa as palavras reais da NVT
-  e 100 palavras por minuto. Pedido da pessoa (2027-01-02): quatro fileiras no celular ficaram grandes e poluíam; agora é
-  **uma prateleira só, baixa**, que anda para o lado no celular e cabe inteira no computador. Mexer nos minutos recomeça a
-  estante. Tem "Parar" e "Ver de novo"; para quem pede menos movimento, ela já aparece no fim.
+- **Ideia central**: a estante do app que se enche. A pessoa diz quantos minutos tem por dia e os livros são concluídos um a um
+  (cerca de 4 segundos), até onde ela chega em meio ano naquele ritmo. Decidido pela pessoa (2027-01-02): **uma prateleira só**;
+  **os mesmos desenhos da Minha estante** (completos com a lombada colorida, pelo menos um tortinho, o que está sendo lido em
+  pontilhado laranja com o pêssego subindo, os que faltam em pontilhado e **com o nome**); **só alguns livros, misturando Antigo
+  e Novo Testamento** (10 no celular, 25 no computador), tudo cabendo na tela; **sem a linha "Julho, 19 de 66 livros"** e sem
+  botões embaixo. Mexer nos minutos muda quantos livros ficam completos. A data final usa as palavras reais da NVT e 100
+  palavras por minuto. Para quem pede menos movimento, ela já aparece pronta.
+- **Logo abaixo da abertura, a primeira tela é o Hoje** com o card do plano inteiro à vista; depois Oração, Leitura, Reflexão e
+  Dia concluído.
 - **Só no site** ("só no site. não mude nada no app"): a Minha estante do app (parte 5) continua como foi aprovada.
-- **Ordem**: abertura com a estante; um dia no app (oração, leitura, reflexão, dia concluído, com a
+- **Ordem**: abertura com a estante; um dia no app (Hoje, oração, leitura, reflexão, dia concluído, com a
   tela trocando); "Não entendeu? Toque no versículo e pergunte." com três respostas prontas da parte 26; seis telas do Premium
   que passam para o lado; os 3 dias em linha do tempo com Básico x Premium; sete perguntas (a última mostra o plano mês a mês); fim com lojas e computador.
 - **Botões**: "Montar o meu plano" abre as perguntas do plano (Chegada-monta-oque) e segue para o presente e o cadastro;
   "Experimentar" abre os 6 cards. No celular, "Montar o meu plano" fica fixo embaixo depois da abertura.
 - **Para a pessoa voltar**: "Mandar no WhatsApp" leva o plano dela com um link que reabre o site no mesmo ritmo
   (`?min=20`); o site lembra os minutos escolhidos no aparelho.
-- Altura no celular: cerca de 6.800 px (a C tinha 11.190 e o site no ar tem 12.180). No computador: 5.470.
+- Altura no celular: cerca de 6.870 px (a C tinha 11.190 e o site no ar tem 12.180). No computador: 5.350.
 - Falta desenhar: o formulário de contato aberto, a versão em inglês e as páginas de busca (abaixo).
 - **Ao montar**: título e data calculados no dia; a abertura precisa vir pronta no HTML (não esperar o script); "Contato"
   continua abrindo o formulário em `/#contato`, que é o link de suporte das lojas; o site só descreve o que já estiver no app,
