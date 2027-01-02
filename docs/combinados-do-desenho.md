@@ -595,7 +595,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Conversas arquivadas: só os adms veem; devolver à conversa ou apagar (com confirmação).
 - Nome, descrição e convite: a descrição aparece no "É este o grupo?" (parte 20). "Trocar o código"
   faz o antigo parar de valer. "Encerrar o grupo" só para quem criou, com confirmação.
-- **No computador (mostrada, sem resposta ainda)**: uma página só, como o Perfil: à esquerda "4 esperando você", o que está no
+- **No computador (decidido)**: uma página só, como o Perfil: à esquerda "4 esperando você", o que está no
   grupo e os dados; à direita, o assunto aberto. Abre no que espera; sem nada esperando, o cartão preto some e abre na leitura.
   Desafio, estudo, avisos e pessoas levam às páginas que já existem. Mudar a data, chamar alguém para cuidar e sair do grupo abrem
   em janela no centro.
@@ -710,6 +710,9 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - No fim, com a mesma capa e a lista: com tudo feito, "O seu dia está completo" e "Ver o meu dia" (Dia concluído). Se um passo foi
   pulado ou o áudio dele não tocou, ele "ficou para depois", não é marcado, e o botão leva a ele.
 - No app de hoje não existem: voltar uma parte, continuar tocando fora da tela e seguir a ordem da pessoa.
+- **No computador (mostrado, sem resposta ainda)**: a escolha abre numa janela sobre o Meu Plano. Depois, o player é uma página
+  com o menu ao lado: um cartão preto só, com a capa à esquerda e os passos, o tempo e os botões à direita, sem sobra de preto.
+  A barra de espaço pausa e as setas mudam de parte. Voltar não para a voz: a faixa preta fica no pé da página, com o X para parar.
 
 ## Perfil e ajustes (parte 25)
 
