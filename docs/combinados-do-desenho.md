@@ -924,6 +924,9 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - A ordem é leitura, reflexão, oração: a oração parte da frase que a pessoa escolheu.
 - A resposta do passo 3 é um texto pronto, igual para todos: não gasta com cada visitante.
 - A parte dos minutos por dia (antiga ideia B) ficou embaixo, na página. A C saiu.
+- O dia completo é **a mesma tela Dia concluído do app** (pedido dela), com os dados do primeiro dia. A roda da Bíblia
+  quase vazia não serve. Opções: A, a mesma roda com uma fatia por versículo do salmo (6, todas cheias) e "Amanhã, Salmos
+  24"; B, sem o cartão da roda. O resumo do dia é um texto pronto para cada uma das três frases.
 - Falta desenhar: a conta depois do dia completo, montar o plano e quando o Premium aparece.
 - A conta só no fim muda a regra de 2026-09-07 ("ninguém lê sem conta"): vale só para este primeiro dia, se aprovado.
 - Contas da amostra (NVT, 685.331 palavras, 100 por minuto, todos os dias a partir de 2/1/2027): 10 min, nov. 2028;
