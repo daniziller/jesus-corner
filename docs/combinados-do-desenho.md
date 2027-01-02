@@ -279,6 +279,11 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     minutos de cada dia da semana e o total por semana. O tempo de um grupo vem da data do
     grupo e dos dias que a pessoa escolhe; o da individual, do prazo ou dos minutos que ela
     escolher. `group_reading_prefs` já guarda os dias por grupo.
+  - "Em quanto tempo?" com grupos junto: a pessoa escolhe só o prazo da leitura individual. O
+    prazo de cada grupo aparece embaixo, só para consulta ("Com os grupos, o prazo já está
+    marcado"). O mesmo vale em "Escolher a data" e "Escolher os minutos por dia". Só com
+    grupos, essa pergunta não aparece. Os minutos da individual já descontam o que é lido com
+    os grupos.
   - Somente com os grupos: é só deixar a leitura individual sem marcar. O plano dela fica
     guardado para quando quiser voltar.
   - Em Meu Plano, o passo Leitura lista só as leituras que caem naquele dia e fica feito
