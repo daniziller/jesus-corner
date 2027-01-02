@@ -707,6 +707,18 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   pulado ou o áudio dele não tocou, ele "ficou para depois", não é marcado, e o botão leva a ele.
 - No app de hoje não existem: voltar uma parte, continuar tocando fora da tela e seguir a ordem da pessoa.
 
+## Perfil e ajustes (parte 25)
+
+- Onde abre (pedido): no celular, no ícone do topo direito do Hoje (e em "Meu perfil", na Comunidade). No computador, no
+  **canto de baixo do menu lateral, à esquerda, em todas as telas**: foto, nome e "Perfil e ajustes".
+- Primeira tela (mostrada, sem resposta ainda): **A** tudo numa página só, com o valor à direita; **B** por assunto (quem você
+  é, o plano, Lembretes, Leitura e aparência, Conta e privacidade, Ajuda, Sair da conta). Recomendada: B.
+- No computador (desenhado com a B): os assuntos à esquerda e o assunto aberto à direita.
+- Sai do Perfil o que já tem lugar próprio: métricas (Hoje), conquistas (Minha estante), ordem dos livros e recomeçar a leitura
+  (Minha leitura), anotações, estudos e frases (Biblioteca). A trilha sai do app.
+- Não perder na montagem: assistente de leitura (Premium), frase no Hoje, pessoas bloqueadas, baixar os dados, excluir a
+  conta, perfil visível para os amigos, termos, privacidade e a versão do app. Admin e Marketing só para as contas que têm.
+
 ## Para a montagem da Leitura
 
 - Aviso de perguntas: a partir de 10 restantes no dia, com o número caindo; no
