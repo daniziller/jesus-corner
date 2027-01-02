@@ -542,7 +542,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Nome, descrição e convite: a descrição aparece no "É este o grupo?" (parte 20). "Trocar o código"
   faz o antigo parar de valer. "Encerrar o grupo" só para quem criou, com confirmação.
 
-### A trilha sai do app; as conquistas vão para a estante (parte 5, em aprovação)
+### A trilha sai do app; as conquistas vão para a estante (parte 5, decidido em abas)
 
 - Pedido: tirar a trilha na montanha e juntar a gamificação na Minha estante, com medalhas, selos e desafios.
 - **Medalhas**: o que se acumula. Cinco tipos com seis degraus cada (dentro do plano, leitura, tempo com
@@ -550,6 +550,16 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - **Selos**: o que a pessoa ganha ao cumprir um desafio. Pontilhado até cumprir, o pêssego sobe com o andamento,
   como nos livros.
 - **Desafios**: um por vez, escolhido pela pessoa; pode trocar. Sem prazo que vence, sem pontos, nível ou ranking.
+- **Três abas: Livros, Medalhas e Desafios.** Abre em Livros. Toque numa medalha: folha com o dia em que
+  chegou, os seis degraus, quanto falta e "Enviar esta medalha". Toque num desafio: folha com o que é,
+  "Escolher este desafio" e "Agora não". O interior das abas está em aprovação.
+- Os 12 desafios: 7, 30 e 100 dias dentro do plano (não precisam ser seguidos); orar a semana inteira; um
+  Evangelho; todas as cartas de Paulo; todos os Salmos; os cinco livros da Lei; Antigo Testamento; Novo
+  Testamento; um estudo por tema; uma leitura em grupo até o fim.
+- Trocar de desafio guarda o andamento. Nos de leitura, o que já foi lido conta, e o selo chega mesmo sem ter
+  escolhido. Nos de dias, conta a partir de quando a pessoa escolhe.
+- Quem está começando vê as medalhas pontilhadas com o que falta, sem zeros, e "Escolha o seu primeiro desafio."
+- Falta: as abas na estante do computador.
 - A régua de medalhas de livros sai do card preto (fica na medalha de livros).
 - A trilha sai também de: card do Hoje (celular e computador), Perfil (nível e "mostrar aos amigos"), página do
   amigo, parabéns de parada nova, lista do Premium (telas, `planFeatures.js`, textos das lojas e do site).
