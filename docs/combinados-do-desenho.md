@@ -7,9 +7,8 @@ montagem. Leia antes de desenhar a tela citada e risque o que já foi feito.
 ## Para todas as telas do computador
 
 - Ficam na página do computador, com o mesmo número da parte do celular. Botões que ainda não abrem nada lá,
-  porque a tela do computador não foi desenhada: a lista completa dos pedidos de oração (Hoje), Minha leitura (Meu
-  Plano e escolha das mãos-livres), a leitura de hoje (conversa do capítulo para quem ainda não leu), os dias do
-  grupo (grupo recém-criado) e a Biblioteca do Plano Básico (Premium). Ligar quando forem desenhadas.
+  porque a tela do computador não foi desenhada: a lista completa dos pedidos de oração (Hoje), a leitura de hoje
+  (conversa do capítulo para quem ainda não leu) e a Biblioteca do Plano Básico (Premium). Ligar quando forem desenhadas.
 - O menu lateral fica sempre visível, também nos passos do plano, na leitura e no
   Premium (hoje `sidebarHidden`, no App.jsx, o esconde na leitura).
 - Cada cartão tem a altura do que carrega: nada de esticar até o pé da tela. A
@@ -381,6 +380,12 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - No passo Leitura de Montar o seu plano fica só o resumo da escolha, o botão "Mudar
   leitura" e o tempo "Só hoje" (`previewTodayTime`), que não muda a data.
 - Vale também no grátis (não usa IA). Lendo com o grupo, a data continua a do grupo.
+- **No computador (mostrado, sem resposta ainda)**: as perguntas abrem uma por vez numa janela de 560px no centro,
+  sobre o Meu Plano (760px em "Quais livros?"). Depois de montada, é uma página com o menu: à esquerda, o cartão
+  preto com o resumo e a lista das escolhas; à direita, a escolha aberta, sem janela. O efeito e o "Salvar" ficam
+  numa faixa areia embaixo; sair sem salvar não muda nada. Com grupos, o cartão preto mostra "Somando tudo" e a lista
+  tem uma linha por leitura; as escolhas da individual abrem em janela. Montar o seu plano, no computador, ganhou o
+  mesmo resumo da leitura do celular ("Mudar leitura" e "Só hoje"), e "Salvar plano" só aparece quando algo muda.
 
 ## Comunidade (parte 18, decidida)
 
@@ -714,7 +719,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - No fim, com a mesma capa e a lista: com tudo feito, "O seu dia está completo" e "Ver o meu dia" (Dia concluído). Se um passo foi
   pulado ou o áudio dele não tocou, ele "ficou para depois", não é marcado, e o botão leva a ele.
 - No app de hoje não existem: voltar uma parte, continuar tocando fora da tela e seguir a ordem da pessoa.
-- **No computador (mostrado, sem resposta ainda)**: a escolha abre numa janela sobre o Meu Plano. Depois, o player é uma página
+- **No computador (decidido)**: a escolha abre numa janela sobre o Meu Plano. Depois, o player é uma página
   com o menu ao lado: um cartão preto só, com a capa à esquerda e os passos, o tempo e os botões à direita, sem sobra de preto.
   A barra de espaço pausa e as setas mudam de parte. Voltar não para a voz: a faixa preta fica no pé da página, com o X para parar.
 
