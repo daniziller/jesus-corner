@@ -237,6 +237,18 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   já leu?" (só para quem já leu algo do que escolheu; sem ela são 4 passos); 3. "Em
   quanto tempo?"; 4. "Em que dias?"; 5. "Em que ordem?". Tocar na resposta já passa para
   a próxima; só os dias têm "Continuar".
+- Em quanto tempo: "Até o final do ano" vem sempre primeiro e vale 31 de dezembro do ano
+  em que a pessoa está montando o plano; depois 6 meses, 1 ano, 2 anos, "Escolher a data"
+  (mês e ano; meses em que não cabe ficam apagados) e "Escolher os minutos por dia". No
+  fim do ano a Bíblia toda pode não caber até 31 de dezembro (em outubro já dá mais de 80
+  min por dia; em novembro, mais do que o app aceita): a linha continua lá, diz que o
+  tempo é curto e sugere ler menos livros ou escolher "1 ano".
+- Escolher os minutos: não é meta com data. Cada opção mostra a "Previsão para terminar",
+  que vem da quantidade de leitura; o resumo diz "Sem data marcada. A previsão é terminar
+  em maio de 2028." Ficou um dia sem ler: o tempo por dia continua e a previsão anda.
+- Dias: "Em que dias da semana você quer se comprometer a ler?", com "E se eu ficar um dia
+  sem ler?": o plano todo é recalculado e a data final continua a mesma (nos planos com
+  data).
 - No fim, o resumo: "A Bíblia toda em 1 ano", minutos por dia, data e uma linha para cada
   escolha. "Mudar leitura" abre direto no resumo, e cada linha abre só a sua pergunta, com
   a resposta atual marcada, e volta para o resumo. "Por onde começar" fica só no resumo.
@@ -255,8 +267,8 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   ("Ler a Bíblia toda em 1 ano"), com minutos e capítulos por dia e a data final.
 - O que ler: a Bíblia toda, Antigo Testamento, Novo Testamento ou livros escolhidos
   (com "Escolher todos" em cada bloco). Os prazos oferecidos mudam com o tamanho do
-  que foi escolhido. "Até o fim do ano" aparece quando não for igual a "1 ano" ou
-  "6 meses"; em janeiro é a mesma coisa.
+  que foi escolhido. "Até o final do ano" aparece
+  sempre (ver acima).
 - Em quanto tempo e em que dias: o app calcula os minutos (`computeGoal`). Continua
   valendo "Prefiro escolher o tempo por dia" (`goalFromDailyMinutes`).
 - Na primeira tela (antes de escolher), cartão areia "Quer se aprofundar em um tema?":
