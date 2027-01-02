@@ -325,10 +325,17 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 
 ## Comunidade (parte 18, em aprovação)
 
-- Começa pela primeira página, com três opções: A "O grupo em primeiro", B "O que
-  aconteceu", C "Um cartão por grupo" (rola para o lado). Nas três, a leitura do grupo fica
-  em evidência no alto (hoje ela nem aparece nesta página), e o perfil vira só a foto no
-  canto: as semanas na meta e o quanto da Bíblia já foi lido estão em Minhas métricas.
+- Primeira página, pedido: o perfil da pessoa continua no topo (foto, nome, grupos, amigos,
+  semanas na meta e o quanto da Bíblia já leu). Depois "Seus grupos", com um cartão por
+  grupo que rola para o lado; o da frente é preto e mostra a leitura de hoje do grupo.
+- Tudo o que vem logo abaixo, em "Neste grupo", é só do grupo que está na frente: aviso,
+  oração, conversa, estudo sugerido. Passou o cartão, essa parte muda junto; o que o grupo
+  não tem não aparece. Em "Para você" fica o que não é de um grupo: convites e amigos.
+- Ao lado de "Seus grupos", as iniciais de cada grupo: tocar vai direto a ele, e a bolinha
+  diz qual tem novidade. Com mais de quatro, a fileira rola.
+- O primeiro cartão é o do grupo com quem a pessoa lê, e só ele tem "Ler hoje" (lê-se com
+  um grupo por vez). Grupo sem leitura: quem cuida dele vê "Escolher"; os outros, só
+  "Abrir o grupo". Um grupo só: um cartão na largura toda, sem as iniciais.
 - "5 de 14 pessoas já leram Mateus 1" vem de `getRoomStats` (por capítulo, sem nomes).
 - Mensagem de capítulo que a pessoa ainda não leu continua sem mostrar o texto.
 
