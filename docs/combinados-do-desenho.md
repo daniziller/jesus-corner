@@ -236,7 +236,13 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   1. "Vamos montar o seu plano de leitura?" com "O que você quer ler?"; 2. "E o que você
   já leu?" (só para quem já leu algo do que escolheu; sem ela são 4 passos); 3. "Em
   quanto tempo?"; 4. "Em que dias?"; 5. "Em que ordem?". Tocar na resposta já passa para
-  a próxima; só os dias têm "Continuar".
+  a próxima; a primeira pergunta e os dias têm "Continuar".
+- "O que você quer ler?" é de marcar, pedido da pessoa: em "Leitura individual" escolhe-se
+  uma (a Bíblia toda, Antigo Testamento, Novo Testamento ou Escolher os livros; tocar de
+  novo desmarca) e, em "Com os seus grupos", um ou mais. Vale só uma parte ou as duas
+  juntas; "Continuar" acende com a primeira marcada. Só individual: 5 passos. Só grupos: 2
+  (os dias e o resumo). As duas: 5, e no passo dos dias vem uma linha para cada leitura. A
+  mesma lista abre em "O que ler" depois de montada.
 - Em quanto tempo: "Até o final do ano" vem sempre primeiro e vale 31 de dezembro do ano
   em que a pessoa está montando o plano; depois 6 meses, 1 ano, 2 anos, "Escolher a data"
   (mês e ano; meses em que não cabe ficam apagados) e "Escolher os minutos por dia". No
@@ -260,13 +266,12 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     dias, abrir o grupo ou parar de ler com ele (o que ler e a data são do grupo; a pessoa
     continua no grupo); a "Leitura individual" abre as escolhas dela. No fim, "Somando tudo".
   - Plano por minutos: no lugar de "Terminar em" vem "Tempo por dia", com a previsão.
-- Ler com o grupo é sempre a última opção de "O que você quer ler?". Para quem está num
-  grupo com leitura aberta: "A leitura do Grupo Semente / Novo Testamento, até 30 de junho".
+- Os grupos vêm sempre por último em "O que você quer ler?", cada um com a sua linha (nome, o
+  que lê e a data). Sem grupo, a linha é "Ler com um grupo".
   O grupo já decidiu o que ler, a data e a ordem, então só falta uma pergunta, os dias (2
   passos), e vem o resumo: "Todos terminam juntos em 30 de junho." O que já foi lido
   entra de novo, como hoje (`groupRereadOnJoin`). O tempo vem de `groupDayPace`.
-  - Em mais de um grupo com leitura: a linha vira "Ler com os seus grupos" e abre "Com quais
-    grupos?", onde se marca um ou vários. Cada grupo mantém a sua leitura, a sua data e a
+  - Em mais de um grupo com leitura: marca um ou vários. Cada grupo mantém a sua leitura, a sua data e a
     sua conta: o que faltou em um se divide só nos próximos dias dele. Capítulo que está em
     duas leituras é lido uma vez e vale para as duas. Cada grupo vê só a leitura dele.
   - Dias e tempo são de cada leitura, pedido da pessoa: uma linha de dias por grupo e uma
@@ -274,8 +279,8 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     minutos de cada dia da semana e o total por semana. O tempo de um grupo vem da data do
     grupo e dos dias que a pessoa escolhe; o da individual, do prazo ou dos minutos que ela
     escolher. `group_reading_prefs` já guarda os dias por grupo.
-  - "Somente com o grupo" (ou "com os grupos") é a última opção de "O que você quer ler?":
-    fica sem leitura individual, e o plano dela fica guardado para quando quiser voltar.
+  - Somente com os grupos: é só deixar a leitura individual sem marcar. O plano dela fica
+    guardado para quando quiser voltar.
   - Em Meu Plano, o passo Leitura lista só as leituras que caem naquele dia e fica feito
     quando todas elas estiverem lidas; o botão passa de uma para a outra. O dia só é de
     descanso se nenhuma leitura cair nele. Em Seu ritmo, com dias diferentes, vem o total por
@@ -285,9 +290,6 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     uma fila de leitura só; ler com vários pede guardar uma lista de grupos e montar o dia
     com a soma das leituras. Conferir se precisa de migration e manter o formato antigo
     para quem está com o app do iPhone sem atualizar.
-  - Depois dos grupos vem "Quer ter também uma leitura individual?": "Somente com os grupos"
-    (o plano de agora fica guardado), "Continuar a minha leitura" ou "Escolher outra leitura" (segue as perguntas de sempre: o que, tempo, ordem).
-    Vale também para quem está num grupo só. Quem não tem leitura própria não vê a do meio.
   - O que é lido com os grupos conta na leitura própria, e o tempo dela já vem sem esses
     capítulos (Bíblia toda até 31/12, de seg a sáb: de 21 para 15 min). Os grupos não veem a
     leitura própria. No resumo e em Meu Plano ela aparece como "Leitura individual".
