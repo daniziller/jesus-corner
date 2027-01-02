@@ -64,3 +64,37 @@ campanha no Gerenciador de Anúncios. Mandar o anúncio direto para a loja (item
 - Hallow: campanha com data (Quaresma), igrejas com QR code; mexer no começo fez 35% mais gente iniciar uma oração.
 - Blinkist: explicar o teste dia a dia, com aviso antes do fim, deu 23% mais testes; em outros apps não se repetiu.
 - Lojas: avaliação baixa ou ausente pesa na decisão de instalar (dados de fornecedores, sem número para "nenhuma").
+
+## O que os sites de outros apps fazem e busca no Google (2027-01-02)
+
+**Sites abertos de verdade** (celular): Hallow, Headspace, Blinkist, Noom, Brilliant, Finch, YouVersion e o plano de leitura do
+Bíbliaon. O do Duolingo não carregou e o do Glorify não abriu, então não entram na lista.
+- A promessa muda com a época: Hallow "Pray Every Day this Advent"; Headspace "This year, you are here".
+- Uma ação só, e ela leva a começar, não à loja: Blinkist "Get started" abre um questionário; Noom "See if you qualify" também;
+  Brilliant pergunta quem é a pessoa na primeira tela.
+- Finch tem uma tela só. Headspace, Blinkist, Noom e Brilliant têm de 8.100 a 10.000 px no celular.
+- O Google é alimentado por páginas de assunto: Blinkist tem uma por tema de livro; Hallow tem artigos como "como rezar o terço";
+  o Bíbliaon tem uma página de plano por ano, com os 365 dias escritos.
+
+**De onde vem quem chega ao nosso site** (Brasil, 3/12 a 2/1, só totais): Facebook e Instagram cerca de 1.010 visitantes,
+direto 45, Google 7. Ou seja, quase ninguém nos acha pela busca.
+
+**O que tem prova** (números de outras empresas; conferir a fonte antes de citar em público):
+- Página mais rápida vende mais (teste do Rakuten 24 publicado pelo Google).
+- Muita gente evita assinatura que renova sozinha: dizer o que acontece em cada dia dos 3 dias.
+- Experimentar antes da conta ajudou o Duolingo (relato de quem cuidava do crescimento).
+- Botão fixo na tela ajudou em testes de uma agência; animação sozinha não aumentou cadastro em nenhum teste encontrado.
+- Não há prova limpa de que um questionário no site ganhe de mandar direto para a loja: medir os dois.
+
+**Páginas para a busca** (propostas, uma por endereço, com texto próprio e o mesmo botão no fim):
+1. `/plano-de-leitura/biblia-em-1-ano`: os 12 meses escritos, com a estante. Procurada em dezembro e janeiro.
+2. `/plano-de-leitura/novo-testamento`, com 3 e 6 meses.
+3. `/por-onde-comecar-a-ler-a-biblia`.
+4. `/salmos/23`, `/salmos/91` e outros capítulos muito lidos: contexto e perguntas respondidas, sem copiar a Bíblia inteira.
+5. `/versiculos/ansiedade`, `/versiculos/paz`, `/versiculos/perdao`: os temas dos 6 cards.
+6. `/versiculo-do-dia`: muda todo dia, dá motivo para voltar.
+O volume de busca de cada termo ainda não foi medido (precisa do Planejador de Palavras-chave ou do Search Console).
+No site: título e descrição próprios por página, mapa do site atualizado (o de hoje tem 5 endereços), português e inglês
+em endereços separados e dados de perguntas e de aplicativo sem "grátis".
+
+**O que medir**: mexeu nos minutos, tocou em Montar o meu plano, terminou as perguntas, criou a conta, mandou no WhatsApp e voltou.

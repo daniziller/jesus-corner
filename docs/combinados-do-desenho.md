@@ -1000,22 +1000,26 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Contas da amostra (NVT, 685.331 palavras, 100 por minuto, todos os dias a partir de 2/1/2027): 10 min, nov. 2028;
   15, abr. 2028; 20, dez. 2027; 30, ago. 2027. Salmo 23 tem 105 palavras: 1 minuto.
 
-## Página do site (parte 27, mostrada, sem resposta ainda)
+## Página do site (parte 27, opção D mostrada, sem resposta ainda)
 
-- Pedido da pessoa (2027-01-02): "o site precisa ser muito bem informativo. Essa parte de usar o app pode ser uma pagina
-  de teste, mas o site eu quero manter com as informações do que o app faz". Por isso as opções A e B (que abriam com os 6
-  cards) saíram.
-- **São duas páginas**: o **site** (opção C) explica o app; a **página de teste** é a primeira tela da parte 26 (os 6
-  cards), aberta pelo botão "Experimentar agora", que aparece na abertura e no meio do site.
-- Ordem do site: abertura (título, "Experimentar agora", selos das lojas, tela Hoje); "Como funciona." em três passos, com
-  os minutos por dia e a data em que termina; "O que o app faz." em cinco assuntos (Ler e entender, Orar, Ir mais fundo,
-  Com a sua igreja, Continuar), dez cards com a tela decidida e a etiqueta "Plano Premium" ou "Nos dois planos";
-  "Experimente antes de baixar."; "Não é sobre fazer mais. É sobre estar mais perto."; "Dois planos." com comparação,
-  preços e o presente de 3 dias; "Perguntas." e "Falar com a equipe"; fim com as lojas e o rodapé.
-- Só o celular por enquanto (o computador está em pausa). Altura: cerca de 11.200 px; a que está no ar tem 12.180.
-- Falta desenhar: o menu aberto e o formulário de contato aberto.
-- Sem a palavra "grátis".
-- Ao montar: a data do ritmo é calculada no dia; "Falar com a equipe" e "Contato" abrem o formulário em `/#contato`, que é
-  o link de suporte das lojas e não pode mudar; português e inglês; o site só descreve o que já estiver no app, então vai
-  ao ar junto com as telas novas; o botão do teste depende de a página de teste existir; no app do iPhone os 3 dias não são
-  oferecidos.
+- Pedidos da pessoa (2027-01-02): o site precisa ser informativo; usar o app fica numa **página de teste** separada; a opção C
+  saiu por ser "muito poluído e muito grande" (mas ela gostou de ver as telas do app); estudar sites de outros apps, pensar
+  em busca do Google e em segurar a pessoa até assinar ou começar os 3 dias; nunca usar "grátis"; fugir do óbvio; animação
+  pode; versões de celular e de computador.
+- **O site que funciona** (animado, serve para os dois tamanhos): https://claude.ai/artifact/9n91PEok4mTsPVsQtMs7QK . Nas duas
+  páginas de desenho a parte 27 mostra a imagem dele; tocar abre o que funciona.
+- **Ideia central**: os 66 livros numa estante. A pessoa diz quantos minutos tem por dia, os livros que ela termina este ano se
+  enchem, os meses aparecem embaixo e sai a data final. A conta usa as palavras reais da NVT e 100 palavras por minuto.
+- **Ordem**: abertura com a estante e "Ver o plano mês a mês"; um dia no app (oração, leitura, reflexão, dia concluído, com a
+  tela trocando); "Não entendeu? Toque no versículo e pergunte." com três respostas prontas da parte 26; seis telas do Premium
+  que passam para o lado; os 3 dias em linha do tempo com Básico x Premium; seis perguntas; fim com lojas e computador.
+- **Botões**: "Montar o meu plano" abre as perguntas do plano (Chegada-monta-oque) e segue para o presente e o cadastro;
+  "Experimentar" abre os 6 cards. No celular, "Montar o meu plano" fica fixo embaixo depois da abertura.
+- **Para a pessoa voltar**: "Mandar no WhatsApp" leva o plano dela com um link que reabre o site no mesmo ritmo
+  (`?min=20`); o site lembra os minutos escolhidos no aparelho.
+- Altura no celular: cerca de 7.280 px (a C tinha 11.190 e o site no ar tem 12.180). No computador: 5.520.
+- Falta desenhar: o formulário de contato aberto, a versão em inglês e as páginas de busca (abaixo).
+- **Ao montar**: título e data calculados no dia; a abertura precisa vir pronta no HTML (não esperar o script); "Contato"
+  continua abrindo o formulário em `/#contato`, que é o link de suporte das lojas; o site só descreve o que já estiver no app,
+  então vai ao ar junto com as telas novas; Google e Apple não podem ser a única forma de entrar, porque o login do Google é
+  recusado dentro do Instagram e do Facebook; no app do iPhone os 3 dias não são oferecidos.
