@@ -255,7 +255,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Dias: "Em que dias da semana você quer se comprometer a ler?", com "E se eu ficar um dia
   sem ler?": o plano todo é recalculado e a data final continua a mesma (nos planos com
   data).
-- Depois de montada (em aprovação): "Mudar", em Seu ritmo (Meu Plano), e "Mudar leitura", em
+- Depois de montada: "Mudar", em Seu ritmo (Meu Plano), e "Mudar leitura", em
   Montar o seu plano, abrem Minha leitura com todas as escolhas numa lista: O que ler, O que
   já li, Terminar em, Dias e Ordem (com "Continuar de outro ponto"). Tocar em uma abre só
   ela, numa folha por cima. Ao trocar, a folha diz o efeito ("De 21 para 18 min por dia. Você
@@ -382,6 +382,11 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   "Abrir o grupo". Um grupo só: um cartão na largura toda, sem as iniciais.
 - "5 de 14 pessoas já leram Mateus 1" vem de `getRoomStats` (por capítulo, sem nomes).
 - Mensagem de capítulo que a pessoa ainda não leu continua sem mostrar o texto.
+- Quem ainda não tem grupo (em aprovação): o perfil continua no topo, só com o que já existe
+  (sem "0 grupos"); um cartão preto, "Leia e ore junto com outras pessoas", com "Criar um
+  grupo" e "Tenho um código"; "O que vocês fazem juntos" em quatro linhas que só explicam;
+  "Adicionar um amigo"; e, no fim, o que os outros veem. Com convite esperando, ele vem antes
+  do cartão preto, com "Entrar no grupo" e "Agora não", e passa a ser o botão laranja.
 
 ## Para a montagem da Leitura
 
