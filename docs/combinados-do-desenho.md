@@ -542,7 +542,20 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - Nome, descrição e convite: a descrição aparece no "É este o grupo?" (parte 20). "Trocar o código"
   faz o antigo parar de valer. "Encerrar o grupo" só para quem criou, com confirmação.
 
-### Entrar num grupo que já está lendo (parte 20, em aprovação)
+### A trilha sai do app; as conquistas vão para a estante (parte 5, em aprovação)
+
+- Pedido: tirar a trilha na montanha e juntar a gamificação na Minha estante, com medalhas, selos e desafios.
+- **Medalhas**: o que se acumula. Cinco tipos com seis degraus cada (dentro do plano, leitura, tempo com
+  Deus, oração pelos outros, livros), os mesmos de hoje em `src/data/achievements.js`. Nunca se perdem.
+- **Selos**: o que a pessoa ganha ao cumprir um desafio. Pontilhado até cumprir, o pêssego sobe com o andamento,
+  como nos livros.
+- **Desafios**: um por vez, escolhido pela pessoa; pode trocar. Sem prazo que vence, sem pontos, nível ou ranking.
+- A régua de medalhas de livros sai do card preto (fica na medalha de livros).
+- A trilha sai também de: card do Hoje (celular e computador), Perfil (nível e "mostrar aos amigos"), página do
+  amigo, parabéns de parada nova, lista do Premium (telas, `planFeatures.js`, textos das lojas e do site).
+- Falta decidir: o que entra no lugar da trilha no Hoje; o que já foi cumprido na trilha vira selo; grátis.
+
+### Entrar num grupo que já está lendo (parte 20, mostrado, sem resposta ainda)
 
 - Quem entra com a leitura no meio responde "Por onde você quer começar?": de onde o grupo está
   (já vem marcado) ou desde o início. Cada opção mostra os minutos por dia. Todos terminam na mesma data.
