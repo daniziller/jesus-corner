@@ -508,13 +508,17 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - grupo sem leitura: quem cuida vê o convite "Escolher a leitura" (abre as perguntas 2 e 3 de
     criar); os outros não veem nada no lugar.
 
-- **No computador, a página do grupo (mostrada, sem resposta ainda)**: três colunas da mesma altura.
+- **No computador, a página do grupo (decidida)**: três colunas da mesma altura.
   - Esquerda: a leitura de hoje, os avisos e as pessoas (quem cuida e a fileira das outras).
   - Meio: "Para fazer juntos" e a oração, com até dois pedidos à vista e "Pedir oração".
   - Direita: a conversa inteira, sempre aberta. As mensagens rolam dentro do cartão e o campo fica
     parado embaixo; responder acontece ali mesmo. No computador não há tela separada da conversa.
   - Quem cuida do grupo vê "4 esperando você" no alto do meio, "Colocar" em "Para fazer juntos" e "Cuidar
     do grupo" ao lado de "Convidar". Grupo sem leitura: o convite "Escolher a leitura" no lugar da leitura.
+- **No computador, "O que acharam de Mateus 1" (mostrada, sem resposta ainda)**: à esquerda ficam parados os capítulos do
+  dia, o campo de comentar e o texto do capítulo para reler; tocar num versículo o coloca no comentário.
+  À direita rolam os comentários, com os de quem cuida do grupo em preto. Sem comentários ainda, o texto do capítulo ocupa
+  a direita. Quem não leu vê só a faixa preta com "Ler Mateus 1".
 
 ## Criar e entrar num grupo (parte 20, decidido)
 
