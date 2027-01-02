@@ -999,3 +999,18 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
 - A conta só no fim muda a regra de 2026-09-07 ("ninguém lê sem conta"): vale só para este primeiro dia, se aprovado.
 - Contas da amostra (NVT, 685.331 palavras, 100 por minuto, todos os dias a partir de 2/1/2027): 10 min, nov. 2028;
   15, abr. 2028; 20, dez. 2027; 30, ago. 2027. Salmo 23 tem 105 palavras: 1 minuto.
+
+## Página do site (parte 27, mostrada, sem resposta ainda)
+
+- Só o celular por enquanto (o computador está em pausa). A página nova tem cerca de 3.600 px de altura; a que está no ar
+  tem 12.180.
+- **A**: abre com os 6 cards do Primeiro contato, iguais. **B**: abre com as 6 palavras em botões e o plano da palavra
+  escolhida já aberto (o mesmo card preto do Meu Plano), com "Começar". Daí para baixo as duas são iguais.
+- Ordem: começo; "A Bíblia inteira, no tempo que você tem." (10, 15, 20 ou 30 min e a data em que termina); "O app por
+  dentro." (5 telas decididas, passando para o lado: Oração, Perguntar, Mãos-livres, Grupo, Minhas métricas); "Dois
+  planos."; "Perguntas."; fim com "Escolher uma palavra", selos oficiais das lojas e rodapé.
+- Saem as seções "Três passos", a lista de 6 recursos com a etiqueta Premium, "Não é sobre fazer mais" e o menu do alto.
+- Sem a palavra "grátis": Plano Básico "Sem custo" e "3 dias de Plano Premium ao criar a conta".
+- Ao montar: a data do ritmo é calculada no dia; "Contato" abre o formulário em `/#contato`, que é o link de suporte das
+  lojas e não pode mudar; português e inglês; o teste dos 6 temas precisa existir no app antes de o site apontar para ele;
+  no app do iPhone os 3 dias não são oferecidos.
