@@ -474,7 +474,15 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - na montagem: aprovação de pedidos, esconder ao denunciar, arquivar, bloquear no grupo e
     desfazer adm são novos (migration); hoje a sugestão de membros existe e sai.
 
-## Criar e entrar num grupo (parte 20, em aprovação)
+- Outras situações da página do grupo (em aprovação):
+  - acabou de entrar: "Que bom ter você aqui", o convite "Ler com o grupo" e "Agora não";
+  - participa, mas não lê junto: a leitura vira uma linha com "Ler junto"; o resto é igual;
+  - dia que a pessoa não escolheu: "Hoje é o seu dia de descanso", a próxima leitura e "Adiantar
+    a leitura";
+  - grupo sem leitura: quem cuida vê o convite "Escolher a leitura" (abre as perguntas 2 e 3 de
+    criar); os outros não veem nada no lugar.
+
+## Criar e entrar num grupo (parte 20, decidido)
 
 - Mesmo jeito da Minha leitura: uma pergunta por tela, com Voltar. Criar tem três: o nome, o que
   ler (com "Decidir depois", que pula a terceira) e até quando, com os minutos por dia de cada
