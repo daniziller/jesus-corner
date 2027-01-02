@@ -378,7 +378,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   leitura" e o tempo "Só hoje" (`previewTodayTime`), que não muda a data.
 - Vale também no grátis (não usa IA). Lendo com o grupo, a data continua a do grupo.
 
-## Comunidade (parte 18, decidida no celular)
+## Comunidade (parte 18, decidida)
 
 - Primeira página, pedido: o perfil da pessoa continua no topo (foto, nome, grupos, amigos,
   semanas na meta e o quanto da Bíblia já leu). Depois "Seus grupos", com um cartão por
@@ -400,7 +400,7 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   "Adicionar um amigo"; e, no fim, o que os outros veem. Com convite esperando, ele vem antes
   do cartão preto, com "Entrar no grupo" e "Agora não", e passa a ser o botão laranja.
 
-- **No computador (mostrado, sem resposta ainda)**: à esquerda ficam o perfil, os convites e os amigos em lista (quem
+- **No computador (decidido)**: à esquerda ficam o perfil, os convites e os amigos em lista (quem
   leu hoje e "Adicionar um amigo"); à direita, todos os grupos à vista, dois por linha, sem rolar para o lado e sem a
   fileira de iniciais. O do grupo com quem a pessoa lê primeiro é o preto. O último cartão, cor de areia, é "Mais um grupo",
   com "Criar um grupo" e "Tenho um código"; com dois grupos (ou outro número par), ele ocupa a linha toda.
@@ -507,6 +507,14 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
     a leitura";
   - grupo sem leitura: quem cuida vê o convite "Escolher a leitura" (abre as perguntas 2 e 3 de
     criar); os outros não veem nada no lugar.
+
+- **No computador, a página do grupo (mostrada, sem resposta ainda)**: três colunas da mesma altura.
+  - Esquerda: a leitura de hoje, os avisos e as pessoas (quem cuida e a fileira das outras).
+  - Meio: "Para fazer juntos" e a oração, com até dois pedidos à vista e "Pedir oração".
+  - Direita: a conversa inteira, sempre aberta. As mensagens rolam dentro do cartão e o campo fica
+    parado embaixo; responder acontece ali mesmo. No computador não há tela separada da conversa.
+  - Quem cuida do grupo vê "4 esperando você" no alto do meio, "Colocar" em "Para fazer juntos" e "Cuidar
+    do grupo" ao lado de "Convidar". Grupo sem leitura: o convite "Escolher a leitura" no lugar da leitura.
 
 ## Criar e entrar num grupo (parte 20, decidido)
 
