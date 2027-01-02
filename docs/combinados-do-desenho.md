@@ -582,9 +582,15 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   - Falta um: "Falta só um dia, Ana!". Depois de três dias ou mais sem abrir: "Que bom ver você de novo", sem
     falar do que não foi feito.
   - Nunca culpa, nunca perde nada, nunca interrompe um passo. No Perfil, dá para desligar o encorajamento.
-- **No Hoje, no lugar da trilha (mostrado, sem resposta ainda)**: A, o desafio de agora com a fileira da cartela e uma
-  linha para a estante; B, a estante em miniatura com livros, medalhas e selos. No card das métricas, "faltam 9 para
-  o selo" vira "faltam 9 capítulos", porque selo agora é de desafio.
+- **No Hoje, no lugar da trilha (decidido: a estante)**: card areia "Minha estante" com a prateleira em miniatura (o
+  livro em leitura enchendo de cor, o próximo, o último completo; duas medalhas; os selos do desafio de agora) e
+  embaixo do título quanto falta para o próximo selo. Toque abre a estante. Situações:
+  - Começando agora: tudo pontilhado e "O seu primeiro livro começa a ganhar cor aqui".
+  - Sem desafio escolhido: três medalhas e "Faltam 8 semanas para a próxima medalha" (a mais perto de chegar).
+  - No dia em que ganhou um selo: o selo com cor e "O selo de 15 dias é seu!".
+  - No card das métricas, "faltam 9 para o selo" vira "faltam 9 capítulos", porque selo agora é de desafio.
+  - No Premium, "a trilha com 48 desafios" vira "12 desafios com selos".
+  - Grátis (sugestão, falta a resposta): livros e medalhas são de todos; desafios e selos só no Premium.
 - Falta: as abas na estante do computador.
 - A régua de medalhas de livros sai do card preto (fica na medalha de livros).
 - A trilha sai também de: card do Hoje (celular e computador), Perfil (nível e "mostrar aos amigos"), página do
