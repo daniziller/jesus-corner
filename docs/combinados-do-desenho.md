@@ -954,13 +954,14 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   | Tema | Leitura (NVT) | Pergunta 1 | Pergunta 2 (texto proposto, sem tela) | Frase de exemplo |
   |---|---|---|---|---|
   | Paz | Salmos 23 | Davi passa pelo vale e diz que Deus está ao lado dele. Onde você precisa se lembrar disso hoje? | O que tira a sua paz nestes dias? | Deus está ao meu lado no vale. |
-  | Coragem | Josué 1:5-9 | Deus promete estar com Josué por onde ele andar. Que passo pede coragem de você agora? | O que muda quando você lembra que não vai sem companhia? | Deus vai comigo por onde eu andar. |
-  | Gratidão | Salmos 100 | O salmo agradece porque o Senhor é bom e o seu amor dura para sempre. O que você quer agradecer hoje? | Quem você pode agradecer hoje também? | O amor de Deus dura para sempre. |
+  | Coragem | Josué 1:5-9 | Deus promete estar com Josué por onde ele andar. Que passo pede coragem de você agora? | O que muda quando você lembra que não vai sem companhia? | Deus vai comigo aonde eu for. |
+  | Gratidão | Salmos 100 | O salmo agradece porque o Senhor é bom e o seu amor dura para sempre. O que você quer agradecer hoje? | Quem você pode agradecer hoje também? | O amor de Deus dura sempre. |
   | Esperança | Lamentações 3:21-26 | No meio da dor, o autor escolhe se lembrar da fidelidade de Deus. Do que você quer se lembrar hoje? | O que você está esperando de Deus? | Deus é fiel, hoje também. |
   | Direção | Salmos 25:4-10 | Davi não pede só uma resposta. Ele pede que Deus ensine o caminho. Em que decisão você precisa da direção dele? | O que você já sabe que é o próximo passo certo? | Deus me ensina o caminho. |
   | Perdão | Salmos 32:1-7 | Davi parou de esconder e contou tudo a Deus. O que você quer entregar a ele hoje? | Existe alguém que você também precisa perdoar? | Posso contar tudo a Deus. |
-- Quem leu só um trecho (Coragem, Esperança, Direção, Perdão) não completou um capítulo: no Dia concluído, a roda mostra o
-  livro e "Primeira leitura", sem contar capítulo nem porcentagem. Paz e Gratidão são capítulos inteiros e contam 1.
+- O **Dia concluído** é o mesmo desenho nos 6 temas (pedido da pessoa: "manter o mesmo layout e design, só mudar as
+  informações"). Paz e Gratidão são capítulos inteiros: "0,1%" e "1 capítulo lido / O seu primeiro". Nos trechos, a conta é por
+  versículo: "0,02%" e "5 versículos lidos / Os seus primeiros" (5 em Coragem, 6 em Esperança, 7 em Direção e Perdão).
 - **A pergunta sobre o texto, nos 6 temas (pedido de 2027-01-02).** No "Entender", o botão "Perguntar sobre este capítulo"
   abre "Perguntar" com 3 ideias; a primeira leva à resposta. São as telas da parte 8, sem "Conversas guardadas" (quem chega
   não tem nenhuma). Perguntas respondidas no desenho: Paz "O que é o vale escuro?"; Coragem "Por que Deus repete 'seja forte
