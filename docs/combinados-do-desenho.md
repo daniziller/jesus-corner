@@ -527,10 +527,13 @@ de "plano" e usava a palavra "Estudo" também no botão que explica o capítulo.
   anteriores ao lado; quem cuida do grupo já vê os nomes de quem vai e "Escrever um aviso" no alto, que abre uma janela.
   Pessoas: quem cuida e "Sair do grupo" à esquerda, todas as outras à direita em duas colunas, por ordem alfabética, sem
   "Ver as outras"; as três bolinhas (só para quem cuida) abrem as opções numa janela.
-- **No computador, desafio e estudo do grupo (mostrada, sem resposta ainda)**: duas colunas. Desafio: cartão preto com os dias e
+- **No computador, desafio e estudo do grupo (decidida)**: duas colunas. Desafio: cartão preto com os dias e
   "Fiz hoje" à esquerda, "Como fazer" e o total de quem já fez à direita. Estudo: cartão preto e o recado de quem sugeriu
   à esquerda, os dias todos já abertos à direita (sem "Ver os 7 dias"). "Colocar" e o desafio novo abrem uma janela
   sobre a página do grupo, só para quem cuida.
+- **No computador, denunciar uma mensagem (mostrada, sem resposta ainda)**: as três bolinhas abrem a janela de denúncia sobre a página;
+  depois de enviar, o aviso de mensagem denunciada aparece no lugar dela, na própria conversa. Para quem cuida do grupo, as
+  três bolinhas abrem fixar, arquivar, apagar e as opções da pessoa.
 
 ## Criar e entrar num grupo (parte 20, decidido)
 
